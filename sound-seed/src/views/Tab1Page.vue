@@ -4,9 +4,10 @@
       <div id="map" class="map-container"></div>
       
       <!-- Overlay Controls -->
+      <ProfileAvatar />
       <div class="map-overlay">
         <ion-fab vertical="bottom" horizontal="end" slot="fixed">
-          <ion-fab-button @click="openDropModal" color="primary" class="ion-margin-bottom">
+          <ion-fab-button @click="openDropModal" color="primary" class="ion-margin-bottom hover:opacity-80 transition-opacity">
             <ion-icon :icon="add"></ion-icon>
           </ion-fab-button>
           <ion-fab-button @click="centerMap" color="light">
@@ -25,7 +26,10 @@ import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { onMounted, ref } from 'vue';
 import { useLocation } from '@/composables/useLocation';
+import ProfileAvatar from '@/components/ProfileAvatar.vue';
 import DropSeedModal from '@/components/DropSeedModal.vue';
+import BaseSeedPopup from '@/components/BaseSeedPopup.vue';
+import { createApp } from 'vue';
 import { supabase } from '@/supabase';
 
 
@@ -88,6 +92,26 @@ const openDropModal = async () => {
   }
 };
 
+const createSeedPopup = (seedData: any) => {
+  const popupContainer = document.createElement('div');
+  
+  const app = createApp(BaseSeedPopup, {
+    trackName: seedData.track_name,
+    artistName: seedData.artist_name,
+    albumArtUrl: seedData.album_art_url,
+    message: seedData.message,
+    seedId: seedData.id,
+    onCollect: (seedId: string) => {
+      console.log('Collecting seed:', seedId);
+      // TODO: Implement collect logic
+    }
+  });
+  
+  app.mount(popupContainer);
+  
+  return { element: popupContainer, app };
+};
+
 const dropSeed = async (track: any) => {
   const location = await getCurrentPosition();
   if (!location) return; // Handle error
@@ -107,9 +131,24 @@ const dropSeed = async (track: any) => {
   } else {
     // Add marker to map immediately
     if (map.value) {
-       new mapboxgl.Marker({ color: '#ff0000' }) // Red for Seed
+      const { element, app } = createSeedPopup({
+        track_name: track.name,
+        artist_name: track.artists[0].name,
+        album_art_url: track.album.images[0]?.url,
+        message: 'Check this out!'
+      });
+      
+      const popup = new mapboxgl.Popup({ offset: 25 })
+        .setDOMContent(element);
+      
+      // Cleanup when popup closes
+      popup.on('close', () => {
+        app.unmount();
+      });
+      
+      new mapboxgl.Marker({ color: '#ff0000' })
         .setLngLat([location.longitude, location.latitude])
-        .setPopup(new mapboxgl.Popup().setHTML(`<b>${track.name}</b><br>${track.artists[0].name}`))
+        .setPopup(popup)
         .addTo(map.value);
     }
   }
@@ -133,12 +172,20 @@ const loadSeeds = async () => {
 
     if (data && map.value) {
         data.forEach((seed: any) => {
-            // Check if marker already exists? For now just add
-             new mapboxgl.Marker({ color: '#ff0000' }) 
-                .setLngLat(seed.location.coordinates) // PostGIS returns coordinates array [long, lat]
-                // TO DO: Customize Popup Using Custom Vue Component
-                .setPopup(new mapboxgl.Popup().setHTML(`<b>${seed.track_name}</b><br>${seed.artist_name}`))
-                .addTo(map.value!);
+            const { element, app } = createSeedPopup(seed);
+            
+            const popup = new mapboxgl.Popup({ offset: 25 })
+              .setDOMContent(element);
+            
+            // Cleanup when popup closes
+            popup.on('close', () => {
+              app.unmount();
+            });
+            
+            new mapboxgl.Marker({ color: '#ff0000' })
+              .setLngLat(seed.location.coordinates)
+              .setPopup(popup)
+              .addTo(map.value!);
         });
     }
 };
@@ -161,7 +208,7 @@ onIonViewDidEnter(() => {
 
 .map-overlay {
   position: absolute;
-  bottom: 20px;
+  bottom: 80px; /* Increased to clear tab bar */
   right: 20px;
   z-index: 1000;
 }
