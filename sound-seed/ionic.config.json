@@ -1,5 +1,5 @@
 {
-  "name": "ionic-app-base",
+  "name": "sound-seed",
   "integrations": {},
-  "type": "vue-vite"
+  "type": "vue"
 }

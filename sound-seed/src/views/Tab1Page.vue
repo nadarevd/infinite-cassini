@@ -24,17 +24,17 @@ import { IonPage, IonContent, IonFab, IonFabButton, IonIcon, onIonViewDidEnter, 
 import { locate, add } from 'ionicons/icons';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { onMounted, ref } from 'vue';
+import { createVNode, getCurrentInstance, onMounted, ref, render } from 'vue';
 import { useLocation } from '@/composables/useLocation';
 import ProfileAvatar from '@/components/ProfileAvatar.vue';
 import DropSeedModal from '@/components/DropSeedModal.vue';
 import BaseSeedPopup from '@/components/BaseSeedPopup.vue';
-import { createApp } from 'vue';
 import { supabase } from '@/supabase';
 
 
 const { getCurrentPosition } = useLocation();
 const map = ref<mapboxgl.Map | null>(null);
+const instance = getCurrentInstance();
 
 // Initialize Map
 const initMap = async () => {
@@ -51,7 +51,7 @@ const initMap = async () => {
     style: 'mapbox://styles/quadralift/cme4nh21m01md01qp9u63bp9e', // Dark mode for "premium" feel
     center: initialCenter,
     zoom: 15,
-    pitch: 45, // 3D effect
+    // pitch: 45, // 3D effect
   });
 
   // Add User Location Marker
@@ -92,24 +92,29 @@ const openDropModal = async () => {
   }
 };
 
-const createSeedPopup = (seedData: any) => {
-  const popupContainer = document.createElement('div');
-  
-  const app = createApp(BaseSeedPopup, {
+const createSeedPopupComponent = (seedData: any) => {
+  const container = document.createElement('div');
+  const mountEl = document.createElement('div');
+  container.appendChild(mountEl);
+  const vnode = createVNode(BaseSeedPopup, {
     trackName: seedData.track_name,
     artistName: seedData.artist_name,
     albumArtUrl: seedData.album_art_url,
     message: seedData.message,
     seedId: seedData.id,
-    onCollect: (seedId: string) => {
+    onCollect: (seedId: string | undefined) => {
       console.log('Collecting seed:', seedId);
       // TODO: Implement collect logic
     }
   });
-  
-  app.mount(popupContainer);
-  
-  return { element: popupContainer, app };
+
+  if (instance) {
+    vnode.appContext = instance.appContext;
+  }
+
+  const renderPopup = () => render(vnode, mountEl);
+
+  return { element: container, renderPopup, cleanup: () => render(null, mountEl) };
 };
 
 const dropSeed = async (track: any) => {
@@ -131,7 +136,7 @@ const dropSeed = async (track: any) => {
   } else {
     // Add marker to map immediately
     if (map.value) {
-      const { element, app } = createSeedPopup({
+      const { element, renderPopup, cleanup } = createSeedPopupComponent({
         track_name: track.name,
         artist_name: track.artists[0].name,
         album_art_url: track.album.images[0]?.url,
@@ -140,11 +145,11 @@ const dropSeed = async (track: any) => {
       
       const popup = new mapboxgl.Popup({ offset: 25 })
         .setDOMContent(element);
-      
-      // Cleanup when popup closes
-      popup.on('close', () => {
-        app.unmount();
-      });
+
+      popup.on('open', renderPopup);
+      popup.on('close', cleanup);
+
+      renderPopup();
       
       new mapboxgl.Marker({ color: '#ff0000' })
         .setLngLat([location.longitude, location.latitude])
@@ -153,6 +158,24 @@ const dropSeed = async (track: any) => {
     }
   }
 };
+
+
+const displayMarker = (seedData: any, index: number) => {
+  const el = document.createElement('div');
+  el.id = `marker-${index}`;
+  el.className = 'marker';
+  el.style.backgroundImage = `url(${seedData.album_art_url})`;
+  el.style.width = '40px';
+  el.style.height = '40px';
+  el.style.backgroundSize = 'cover';
+  el.style.borderRadius = '4px';
+  el.style.border = '2px solid #fff';
+  el.style.padding = '2px';
+
+  const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
+    .setLngLat(seedData.location.coordinates)
+    .addTo(map.value!);
+}
 
 const loadSeeds = async () => {
     const location = await getCurrentPosition();
@@ -171,21 +194,8 @@ const loadSeeds = async () => {
     }
 
     if (data && map.value) {
-        data.forEach((seed: any) => {
-            const { element, app } = createSeedPopup(seed);
-            
-            const popup = new mapboxgl.Popup({ offset: 25 })
-              .setDOMContent(element);
-            
-            // Cleanup when popup closes
-            popup.on('close', () => {
-              app.unmount();
-            });
-            
-            new mapboxgl.Marker({ color: '#ff0000' })
-              .setLngLat(seed.location.coordinates)
-              .setPopup(popup)
-              .addTo(map.value!);
+        data.forEach((seedData: any, index: number) => {
+            displayMarker(seedData, index);
         });
     }
 };
@@ -216,10 +226,16 @@ onIonViewDidEnter(() => {
 /* Fix Mapbox Popup text color for dark mode */
 :deep(.mapboxgl-popup-content) {
   color: #333;
-  padding: 10px;
   border-radius: 8px;
+  padding: 0;
+  background: transparent;
 }
 :deep(.mapboxgl-popup-close-button) {
-  color: #333;
+  display: none;
+}
+
+:deep(.mapboxgl-popup-tip) {
+  border-top-color: #00000083;
+  border-bottom: -1px !important;
 }
 </style>
