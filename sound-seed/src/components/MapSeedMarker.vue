@@ -1,0 +1,69 @@
+<template>
+  <div 
+    class="seed-marker-wrapper group cursor-pointer transition-all duration-300 ease-out hover:scale-110 active:scale-95"
+    :class="{ 'is-selected': isSelected }"
+    @click="handleClick"
+  >
+    hi
+    <!-- The Click Animation Layer -->
+    <div 
+      class="seed-icon-container relative transition-all duration-150 ease-in-out"
+      :class="{ '-top-2 scale-110': isSelected }"
+    >
+      <svg width="30" height="30" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12.5 2.5C10.5 1.5 6.5 2 4 4.5C1.5 7 1 11 2 13C4 14 8 13.5 10.5 11C13 8.5 13.5 4.5 12.5 2.5ZM5.5 10C4.5 9 4.2 7.5 4.5 6.5C5.5 6.2 7 6.5 8 7.5C9 8.5 9.3 10 9 11C8 11.3 6.5 11 5.5 10Z" fill="#7B5836"/>
+      </svg>
+    </div>
+    
+    <!-- Subtle Shadow -->
+    <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-black/20 rounded-full blur-[2px] transition-all"
+         :class="{ 'opacity-0 scale-50': isSelected }"></div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue';
+
+const props = defineProps<{
+  seedId: string;
+  properties: any;
+}>();
+
+const emit = defineEmits<{
+  (e: 'click', seedId: string, props: any): void;
+}>();
+
+const isSelected = ref(false);
+
+const handleClick = () => {
+  isSelected.value = true;
+  emit('click', props.seedId, props.properties);
+  
+  // Reset selected state after a short delay or when popup closes?
+  // For now, we'll keep it "focused" for a bit
+  setTimeout(() => {
+    isSelected.value = false;
+  }, 2000);
+};
+</script>
+
+<style scoped>
+.seed-marker-wrapper {
+  transform: translate(-50%, -100%); /* Center horizontally, bottom-aligned */
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes bounce-in {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.seed-marker-wrapper {
+  animation: bounce-in 0.5s ease-out forwards;
+}
+</style>
