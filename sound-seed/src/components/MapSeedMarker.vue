@@ -23,7 +23,7 @@
         <img :src="props.properties.album_art_url" :alt="props.properties.track_name" class="relative max-w-[unset] w-12 rounded-sm" :class="{ '-top-2 w-16': isSelected }"/>
 
         <!-- The sliding element -->
-        <div class="absolute bottom-0 left-12 right-0 transform translate-y-full group-hover:translate-y-0 group-hover:opacity-100 opacity-0 transition-all duration-300 ease-in-out text-white p-1 bg-black/60 w-fit">
+        <div class="absolute bottom-0 left-12 right-0 transform translate-y-full group-hover:translate-y-0 group-hover:opacity-100 opacity-0 transition-all duration-300 ease-in-out text-white px-4 py-1 bg-black/60 w-fit">
           <div class="flex flex-col gap-2  w-fit">
             <div class="text-sm font-semibold text-white text-nowrap w-fit" :class="{ 'text-lg': isSelected }">{{ props.properties.track_name }}</div>
             <div class="text-xs text-gray-300 text-nowrap w-fit" :class="{ 'text-sm': isSelected }">{{ props.properties.artist_name }}</div>

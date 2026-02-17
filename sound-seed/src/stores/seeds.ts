@@ -6,7 +6,7 @@ import { useMapStore } from './map';
 import { useLocation } from '@/composables/useLocation';
 
 
-const WALKING_DISTANCE = 150; // 15 meters for seed discovery radius
+const WALKING_DISTANCE = 200; // 15 meters for seed discovery radius
 
 /**
  * Seeds Store
@@ -244,14 +244,15 @@ export const useSeedStore = defineStore('seeds', () => {
 
         if (placedError) console.error('Error fetching placed seeds:', placedError);
 
-        // 2. Fetch seeds collected by the user (assuming a 'collections' table)
-        // For now, we'll just use placed as a fallback or empty collected
-        const { data: collected, error: collectedError } = await supabase
-            .from('collections')
-            .select('*, seeds(*)')
-            .eq('user_id', user.id);
+        // 2. Fetch seeds collected by the user (TODO: collections table not yet created)
+        // Uncomment when collections table is ready:
+        // const { data: collected, error: collectedError } = await supabase
+        //     .from('collections')
+        //     .select('*, seeds(*)')
+        //     .eq('user_id', user.id);
+        // if (collectedError) console.error('Error fetching collected seeds:', collectedError);
 
-        if (collectedError) console.error('Error fetching collected seeds:', collectedError);
+        const collected: any[] = []; // Placeholder until collections table is created
 
         isLoading.value = false;
 
@@ -272,24 +273,27 @@ export const useSeedStore = defineStore('seeds', () => {
 
     /**
      * Collect a seed (add to user inventory).
+     * TODO: Enable when collections table is created
      */
     const collectSeed = async (seed: Seed) => {
         const user = (await supabase.auth.getUser()).data.user;
         if (!user) return;
 
-        const { error } = await supabase
-            .from('collections')
-            .insert({
-                user_id: user.id,
-                seed_id: seed.id
-            });
+        // TODO: Uncomment when collections table is ready
+        // const { error } = await supabase
+        //     .from('collections')
+        //     .insert({
+        //         user_id: user.id,
+        //         seed_id: seed.id
+        //     });
 
-        if (error) {
-            console.error('Error collecting seed:', error);
-            return false;
-        }
+        // if (error) {
+        //     console.error('Error collecting seed:', error);
+        //     return false;
+        // }
 
-        return true;
+        console.log('Collections table not yet created - seed collection disabled');
+        return false;
     };
 
     return {
