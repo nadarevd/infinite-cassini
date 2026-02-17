@@ -8,7 +8,13 @@
     </ion-toolbar>
   </ion-header>
   <ion-content class="ion-padding">
-    <ion-searchbar v-model="query" @ionInput="handleSearch" placeholder="Search for a song..."></ion-searchbar>
+    <ion-searchbar 
+      v-model="query" 
+      @ionInput="handleSearch" 
+      placeholder="Search for a song..."
+      :debounce="500"
+    >
+    </ion-searchbar>
     
     <ion-list>
       <ion-item v-for="track in tracks" :key="track.id" button @click="selectTrack(track)">

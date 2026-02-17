@@ -4,7 +4,9 @@ import mapboxgl from 'mapbox-gl';
 import { supabase } from '@/supabase';
 import { useMapStore } from './map';
 import { useLocation } from '@/composables/useLocation';
-import { createSeedPopup } from '@/composables/useMapPopup';
+
+
+const WALKING_DISTANCE = 150; // 15 meters for seed discovery radius
 
 /**
  * Seeds Store
@@ -20,8 +22,8 @@ export interface Seed {
     track_name: string;
     artist_name: string;
     album_art_url: string;
-    location: { type: string; coordinates: [number, number] };
     message?: string;
+    location: string; // Ensure location is explicitly typed as a string
     created_at: string;
     is_collected?: boolean;
     is_placed?: boolean;
@@ -32,7 +34,7 @@ export const useSeedStore = defineStore('seeds', () => {
     // ── State ──────────────────────────────────────────
     const nearbySeeds = ref<Seed[]>([]);
     const isLoading = ref(false);
-    const radiusMeters = 150; // Strict discovery radius
+    const radiusMeters = WALKING_DISTANCE; // Strict discovery radius
     const lastFetchLocation = ref<{ latitude: number; longitude: number } | null>(null);
 
     const { getCurrentPosition } = useLocation();
@@ -47,6 +49,8 @@ export const useSeedStore = defineStore('seeds', () => {
         const location = await getCurrentPosition();
         if (!location) return;
 
+        const locationWKT = `POINT(${location.longitude} ${location.latitude})`;
+
         const { data, error } = await supabase
             .from('seeds')
             .insert({
@@ -55,7 +59,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 track_name: track.name,
                 artist_name: track.artists[0].name,
                 album_art_url: track.album.images[0]?.url,
-                location: `POINT(${location.longitude} ${location.latitude})`,
+                location: locationWKT,
                 message: 'Check this out!',
             })
             .select()
@@ -66,10 +70,16 @@ export const useSeedStore = defineStore('seeds', () => {
             return null;
         }
 
-        nearbySeeds.value.push(data);
+        // Transform the returned data to use WKT format instead of WKB hex
+        const seedWithWKT = {
+            ...data,
+            location: locationWKT
+        };
+
+        nearbySeeds.value.push(seedWithWKT);
         syncMapWithSeeds();
 
-        return data;
+        return seedWithWKT;
     };
 
     /**
@@ -104,7 +114,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 location.latitude, location.longitude,
                 lastFetchLocation.value.latitude, lastFetchLocation.value.longitude
             );
-            if (dist < 15) return;
+            if (dist < WALKING_DISTANCE) return;
         }
 
         isLoading.value = true;
@@ -112,7 +122,7 @@ export const useSeedStore = defineStore('seeds', () => {
         const { data, error } = await supabase.rpc('nearby_seeds', {
             lat: location.latitude,
             long: location.longitude,
-            radius_meters: 5000, // Fetch more data for browsing/clustering
+            radius_meters: WALKING_DISTANCE, // Fetch more data for browsing/clustering
         });
 
         isLoading.value = false;
@@ -161,10 +171,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 track_name: `Mock Track ${i}`,
                 artist_name: `Mock Artist ${i}`,
                 album_art_url: `https://picsum.photos/seed/${i}/200`,
-                location: {
-                    type: 'Point',
-                    coordinates: [center.longitude + lngOffset, center.latitude + latOffset],
-                },
+                location: `POINT(${center.longitude + lngOffset} ${center.latitude + latOffset})`,
                 message: i % 3 === 0 ? 'This is a mock message!' : undefined,
                 created_at: new Date().toISOString(),
             };
@@ -187,26 +194,31 @@ export const useSeedStore = defineStore('seeds', () => {
                     // Allow mock data to bypass the 150m discovery filter for developer testing
                     if (seed.id.startsWith('mock-')) return true;
 
+                    const parsedLocation = parseLocation(seed.location);
+
                     const dist = getDistance(
                         mapStore.userLocation!.latitude, mapStore.userLocation!.longitude,
-                        seed.location.coordinates[1], seed.location.coordinates[0]
+                        parsedLocation.coordinates[1], parsedLocation.coordinates[0]
                     );
                     return dist <= radiusMeters;
                 })
-                .map(seed => ({
-                    type: 'Feature',
-                    geometry: {
-                        type: 'Point',
-                        coordinates: seed.location.coordinates
-                    },
-                    properties: {
-                        id: seed.id,
-                        track_name: seed.track_name,
-                        artist_name: seed.artist_name,
-                        album_art_url: seed.album_art_url,
-                        message: seed.message
-                    }
-                }))
+                .map(seed => {
+                    const parsedLocation = parseLocation(seed.location);
+                    return {
+                        type: 'Feature',
+                        geometry: {
+                            type: 'Point',
+                            coordinates: parsedLocation.coordinates
+                        },
+                        properties: {
+                            id: seed.id,
+                            track_name: seed.track_name,
+                            artist_name: seed.artist_name,
+                            album_art_url: seed.album_art_url,
+                            message: seed.message
+                        }
+                    };
+                })
         };
 
         mapStore.updateSeedsSource(geojson);
@@ -310,3 +322,22 @@ function createSeedMarkerElement(seedData: Seed): HTMLElement {
     el.style.cursor = 'pointer';
     return el;
 }
+
+const parseLocation = (location: string | { type: string; coordinates: [number, number] }) => {
+    if (typeof location === 'object' && location.type === 'Point' && Array.isArray(location.coordinates)) {
+        return location; // Already parsed, return as is
+    }
+
+    if (typeof location !== 'string') {
+        console.error('Invalid location value:', location);
+        throw new Error('Location must be a string or a valid object');
+    }
+
+    const match = location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
+    if (!match) throw new Error('Invalid location format');
+
+    return {
+        type: 'Point',
+        coordinates: [parseFloat(match[1]), parseFloat(match[2])],
+    };
+};

@@ -30,7 +30,6 @@ import ProfileAvatar from '@/components/ProfileAvatar.vue';
 import DropSeedModal from '@/components/DropSeedModal.vue';
 import { useMapStore } from '@/stores/map';
 import { useSeedStore } from '@/stores/seeds';
-import { createSeedPopup } from '@/composables/useMapPopup';
 
 const mapStore = useMapStore();
 const seedStore = useSeedStore();
@@ -39,12 +38,6 @@ const instance = getCurrentInstance();
 // Initialize map + load seeds on mount
 onMounted(async () => {
   await mapStore.initMap('map', instance?.appContext);
-
-  // Set the interaction for when an individual seed marker is clicked
-  mapStore.setOnPointClick((props, lngLat) => {
-    const { popup } = createSeedPopup(props, instance?.appContext);
-    popup.setLngLat(lngLat).addTo(mapStore.instance!);
-  });
 
   // Initial load
   await seedStore.loadNearbySeeds(true);

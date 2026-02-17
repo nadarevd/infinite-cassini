@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref, markRaw, render, h } from 'vue';
+import { ref, shallowRef, render, h } from 'vue';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useLocation } from '@/composables/useLocation';
@@ -14,13 +14,13 @@ import { Geolocation } from '@capacitor/geolocation';
  */
 export const useMapStore = defineStore('map', () => {
 	// ── State ──────────────────────────────────────────
-	const instance = ref<mapboxgl.Map | null>(null);
+	const instance = shallowRef<mapboxgl.Map | null>(null);
 	const userLocation = ref<{ latitude: number; longitude: number } | null>(null);
 	const isMapReady = ref(false);
 
 	// Markers management
-	const activeMarkers = ref<Map<string, mapboxgl.Marker>>(new Map());
-	const userMarker = ref<mapboxgl.Marker | null>(null);
+	const activeMarkers = shallowRef<Map<string, mapboxgl.Marker>>(new Map());
+	const userMarker = shallowRef<mapboxgl.Marker | null>(null);
 	let watchId: string | null = null;
 	let currentAppContext: any = null;
 
@@ -56,10 +56,10 @@ export const useMapStore = defineStore('map', () => {
 			zoom: 17,
 		});
 
-		// set the map instance. markRaw is a Vue-specific function to prevent reactivity. We want this because we don't want the map to be reactive.
+		// set the map instance. shallowRef prevents deep reactivity for complex Mapbox objects.
 		// then, we set the map instance to the instance variable. This is because we need to access the map instance from other components.
 		// This is tentative because i needed a workaround, this is not the best way to do it.
-		instance.value = markRaw(mapInstance);
+		instance.value = mapInstance;
 
 
 		// This makes the nice pinging animation. So we define the HTML and whatever.
@@ -75,7 +75,7 @@ export const useMapStore = defineStore('map', () => {
 			.setLngLat(initialCenter)
 			.addTo(mapInstance);
 
-		userMarker.value = markRaw(marker);
+		userMarker.value = marker;
 
 		// Start Continuous Tracking. We do this to fetch seeds when we move. 
 		startTracking();
@@ -253,7 +253,7 @@ export const useMapStore = defineStore('map', () => {
 					.setLngLat(lngLat)
 					.addTo(instance.value!);
 
-				activeMarkers.value.set(id, markRaw(marker));
+				activeMarkers.value.set(id, marker);
 			} else {
 				activeMarkers.value.get(id)?.setLngLat(lngLat);
 			}

@@ -7,12 +7,12 @@
     hi
     <!-- The Click Animation Layer -->
     <div 
-      class="seed-icon-container relative transition-all duration-150 ease-in-out"
-      :class="{ '-top-2 scale-110': isSelected }"
-    >
-      <svg width="30" height="30" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+      class="seed-icon-container relative transition-all duration-250 ease-in-out"
+    > 
+      <!-- <svg width="30" height="30" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M12.5 2.5C10.5 1.5 6.5 2 4 4.5C1.5 7 1 11 2 13C4 14 8 13.5 10.5 11C13 8.5 13.5 4.5 12.5 2.5ZM5.5 10C4.5 9 4.2 7.5 4.5 6.5C5.5 6.2 7 6.5 8 7.5C9 8.5 9.3 10 9 11C8 11.3 6.5 11 5.5 10Z" fill="#7B5836"/>
-      </svg>
+      </svg> -->
+      <img :src="props.properties.album_art_url" :alt="props.properties.track_name" class="relative max-w-[unset] w-12 rounded-sm" :class="{ '-top-2 w-16': isSelected }"/>
     </div>
     
     <!-- Subtle Shadow -->
@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
 const props = defineProps<{
   seedId: string;
@@ -35,15 +35,20 @@ const emit = defineEmits<{
 
 const isSelected = ref(false);
 
+onMounted(() => {
+  console.log('MapSeedMarker mounted with props:', props);
+});
+
 const handleClick = () => {
   isSelected.value = true;
   emit('click', props.seedId, props.properties);
+  console.log('Marker clicked with seedId:', props.seedId, 'and properties:', props.properties);
   
   // Reset selected state after a short delay or when popup closes?
   // For now, we'll keep it "focused" for a bit
   setTimeout(() => {
     isSelected.value = false;
-  }, 2000);
+  }, 100);
 };
 </script>
 
