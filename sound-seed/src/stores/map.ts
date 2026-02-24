@@ -277,9 +277,19 @@ export const useMapStore = defineStore('map', () => {
 	};
 
 	const centerOnUser = async () => {
-		const location = await getCurrentPosition();
+		console.log('Centering on user location...');
+		let location = await getCurrentPosition();
+		if (!location) {
+			//default to eaton centre if no location found
+			location = {
+				latitude: 43.6577,
+				longitude: -79.3806
+			};
+		}
+		console.log('Current location:', location);
 		if (location && instance.value) {
 			userLocation.value = location;
+			console.log('Flying to:', [location.longitude, location.latitude]);
 			instance.value.flyTo({ center: [location.longitude, location.latitude], zoom: 17, essential: true });
 		}
 	};

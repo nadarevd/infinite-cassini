@@ -137,52 +137,6 @@ export const useSeedStore = defineStore('seeds', () => {
         syncMapWithSeeds();
     };
 
-    /**
-     * Generate mock seed data within a 400km radius.
-     * Updates the map store's 'seeds' GeoJSON source.
-     */
-    const mockSeedData = async () => {
-        const mapStore = useMapStore();
-
-        // 1. Try to get real location if store doesn't have it yet
-        if (!mapStore.userLocation) {
-            const pos = await getCurrentPosition();
-            if (pos) {
-                mapStore.userLocation = pos;
-            }
-        }
-
-        // 2. Use real location or fallback to Downtown Toronto
-        const center = mapStore.userLocation || { latitude: 43.6426, longitude: -79.3871 };
-
-        const count = 100;
-        const radiusDegree = 100 / 111.32; // ~100km radius for testing
-
-        const mockSeeds: Seed[] = [];
-
-        for (let i = 0; i < count; i++) {
-            const latOffset = (Math.random() - 0.5) * radiusDegree;
-            const lngOffset = (Math.random() - 0.5) * (radiusDegree / Math.cos(center.latitude * (Math.PI / 180)));
-
-            const mockSeed: Seed = {
-                id: `mock-${i}-${Date.now()}`,
-                user_id: 'mock-user',
-                spotify_track_id: `spotify-track-${i}`,
-                track_name: `Mock Track ${i}`,
-                artist_name: `Mock Artist ${i}`,
-                album_art_url: `https://picsum.photos/seed/${i}/200`,
-                location: `POINT(${center.longitude + lngOffset} ${center.latitude + latOffset})`,
-                message: i % 3 === 0 ? 'This is a mock message!' : undefined,
-                created_at: new Date().toISOString(),
-            };
-
-            mockSeeds.push(mockSeed);
-        }
-
-        nearbySeeds.value = [...nearbySeeds.value, ...mockSeeds];
-        syncMapWithSeeds();
-    };
-
     const syncMapWithSeeds = () => {
         const mapStore = useMapStore();
         if (!mapStore.userLocation) return;
@@ -305,7 +259,6 @@ export const useSeedStore = defineStore('seeds', () => {
         // Actions
         dropSeed,
         loadNearbySeeds,
-        mockSeedData,
         collectSeed,
         fetchGardenSeeds,
     };

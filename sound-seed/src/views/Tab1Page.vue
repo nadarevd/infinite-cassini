@@ -2,16 +2,13 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <div id="map" class="map-container"></div>
-      
+
       <!-- Overlay Controls -->
-      <ProfileAvatar />
+      <Searchbar />
       <div class="map-overlay">
         <ion-fab vertical="bottom" horizontal="end" slot="fixed">
           <ion-fab-button @click="openDropModal" color="primary" class="ion-margin-bottom">
             <ion-icon :icon="add"></ion-icon>
-          </ion-fab-button>
-          <ion-fab-button @click="seedStore.mockSeedData()" color="warning">
-            <ion-icon :icon="flaskOutline"></ion-icon>
           </ion-fab-button>
           <ion-fab-button @click="mapStore.centerOnUser()" color="light">
             <ion-icon :icon="locate"></ion-icon>
@@ -23,13 +20,14 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonFab, IonFabButton, IonIcon, onIonViewDidEnter, modalController } from '@ionic/vue';
+import { IonPage, IonContent, IonFab, IonFabButton, IonIcon, onIonViewDidEnter, modalController, IonSearchbar } from '@ionic/vue';
 import { locate, add, flaskOutline } from 'ionicons/icons';
 import { getCurrentInstance, onMounted, watch } from 'vue';
 import ProfileAvatar from '@/components/ProfileAvatar.vue';
 import DropSeedModal from '@/components/DropSeedModal.vue';
 import { useMapStore } from '@/stores/map';
 import { useSeedStore } from '@/stores/seeds';
+import Searchbar from '@/components/Searchbar.vue';
 
 const mapStore = useMapStore();
 const seedStore = useSeedStore();
