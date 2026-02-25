@@ -4,7 +4,7 @@
         <ion-searchbar 
           show-cancel-button="focus" 
           placeholder="Search for a song..."
-          color="dark"
+
           class="custom-searchbar flex-1 h-full"
           @ionInput="handleSearch" 
           @ionClear="clearSearch"
@@ -13,7 +13,7 @@
         </ion-searchbar>
 
         <div class="profile-avatar cursor-pointer" @click="openProfile">
-          <div class="w-14 h-14 rounded-full overflow-hidden shadow-lg bg-gray-800">
+          <div class="w-12 h-12 rounded-full overflow-hidden shadow-lg bg-gray-800">
               <img v-if="user?.user_metadata?.avatar_url" :src="user.user_metadata.avatar_url" alt="Profile" class="w-full h-full object-cover" />
               <div v-else class="w-full h-full flex items-center justify-center text-white">
                   <ion-icon :icon="person" />
@@ -79,10 +79,16 @@ const clearSearch = () => {
 
 
 <style scoped>
-ion-searchbar.custom-searchbar {
+.custom-searchbar.searchbar-input-container {
   height: 50px;
   padding: 0;
+  background: rgba(var(--ion-text-color-rgb), 0.37);
 }
 
+ion-backdrop {
+    background: var(--ion-color-dark);
+    opacity: 0.3;
+    height: 100vh;
+  }
 
 </style>

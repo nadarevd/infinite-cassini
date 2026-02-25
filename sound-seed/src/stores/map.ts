@@ -101,12 +101,12 @@ export const useMapStore = defineStore('map', () => {
 					id: 'clusters',
 					type: 'circle',
 					source: 'seeds',
+					slot: 'top',
 					filter: ['has', 'point_count'],
 					paint: {
 						'circle-color': '#1DB954',
+						'circle-emissive-strength': 1,
 						'circle-radius': ['step', ['get', 'point_count'], 20, 10, 30, 50, 40],
-						'circle-stroke-width': 2,
-						'circle-stroke-color': '#ffffff'
 					}
 				});
 
