@@ -22,9 +22,31 @@ export function useLocation() {
     const getCurrentPosition = async () => {
         try {
             console.log('Attempting to get current position...');
-            let position = await Geolocation.getCurrentPosition();
-            // if fails, use toronto eaton centre as default location
-        
+
+            // Explicitly check/request permissions to avoid silent failures
+            const perms = await Geolocation.checkPermissions();
+            if (perms.location !== 'granted') {
+                const request = await Geolocation.requestPermissions();
+                if (request.location !== 'granted') {
+                    throw new Error('Location permission denied');
+                }
+            }
+
+            let position: any;
+            try {
+                position = await Geolocation.getCurrentPosition({
+                    enableHighAccuracy: true,
+                    timeout: 8000
+                });
+            } catch (highAccuracyError: any) {
+                console.warn('High accuracy geolocation failed/timed out, falling back to low accuracy...', highAccuracyError);
+                // Fallback to low accuracy (network/wifi based) which is much faster and less prone to timeouts
+                position = await Geolocation.getCurrentPosition({
+                    enableHighAccuracy: false,
+                    timeout: 8000
+                });
+            }
+
             console.log('Geolocation success:', position);
             coords.value = {
                 latitude: position.coords.latitude,
@@ -33,11 +55,32 @@ export function useLocation() {
 
             return coords.value;
         } catch (e: any) {
-            console.error('Geolocation error:', e);
-            error.value = e.message;
-            // Fallback to default location when geolocation fails
-            coords.value = DEFAULT_LOCATION;
-            return coords.value;
+            console.error('Capacitor Geolocation failed, trying native browser API...', e);
+
+            try {
+                // Final fallback: pure browser API (works better for local dev/web)
+                const browserPos = await new Promise<GeolocationPosition>((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: false,
+                        timeout: 10000,
+                        maximumAge: 0
+                    });
+                });
+
+                console.log('Native geolocation success:', browserPos);
+                coords.value = {
+                    latitude: browserPos.coords.latitude,
+                    longitude: browserPos.coords.longitude,
+                };
+                return coords.value;
+
+            } catch (nativeError: any) {
+                console.error('Native Geolocation totally failed:', nativeError);
+                error.value = nativeError.message;
+                // Fallback to default location ONLY when ALL methods fail
+                coords.value = DEFAULT_LOCATION;
+                return coords.value;
+            }
         }
     };
 

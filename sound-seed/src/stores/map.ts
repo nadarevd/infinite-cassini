@@ -17,6 +17,7 @@ export const useMapStore = defineStore('map', () => {
 	const instance = shallowRef<mapboxgl.Map | null>(null);
 	const userLocation = ref<{ latitude: number; longitude: number } | null>(null);
 	const isMapReady = ref(false);
+	const isTrackingUser = ref(false);
 
 	// Markers management
 	const activeMarkers = shallowRef<Map<string, mapboxgl.Marker>>(new Map());
@@ -150,6 +151,13 @@ export const useMapStore = defineStore('map', () => {
 				const updateMarkers = () => syncMarkers();
 				mapInstance.on('move', updateMarkers);
 				mapInstance.on('moveend', updateMarkers);
+
+				// Stop tracking if user manually drags the map
+				mapInstance.on('dragstart', (e) => {
+					if (e.originalEvent) {
+						isTrackingUser.value = false;
+					}
+				});
 				mapInstance.on('data', (e: any) => {
 					if (e.sourceId === 'seeds' && e.isSourceLoaded) updateMarkers();
 				});
@@ -195,6 +203,12 @@ export const useMapStore = defineStore('map', () => {
 			// Update marker position on map smoothly
 			if (userMarker.value) {
 				userMarker.value.setLngLat([longitude, latitude]);
+			}
+
+			// Smoothly follow user if tracking is enabled
+			if (isTrackingUser.value && instance.value) {
+				// use easeTo so it's smooth and doesn't interrupt zooming as much
+				instance.value.easeTo({ center: [longitude, latitude], duration: 1000 });
 			}
 		});
 	};
@@ -289,6 +303,7 @@ export const useMapStore = defineStore('map', () => {
 		console.log('Current location:', location);
 		if (location && instance.value) {
 			userLocation.value = location;
+			isTrackingUser.value = true;
 			console.log('Flying to:', [location.longitude, location.latitude]);
 			instance.value.flyTo({ center: [location.longitude, location.latitude], zoom: 17, essential: true });
 		}
@@ -316,6 +331,7 @@ export const useMapStore = defineStore('map', () => {
 		instance,
 		userLocation,
 		isMapReady,
+		isTrackingUser,
 		initMap,
 		centerOnUser,
 		resize,

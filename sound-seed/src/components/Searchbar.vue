@@ -3,8 +3,7 @@
       <div class="absolute top-0 z-[1000] w-full p-4 cursor-pointer flex gap-2 align-middle items-center">
         <ion-searchbar 
           show-cancel-button="focus" 
-          placeholder="Search for a song..."
-
+          placeholder="Search a song to drop..."
           class="custom-searchbar flex-1 h-full"
           @ionInput="handleSearch" 
           @ionClear="clearSearch"
@@ -21,31 +20,26 @@
           </div>
         </div>
       </div>
-      <ion-list class="fixed top-20 w-full">
-        <ion-item v-for="result in tracks" :key="result.id">
-          <ion-label class="gap-0 justify-start">
-            <h2>{{ result.name }}</h2>
-            <p>{{ result.artists[0].name }}</p>
-           </ion-label>
-           <ion-label slot="start">
-            <img :src="result.album.images[0]?.url" class="w-12 h-12 object-cover rounded" />
-          </ion-label>
-          <!-- <ion-label>{{ result.name }}</ion-label> -->
-        </ion-item>
-      </ion-list>
+      <div v-if="tracks.length" class="absolute top-20 left-4 right-4 z-[1000] bg-[#121212]/95 backdrop-blur-xl rounded-2xl max-h-[70vh] overflow-y-auto border border-gray-800 shadow-2xl">
+         <BaseItemList :tracks="tracks" @select="handleSelectTrack" />
+      </div>
     </div>
 </template>
 
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth';
+import { useSeedStore } from '@/stores/seeds';
 import { storeToRefs } from 'pinia';
-import { modalController, IonIcon, IonSearchbar, IonList, IonItem, IonLabel } from '@ionic/vue';
-import { person } from 'ionicons/icons'; // Ensure this icon is imported
+import { modalController, IonIcon, IonSearchbar } from '@ionic/vue';
+import { person } from 'ionicons/icons'; 
 import ProfileModal from './ProfileModal.vue';
+import DropSeedModal from './DropSeedModal.vue';
+import BaseItemList from './BaseItemList.vue';
 import { ref } from 'vue';
 import { searchTracks } from '@/services/spotify';
 
 const authStore = useAuthStore();
+const seedStore = useSeedStore();
 const { user } = storeToRefs(authStore);
 
 const tracks = ref<any[]>([]);
@@ -60,20 +54,40 @@ const openProfile = async () => {
 };
 
 const handleSearch = async (event: CustomEvent) => {
-  console.log(event.detail.value)
-  const query = event.detail.value
+  const query = event.detail.value;
   if (query && query.length > 1) {
     try {
       tracks.value = await searchTracks(query);
-      console.log(tracks.value)
     } catch (e) {
       console.error(e);
     }
+  } else {
+    tracks.value = [];
   }
-}
+};
 
 const clearSearch = () => {
   tracks.value = [];
+  // Also clear the ionic searchbar value visually if we had access to the ref, but this is fine for ionClear.
+};
+
+const handleSelectTrack = async (track: any) => {
+  const modal = await modalController.create({
+    component: DropSeedModal,
+    componentProps: { track },
+    initialBreakpoint: 0.85,
+    breakpoints: [0, 0.85, 1],
+  });
+
+  modal.present();
+
+  const { data, role } = await modal.onWillDismiss();
+
+  if (role === 'confirm' && data) {
+    await seedStore.dropSeed(data.track, data.message);
+    clearSearch();
+    // In a real app we might want to clear the searchbar's visual string here too.
+  }
 };
 </script>
 

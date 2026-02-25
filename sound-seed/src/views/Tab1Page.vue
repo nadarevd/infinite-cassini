@@ -7,10 +7,8 @@
       <Searchbar />
       <div class="map-overlay">
         <ion-fab vertical="bottom" horizontal="end" slot="fixed">
-          <ion-fab-button @click="openDropModal" color="primary" class="ion-margin-bottom">
-            <ion-icon :icon="add"></ion-icon>
-          </ion-fab-button>
-          <ion-fab-button @click="mapStore.centerOnUser()" color="light">
+
+          <ion-fab-button @click="mapStore.centerOnUser()" :color="mapStore.isTrackingUser ? 'primary' : 'light'">
             <ion-icon :icon="locate"></ion-icon>
           </ion-fab-button>
         </ion-fab>
@@ -21,13 +19,14 @@
 
 <script setup lang="ts">
 import { IonPage, IonContent, IonFab, IonFabButton, IonIcon, onIonViewDidEnter, modalController, IonSearchbar } from '@ionic/vue';
-import { locate, add, flaskOutline } from 'ionicons/icons';
+import { locate, flaskOutline } from 'ionicons/icons';
 import { getCurrentInstance, onMounted, watch } from 'vue';
 import ProfileAvatar from '@/components/ProfileAvatar.vue';
-import DropSeedModal from '@/components/DropSeedModal.vue';
 import { useMapStore } from '@/stores/map';
 import { useSeedStore } from '@/stores/seeds';
 import Searchbar from '@/components/Searchbar.vue';
+
+import SeedInfoModal from '@/components/SeedInfoModal.vue';
 
 const mapStore = useMapStore();
 const seedStore = useSeedStore();
@@ -39,6 +38,17 @@ onMounted(async () => {
 
   // Initial load
   await seedStore.loadNearbySeeds(true);
+
+  // Handle seed marker clicks
+  mapStore.setOnPointClick(async (props, lngLat) => {
+    const modal = await modalController.create({
+      component: SeedInfoModal,
+      componentProps: { seed: props },
+      initialBreakpoint: 0.65,
+      breakpoints: [0, 0.65, 0.9]
+    });
+    modal.present();
+  });
 });
 
 // Use the continuous tracking of userLocation to fetch seeds if we move > 15m
@@ -51,20 +61,7 @@ onIonViewDidEnter(() => {
   mapStore.resize();
 });
 
-// Open the Drop Seed modal
-const openDropModal = async () => {
-  const modal = await modalController.create({
-    component: DropSeedModal,
-  });
 
-  modal.present();
-
-  const { data, role } = await modal.onWillDismiss();
-
-  if (role === 'confirm' && data) {
-    await seedStore.dropSeed(data);
-  }
-};
 </script>
 
 <style scoped>

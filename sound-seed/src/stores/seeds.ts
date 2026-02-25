@@ -45,11 +45,19 @@ export const useSeedStore = defineStore('seeds', () => {
      * Drop a new seed at the user's current location.
      * Inserts into DB and updates the map store.
      */
-    const dropSeed = async (track: any) => {
+    const dropSeed = async (track: any, message?: string) => {
         const location = await getCurrentPosition();
         if (!location) return;
 
-        const locationWKT = `POINT(${location.longitude} ${location.latitude})`;
+        // Add a random offset of up to ~5 meters to prevent exact stacking
+        // 1 degree lat/lng is ~111km, so 5 meters is roughly 0.000045 degrees
+        const randomOffsetLng = (Math.random() - 0.5) * 0.00009;
+        const randomOffsetLat = (Math.random() - 0.5) * 0.00009;
+
+        const offsetLng = location.longitude + randomOffsetLng;
+        const offsetLat = location.latitude + randomOffsetLat;
+
+        const locationWKT = `POINT(${offsetLng} ${offsetLat})`;
 
         const { data, error } = await supabase
             .from('seeds')
@@ -60,7 +68,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 artist_name: track.artists[0].name,
                 album_art_url: track.album.images[0]?.url,
                 location: locationWKT,
-                message: 'Check this out!',
+                message: message || 'Check this out!',
             })
             .select()
             .single();
