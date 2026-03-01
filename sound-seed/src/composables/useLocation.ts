@@ -84,20 +84,65 @@ export function useLocation() {
         }
     };
 
-    const watchPosition = (callback: (position: { latitude: number; longitude: number }) => void) => {
-        return Geolocation.watchPosition({}, (position, err) => {
-            if (err) {
-                error.value = err.message;
-                return;
+    const watchPosition = async (callback: (position: { latitude: number; longitude: number }) => void) => {
+        try {
+            // Explicitly check/request permissions to avoid silent failures
+            const perms = await Geolocation.checkPermissions();
+            if (perms.location !== 'granted') {
+                const request = await Geolocation.requestPermissions();
+                if (request.location !== 'granted') {
+                    throw new Error('Location permission denied');
+                }
             }
-            if (position) {
-                coords.value = {
-                    latitude: position.coords.latitude,
-                    longitude: position.coords.longitude,
-                };
-                callback(coords.value);
-            }
-        });
+
+            return Geolocation.watchPosition({
+                enableHighAccuracy: true,
+                timeout: 10000
+            }, (position, err) => {
+                if (err) {
+                    console.error('Capacitor watch error in callback:', err);
+                    error.value = err.message;
+                    // If Capacitor watch throws an error during execution, we could try to fallback here,
+                    // but usually it fails on initialization if it's going to fail.
+                    return;
+                }
+                if (position) {
+                    console.log('Capacitor watch position update:', position.coords.latitude, position.coords.longitude);
+                    coords.value = {
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude,
+                    };
+                    callback(coords.value);
+                }
+            });
+        } catch (e: any) {
+            console.error('Capacitor watchPosition failed, falling back to native browser API...', e);
+
+            // Fallback to native HTML5 watchPosition
+            console.log('Initializing native browser watchPosition...');
+            const watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    console.log('Native watch position update:', position.coords.latitude, position.coords.longitude);
+                    coords.value = {
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude,
+                    };
+                    callback(coords.value);
+                },
+                (err) => {
+                    console.error('Native watchPosition failed:', err);
+                    error.value = err.message;
+                },
+                {
+                    enableHighAccuracy: false,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+
+            // Return a mock Promise that resolves to the watch ID as a string to match Capacitor's return signature
+            return Promise.resolve(watchId.toString());
+        }
     };
 
     return {

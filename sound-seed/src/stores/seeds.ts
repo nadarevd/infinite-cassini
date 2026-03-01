@@ -113,7 +113,17 @@ export const useSeedStore = defineStore('seeds', () => {
      * Optimization: Only fetches if the user has moved more than 15 meters.
      */
     const loadNearbySeeds = async (force = false) => {
-        const location = await getCurrentPosition();
+        const { coords, getCurrentPosition } = useLocation();
+
+        // Use the existing tracked location from mapStore or composable if available,
+        // otherwise wait for a fresh position
+        const mapStore = useMapStore();
+        let location = mapStore.userLocation || coords.value;
+
+        if (!location) {
+            location = await getCurrentPosition();
+        }
+
         if (!location) return;
 
         // Skip if moved less than 15 meters and not forced

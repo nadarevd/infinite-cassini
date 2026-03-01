@@ -25,7 +25,9 @@ export const useMapStore = defineStore('map', () => {
 	let watchId: string | null = null;
 	let currentAppContext: any = null;
 
-	const { getCurrentPosition } = useLocation();
+	const { getCurrentPosition, watchPosition } = useLocation();
+	// ── Callbacks ──────────────────────────────────────
+	// This is used to handle clicks on the map.
 	let onPointClickCallback: ((props: any, lngLat: [number, number]) => void) | null = null;
 	let pendingGeoJSON: any = null;
 
@@ -191,24 +193,19 @@ export const useMapStore = defineStore('map', () => {
 	const startTracking = async () => {
 		if (watchId) return;
 
-		watchId = await Geolocation.watchPosition({
-			enableHighAccuracy: true,
-			timeout: 3000
-		}, (position, err) => {
-			if (err || !position) return;
-
-			const { latitude, longitude } = position.coords;
-			userLocation.value = { latitude, longitude };
+		console.log('Starting tracking...');
+		watchId = await watchPosition((position) => {
+			console.log('Map tracking callback fired:', position.latitude, position.longitude, 'isTrackingUser:', isTrackingUser.value);
 
 			// Update marker position on map smoothly
 			if (userMarker.value) {
-				userMarker.value.setLngLat([longitude, latitude]);
+				userMarker.value.setLngLat([position.longitude, position.latitude]);
 			}
 
 			// Smoothly follow user if tracking is enabled
 			if (isTrackingUser.value && instance.value) {
 				// use easeTo so it's smooth and doesn't interrupt zooming as much
-				instance.value.easeTo({ center: [longitude, latitude], duration: 1000 });
+				instance.value.easeTo({ center: [position.longitude, position.latitude], duration: 1000 });
 			}
 		});
 	};
@@ -292,7 +289,8 @@ export const useMapStore = defineStore('map', () => {
 
 	const centerOnUser = async () => {
 		console.log('Centering on user location...');
-		let location = await getCurrentPosition();
+		// Use the background-tracked location first to avoid hitting the GPS hardware and timing out
+		let location = userLocation.value || await getCurrentPosition();
 		if (!location) {
 			//default to eaton centre if no location found
 			location = {
