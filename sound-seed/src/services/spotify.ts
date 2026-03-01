@@ -20,13 +20,16 @@ export const searchTracks = async (query: string) => {
         }
     }
 
-    if (!token) throw new Error('No Spotify access token found. Please log in again.');
+    if (!token) throw new Error('SPOTIFY_AUTH_EXPIRED');
 
     const response = await fetch(`${SPOTIFY_API_URL}/search?q=${encodeURIComponent(query)}&type=track&limit=10`, {
-        headers: { Authorization: `Bearer ${token}`}
+        headers: { Authorization: `Bearer ${token}` }
     });
 
     if (!response.ok) {
+        if (response.status === 401) {
+            throw new Error('SPOTIFY_AUTH_EXPIRED');
+        }
         throw new Error('Failed to fetch from Spotify');
     }
 

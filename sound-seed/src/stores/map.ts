@@ -193,7 +193,7 @@ export const useMapStore = defineStore('map', () => {
 
 		watchId = await Geolocation.watchPosition({
 			enableHighAccuracy: true,
-			timeout: 10000
+			timeout: 3000
 		}, (position, err) => {
 			if (err || !position) return;
 

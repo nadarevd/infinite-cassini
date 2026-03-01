@@ -21,7 +21,7 @@ export function useLocation() {
 
     const getCurrentPosition = async () => {
         try {
-            console.log('Attempting to get current position...');
+            // console.log('Attempting to get current position...');
 
             // Explicitly check/request permissions to avoid silent failures
             const perms = await Geolocation.checkPermissions();
@@ -39,7 +39,7 @@ export function useLocation() {
                     timeout: 8000
                 });
             } catch (highAccuracyError: any) {
-                console.warn('High accuracy geolocation failed/timed out, falling back to low accuracy...', highAccuracyError);
+                // console.warn('High accuracy geolocation failed/timed out, falling back to low accuracy...', highAccuracyError);
                 // Fallback to low accuracy (network/wifi based) which is much faster and less prone to timeouts
                 position = await Geolocation.getCurrentPosition({
                     enableHighAccuracy: false,
@@ -47,7 +47,7 @@ export function useLocation() {
                 });
             }
 
-            console.log('Geolocation success:', position);
+            // console.log('Geolocation success:', position);
             coords.value = {
                 latitude: position.coords.latitude,
                 longitude: position.coords.longitude,
@@ -67,7 +67,7 @@ export function useLocation() {
                     });
                 });
 
-                console.log('Native geolocation success:', browserPos);
+                // console.log('Native geolocation success:', browserPos);
                 coords.value = {
                     latitude: browserPos.coords.latitude,
                     longitude: browserPos.coords.longitude,

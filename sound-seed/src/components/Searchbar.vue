@@ -30,16 +30,18 @@
 import { useAuthStore } from '@/stores/auth';
 import { useSeedStore } from '@/stores/seeds';
 import { storeToRefs } from 'pinia';
-import { modalController, IonIcon, IonSearchbar } from '@ionic/vue';
+import { modalController, IonIcon, IonSearchbar, toastController } from '@ionic/vue';
 import { person } from 'ionicons/icons'; 
 import ProfileModal from './ProfileModal.vue';
 import DropSeedModal from './DropSeedModal.vue';
 import BaseItemList from './BaseItemList.vue';
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { searchTracks } from '@/services/spotify';
 
 const authStore = useAuthStore();
 const seedStore = useSeedStore();
+const router = useRouter();
 const { user } = storeToRefs(authStore);
 
 const tracks = ref<any[]>([]);
@@ -58,8 +60,19 @@ const handleSearch = async (event: CustomEvent) => {
   if (query && query.length > 1) {
     try {
       tracks.value = await searchTracks(query);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      if (e.message === 'SPOTIFY_AUTH_EXPIRED') {
+        const toast = await toastController.create({
+          message: 'Spotify session expired. Please log in again.',
+          duration: 3000,
+          color: 'danger',
+          position: 'top'
+        });
+        await toast.present();
+        await authStore.signOut();
+        router.push('/login');
+      }
     }
   } else {
     tracks.value = [];
