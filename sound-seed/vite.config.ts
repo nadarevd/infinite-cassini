@@ -9,6 +9,9 @@ export default defineConfig({
   plugins: [
     vue()
   ],
+  build: {
+    target: 'es2020'
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
