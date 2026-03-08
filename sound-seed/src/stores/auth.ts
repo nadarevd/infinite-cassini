@@ -19,11 +19,12 @@ export const useAuthStore = defineStore('auth', {
             });
         },
         async signInWithSpotify() {
+            const redirectTo = new URL('/login', window.location.origin).toString();
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: 'spotify',
                 options: {
                     scopes: 'user-read-email user-library-read playlist-modify-public playlist-modify-private user-read-private',
-                    redirectTo: 'http://localhost:3000/login'
+                    redirectTo
                 }
             });
             if (error) throw error;
