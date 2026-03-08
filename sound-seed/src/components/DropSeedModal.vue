@@ -3,49 +3,46 @@
     <ion-toolbar>
       <ion-title>Drop a Seed</ion-title>
       <ion-buttons slot="end">
-        <ion-button @click="dismiss">Close</ion-button>
+        <ion-button @click="dismiss">Cancel</ion-button>
       </ion-buttons>
     </ion-toolbar>
   </ion-header>
   <ion-content class="ion-padding">
-    <ion-searchbar v-model="query" @ionInput="handleSearch" placeholder="Search for a song..."></ion-searchbar>
-    
-    <ion-list>
-      <ion-item v-for="track in tracks" :key="track.id" button @click="selectTrack(track)">
-        <ion-thumbnail slot="start">
-          <img :src="track.album.images[0]?.url" />
-        </ion-thumbnail>
-        <ion-label>
-          <h2>{{ track.name }}</h2>
-          <p>{{ track.artists[0].name }}</p>
-        </ion-label>
-      </ion-item>
-    </ion-list>
+    <div class="flex flex-col items-center mt-4 mb-6">
+      <img :src="props.track.album.images[0]?.url" class="w-32 h-32 rounded-lg shadow-lg mb-4" />
+      <h2 class="text-2xl font-bold text-white text-center">{{ props.track.name }}</h2>
+      <p class="text-gray-400 text-lg text-center">{{ props.track.artists[0]?.name }}</p>
+    </div>
+
+    <ion-item class="rounded-xl mt-4 mb-8">
+      <ion-label position="stacked" color="medium">Leave a message</ion-label>
+      <ion-textarea 
+        v-model="message" 
+        placeholder="Why are you dropping this here?" 
+        :rows="3" 
+        class="mt-2 text-white"
+      ></ion-textarea>
+    </ion-item>
+
+    <ion-button expand="block" shape="round" color="primary" class="font-bold text-lg h-14" @click="confirmDrop">
+      Plant Seed Here
+    </ion-button>
   </ion-content>
 </template>
 
 <script setup lang="ts">
-import { IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonSearchbar, IonList, IonItem, IonThumbnail, IonLabel, modalController } from '@ionic/vue';
+import { IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonItem, IonLabel, IonTextarea, modalController } from '@ionic/vue';
 import { ref } from 'vue';
-import { searchTracks } from '@/services/spotify';
 
-const query = ref('');
-const tracks = ref<any[]>([]);
+const props = defineProps<{
+  track: any;
+}>();
 
-const handleSearch = async (event: CustomEvent) => {
-  const q = event.detail.value;
-  if (q && q.length > 2) {
-    try {
-      tracks.value = await searchTracks(q);
-    } catch (e) {
-      console.error(e);
-    }
-  }
-};
+const message = ref('');
 
 const dismiss = () => modalController.dismiss();
 
-const selectTrack = (track: any) => {
-  modalController.dismiss(track, 'confirm');
+const confirmDrop = () => {
+  modalController.dismiss({ track: props.track, message: message.value }, 'confirm');
 };
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <div class="profile-avatar absolute top-4 right-4 z-[1000] cursor-pointer" @click="openProfile">
+  <div class="profile-avatar absolute top-16 right-4 z-[1000] cursor-pointer" @click="openProfile">
     <div class="w-10 h-10 rounded-full overflow-hidden border-2 border-white shadow-lg bg-gray-800">
         <img v-if="user?.user_metadata?.avatar_url" :src="user.user_metadata.avatar_url" alt="Profile" class="w-full h-full object-cover" />
         <div v-else class="w-full h-full flex items-center justify-center text-white">
