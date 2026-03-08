@@ -19,7 +19,8 @@ export const useAuthStore = defineStore('auth', {
             });
         },
         async signInWithSpotify() {
-            const redirectTo = new URL('/login', window.location.origin).toString();
+            const baseUrl = import.meta.env.VITE_SITE_URL || window.location.origin;
+            const redirectTo = new URL('/login', baseUrl).toString();
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: 'spotify',
                 options: {
