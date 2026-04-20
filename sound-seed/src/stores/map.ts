@@ -353,7 +353,7 @@ export const useMapStore = defineStore('map', () => {
 
 		let destination = getRandomPointNearby(userLocation.value, 400);
 
-		const CAR_SPEED_KMH = 40;
+		const CAR_SPEED_KMH = 90;
 		const TICK_MS = 100;
 		const METERS_PER_TICK = (CAR_SPEED_KMH * 1000 / 3600) * (TICK_MS / 1000);
 
