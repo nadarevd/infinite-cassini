@@ -6,19 +6,21 @@
       <!-- Overlay Controls -->
       <Searchbar />
       <div class="map-overlay">
-        <ion-fab vertical="bottom" horizontal="end" slot="fixed">
-
+        <div class="flex flex-col items-center gap-3">
+          <ion-fab-button size="small" @click="mapStore.startSimulation()" :color="mapStore.isSimulating ? 'warning' : 'medium'">
+            <ion-icon :icon="flaskOutline"></ion-icon>
+          </ion-fab-button>
           <ion-fab-button @click="mapStore.centerOnUser()" :color="mapStore.isTrackingUser ? 'primary' : 'light'">
             <ion-icon :icon="locate"></ion-icon>
           </ion-fab-button>
-        </ion-fab>
+        </div>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonFab, IonFabButton, IonIcon, onIonViewDidEnter, modalController, IonSearchbar } from '@ionic/vue';
+import { IonPage, IonContent, IonFabButton, IonIcon, onIonViewDidEnter, modalController } from '@ionic/vue';
 import { locate, flaskOutline } from 'ionicons/icons';
 import { getCurrentInstance, onMounted, watch } from 'vue';
 import ProfileAvatar from '@/components/ProfileAvatar.vue';

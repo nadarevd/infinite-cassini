@@ -18,12 +18,14 @@ export const useMapStore = defineStore('map', () => {
 	const userLocation = ref<{ latitude: number; longitude: number } | null>(null);
 	const isMapReady = ref(false);
 	const isTrackingUser = ref(false);
+	const isSimulating = ref(false);
 
 	// Markers management
 	const activeMarkers = shallowRef<Map<string, mapboxgl.Marker>>(new Map());
 	const userMarker = shallowRef<mapboxgl.Marker | null>(null);
 	let watchId: string | null = null;
 	let currentAppContext: any = null;
+	let simulationIntervalId: ReturnType<typeof setInterval> | null = null;
 
 	const { getCurrentPosition, watchPosition } = useLocation();
 	// ── Callbacks ──────────────────────────────────────
@@ -195,16 +197,16 @@ export const useMapStore = defineStore('map', () => {
 
 		console.log('Starting tracking...');
 		watchId = await watchPosition((position) => {
-			console.log('Map tracking callback fired:', position.latitude, position.longitude, 'isTrackingUser:', isTrackingUser.value);
+			// Skip real GPS updates while simulation is running
+			if (isSimulating.value) return;
 
-			// Update marker position on map smoothly
+			userLocation.value = position;
+
 			if (userMarker.value) {
 				userMarker.value.setLngLat([position.longitude, position.latitude]);
 			}
 
-			// Smoothly follow user if tracking is enabled
 			if (isTrackingUser.value && instance.value) {
-				// use easeTo so it's smooth and doesn't interrupt zooming as much
 				instance.value.easeTo({ center: [position.longitude, position.latitude], duration: 1000 });
 			}
 		});
@@ -288,21 +290,26 @@ export const useMapStore = defineStore('map', () => {
 	};
 
 	const centerOnUser = async () => {
-		console.log('Centering on user location...');
-		// Use the background-tracked location first to avoid hitting the GPS hardware and timing out
-		let location = userLocation.value || await getCurrentPosition();
+		const wasSimulating = isSimulating.value;
+		if (wasSimulating) stopSimulation();
+
+		// After simulation, force a fresh GPS read. Otherwise use cached location.
+		let location = wasSimulating
+			? await getCurrentPosition()
+			: (userLocation.value || await getCurrentPosition());
+
 		if (!location) {
-			//default to eaton centre if no location found
-			location = {
-				latitude: 43.6577,
-				longitude: -79.3806
-			};
+			location = { latitude: 43.6577, longitude: -79.3806 };
 		}
-		console.log('Current location:', location);
+
 		if (location && instance.value) {
 			userLocation.value = location;
 			isTrackingUser.value = true;
-			console.log('Flying to:', [location.longitude, location.latitude]);
+
+			if (userMarker.value) {
+				userMarker.value.setLngLat([location.longitude, location.latitude]);
+			}
+
 			instance.value.flyTo({ center: [location.longitude, location.latitude], zoom: 17, essential: true });
 		}
 	};
@@ -319,10 +326,75 @@ export const useMapStore = defineStore('map', () => {
 
 	const destroyMap = () => {
 		stopTracking();
+		stopSimulation();
 		clearSeedMarkers();
 		instance.value?.remove();
 		instance.value = null;
 		isMapReady.value = false;
+	};
+
+	// ── Location Simulation (Dev Testing) ──────────────
+
+	/**
+	 * Simulate driving to a random point ~400m away.
+	 * Useful for testing seed discovery and placement from a laptop.
+	 * Click the locate button to stop and snap back to real GPS.
+	 */
+	const startSimulation = async () => {
+		if (isSimulating.value) stopSimulation();
+
+		if (!userLocation.value) {
+			userLocation.value = await getCurrentPosition();
+		}
+		if (!userLocation.value) return;
+
+		isSimulating.value = true;
+		isTrackingUser.value = true;
+
+		let destination = getRandomPointNearby(userLocation.value, 400);
+
+		const CAR_SPEED_KMH = 40;
+		const TICK_MS = 100;
+		const METERS_PER_TICK = (CAR_SPEED_KMH * 1000 / 3600) * (TICK_MS / 1000);
+
+		simulationIntervalId = setInterval(() => {
+			if (!userLocation.value || !destination) return;
+
+			const current = userLocation.value;
+			const dist = getDistanceMeters(
+				current.latitude, current.longitude,
+				destination.latitude, destination.longitude
+			);
+
+			// Close enough → pick a new random destination
+			if (dist < METERS_PER_TICK * 2) {
+				destination = getRandomPointNearby(current, 400);
+				return;
+			}
+
+			// Move one step toward destination
+			const fraction = METERS_PER_TICK / dist;
+			const newLat = current.latitude + (destination.latitude - current.latitude) * fraction;
+			const newLng = current.longitude + (destination.longitude - current.longitude) * fraction;
+
+			userLocation.value = { latitude: newLat, longitude: newLng };
+
+			if (userMarker.value) {
+				userMarker.value.setLngLat([newLng, newLat]);
+			}
+
+			if (instance.value && isTrackingUser.value) {
+				instance.value.easeTo({ center: [newLng, newLat], duration: TICK_MS });
+			}
+		}, TICK_MS);
+	};
+
+	const stopSimulation = () => {
+		if (simulationIntervalId) {
+			clearInterval(simulationIntervalId);
+			simulationIntervalId = null;
+		}
+		isSimulating.value = false;
 	};
 
 	return {
@@ -330,6 +402,7 @@ export const useMapStore = defineStore('map', () => {
 		userLocation,
 		isMapReady,
 		isTrackingUser,
+		isSimulating,
 		initMap,
 		centerOnUser,
 		resize,
@@ -337,5 +410,28 @@ export const useMapStore = defineStore('map', () => {
 		setOnPointClick,
 		clearSeedMarkers,
 		destroyMap,
+		startSimulation,
+		stopSimulation,
 	};
 });
+
+// ── Helpers (private to this module) ──────────────────
+
+function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+	const R = 6371e3;
+	const toRad = (deg: number) => deg * Math.PI / 180;
+	const φ1 = toRad(lat1), φ2 = toRad(lat2);
+	const Δφ = toRad(lat2 - lat1), Δλ = toRad(lon2 - lon1);
+	const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
+	return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getRandomPointNearby(center: { latitude: number; longitude: number }, radiusMeters: number) {
+	const bearing = Math.random() * 2 * Math.PI;
+	const latOffset = (radiusMeters * Math.cos(bearing)) / 111320;
+	const lngOffset = (radiusMeters * Math.sin(bearing)) / (111320 * Math.cos(center.latitude * Math.PI / 180));
+	return {
+		latitude: center.latitude + latOffset,
+		longitude: center.longitude + lngOffset,
+	};
+}
