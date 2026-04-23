@@ -56,6 +56,7 @@ onMounted(async () => {
 // Use the continuous tracking of userLocation to fetch seeds if we move > 15m
 watch(() => mapStore.userLocation, () => {
   seedStore.loadNearbySeeds();
+  seedStore.autoCollectNearbySeeds();
 });
 
 // Resize map when Ionic tab becomes visible

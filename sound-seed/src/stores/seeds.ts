@@ -6,7 +6,8 @@ import { useMapStore } from './map';
 import { useLocation } from '@/composables/useLocation';
 
 
-const WALKING_DISTANCE = 200; // 15 meters for seed discovery radius
+const WALKING_DISTANCE = 200;
+const AUTO_COLLECT_RADIUS = 25; // meters — must be right on top of the seed
 
 /**
  * Seeds Store
@@ -23,8 +24,10 @@ export interface Seed {
     artist_name: string;
     album_art_url: string;
     message?: string;
-    location: string; // Ensure location is explicitly typed as a string
+    location: string;
     created_at: string;
+    expires_at?: string;
+    pick_ups?: number;
     is_collected?: boolean;
     is_placed?: boolean;
     collected_at?: string;
@@ -34,8 +37,10 @@ export const useSeedStore = defineStore('seeds', () => {
     // ── State ──────────────────────────────────────────
     const nearbySeeds = ref<Seed[]>([]);
     const isLoading = ref(false);
-    const radiusMeters = WALKING_DISTANCE; // Strict discovery radius
+    const radiusMeters = WALKING_DISTANCE;
     const lastFetchLocation = ref<{ latitude: number; longitude: number } | null>(null);
+    const autoCollectEnabled = ref(true); // flip to false to gate behind premium
+    const collectedSeedIds = new Set<string>(); // local cache to avoid repeated DB calls
 
     const { getCurrentPosition } = useLocation();
 
@@ -187,7 +192,10 @@ export const useSeedStore = defineStore('seeds', () => {
                             track_name: seed.track_name,
                             artist_name: seed.artist_name,
                             album_art_url: seed.album_art_url,
-                            message: seed.message
+                            message: seed.message,
+                            pick_ups: seed.pick_ups || 0,
+                            created_at: seed.created_at,
+                            expires_at: seed.expires_at
                         }
                     };
                 })
@@ -216,19 +224,16 @@ export const useSeedStore = defineStore('seeds', () => {
 
         if (placedError) console.error('Error fetching placed seeds:', placedError);
 
-        // 2. Fetch seeds collected by the user (TODO: collections table not yet created)
-        // Uncomment when collections table is ready:
-        // const { data: collected, error: collectedError } = await supabase
-        //     .from('collections')
-        //     .select('*, seeds(*)')
-        //     .eq('user_id', user.id);
-        // if (collectedError) console.error('Error fetching collected seeds:', collectedError);
+        // 2. Fetch seeds collected by the user
+        const { data: collected, error: collectedError } = await supabase
+            .from('collections')
+            .select('*, seeds(*)')
+            .eq('user_id', user.id);
 
-        const collected: any[] = []; // Placeholder until collections table is created
+        if (collectedError) console.error('Error fetching collected seeds:', collectedError);
 
         isLoading.value = false;
 
-        // Flatten collected seeds if table exists
         const flattenedCollected = (collected || []).map((c: any) => ({
             ...c.seeds,
             collected_at: c.created_at,
@@ -244,28 +249,65 @@ export const useSeedStore = defineStore('seeds', () => {
     };
 
     /**
-     * Collect a seed (add to user inventory).
-     * TODO: Enable when collections table is created
+     * Collect a seed (add to user's collection).
+     * Returns 'collected' on success, 'already' if duplicate, or 'error' on failure.
      */
-    const collectSeed = async (seed: Seed) => {
+    const collectSeed = async (seedId: string): Promise<'collected' | 'already' | 'error'> => {
         const user = (await supabase.auth.getUser()).data.user;
-        if (!user) return;
+        if (!user) return 'error';
 
-        // TODO: Uncomment when collections table is ready
-        // const { error } = await supabase
-        //     .from('collections')
-        //     .insert({
-        //         user_id: user.id,
-        //         seed_id: seed.id
-        //     });
+        const { error } = await supabase
+            .from('collections')
+            .insert({ user_id: user.id, seed_id: seedId });
 
-        // if (error) {
-        //     console.error('Error collecting seed:', error);
-        //     return false;
-        // }
+        if (error) {
+            // 23505 = unique_violation (already collected)
+            if (error.code === '23505') return 'already';
+            console.error('Error collecting seed:', error);
+            return 'error';
+        }
 
-        console.log('Collections table not yet created - seed collection disabled');
-        return false;
+        return 'collected';
+    };
+
+    /**
+     * Check nearby seeds and auto-collect any within 25m.
+     * Called on every userLocation update from Tab1.
+     * Skips seeds already collected this session (tracked in collectedSeedIds).
+     */
+    const autoCollectNearbySeeds = async () => {
+        if (!autoCollectEnabled.value) return;
+
+        const mapStore = useMapStore();
+        if (!mapStore.userLocation || nearbySeeds.value.length === 0) return;
+
+        const { latitude, longitude } = mapStore.userLocation;
+
+        for (const seed of nearbySeeds.value) {
+            if (collectedSeedIds.has(seed.id)) continue;
+
+            const parsed = parseLocation(seed.location);
+            const dist = getDistance(latitude, longitude, parsed.coordinates[1], parsed.coordinates[0]);
+
+            if (dist > AUTO_COLLECT_RADIUS) continue;
+
+            // Mark immediately so we don't try again on the next tick
+            collectedSeedIds.add(seed.id);
+
+            const result = await collectSeed(seed.id);
+
+            if (result === 'collected') {
+                const { toastController } = await import('@ionic/vue');
+                const toast = await toastController.create({
+                    message: `🌱 Picked up "${seed.track_name}" by ${seed.artist_name}`,
+                    duration: 2500,
+                    position: 'top',
+                    color: 'success',
+                });
+                toast.present();
+            }
+            // 'already' and 'error' are silently ignored for auto-collect
+        }
     };
 
     return {
@@ -279,24 +321,12 @@ export const useSeedStore = defineStore('seeds', () => {
         loadNearbySeeds,
         collectSeed,
         fetchGardenSeeds,
+        autoCollectNearbySeeds,
+        autoCollectEnabled,
     };
 });
 
 // ── Helpers (private to this module) ──────────────────
-
-function createSeedMarkerElement(seedData: Seed): HTMLElement {
-    const el = document.createElement('div');
-    el.className = 'seed-marker';
-    el.style.backgroundImage = `url(${seedData.album_art_url})`;
-    el.style.width = '40px';
-    el.style.height = '40px';
-    el.style.backgroundSize = 'cover';
-    el.style.borderRadius = '4px';
-    el.style.border = '2px solid #fff';
-    el.style.padding = '2px';
-    el.style.cursor = 'pointer';
-    return el;
-}
 
 const parseLocation = (location: string | { type: string; coordinates: [number, number] }) => {
     if (typeof location === 'object' && location.type === 'Point' && Array.isArray(location.coordinates)) {
