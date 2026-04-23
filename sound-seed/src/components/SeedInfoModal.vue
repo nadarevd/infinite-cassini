@@ -45,10 +45,10 @@
       <button
         @click="handleCollect"
         :disabled="collecting || collected"
-        class="w-full mt-8 font-bold text-lg py-4 rounded-full transition-all active:scale-95"
+        class="w-full mt-6 font-bold text-base py-3.5 rounded-ss transition-all active:scale-[0.98]"
         :class="collected
-          ? 'bg-gray-700 text-gray-400'
-          : 'bg-[#1DB954] text-black shadow-[0_0_15px_rgba(29,185,84,0.4)]'"
+          ? 'bg-ss-surface2 text-ss-text3 border border-ss-border'
+          : 'bg-ss-green text-black'"
       >
         {{ collected ? 'Collected ✓' : collecting ? 'Collecting...' : 'Collect Seed' }}
       </button>
@@ -142,6 +142,6 @@ const handleCollect = async () => {
 
 <style scoped>
 ion-content {
-  --background: #121212;
+  --background: var(--ss-surface-1);
 }
 </style>

@@ -5,16 +5,15 @@
       :key="track.id" 
       button 
       @click="handleSelect(track)"
-      class="hover:bg-gray-800/50 transition-colors"
       lines="full"
       color="transparent"
     >
-      <ion-thumbnail slot="start" class="w-14 h-14 rounded overflow-hidden shadow-md">
+      <ion-thumbnail slot="start" class="w-12 h-12 rounded-ss overflow-hidden">
         <img :src="track.album?.images[0]?.url" class="object-cover w-full h-full" />
       </ion-thumbnail>
-      <ion-label class="ml-2 gap-1 flex flex-col justify-center">
-        <h2 class="text-white font-semibold text-lg">{{ track.name }}</h2>
-        <p class="text-gray-400 text-sm">{{ track.artists[0]?.name }}</p>
+      <ion-label class="ml-2 gap-0.5 flex flex-col justify-center">
+        <h2 class="text-white font-semibold text-sm">{{ track.name }}</h2>
+        <p class="text-ss-text2 text-xs">{{ track.artists[0]?.name }}</p>
       </ion-label>
     </ion-item>
   </ion-list>

@@ -1,6 +1,6 @@
 <template>
-    <div class=" ">
-      <div class="absolute top-0 z-[1000] w-full p-4 cursor-pointer flex gap-2 align-middle items-center">
+    <div>
+      <div class="absolute top-0 z-[1000] w-full p-3 flex gap-2 items-center">
         <ion-searchbar 
           show-cancel-button="focus" 
           placeholder="Search a song to drop..."
@@ -11,16 +11,16 @@
         >
         </ion-searchbar>
 
-        <div class="profile-avatar cursor-pointer" @click="openProfile">
-          <div class="w-12 h-12 rounded-full overflow-hidden shadow-lg bg-gray-800">
+        <div class="cursor-pointer" @click="openProfile">
+          <div class="w-10 h-10 rounded-ss overflow-hidden border border-ss-border bg-ss-surface1">
               <img v-if="user?.user_metadata?.avatar_url" :src="user.user_metadata.avatar_url" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full flex items-center justify-center text-white">
+              <div v-else class="w-full h-full flex items-center justify-center text-ss-text2">
                   <ion-icon :icon="person" />
               </div>
           </div>
         </div>
       </div>
-      <div v-if="tracks.length" class="absolute top-20 left-4 right-4 z-[1000] bg-[#121212]/95 backdrop-blur-xl rounded-2xl max-h-[70vh] overflow-y-auto border border-gray-800 shadow-2xl">
+      <div v-if="tracks.length" class="absolute top-16 left-3 right-3 z-[1000] bg-ss-surface1/95 backdrop-blur-xl rounded-ss max-h-[70vh] overflow-y-auto border border-ss-border">
          <BaseItemList :tracks="tracks" @select="handleSelectTrack" />
       </div>
     </div>
@@ -30,9 +30,8 @@
 import { useAuthStore } from '@/stores/auth';
 import { useSeedStore } from '@/stores/seeds';
 import { storeToRefs } from 'pinia';
-import { modalController, IonIcon, IonSearchbar, toastController } from '@ionic/vue';
+import { IonIcon, IonSearchbar, toastController, modalController } from '@ionic/vue';
 import { person } from 'ionicons/icons'; 
-import ProfileModal from './ProfileModal.vue';
 import DropSeedModal from './DropSeedModal.vue';
 import BaseItemList from './BaseItemList.vue';
 import { ref } from 'vue';
@@ -46,13 +45,8 @@ const { user } = storeToRefs(authStore);
 
 const tracks = ref<any[]>([]);
 
-const openProfile = async () => {
-    const modal = await modalController.create({
-        component: ProfileModal,
-        initialBreakpoint: 0.5,
-        breakpoints: [0, 0.5, 0.75],
-    });
-    modal.present();
+const openProfile = () => {
+    router.push('/tabs/profile');
 };
 
 const handleSearch = async (event: CustomEvent) => {
@@ -107,15 +101,7 @@ const handleSelectTrack = async (track: any) => {
 
 <style scoped>
 .custom-searchbar.searchbar-input-container {
-  height: 50px;
+  height: 44px;
   padding: 0;
-  background: rgba(var(--ion-text-color-rgb), 0.37);
 }
-
-ion-backdrop {
-    background: var(--ion-color-dark);
-    opacity: 0.3;
-    height: 100vh;
-  }
-
 </style>

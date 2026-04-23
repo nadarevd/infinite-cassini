@@ -1,40 +1,40 @@
 <template>
-  <ion-header>
+  <ion-header class="ion-no-border">
     <ion-toolbar>
       <ion-title>Profile</ion-title>
       <ion-buttons slot="end">
-        <ion-button @click="dismiss">Close</ion-button>
+        <ion-button @click="dismiss" class="text-ss-text2">Close</ion-button>
       </ion-buttons>
     </ion-toolbar>
   </ion-header>
   <ion-content class="ion-padding">
-    <div class="flex flex-col items-center mt-6">
-        <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-green-500 mb-4 shadow-xl">
+    <div class="flex flex-col items-center mt-4">
+        <div class="w-20 h-20 rounded-ss overflow-hidden border-2 border-ss-border mb-4">
              <img v-if="user?.user_metadata?.avatar_url" :src="user.user_metadata.avatar_url" alt="Profile" class="w-full h-full object-cover" />
         </div>
-        <h2 class="text-2xl font-bold">{{ user?.user_metadata?.full_name || 'Music Explorer' }}</h2>
-        <p class="text-gray-400">{{ user?.email }}</p>
+        <h2 class="text-xl font-bold text-white">{{ user?.user_metadata?.full_name || 'Music Explorer' }}</h2>
+        <p class="text-ss-text2 text-sm">{{ user?.email }}</p>
     </div>
 
-    <div class="stats-grid grid grid-cols-3 gap-3 mt-8">
-        <div class="stat-card bg-gray-800 p-4 rounded-xl text-center">
-            <h3 class="text-3xl font-bold text-blue-400">{{ stats.dropped }}</h3>
-            <p class="text-xs text-gray-400 mt-1">Dropped</p>
+    <div class="grid grid-cols-3 gap-3 mt-6">
+        <div class="bg-ss-surface1 border border-ss-border rounded-ss p-3 text-center">
+            <h3 class="text-2xl font-extrabold text-ss-blue">{{ stats.dropped }}</h3>
+            <p class="text-[0.7rem] text-ss-text2 mt-1">Dropped</p>
         </div>
-        <div class="stat-card bg-gray-800 p-4 rounded-xl text-center">
-            <h3 class="text-3xl font-bold text-green-400">{{ stats.collected }}</h3>
-            <p class="text-xs text-gray-400 mt-1">Collected</p>
+        <div class="bg-ss-surface1 border border-ss-border rounded-ss p-3 text-center">
+            <h3 class="text-2xl font-extrabold text-ss-green">{{ stats.collected }}</h3>
+            <p class="text-[0.7rem] text-ss-text2 mt-1">Collected</p>
         </div>
-        <div class="stat-card bg-gray-800 p-4 rounded-xl text-center">
-            <h3 class="text-3xl font-bold text-purple-400">{{ stats.totalPickups }}</h3>
-            <p class="text-xs text-gray-400 mt-1">Your Seed Pickups</p>
+        <div class="bg-ss-surface1 border border-ss-border rounded-ss p-3 text-center">
+            <h3 class="text-2xl font-extrabold text-purple-400">{{ stats.totalPickups }}</h3>
+            <p class="text-[0.7rem] text-ss-text2 mt-1">Pickups</p>
         </div>
     </div>
 
-    <div class="mt-12">
-        <ion-button expand="block" color="danger" @click="handleLogout">
+    <div class="mt-10">
+        <button @click="handleLogout" class="w-full py-3 rounded-ss border border-red-500/30 text-red-400 font-semibold text-sm active:scale-[0.98] transition-transform">
             Log Out
-        </ion-button>
+        </button>
     </div>
   </ion-content>
 </template>

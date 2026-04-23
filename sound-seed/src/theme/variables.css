@@ -2,5 +2,134 @@
 @tailwind components;
 @tailwind utilities;
 
-/* For information on how to create your own theme, please refer to:
-http://ionicframework.com/docs/theming/ */
+/* ═══════════════════════════════════════════════
+   SoundSeed Design System
+   Dark, sleek, sharp. Inspired by Dispatch/Spotify.
+   ═══════════════════════════════════════════════ */
+
+:root {
+  /* ── Surfaces ── */
+  --ss-bg:        #0A0A0A;
+  --ss-surface-1: #141414;
+  --ss-surface-2: #1C1C1C;
+  --ss-surface-3: #242424;
+
+  /* ── Borders ── */
+  --ss-border:       #2A2A2A;
+  --ss-border-light: #333333;
+
+  /* ── Text ── */
+  --ss-text:      #FFFFFF;
+  --ss-text-2:    #8D8D8D;
+  --ss-text-3:    #555555;
+
+  /* ── Accent ── */
+  --ss-green:     #1DB954;
+  --ss-green-dim: rgba(29, 185, 84, 0.15);
+  --ss-blue:      #007AFF;
+
+  /* ── Ionic Overrides (Dark Mode) ── */
+  --ion-background-color:          var(--ss-bg);
+  --ion-background-color-rgb:      10, 10, 10;
+
+  --ion-text-color:                var(--ss-text);
+  --ion-text-color-rgb:            255, 255, 255;
+
+  --ion-toolbar-background:        var(--ss-surface-1);
+  --ion-toolbar-color:             var(--ss-text);
+
+  --ion-item-background:           transparent;
+  --ion-item-color:                var(--ss-text);
+  --ion-item-border-color:         var(--ss-border);
+
+  --ion-card-background:           var(--ss-surface-1);
+  --ion-card-color:                var(--ss-text);
+
+  --ion-tab-bar-background:        var(--ss-surface-1);
+  --ion-tab-bar-color:             var(--ss-text-3);
+  --ion-tab-bar-color-selected:    var(--ss-green);
+  --ion-tab-bar-border-color:      var(--ss-border);
+
+  --ion-color-primary:             var(--ss-green);
+  --ion-color-primary-rgb:         29, 185, 84;
+  --ion-color-primary-contrast:    #000000;
+  --ion-color-primary-contrast-rgb: 0, 0, 0;
+  --ion-color-primary-shade:       #19a349;
+  --ion-color-primary-tint:        #34c065;
+
+  --ion-border-color:              var(--ss-border);
+
+  /* ── Segment ── */
+  --ion-segment-background:        var(--ss-surface-2);
+}
+
+/* ── Global resets ── */
+ion-content {
+  --background: var(--ss-bg);
+}
+
+ion-modal {
+  --background: var(--ss-surface-1);
+  --border-radius: 8px;
+}
+
+ion-tab-bar {
+  border-top: 1px solid var(--ss-border);
+  --background: var(--ss-surface-1);
+  padding-top: 4px;
+}
+
+ion-searchbar {
+  --background: var(--ss-surface-2);
+  --border-radius: 6px;
+  --box-shadow: none;
+  --color: var(--ss-text);
+  --placeholder-color: var(--ss-text-3);
+  --icon-color: var(--ss-text-3);
+}
+
+ion-segment {
+  --background: var(--ss-surface-2);
+  border-radius: 6px;
+  margin: 8px 12px;
+}
+
+ion-segment-button {
+  --color: var(--ss-text-2);
+  --color-checked: var(--ss-text);
+  --indicator-color: var(--ss-surface-3);
+  --border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  min-height: 36px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+ion-list {
+  background: transparent;
+  --ion-item-background: transparent;
+}
+
+ion-item {
+  --background: transparent;
+  --border-color: var(--ss-border);
+  --padding-start: 16px;
+  --inner-padding-end: 16px;
+  --min-height: 56px;
+  font-size: 0.95rem;
+}
+
+ion-fab-button {
+  --background: var(--ss-surface-2);
+  --color: var(--ss-text);
+  --border-radius: 6px;
+  --box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+
+ion-button {
+  --border-radius: 6px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
