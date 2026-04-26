@@ -7,21 +7,34 @@
           <div class="relative mb-4">
             <div class="w-24 h-24 rounded-full overflow-hidden border-2 border-ss-green/60">
               <img
-                v-if="user?.user_metadata?.avatar_url"
-                :src="user.user_metadata.avatar_url"
+                v-if="avatarUrl"
+                :src="avatarUrl"
                 class="w-full h-full object-cover"
               />
               <div v-else class="w-full h-full flex items-center justify-center bg-ss-surface2">
-                <ion-icon :icon="person" class="text-4xl text-ss-text3" />
+                <span class="text-3xl font-extrabold text-ss-text2">{{ initials }}</span>
               </div>
             </div>
             <!-- Online dot -->
             <span class="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-ss-green border-2 border-ss-bg"></span>
           </div>
           <h1 class="text-xl font-extrabold text-white tracking-tight">
-            {{ user?.user_metadata?.full_name || 'Music Explorer' }}
+            {{ displayName }}
           </h1>
           <p class="text-ss-text2 text-sm mt-0.5">{{ user?.email }}</p>
+        </div>
+
+        <div class="mx-5 mb-4 grid grid-cols-2 gap-3">
+          <div class="bg-ss-surface1 border border-ss-border rounded-ss p-4">
+            <p class="text-[0.68rem] uppercase tracking-widest text-ss-text3 mb-2">Account status</p>
+            <p class="text-white font-semibold">{{ profile?.onboarding_completed ? 'Setup complete' : 'Setup pending' }}</p>
+            <p class="text-ss-text2 text-xs mt-1">This toggle controls whether setup runs again.</p>
+          </div>
+          <div class="bg-ss-surface1 border border-ss-border rounded-ss p-4">
+            <p class="text-[0.68rem] uppercase tracking-widest text-ss-text3 mb-2">Spotify</p>
+            <p class="font-semibold" :class="hasSpotifyLinked ? 'text-ss-green' : 'text-white'">{{ hasSpotifyLinked ? 'Connected' : 'Needs reconnection' }}</p>
+            <p class="text-ss-text2 text-xs mt-1">Re-linking Spotify should never sign the user out of SoundSeed.</p>
+          </div>
         </div>
 
         <!-- Stats row -->
@@ -123,7 +136,7 @@
 <script setup lang="ts">
 import { IonPage, IonContent, IonIcon, IonToggle, onIonViewDidEnter } from '@ionic/vue';
 import {
-  person, flame, mapOutline, leafOutline, statsChartOutline,
+  flame, mapOutline, leafOutline, statsChartOutline,
   chevronForward, flashOutline
 } from 'ionicons/icons';
 import { useAuthStore } from '@/stores/auth';
@@ -131,14 +144,20 @@ import { useSeedStore } from '@/stores/seeds';
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import { supabase } from '@/supabase';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const authStore = useAuthStore();
 const seedStore = useSeedStore();
 const router = useRouter();
-const { user } = storeToRefs(authStore);
+const { user, profile, displayName, avatarUrl, hasSpotifyLinked } = storeToRefs(authStore);
 
 const stats = ref({ dropped: 0, collected: 0, totalPickups: 0, streak: 0 });
+const initials = computed(() => displayName.value
+  .split(' ')
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((part: string) => part[0]?.toUpperCase())
+  .join('') || 'SS');
 
 const loadStats = async () => {
   const userId = user.value?.id;
@@ -186,7 +205,7 @@ const loadStats = async () => {
 
 const handleLogout = async () => {
   await authStore.signOut();
-  router.replace('/login');
+  router.replace('/auth');
 };
 
 onIonViewDidEnter(() => {

@@ -13,7 +13,7 @@
 
         <div class="cursor-pointer" @click="openProfile">
           <div class="w-10 h-10 rounded-ss overflow-hidden border border-ss-border bg-ss-surface1">
-              <img v-if="user?.user_metadata?.avatar_url" :src="user.user_metadata.avatar_url" alt="Profile" class="w-full h-full object-cover" />
+            <img v-if="avatarUrl" :src="avatarUrl" alt="Profile" class="w-full h-full object-cover" />
               <div v-else class="w-full h-full flex items-center justify-center text-ss-text2">
                   <ion-icon :icon="person" />
               </div>
@@ -41,7 +41,7 @@ import { searchTracks } from '@/services/spotify';
 const authStore = useAuthStore();
 const seedStore = useSeedStore();
 const router = useRouter();
-const { user } = storeToRefs(authStore);
+const { avatarUrl } = storeToRefs(authStore);
 
 const tracks = ref<any[]>([]);
 
@@ -56,16 +56,17 @@ const handleSearch = async (event: CustomEvent) => {
       tracks.value = await searchTracks(query);
     } catch (e: any) {
       console.error(e);
-      if (e.message === 'SPOTIFY_AUTH_EXPIRED') {
+      if (e.message === 'SPOTIFY_AUTH_EXPIRED' || e.message === 'SPOTIFY_LINK_REQUIRED') {
         const toast = await toastController.create({
-          message: 'Spotify session expired. Please log in again.',
+          message: e.message === 'SPOTIFY_LINK_REQUIRED'
+            ? 'Connect Spotify in setup before searching for tracks.'
+            : 'Spotify access needs attention. Reconnect Spotify to keep searching.',
           duration: 3000,
-          color: 'danger',
+          color: 'warning',
           position: 'top'
         });
         await toast.present();
-        await authStore.signOut();
-        router.push('/login');
+        router.push('/setup/spotify');
       }
     }
   } else {

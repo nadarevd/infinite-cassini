@@ -1,35 +1,49 @@
 
 import { useAuthStore } from '@/stores/auth';
-import { supabase } from '@/supabase';
 
 const SPOTIFY_API_URL = 'https://api.spotify.com/v1';
 
+const extractIdentityToken = (identities: any[] | undefined) => {
+    return identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_access_token || null;
+};
+
+const buildSearchRequest = (query: string, token: string) => {
+    return fetch(`${SPOTIFY_API_URL}/search?q=${encodeURIComponent(query)}&type=track&limit=10`, {
+        headers: { Authorization: `Bearer ${token}` }
+    });
+};
+
 export const searchTracks = async (query: string) => {
     const authStore = useAuthStore();
-    let token = authStore.user?.identities?.[0]?.identity_data?.provider_access_token;
+    if (!authStore.hasSpotifyLinked) {
+        throw new Error('SPOTIFY_LINK_REQUIRED');
+    }
 
-    // Fallback: Check raw session if store is not ready
+    let token = authStore.spotifyAccessToken || extractIdentityToken(authStore.user?.identities as any[] | undefined);
+
     if (!token) {
-        const { data } = await supabase.auth.getSession();
-
-        // Try getting token from session object top-level if available
-        if (data.session?.provider_token) token = data.session.provider_token;
-        // Or try getting it from user identities in session
-        else if (data.session?.user?.identities?.[0]?.identity_data?.provider_access_token) {
-            token = data.session.user.identities[0].identity_data.provider_access_token;
-        }
+        const session = await authStore.refreshSession();
+        token = session?.provider_token || extractIdentityToken(session?.user?.identities as any[] | undefined);
     }
 
     if (!token) throw new Error('SPOTIFY_AUTH_EXPIRED');
 
-    const response = await fetch(`${SPOTIFY_API_URL}/search?q=${encodeURIComponent(query)}&type=track&limit=10`, {
-        headers: { Authorization: `Bearer ${token}` }
-    });
+    let response = await buildSearchRequest(query, token);
+
+    if (response.status === 401) {
+        const refreshedSession = await authStore.refreshSession();
+        const refreshedToken = refreshedSession?.provider_token || extractIdentityToken(refreshedSession?.user?.identities as any[] | undefined);
+
+        if (refreshedToken && refreshedToken !== token) {
+            response = await buildSearchRequest(query, refreshedToken);
+        }
+    }
 
     if (!response.ok) {
         if (response.status === 401) {
             throw new Error('SPOTIFY_AUTH_EXPIRED');
         }
+
         throw new Error('Failed to fetch from Spotify');
     }
 

@@ -2,16 +2,54 @@ import { createRouter, createWebHistory } from '@ionic/vue-router';
 import { RouteRecordRaw } from 'vue-router';
 import TabsPage from '../views/TabsPage.vue'
 import { useAuthStore } from '@/stores/auth';
-import { supabase } from '@/supabase';
+
+const authPages = ['/auth', '/auth/login', '/auth/signup', '/auth/signup/email', '/login'];
+const setupPages = ['/setup', '/setup/spotify', '/setup/profile', '/setup/taste', '/setup/complete'];
 
 const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
-    redirect: '/tabs/tab1'
+    redirect: '/auth'
+  },
+  {
+    path: '/auth',
+    component: () => import('@/views/LoginPage.vue')
+  },
+  {
+    path: '/auth/login',
+    component: () => import('@/views/AuthLoginPage.vue')
+  },
+  {
+    path: '/auth/signup',
+    component: () => import('@/views/AuthSignupPage.vue')
+  },
+  {
+    path: '/auth/signup/email',
+    component: () => import('@/views/AuthEmailSignupPage.vue')
   },
   {
     path: '/login',
-    component: () => import('@/views/LoginPage.vue')
+    redirect: '/auth/login'
+  },
+  {
+    path: '/setup',
+    redirect: '/setup/profile'
+  },
+  {
+    path: '/setup/spotify',
+    component: () => import('@/views/SetupSpotifyPage.vue')
+  },
+  {
+    path: '/setup/profile',
+    component: () => import('@/views/SetupProfilePage.vue')
+  },
+  {
+    path: '/setup/taste',
+    component: () => import('@/views/SetupTastePage.vue')
+  },
+  {
+    path: '/setup/complete',
+    component: () => import('@/views/SetupCompletePage.vue')
   },
   {
     path: '/tabs/',
@@ -49,35 +87,55 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore();
 
-  // Wait for auth to settle
-  if (authStore.loading) {
+  if (!authStore.initialized) {
     await authStore.initialize();
   }
 
-  const publicPages = ['/login'];
-  const authRequired = !publicPages.includes(to.path);
+  const authRequired = !authPages.includes(to.path);
+  const redirectTarget = typeof to.query.redirect === 'string' ? to.query.redirect : '/tabs/tab1';
+  const nextOnboardingPath = authStore.nextOnboardingPath;
 
-  if (authRequired) {
-    // Double check with Supabase directly if store is empty (page refresh scenario)
-    if (!authStore.user) {
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        authStore.user = data.session.user; // Hydrate store
-        next();
-      } else {
-        next('/login');
-      }
-    } else {
-      next();
+  if (!authStore.user) {
+    if (authRequired) {
+      next({ path: '/auth', query: { redirect: to.fullPath } });
+      return;
     }
-  } else {
-    // If going to login but already logged in, redirect to home
-    if (to.path === '/login' && authStore.user) {
-      next('/tabs/tab1');
-    } else {
-      next();
-    }
+
+    next();
+    return;
   }
+
+  if (authPages.includes(to.path)) {
+    next(nextOnboardingPath || redirectTarget);
+    return;
+  }
+
+  if (to.path === '/setup') {
+    next(nextOnboardingPath || redirectTarget);
+    return;
+  }
+
+  if (nextOnboardingPath && setupPages.includes(to.path) && to.path !== nextOnboardingPath) {
+    next(nextOnboardingPath);
+    return;
+  }
+
+  if (nextOnboardingPath && !setupPages.includes(to.path)) {
+    next(nextOnboardingPath);
+    return;
+  }
+
+  if (!nextOnboardingPath && to.path === '/setup/spotify') {
+    next();
+    return;
+  }
+
+  if (!nextOnboardingPath && setupPages.includes(to.path)) {
+    next(redirectTarget);
+    return;
+  }
+
+  next();
 });
 
 export default router
