@@ -141,7 +141,7 @@ import {
   IonPage, IonContent, IonSegment, IonSegmentButton, IonLabel, IonIcon,
   onIonViewDidEnter, onIonViewWillLeave
 } from '@ionic/vue';
-import { ref, computed, onUnmounted } from 'vue';
+import { ref, shallowRef, computed, onUnmounted } from 'vue';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useSeedStore, type Seed } from '@/stores/seeds';
@@ -151,8 +151,8 @@ import { arrowBack, musicalNotes } from 'ionicons/icons';
 const seedStore = useSeedStore();
 const mapStore = useMapStore();
 
-const gardenMap = ref<mapboxgl.Map | null>(null);
-const gardenMarkers = ref<mapboxgl.Marker[]>([]);
+const gardenMap = shallowRef<mapboxgl.Map | null>(null);
+const gardenMarkers = shallowRef<mapboxgl.Marker[]>([]);
 const isMapInitialized = ref(false);
 const isMapStyleLoaded = ref(false);
 const isGardenLoading = ref(false);
