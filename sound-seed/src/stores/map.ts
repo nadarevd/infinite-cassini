@@ -6,6 +6,37 @@ import { useLocation } from '@/composables/useLocation';
 import MapSeedMarker from '@/components/MapSeedMarker.vue';
 import { Geolocation } from '@capacitor/geolocation';
 
+export const mountSeedMarkerElement = (
+	seedId: string,
+	properties: any,
+	appContext?: any,
+	onClick?: (seedId: string, props: any) => void,
+	options?: {
+		interactive?: boolean;
+	},
+) => {
+	const el = document.createElement('div');
+	const vnode = h(MapSeedMarker, {
+		seedId,
+		properties,
+		onClick,
+		interactive: options?.interactive ?? true,
+	});
+
+	if (appContext) {
+		(vnode as any).appContext = appContext;
+	}
+
+	render(vnode, el);
+	return el;
+};
+
+export const unmountSeedMarkerElement = (element: Element | null | undefined) => {
+	if (element instanceof HTMLElement) {
+		render(null, element);
+	}
+};
+
 /**
  * Map Store
  * ---------
@@ -245,22 +276,14 @@ export const useMapStore = defineStore('map', () => {
 			const lngLat = (feature.geometry as any).coordinates;
 
 			if (!activeMarkers.value.has(id)) {
-				const el = document.createElement('div');
-
-				const vnode = h(MapSeedMarker, {
-					seedId: id,
-					properties: feature.properties,
-					onClick: (seedId: string, props: any) => {
+				const el = mountSeedMarkerElement(
+					id,
+					feature.properties,
+					currentAppContext,
+					(seedId: string, props: any) => {
 						if (onPointClickCallback) onPointClickCallback(props, lngLat);
-					}
-				});
-
-				// Attach app context so markers can access global stores if needed
-				if (currentAppContext) {
-					(vnode as any).appContext = currentAppContext;
-				}
-
-				render(vnode, el);
+					},
+				);
 
 				const marker = new mapboxgl.Marker({ element: el })
 					.setLngLat(lngLat)

@@ -5,7 +5,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/supabase';
 import type { AccountProfile, AccountProfileInput, TasteProfile, TasteProfileInput } from '@/types/account';
 
-const SPOTIFY_SCOPES = 'user-read-email user-library-read playlist-modify-public playlist-modify-private user-read-private';
+const SPOTIFY_SCOPES = 'user-read-email user-library-read playlist-read-private playlist-modify-public playlist-modify-private user-read-private';
 const ONBOARDING_SCHEMA_ERROR = 'SoundSeed onboarding tables are missing. Run the Supabase onboarding SQL before finishing setup.';
 
 type ProfileRow = Omit<AccountProfile, 'taste_profile'> & {

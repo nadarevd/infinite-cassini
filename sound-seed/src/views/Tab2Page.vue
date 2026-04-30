@@ -1,135 +1,138 @@
 <template>
   <ion-page>
-    <ion-content :fullscreen="true" :scroll-y="false">
-      <div class="tab2-layout">
-        <div id="garden-map" class="map-area"></div>
+    <ion-content :fullscreen="true">
+      <div class="min-h-full bg-ss-bg px-3 pb-12 pt-6 text-white">
+        <div class="mx-auto w-full max-w-[760px]">
+          <div class="flex items-center justify-between">
+            <button
+              type="button"
+              class="flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.06] text-white transition hover:bg-white/[0.1] active:scale-[0.97]"
+              @click="handleBack"
+              aria-label="Go back"
+            >
+              <ion-icon :icon="chevronBack" class="text-[30px]" />
+            </button>
 
-        <!-- Bottom panel -->
-        <div class="seed-panel">
+            <div v-if="isSeedDetailView" class="flex items-center gap-2">
+              <button
+                v-for="link in quickListenLinks"
+                :key="link.key"
+                type="button"
+                class="flex h-14 w-14 items-center justify-center border border-white/5 bg-white/[0.04] transition hover:bg-white/[0.09] active:scale-[0.98]"
+                :aria-label="`Open ${link.label}`"
+                @click="openExternal(link.href)"
+              >
+                <svg v-if="link.key === 'spotify'" viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
+                  <circle cx="20" cy="20" r="20" fill="#1ED760" />
+                  <path d="M11.4 15.7c5.6-1.7 12-1.2 17.8 1.4" stroke="#fff" stroke-linecap="round" stroke-width="2.8" />
+                  <path d="M12.9 20.5c4.8-1.3 9.9-.9 14.5 1.1" stroke="#fff" stroke-linecap="round" stroke-width="2.4" />
+                  <path d="M14.7 25.1c3.5-.9 7.3-.6 10.6.8" stroke="#fff" stroke-linecap="round" stroke-width="2.1" />
+                </svg>
+                <svg v-else-if="link.key === 'soundcloud'" viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
+                  <rect width="40" height="40" rx="0" fill="#FF7A00" />
+                  <path d="M11 25.6h2.1v-7.1H11v7.1Zm3.1 0h2.1v-9.1h-2.1v9.1Zm3.1 0h2.1V15h-2.1v10.6Zm3.1 0h2.1V13.8h-2.1v11.8Zm3.1 0h7.4a4.2 4.2 0 0 0 .2-8.4 6.2 6.2 0 0 0-12 1.9v6.5Z" fill="#fff" />
+                </svg>
+                <svg v-else viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
+                  <rect width="40" height="40" rx="0" fill="#FF2323" />
+                  <path d="M27.8 20.1 16.6 26.5V13.7l11.2 6.4Z" fill="#fff" />
+                </svg>
+              </button>
+            </div>
+          </div>
 
-          <!-- ── LIST VIEW ── -->
-          <transition name="panel-slide">
-            <div v-if="!selectedSeed" class="panel-view">
-              <div class="sheet-handle"></div>
+          <div class="mt-6">
+            <BaseHeader :title="pageTitle" />
+          </div>
 
-              <div class="px-3 pb-2">
-                <ion-segment
-                  :value="selectedSegment"
-                  @ionChange="selectedSegment = ($event.detail.value as any)"
-                  class="segment-compact"
-                >
-                  <ion-segment-button value="dropped">
-                    <ion-label>Dropped</ion-label>
-                  </ion-segment-button>
-                  <ion-segment-button value="collected">
-                    <ion-label>Collected</ion-label>
-                  </ion-segment-button>
-                </ion-segment>
+          <BaseModule v-if="showLiveGardenMap" class="mt-4" padding="p-0" overflow-hidden>
+            <div ref="gardenMapElement" class="h-[280px] w-full sm:h-[360px]"></div>
+          </BaseModule>
+
+          <template v-if="!isSeedDetailView">
+            <div class="mt-6">
+              <GardenSeedSegmentToggle v-model="selectedSegment" />
+            </div>
+
+            <template v-if="isMainView">
+              <div class="mt-8">
+                <GardenTimeframeList :items="timeframeItems" @select="openRange" />
               </div>
 
-              <div class="seed-list">
-                <!-- Skeleton rows -->
-                <template v-if="isGardenLoading">
-                  <div v-for="i in 4" :key="i" class="skeleton-row">
-                    <div class="skeleton-art"></div>
-                    <div class="flex-1 flex flex-col gap-2">
-                      <div class="skeleton-line" style="width: 65%"></div>
-                      <div class="skeleton-line" style="width: 40%"></div>
-                    </div>
-                  </div>
-                </template>
-
-                <!-- Empty state -->
-                <div v-else-if="filteredSeeds.length === 0" class="empty-state">
-                  <p>{{ selectedSegment === 'collected' ? 'No seeds collected yet.' : 'No seeds dropped yet.' }}</p>
-                </div>
-
-                <!-- Seed rows -->
-                <template v-else>
-                  <div
-                    v-for="seed in filteredSeeds"
-                    :key="seed.id"
-                    class="seed-row-item"
-                    @click="openSeedDetail(seed)"
+              <section class="mt-8 space-y-4">
+                <BaseHeader title="ACTIONS" />
+                <BaseModule padding="p-0" overflow-hidden>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-4 border border-ss-green p-4 text-left transition hover:bg-white/[0.03]"
+                    :disabled="playlistBusy"
+                    @click="handleBufferPlaylist"
                   >
-                    <img :src="seed.album_art_url" class="seed-thumb" />
-                    <div class="flex-1 min-w-0">
-                      <p class="text-white text-sm font-semibold truncate">{{ seed.track_name }}</p>
-                      <p class="text-ss-text2 text-xs truncate">{{ seed.artist_name }}</p>
-                    </div>
-                    <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <span
-                        class="text-[0.6rem] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
-                        :class="seed.is_collected ? 'bg-ss-green/10 text-ss-green' : 'bg-ss-blue/10 text-ss-blue'"
-                      >{{ seed.is_collected ? 'Collected' : 'Dropped' }}</span>
-                      <span class="text-ss-text3 text-[0.65rem]">{{ seed.pick_ups || 0 }} picks</span>
-                    </div>
-                  </div>
-                </template>
-              </div>
+                    <span class="flex h-16 w-16 items-center justify-center rounded-[14px] bg-[#1ED760]/20">
+                      <svg viewBox="0 0 40 40" class="h-12 w-12" aria-hidden="true">
+                        <circle cx="20" cy="20" r="20" fill="#1ED760" />
+                        <path d="M11.4 15.7c5.6-1.7 12-1.2 17.8 1.4" stroke="#fff" stroke-linecap="round" stroke-width="2.8" />
+                        <path d="M12.9 20.5c4.8-1.3 9.9-.9 14.5 1.1" stroke="#fff" stroke-linecap="round" stroke-width="2.4" />
+                        <path d="M14.7 25.1c3.5-.9 7.3-.6 10.6.8" stroke="#fff" stroke-linecap="round" stroke-width="2.1" />
+                      </svg>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block text-[16px] font-medium text-white">
+                        {{ playlistBusy ? 'Updating Buffer Playlist…' : 'Update Buffer Playlist' }}
+                      </span>
+                      <span class="mt-1 block text-[14px] text-ss-text3">
+                        {{ seedStore.autoCollectEnabled ? 'Auto gather is on' : 'Auto gather is off' }}
+                      </span>
+                    </span>
+                    <ion-icon :icon="hammerOutline" class="text-[24px] text-ss-text2" />
+                  </button>
+                </BaseModule>
+              </section>
+            </template>
+
+            <section v-else class="mt-6">
+              <GardenSeedList
+                :seeds="rangeSeeds"
+                :is-loading="isRangeLoading"
+                :empty-label="`No ${selectedSegment === 'collected' ? 'picked up' : 'placed'} seeds in this timeframe.`"
+                :get-time-label="getSeedTimeLabel"
+                @select="openSeed"
+              />
+            </section>
+          </template>
+
+          <template v-else-if="activeSeed">
+            <div class="mt-8 space-y-8">
+              <SeedInfoDetailsSection
+                :track-name="activeSeed.track_name"
+                :artist-name="activeSeed.artist_name"
+                :album-art-url="activeSeed.album_art_url"
+                :release-name="activeSeed.album_name || null"
+              />
+
+              <SeedInfoStatsSection
+                :pick-ups="activeSeed.pick_ups"
+                :dropped-label="formatAge(activeSeed.created_at)"
+                :expiry-label="formatExpiry(activeSeed.expires_at)"
+                :is-expiring-soon="isExpiringSoon(activeSeed)"
+              />
+
+              <SeedInfoAboutSection
+                v-if="activeSeed.message"
+                :message="activeSeed.message"
+                :caption="activeSeed.author_display_name || 'Shared nearby'"
+                :avatar-url="activeSeed.author_avatar_url || undefined"
+              />
+
+              <SeedInfoListenSection :links="listenLinks" />
+
+              <section v-if="seedLocationPreview" class="space-y-4">
+                <BaseHeader title="SEED LOCATION" />
+                <BaseModule padding="p-0" overflow-hidden>
+                  <img :src="seedLocationPreview" alt="Seed location preview" class="h-auto w-full object-cover" />
+                </BaseModule>
+              </section>
             </div>
-          </transition>
-
-          <!-- ── DETAIL VIEW ── -->
-          <transition name="panel-slide-in">
-            <div v-if="selectedSeed" class="panel-view">
-              <!-- Detail header -->
-              <div class="detail-header">
-                <button @click="closeSeedDetail" class="detail-back-btn">
-                  <ion-icon :icon="arrowBack" class="text-base" />
-                  <span>Back</span>
-                </button>
-              </div>
-
-              <!-- Detail body -->
-              <div class="detail-body">
-                <div class="flex gap-3 items-center mb-4">
-                  <img :src="selectedSeed.album_art_url" class="w-16 h-16 rounded-ss border border-ss-border flex-shrink-0 object-cover" />
-                  <div class="flex-1 min-w-0">
-                    <p class="text-white font-extrabold text-base truncate leading-tight">{{ selectedSeed.track_name }}</p>
-                    <p class="text-ss-text2 text-sm truncate">{{ selectedSeed.artist_name }}</p>
-                    <span
-                      class="inline-block mt-1 text-[0.6rem] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
-                      :class="selectedSeed.is_collected ? 'bg-ss-green/10 text-ss-green' : 'bg-ss-blue/10 text-ss-blue'"
-                    >{{ selectedSeed.is_collected ? 'In your collection' : 'Dropped by you' }}</span>
-                  </div>
-                </div>
-
-                <div v-if="selectedSeed.message" class="bg-ss-surface2 border border-ss-border rounded-ss p-3 mb-4">
-                  <p class="text-ss-text2 text-sm italic">&ldquo;{{ selectedSeed.message }}&rdquo;</p>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 mb-4">
-                  <div class="stat-mini">
-                    <span class="stat-mini-val text-ss-green">{{ selectedSeed.pick_ups || 0 }}</span>
-                    <span class="stat-mini-label">Pick-ups</span>
-                  </div>
-                  <div class="stat-mini">
-                    <span class="stat-mini-val">{{ timeAgo(selectedSeed.created_at) }}</span>
-                    <span class="stat-mini-label">Dropped</span>
-                  </div>
-                  <div class="stat-mini">
-                    <span
-                      class="stat-mini-val"
-                      :class="isExpiringSoon(selectedSeed) ? 'text-red-400' : 'text-ss-text2'"
-                    >{{ timeUntil(selectedSeed.expires_at) }}</span>
-                    <span class="stat-mini-label">Expires</span>
-                  </div>
-                </div>
-
-                <a
-                  :href="`https://open.spotify.com/track/${selectedSeed.spotify_track_id}`"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex items-center justify-center gap-2 w-full py-3 rounded-ss bg-ss-green text-black font-bold text-sm active:scale-[0.98] transition-transform"
-                >
-                  <ion-icon :icon="musicalNotes" class="text-base" />
-                  Open in Spotify
-                </a>
-              </div>
-            </div>
-          </transition>
-
+          </template>
         </div>
       </div>
     </ion-content>
@@ -137,69 +140,290 @@
 </template>
 
 <script setup lang="ts">
+import { IonContent, IonIcon, IonPage, onIonViewDidEnter, toastController } from '@ionic/vue';
 import {
-  IonPage, IonContent, IonSegment, IonSegmentButton, IonLabel, IonIcon,
-  onIonViewDidEnter, onIonViewWillLeave
-} from '@ionic/vue';
-import { ref, shallowRef, computed, onUnmounted } from 'vue';
+  chevronBack,
+  chevronForward,
+  hammerOutline,
+} from 'ionicons/icons';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { computed, getCurrentInstance, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import BaseHeader from '@/components/base/BaseHeader.vue';
+import BaseModule from '@/components/base/BaseModule.vue';
+import GardenSeedList from '@/components/garden/GardenSeedList.vue';
+import GardenSeedSegmentToggle from '@/components/garden/GardenSeedSegmentToggle.vue';
+import GardenTimeframeList from '@/components/garden/GardenTimeframeList.vue';
+import SeedInfoAboutSection from '@/components/seed-info/SeedInfoAboutSection.vue';
+import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSection.vue';
+import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.vue';
+import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
+import {
+  addTracksToPlaylist,
+  createPlaylist,
+  getCurrentSpotifyUser,
+  listCurrentUserPlaylists,
+} from '@/services/spotify';
+import { mountSeedMarkerElement, unmountSeedMarkerElement, useMapStore } from '@/stores/map';
 import { useSeedStore, type Seed } from '@/stores/seeds';
-import { useMapStore } from '@/stores/map';
-import { arrowBack, musicalNotes } from 'ionicons/icons';
 
+type GardenRange = 'today' | 'yesterday' | 'past-7-days' | 'past-month' | 'archive';
+type GardenSegment = 'collected' | 'dropped';
+
+const HISTORY_OPTIONS: Array<{ key: GardenRange; label: string }> = [
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: 'past-7-days', label: 'Past 7 days' },
+  { key: 'past-month', label: 'Past Month' },
+  { key: 'archive', label: 'Archive' },
+];
+
+const ROUTE_LABELS: Record<GardenRange, string> = {
+  today: 'Today\'s Garden',
+  yesterday: 'Yesterday\'s Garden',
+  'past-7-days': 'Past 7 Days',
+  'past-month': 'Past Month',
+  archive: 'Archive',
+};
+
+const route = useRoute();
+const router = useRouter();
 const seedStore = useSeedStore();
 const mapStore = useMapStore();
+const vueInstance = getCurrentInstance();
+
+const selectedSegment = ref<GardenSegment>('dropped');
+const isRangeLoading = ref(false);
+const playlistBusy = ref(false);
+const gardenMapElement = ref<HTMLElement | null>(null);
 
 const gardenMap = shallowRef<mapboxgl.Map | null>(null);
 const gardenMarkers = shallowRef<mapboxgl.Marker[]>([]);
-const isMapInitialized = ref(false);
-const isMapStyleLoaded = ref(false);
-const isGardenLoading = ref(false);
-const selectedSegment = ref<'collected' | 'dropped'>('dropped');
-const selectedSeed = ref<Seed | null>(null);
+const mapReady = ref(false);
 
-const filteredSeeds = computed(() => {
-  if (selectedSegment.value === 'collected') {
-    return seedStore.gardenSeeds.filter(s => s.is_collected);
-  }
-  return seedStore.gardenSeeds.filter(s => s.is_placed);
+const historyOptions = HISTORY_OPTIONS;
+
+const timeframeItems = computed(() => {
+  return historyOptions.map(option => ({
+    key: option.key,
+    label: option.label,
+    summary: optionSummary(option.key),
+  }));
 });
 
-// ── Seed detail ──
-
-const openSeedDetail = (seed: Seed) => {
-  selectedSeed.value = seed;
-  const coords = parseSeedCoords(seed.location);
-  if (coords && gardenMap.value) {
-    gardenMap.value.flyTo({ center: coords, zoom: 16, essential: true });
+const normalizeRange = (value?: string | null): GardenRange | null => {
+  if (!value) return null;
+  if (value === 'today' || value === 'yesterday' || value === 'past-7-days' || value === 'past-month' || value === 'archive') {
+    return value;
   }
+  return null;
 };
 
-const closeSeedDetail = () => {
-  selectedSeed.value = null;
+const routeRange = computed<GardenRange | null>(() => normalizeRange(typeof route.params.range === 'string' ? route.params.range : null));
+const routeSeedId = computed(() => (typeof route.params.seedId === 'string' ? route.params.seedId : null));
+const isMainView = computed(() => !routeRange.value);
+const isSeedDetailView = computed(() => Boolean(routeRange.value && routeSeedId.value));
+const showLiveGardenMap = computed(() => !isSeedDetailView.value);
+
+const pageTitle = computed(() => {
+  if (!routeRange.value) return 'Garden';
+  return ROUTE_LABELS[routeRange.value];
+});
+
+const parseSeedCoords = (location: string | any): [number, number] | null => {
+  if (typeof location === 'object' && Array.isArray(location.coordinates)) {
+    const [lng, lat] = location.coordinates as [number, number];
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+    return [lng, lat];
+  }
+
+  if (typeof location !== 'string') return null;
+  const match = location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
+  if (!match) return null;
+
+  const lng = parseFloat(match[1]);
+  const lat = parseFloat(match[2]);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+
+  return [lng, lat];
 };
 
-// ── Time helpers ──
+const startOfDay = (date = new Date()) => {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+};
 
-const timeAgo = (dateStr?: string) => {
-  if (!dateStr) return '—';
+const getRangeBounds = (range: GardenRange) => {
+  const now = new Date();
+  const todayStart = startOfDay(now);
+
+  if (range === 'today') {
+    return { start: todayStart, end: now };
+  }
+
+  if (range === 'yesterday') {
+    const yesterdayStart = new Date(todayStart);
+    yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+    return { start: yesterdayStart, end: todayStart };
+  }
+
+  if (range === 'past-7-days') {
+    const weekStart = new Date(now);
+    weekStart.setDate(weekStart.getDate() - 7);
+    return { start: weekStart, end: now };
+  }
+
+  if (range === 'past-month') {
+    const monthStart = new Date(now);
+    monthStart.setDate(monthStart.getDate() - 30);
+    return { start: monthStart, end: now };
+  }
+
+  const monthStart = new Date(now);
+  monthStart.setDate(monthStart.getDate() - 30);
+  return { start: null, end: monthStart };
+};
+
+const seedTimestamp = (seed: Seed, segment: GardenSegment) => {
+  if (segment === 'collected') return seed.collected_at || seed.created_at;
+  return seed.created_at;
+};
+
+const inRange = (seed: Seed, range: GardenRange, segment: GardenSegment) => {
+  const stamp = seedTimestamp(seed, segment);
+  if (!stamp) return false;
+  const value = new Date(stamp).getTime();
+  if (Number.isNaN(value)) return false;
+
+  const { start, end } = getRangeBounds(range);
+  const afterStart = start ? value >= start.getTime() : true;
+  const beforeEnd = end ? value < end.getTime() : true;
+
+  return afterStart && beforeEnd;
+};
+
+const sortSeedsDesc = (seeds: Seed[], segment: GardenSegment) => {
+  return [...seeds].sort((a, b) => {
+    const aTime = new Date(seedTimestamp(a, segment) || 0).getTime();
+    const bTime = new Date(seedTimestamp(b, segment) || 0).getTime();
+    return bTime - aTime;
+  });
+};
+
+const mainMonthSeeds = computed(() => {
+  const dropped = seedStore.gardenSeeds.filter(seed => seed.is_placed && inRange(seed, 'past-month', 'dropped'));
+  const picked = seedStore.gardenSeeds.filter(seed => seed.is_collected && inRange(seed, 'past-month', 'collected'));
+  return [...dropped, ...picked];
+});
+
+const rangeSeeds = computed(() => {
+  if (!routeRange.value) return [];
+
+  const source = selectedSegment.value === 'collected'
+    ? seedStore.gardenSeeds.filter(seed => seed.is_collected)
+    : seedStore.gardenSeeds.filter(seed => seed.is_placed);
+
+  return sortSeedsDesc(
+    source.filter(seed => inRange(seed, routeRange.value!, selectedSegment.value)),
+    selectedSegment.value,
+  );
+});
+
+const activeSeed = computed(() => {
+  if (!routeRange.value || !routeSeedId.value) return null;
+  return seedStore.gardenSeeds.find(seed => seed.id === routeSeedId.value) || null;
+});
+
+const mapSeeds = computed(() => {
+  if (isSeedDetailView.value && activeSeed.value) {
+    return [activeSeed.value];
+  }
+
+  if (routeRange.value) {
+    return rangeSeeds.value;
+  }
+
+  return mainMonthSeeds.value;
+});
+
+const quickListenLinks = computed(() => {
+  if (!activeSeed.value) return [];
+  const query = encodeURIComponent(`${activeSeed.value.track_name} ${activeSeed.value.artist_name}`);
+
+  return [
+    {
+      key: 'spotify',
+      label: 'Spotify',
+      href: activeSeed.value.spotify_track_id
+        ? `https://open.spotify.com/track/${activeSeed.value.spotify_track_id}`
+        : `https://open.spotify.com/search/${query}`,
+    },
+    {
+      key: 'soundcloud',
+      label: 'SoundCloud',
+      href: `https://soundcloud.com/search?q=${query}`,
+    },
+    {
+      key: 'youtube',
+      label: 'YouTube',
+      href: `https://www.youtube.com/results?search_query=${query}`,
+    },
+  ];
+});
+
+const listenLinks = computed(() => {
+  if (!activeSeed.value) return [];
+
+  return quickListenLinks.value.map(link => ({
+    ...link,
+    platform: link.key as 'spotify' | 'soundcloud' | 'youtube',
+    subtitle: link.key === 'spotify'
+      ? (seedStore.autoCollectEnabled ? 'Auto gather is on' : 'Auto gather is off')
+      : undefined,
+  }));
+});
+
+const seedLocationPreview = computed(() => {
+  if (!activeSeed.value?.location || !import.meta.env.VITE_MAPBOX_TOKEN) return '';
+
+  const match = activeSeed.value.location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
+  if (!match) return '';
+
+  const longitude = match[1];
+  const latitude = match[2];
+  const overlay = `pin-s+1DB954(${longitude},${latitude})`;
+
+  return `https://api.mapbox.com/styles/v1/quadralift/cme4nh21m01md01qp9u63bp9e/static/${overlay}/${longitude},${latitude},15.2,0/900x450@2x?access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`;
+});
+
+const formatAge = (dateStr?: string) => {
+  if (!dateStr) return 'JUST NOW';
   const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  const mins = Math.max(0, Math.floor(diff / 60000));
+  if (mins < 1) return 'JUST NOW';
+  if (mins < 60) return `${mins} ${mins === 1 ? 'MIN' : 'MINS'} AGO`;
+
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} ${hours === 1 ? 'HOUR' : 'HOURS'} AGO`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'DAY' : 'DAYS'} AGO`;
 };
 
-const timeUntil = (dateStr?: string) => {
-  if (!dateStr) return '—';
+const formatExpiry = (dateStr?: string) => {
+  if (!dateStr) return 'OPEN ENDED';
+
   const diff = new Date(dateStr).getTime() - Date.now();
-  if (diff <= 0) return 'Expired';
-  const h = Math.floor(diff / 3600000);
-  if (h < 24) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
+  if (diff <= 0) return 'EXPIRED';
+
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  if (hours < 1) return '< 1 HOUR LEFT';
+  if (hours < 24) return `${hours} ${hours === 1 ? 'HOUR' : 'HOURS'} LEFT`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'DAY' : 'DAYS'} LEFT`;
 };
 
 const isExpiringSoon = (seed: Seed) => {
@@ -207,20 +431,42 @@ const isExpiringSoon = (seed: Seed) => {
   return new Date(seed.expires_at).getTime() - Date.now() < 24 * 3600000;
 };
 
-// ── Map helpers ──
+const formatClock = (dateStr?: string) => {
+  if (!dateStr) return 'Detail';
+  return new Date(dateStr).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).toLowerCase();
+};
 
-const parseSeedCoords = (location: string | any): [number, number] | null => {
-  if (typeof location === 'object' && Array.isArray(location.coordinates)) {
-    return location.coordinates as [number, number];
-  }
-  if (typeof location !== 'string') return null;
-  const match = location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
-  if (!match) return null;
-  return [parseFloat(match[1]), parseFloat(match[2])];
+const optionSummary = (range: GardenRange) => {
+  const isCollected = selectedSegment.value === 'collected';
+  const count = seedStore.gardenSeeds.filter(seed => {
+    if (isCollected && !seed.is_collected) return false;
+    if (!isCollected && !seed.is_placed) return false;
+    return inRange(seed, range, selectedSegment.value);
+  }).length;
+
+  const modeLabel = isCollected ? 'picked up' : 'placed';
+  return `${count} ${modeLabel} seed${count === 1 ? '' : 's'}`;
+};
+
+const getSeedTimeLabel = (seed: Seed) => {
+  return formatClock(seedTimestamp(seed, selectedSegment.value));
+};
+
+const rangeZoom = (range: GardenRange | null, single = false) => {
+  if (single) return 16.3;
+  if (range === 'today') return 15.4;
+  if (range === 'yesterday') return 14.8;
+  if (range === 'past-7-days') return 13.8;
+  if (range === 'past-month') return 12.9;
+  if (range === 'archive') return 11.8;
+  return 12.7;
 };
 
 const initGardenMap = () => {
-  if (isMapInitialized.value) return;
+  if (gardenMap.value || !gardenMapElement.value) return;
 
   const loc = mapStore.userLocation;
   const center: [number, number] = loc
@@ -228,317 +474,249 @@ const initGardenMap = () => {
     : [-79.3832, 43.6532];
 
   mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
-
   gardenMap.value = new mapboxgl.Map({
-    container: 'garden-map',
+    container: gardenMapElement.value,
     style: 'mapbox://styles/quadralift/cme4nh21m01md01qp9u63bp9e',
     center,
-    zoom: 13,
+    zoom: 12.7,
+    interactive: false,
+    attributionControl: false,
+    dragRotate: false,
   });
 
   gardenMap.value.on('load', () => {
+    mapReady.value = true;
     gardenMap.value?.resize();
-    isMapStyleLoaded.value = true;
-    // If seeds already loaded, plot them now
-    if (seedStore.gardenSeeds.length > 0) {
-      plotGardenSeeds();
-    }
+    renderMapSeeds();
   });
-
-  isMapInitialized.value = true;
 };
 
-const plotGardenSeeds = () => {
-  if (!gardenMap.value || !isMapStyleLoaded.value) return;
-
-  gardenMarkers.value.forEach(m => m.remove());
+const clearMapMarkers = () => {
+  gardenMarkers.value.forEach(marker => {
+    unmountSeedMarkerElement(marker.getElement());
+    marker.remove();
+  });
   gardenMarkers.value = [];
+};
 
-  for (const seed of seedStore.gardenSeeds) {
+const renderMapSeeds = () => {
+  if (!showLiveGardenMap.value || !gardenMap.value || !mapReady.value) return;
+
+  clearMapMarkers();
+
+  const seeds = mapSeeds.value;
+
+  for (const seed of seeds) {
     const coords = parseSeedCoords(seed.location);
     if (!coords) continue;
 
-    const el = document.createElement('div');
-    el.style.cssText = `
-      width: 38px; height: 38px;
-      border-radius: 6px;
-      border: 2px solid ${seed.is_collected ? '#1DB954' : '#007AFF'};
-      background-image: url(${seed.album_art_url});
-      background-size: cover;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
-    `;
+    const markerElement = mountSeedMarkerElement(
+      seed.id,
+      seed,
+      vueInstance?.appContext,
+      undefined,
+      { interactive: false },
+    );
 
-    el.addEventListener('click', () => openSeedDetail(seed));
-
-    const marker = new mapboxgl.Marker({ element: el })
+    const marker = new mapboxgl.Marker({ element: markerElement })
       .setLngLat(coords)
-      .addTo(gardenMap.value!);
+      .addTo(gardenMap.value);
 
     gardenMarkers.value.push(marker);
   }
+
+  if (!seeds.length) {
+    const loc = mapStore.userLocation;
+    gardenMap.value.flyTo({
+      center: loc ? [loc.longitude, loc.latitude] : [-79.3832, 43.6532],
+      zoom: rangeZoom(routeRange.value),
+      essential: true,
+    });
+    return;
+  }
+
+  const validCoords = seeds
+    .map(seed => parseSeedCoords(seed.location))
+    .filter((coords): coords is [number, number] => {
+      if (!coords) return false;
+      return Number.isFinite(coords[0]) && Number.isFinite(coords[1]);
+    });
+
+  if (!validCoords.length) {
+    const loc = mapStore.userLocation;
+    gardenMap.value.flyTo({
+      center: loc ? [loc.longitude, loc.latitude] : [-79.3832, 43.6532],
+      zoom: rangeZoom(routeRange.value),
+      essential: true,
+    });
+    return;
+  }
+
+  if (validCoords.length === 1) {
+    gardenMap.value.flyTo({
+      center: validCoords[0],
+      zoom: rangeZoom(routeRange.value, true),
+      essential: true,
+    });
+    return;
+  }
+
+  try {
+    const bounds = new mapboxgl.LngLatBounds();
+    validCoords.forEach(coord => bounds.extend(coord));
+    gardenMap.value.fitBounds(bounds, {
+      padding: 40,
+      maxZoom: rangeZoom(routeRange.value),
+      duration: 500,
+      essential: true,
+    });
+  } catch (error) {
+    console.warn('Garden map bounds failed, falling back to first seed center.', error);
+    gardenMap.value.flyTo({
+      center: validCoords[0],
+      zoom: rangeZoom(routeRange.value, true),
+      essential: true,
+    });
+  }
 };
 
-// ── Ionic lifecycle ──
+const destroyGardenMap = () => {
+  clearMapMarkers();
+  gardenMap.value?.remove();
+  gardenMap.value = null;
+  mapReady.value = false;
+};
+
+const fetchGardenSeeds = async () => {
+  isRangeLoading.value = true;
+  await seedStore.fetchGardenSeeds();
+  isRangeLoading.value = false;
+};
+
+const openExternal = (href: string) => {
+  window.open(href, '_blank', 'noopener,noreferrer');
+};
+
+const handleBack = () => {
+  if (isSeedDetailView.value && routeRange.value) {
+    router.push(`/tabs/tab2/main/${routeRange.value}`);
+    return;
+  }
+
+  if (routeRange.value) {
+    router.push('/tabs/tab2/main');
+    return;
+  }
+
+  router.push('/tabs/tab1');
+};
+
+const openRange = (range: GardenRange) => {
+  router.push(`/tabs/tab2/main/${range}`);
+};
+
+const openSeed = (seed: Seed) => {
+  if (!routeRange.value) return;
+  router.push(`/tabs/tab2/main/${routeRange.value}/${seed.id}`);
+};
+
+const toastMessage = async (message: string, color: 'success' | 'warning' | 'danger' = 'success') => {
+  const toast = await toastController.create({
+    message,
+    duration: 2200,
+    color,
+    position: 'top',
+  });
+  await toast.present();
+};
+
+const handleBufferPlaylist = async () => {
+  if (playlistBusy.value) return;
+
+  const collectedMonthSeeds = seedStore.gardenSeeds.filter(seed => seed.is_collected && inRange(seed, 'past-month', 'collected'));
+  const trackIds = [...new Set(collectedMonthSeeds.map(seed => seed.spotify_track_id).filter(Boolean))];
+
+  if (!trackIds.length) {
+    await toastMessage('No picked-up tracks in the last month to add.', 'warning');
+    return;
+  }
+
+  playlistBusy.value = true;
+
+  try {
+    const playlistName = 'SoundSeed Buffer';
+    const playlists = await listCurrentUserPlaylists();
+    let playlist = playlists.find((item: any) => item?.name?.toLowerCase?.() === playlistName.toLowerCase());
+
+    if (!playlist) {
+      const currentUser = await getCurrentSpotifyUser();
+      playlist = await createPlaylist(currentUser.id, {
+        name: playlistName,
+        description: 'Buffer playlist generated from picked-up SoundSeed tracks.',
+        isPublic: false,
+      });
+    }
+
+    await addTracksToPlaylist(
+      playlist.id,
+      trackIds.map(id => `spotify:track:${id}`),
+    );
+
+    await toastMessage(`Buffer playlist updated with ${trackIds.length} track${trackIds.length === 1 ? '' : 's'}.`);
+  } catch (error: any) {
+    if (error?.message === 'SPOTIFY_SCOPE_MISSING') {
+      await toastMessage('Spotify permissions changed. Reconnect Spotify in setup to manage playlists.', 'warning');
+    } else if (error?.message === 'SPOTIFY_AUTH_EXPIRED' || error?.message === 'SPOTIFY_LINK_REQUIRED') {
+      await toastMessage('Spotify needs reconnection before updating your buffer playlist.', 'warning');
+    } else {
+      await toastMessage('Unable to update buffer playlist right now.', 'danger');
+    }
+   } finally {
+     playlistBusy.value = false;
+   }
+ };
+
+watch([
+  routeRange,
+  routeSeedId,
+  selectedSegment,
+  () => seedStore.gardenSeeds.length,
+], async () => {
+  if (!routeRange.value && routeSeedId.value) {
+    router.replace('/tabs/tab2/main');
+    return;
+  }
+
+  if (route.params.range && !routeRange.value) {
+    router.replace('/tabs/tab2/main');
+    return;
+  }
+
+  if (routeRange.value && routeSeedId.value && !activeSeed.value) {
+    router.replace(`/tabs/tab2/main/${routeRange.value}`);
+    return;
+  }
+
+  await nextTick();
+  if (showLiveGardenMap.value && !gardenMap.value) {
+    initGardenMap();
+  }
+  gardenMap.value?.resize();
+  renderMapSeeds();
+}, { flush: 'post' });
 
 onIonViewDidEnter(async () => {
-  initGardenMap();
-  gardenMap.value?.resize();
-
-  isGardenLoading.value = true;
-  await seedStore.fetchGardenSeeds();
-  isGardenLoading.value = false;
-
-  // Plot only if style is already loaded (otherwise the 'load' event handler will do it)
-  if (isMapStyleLoaded.value) {
-    plotGardenSeeds();
+  await nextTick();
+  if (showLiveGardenMap.value) {
+    initGardenMap();
   }
-});
-
-onIonViewWillLeave(() => {
-  selectedSeed.value = null;
+  await fetchGardenSeeds();
+  await nextTick();
+  gardenMap.value?.resize();
+  renderMapSeeds();
 });
 
 onUnmounted(() => {
-  gardenMarkers.value.forEach(m => m.remove());
-  gardenMap.value?.remove();
-  gardenMap.value = null;
-  isMapInitialized.value = false;
-  isMapStyleLoaded.value = false;
+  destroyGardenMap();
 });
 </script>
-
-<style scoped>
-.tab2-layout {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.map-area {
-  flex: 1;
-  min-height: 0;
-}
-
-.seed-panel {
-  flex-shrink: 0;
-  height: 46vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--ss-bg);
-  border-top: 1px solid var(--ss-border);
-  position: relative;
-}
-
-.panel-view {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.sheet-handle {
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--ss-border);
-  margin: 10px auto 4px;
-  flex-shrink: 0;
-}
-
-.segment-compact {
-  --background: var(--ss-surface-2);
-  margin: 0;
-}
-
-.seed-list {
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-  padding: 4px 0 8px;
-}
-
-.seed-row-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.seed-row-item:active {
-  background: var(--ss-surface-1);
-}
-
-.seed-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 1px solid var(--ss-border);
-}
-
-/* Skeleton */
-.skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-}
-
-.skeleton-art {
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
-  flex-shrink: 0;
-  background: var(--ss-surface-2);
-  animation: shimmer 1.4s infinite;
-}
-
-.skeleton-line {
-  height: 10px;
-  border-radius: 4px;
-  background: var(--ss-surface-2);
-  animation: shimmer 1.4s infinite;
-}
-
-@keyframes shimmer {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-
-.empty-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100px;
-  color: var(--ss-text-3);
-  font-size: 0.85rem;
-  text-align: center;
-  padding: 0 24px;
-}
-
-/* Detail view */
-.detail-header {
-  flex-shrink: 0;
-  padding: 12px 12px 4px;
-  border-bottom: 1px solid var(--ss-border);
-}
-
-.detail-back-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ss-text-2);
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 4px 0;
-}
-
-.detail-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 12px 16px;
-}
-
-.stat-mini {
-  background: var(--ss-surface-1);
-  border: 1px solid var(--ss-border);
-  border-radius: 6px;
-  padding: 8px 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.stat-mini-val {
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--ss-text);
-  line-height: 1;
-}
-
-.stat-mini-label {
-  font-size: 0.65rem;
-  color: var(--ss-text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-/* Panel slide transitions */
-.panel-slide-enter-active,
-.panel-slide-leave-active,
-.panel-slide-in-enter-active,
-.panel-slide-in-leave-active {
-  transition: transform 0.22s ease, opacity 0.22s ease;
-}
-
-.panel-slide-enter-from { transform: translateX(-100%); opacity: 0; }
-.panel-slide-leave-to   { transform: translateX(-100%); opacity: 0; }
-.panel-slide-in-enter-from { transform: translateX(100%); opacity: 0; }
-.panel-slide-in-leave-to   { transform: translateX(100%); opacity: 0; }
-</style>
-
-<style scoped>
-.tab2-layout {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.map-area {
-  flex: 1;
-  min-height: 0;
-}
-
-.seed-panel {
-  flex-shrink: 0;
-  max-height: 45vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--ss-bg);
-  border-top: 1px solid var(--ss-border);
-}
-
-.sheet-handle {
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--ss-border);
-  margin: 10px auto 6px;
-}
-
-.seed-list {
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-}
-
-.empty-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 120px;
-  color: var(--ss-text-3);
-  font-size: 0.85rem;
-}
-
-.seed-item {
-  --padding-start: 12px;
-  --inner-padding-end: 12px;
-}
-
-.seed-message {
-  font-style: italic;
-  color: var(--ss-text-3);
-  font-size: 0.8em;
-}
-</style>

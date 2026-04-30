@@ -65,7 +65,11 @@ const routes: Array<RouteRecordRaw> = [
       },
       {
         path: 'tab2',
-        component: () => import('@/views/Tab2Page.vue') // Buffer/Inventory
+        redirect: '/tabs/tab2/main'
+      },
+      {
+        path: 'tab2/main/:range?/:seedId?',
+        component: () => import('@/views/Tab2Page.vue')
       },
       {
         path: 'tab3',

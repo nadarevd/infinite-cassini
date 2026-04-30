@@ -1,7 +1,10 @@
 <template>
   <div 
-    class="seed-marker-wrapper group cursor-pointer transition-all duration-300 ease-out hover:scale-110 active:scale-95"
-    :class="{ 'is-selected': isSelected }"
+    class="seed-marker-wrapper group"
+    :class="[
+      interactive ? 'cursor-pointer transition-all duration-300 ease-out hover:scale-110 active:scale-95' : 'pointer-events-none',
+      { 'is-selected': isSelected },
+    ]"
     @click="handleClick"
   >
     <!-- The Click Animation Layer -->
@@ -21,11 +24,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 
 const props = defineProps<{
   seedId: string;
   properties: any;
+  interactive?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -34,17 +38,14 @@ const emit = defineEmits<{
 
 const isSelected = ref(false);
 
-onMounted(() => {
-  console.log('MapSeedMarker mounted with props:', props);
-});
+const interactive = props.interactive ?? true;
 
 const handleClick = () => {
+  if (!interactive) return;
+
   isSelected.value = true;
   emit('click', props.seedId, props.properties);
-  console.log('Marker clicked with seedId:', props.seedId, 'and properties:', props.properties);
-  
-  // Reset selected state after a short delay or when popup closes?
-  // For now, we'll keep it "focused" for a bit
+
   setTimeout(() => {
     isSelected.value = false;
   }, 100);
@@ -69,5 +70,9 @@ const handleClick = () => {
 
 .seed-marker-wrapper {
   animation: bounce-in 0.5s ease-out forwards;
+}
+
+.pointer-events-none {
+  animation: none;
 }
 </style>
