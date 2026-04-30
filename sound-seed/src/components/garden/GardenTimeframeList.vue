@@ -10,7 +10,7 @@
         @click="emit('select', item.key)"
       >
         <div>
-          <div class="text-[22px] font-medium text-white">{{ item.label }}</div>
+          <div class="text-[18px] font-medium text-white">{{ item.label }}</div>
           <div class="mt-1 text-[13px] uppercase tracking-[0.14em] text-ss-text3">{{ item.summary }}</div>
         </div>
         <ion-icon :icon="chevronForward" class="text-[24px] text-ss-text3" />

@@ -7,9 +7,16 @@ import type { AccountProfile, AccountProfileInput, TasteProfile, TasteProfileInp
 
 const SPOTIFY_SCOPES = 'user-read-email user-library-read playlist-read-private playlist-modify-public playlist-modify-private user-read-private';
 const ONBOARDING_SCHEMA_ERROR = 'SoundSeed onboarding tables are missing. Run the Supabase onboarding SQL before finishing setup.';
+const SPOTIFY_TOKEN_STORAGE_KEY = 'soundseed.spotify.oauth';
 
 type ProfileRow = Omit<AccountProfile, 'taste_profile'> & {
     user_music_tastes?: TasteProfile[] | TasteProfile | null;
+};
+
+type StoredSpotifyTokens = {
+    userId: string;
+    accessToken: string | null;
+    refreshToken: string | null;
 };
 
 let authListenerBound = false;
@@ -103,6 +110,51 @@ const buildRedirectUrl = (path: string) => {
     return new URL(path, baseUrl).toString();
 };
 
+const extractSpotifyIdentityAccessToken = (user: User | null) => {
+    return user?.identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_access_token || null;
+};
+
+const extractSpotifyIdentityRefreshToken = (user: User | null) => {
+    return user?.identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_refresh_token || null;
+};
+
+const readStoredSpotifyTokens = (): StoredSpotifyTokens | null => {
+    if (typeof window === 'undefined') return null;
+
+    try {
+        const raw = window.localStorage.getItem(SPOTIFY_TOKEN_STORAGE_KEY);
+        if (!raw) return null;
+
+        const parsed = JSON.parse(raw) as Partial<StoredSpotifyTokens>;
+        if (typeof parsed?.userId !== 'string') {
+            return null;
+        }
+
+        return {
+            userId: parsed.userId,
+            accessToken: typeof parsed.accessToken === 'string' ? parsed.accessToken : null,
+            refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : null,
+        };
+    } catch {
+        return null;
+    }
+};
+
+const writeStoredSpotifyTokens = (tokens: StoredSpotifyTokens | null) => {
+    if (typeof window === 'undefined') return;
+
+    try {
+        if (!tokens || (!tokens.accessToken && !tokens.refreshToken)) {
+            window.localStorage.removeItem(SPOTIFY_TOKEN_STORAGE_KEY);
+            return;
+        }
+
+        window.localStorage.setItem(SPOTIFY_TOKEN_STORAGE_KEY, JSON.stringify(tokens));
+    } catch {
+        // Ignore storage failures and fall back to in-memory session state.
+    }
+};
+
 export const useAuthStore = defineStore('auth', () => {
     const user = ref<User | null>(null);
     const session = ref<Session | null>(null);
@@ -111,6 +163,43 @@ export const useAuthStore = defineStore('auth', () => {
     const initialized = ref(false);
     const profileLoading = ref(false);
     const onboardingSchemaReady = ref(true);
+    const storedSpotifyTokens = ref<StoredSpotifyTokens | null>(readStoredSpotifyTokens());
+
+    const clearSpotifyTokens = () => {
+        storedSpotifyTokens.value = null;
+        writeStoredSpotifyTokens(null);
+    };
+
+    const storeSpotifyTokens = (accessToken: string | null, refreshToken: string | null, replace = false) => {
+        if (!user.value) return;
+
+        const existing = storedSpotifyTokens.value?.userId === user.value.id ? storedSpotifyTokens.value : null;
+        const nextStored: StoredSpotifyTokens = {
+            userId: user.value.id,
+            accessToken: replace ? accessToken : accessToken || existing?.accessToken || null,
+            refreshToken: replace ? refreshToken : refreshToken || existing?.refreshToken || null,
+        };
+
+        storedSpotifyTokens.value = nextStored.accessToken || nextStored.refreshToken ? nextStored : null;
+        writeStoredSpotifyTokens(storedSpotifyTokens.value);
+    };
+
+    const syncSpotifyTokens = (nextSession: Session | null = session.value, nextUser: User | null = user.value) => {
+        if (!nextUser) {
+            clearSpotifyTokens();
+            return;
+        }
+
+        const existing = storedSpotifyTokens.value?.userId === nextUser.id ? storedSpotifyTokens.value : null;
+        const nextStored: StoredSpotifyTokens = {
+            userId: nextUser.id,
+            accessToken: nextSession?.provider_token || extractSpotifyIdentityAccessToken(nextUser) || existing?.accessToken || null,
+            refreshToken: nextSession?.provider_refresh_token || extractSpotifyIdentityRefreshToken(nextUser) || existing?.refreshToken || null,
+        };
+
+        storedSpotifyTokens.value = nextStored.accessToken || nextStored.refreshToken ? nextStored : null;
+        writeStoredSpotifyTokens(storedSpotifyTokens.value);
+    };
 
     const linkedProviders = computed(() => collectProviders(user.value));
     const hasSpotifyLinked = computed(() => {
@@ -122,8 +211,37 @@ export const useAuthStore = defineStore('auth', () => {
     });
     const displayName = computed(() => profile.value?.display_name || (user.value ? inferDisplayName(user.value) : 'Music Explorer'));
     const avatarUrl = computed(() => profile.value?.avatar_url || normalizeText(user.value?.user_metadata?.avatar_url));
-    const spotifyAccessToken = computed(() => session.value?.provider_token || null);
-    const spotifyRefreshToken = computed(() => session.value?.provider_refresh_token || null);
+    const spotifyAccessToken = computed(() => {
+        if (session.value?.provider_token) {
+            return session.value.provider_token;
+        }
+
+        if (user.value) {
+            const identityToken = extractSpotifyIdentityAccessToken(user.value);
+            if (identityToken) return identityToken;
+        }
+
+        return storedSpotifyTokens.value?.userId === user.value?.id
+            ? storedSpotifyTokens.value?.accessToken || null
+            : null;
+    });
+    const spotifyRefreshToken = computed(() => {
+        if (session.value?.provider_refresh_token) {
+            return session.value.provider_refresh_token;
+        }
+
+        if (user.value) {
+            const identityRefreshToken = extractSpotifyIdentityRefreshToken(user.value);
+            if (identityRefreshToken) return identityRefreshToken;
+        }
+
+        return storedSpotifyTokens.value?.userId === user.value?.id
+            ? storedSpotifyTokens.value?.refreshToken || null
+            : null;
+    });
+    const canRefreshSpotifyAccess = computed(() => Boolean(spotifyRefreshToken.value && import.meta.env.VITE_SPOTIFY_CLIENT_ID));
+    const hasSpotifyApiAccess = computed(() => Boolean(spotifyAccessToken.value || canRefreshSpotifyAccess.value));
+    const needsSpotifyReconnect = computed(() => hasSpotifyLinked.value && !hasSpotifyApiAccess.value);
     const hasProfileBasics = computed(() => Boolean(
         profile.value?.display_name &&
         profile.value?.first_name &&
@@ -313,12 +431,14 @@ export const useAuthStore = defineStore('auth', () => {
             if (!refreshedError && refreshedData.session) {
                 session.value = refreshedData.session;
                 user.value = refreshedData.session.user;
+                syncSpotifyTokens(refreshedData.session, refreshedData.session.user);
                 return refreshedData.session;
             }
         }
 
         session.value = currentSession;
         user.value = currentSession?.user || null;
+        syncSpotifyTokens(currentSession, currentSession?.user || null);
 
         return currentSession;
     };
@@ -341,6 +461,7 @@ export const useAuthStore = defineStore('auth', () => {
             supabase.auth.onAuthStateChange(async (event, nextSession) => {
                 session.value = nextSession;
                 user.value = nextSession?.user || null;
+                syncSpotifyTokens(nextSession, nextSession?.user || null);
 
                 if (!nextSession?.user) {
                     profile.value = null;
@@ -536,19 +657,40 @@ export const useAuthStore = defineStore('auth', () => {
         if (error) throw error;
     };
 
-    const linkSpotify = async (redirectPath = '/setup/spotify') => {
-        if (!user.value) throw new Error('AUTH_REQUIRED');
-        if (hasSpotifyLinked.value) return;
+    const startSpotifyOAuth = async (redirectPath: string, forcePrompt = false) => {
+        const options = {
+            scopes: SPOTIFY_SCOPES,
+            redirectTo: buildRedirectUrl(redirectPath),
+            queryParams: forcePrompt ? { show_dialog: 'true' } : undefined,
+        };
 
-        const { error } = await supabase.auth.linkIdentity({
+        if (user.value && !linkedProviders.value.includes('spotify')) {
+            const { error } = await supabase.auth.linkIdentity({
+                provider: 'spotify',
+                options,
+            });
+
+            if (error) throw error;
+            return;
+        }
+
+        const { error } = await supabase.auth.signInWithOAuth({
             provider: 'spotify',
-            options: {
-                scopes: SPOTIFY_SCOPES,
-                redirectTo: buildRedirectUrl(redirectPath),
-            },
+            options,
         });
 
         if (error) throw error;
+    };
+
+    const linkSpotify = async (redirectPath = '/setup/spotify', forcePrompt = false) => {
+        if (!user.value) throw new Error('AUTH_REQUIRED');
+        if (linkedProviders.value.includes('spotify') && !forcePrompt) return;
+
+        await startSpotifyOAuth(redirectPath, forcePrompt);
+    };
+
+    const reauthorizeSpotify = async (redirectPath = '/setup/spotify') => {
+        await startSpotifyOAuth(redirectPath, true);
     };
 
     const signOut = async () => {
@@ -556,6 +698,7 @@ export const useAuthStore = defineStore('auth', () => {
         session.value = null;
         user.value = null;
         profile.value = null;
+        clearSpotifyTokens();
     };
 
     return {
@@ -568,12 +711,15 @@ export const useAuthStore = defineStore('auth', () => {
         onboardingSchemaReady,
         linkedProviders,
         hasSpotifyLinked,
+        hasSpotifyApiAccess,
+        needsSpotifyReconnect,
         hasProfileBasics,
         hasTasteProfile,
         displayName,
         avatarUrl,
         spotifyAccessToken,
         spotifyRefreshToken,
+        canRefreshSpotifyAccess,
         nextOnboardingPath,
         needsOnboarding,
         initialize,
@@ -586,6 +732,9 @@ export const useAuthStore = defineStore('auth', () => {
         signInWithEmail,
         signInWithSpotify,
         linkSpotify,
+        reauthorizeSpotify,
+        storeSpotifyTokens,
+        clearSpotifyTokens,
         signOut,
     };
 });

@@ -38,12 +38,12 @@
         <div class="auth-card">
           <p class="auth-option-title">Status</p>
           <p class="auth-option-copy">
-            {{ hasSpotifyLinked ? 'Spotify is already connected for this account.' : 'Spotify is not linked yet. Authorize it now to continue.' }}
+            {{ spotifyStatusCopy }}
           </p>
         </div>
 
         <button type="button" class="auth-primary" :disabled="isSubmitting" @click="handleSpotifyStep">
-          {{ isSubmitting ? 'Redirecting...' : hasSpotifyLinked ? 'Continue to profile' : 'Authorize Spotify' }}
+          {{ spotifyActionLabel }}
         </button>
 
         <p v-if="error" class="auth-error">{{ error }}</p>
@@ -55,7 +55,7 @@
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage } from '@ionic/vue';
 import { libraryOutline, lockClosedOutline, searchOutline } from 'ionicons/icons';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
@@ -63,15 +63,34 @@ import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();
 const router = useRouter();
-const { hasSpotifyLinked } = storeToRefs(authStore);
+const { hasSpotifyLinked, hasSpotifyApiAccess, needsSpotifyReconnect } = storeToRefs(authStore);
 
 const isSubmitting = ref(false);
 const error = ref('');
 
+const spotifyStatusCopy = computed(() => {
+  if (hasSpotifyApiAccess.value) {
+    return 'Spotify is connected and ready for search, planting, and playlist actions.';
+  }
+
+  if (needsSpotifyReconnect.value) {
+    return 'Spotify is linked, but SoundSeed needs a fresh authorization before it can search or update playlists again.';
+  }
+
+  return 'Spotify is not linked yet. Authorize it now to continue.';
+});
+
+const spotifyActionLabel = computed(() => {
+  if (isSubmitting.value) return 'Redirecting...';
+  if (hasSpotifyApiAccess.value) return 'Continue to profile';
+  if (hasSpotifyLinked.value) return 'Reconnect Spotify';
+  return 'Authorize Spotify';
+});
+
 const handleSpotifyStep = async () => {
   error.value = '';
 
-  if (hasSpotifyLinked.value) {
+  if (hasSpotifyApiAccess.value) {
     router.replace('/setup/profile');
     return;
   }
@@ -79,7 +98,11 @@ const handleSpotifyStep = async () => {
   isSubmitting.value = true;
 
   try {
-    await authStore.linkSpotify('/setup/spotify');
+    if (hasSpotifyLinked.value) {
+      await authStore.reauthorizeSpotify('/setup/spotify');
+    } else {
+      await authStore.linkSpotify('/setup/spotify');
+    }
   } catch (err: any) {
     error.value = err?.message || 'Unable to start Spotify authorization.';
     isSubmitting.value = false;

@@ -17,7 +17,7 @@
           </div>
           <div>
             <p class="summary-label">Spotify</p>
-            <p class="summary-value">{{ hasSpotifyLinked ? 'Connected' : 'Needs attention' }}</p>
+            <p class="summary-value">{{ hasSpotifyApiAccess ? 'Connected' : hasSpotifyLinked ? 'Needs reconnection' : 'Needs attention' }}</p>
           </div>
           <div>
             <p class="summary-label">Taste</p>
@@ -50,7 +50,7 @@ import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();
 const router = useRouter();
-const { displayName, hasSpotifyLinked, profile } = storeToRefs(authStore);
+const { displayName, hasSpotifyLinked, hasSpotifyApiAccess, profile } = storeToRefs(authStore);
 
 const isSaving = ref(false);
 const error = ref('');

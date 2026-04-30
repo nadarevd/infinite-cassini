@@ -44,9 +44,9 @@
             <BaseHeader :title="pageTitle" />
           </div>
 
-          <BaseModule v-if="showLiveGardenMap" class="mt-4" padding="p-0" overflow-hidden>
-            <div ref="gardenMapElement" class="h-[280px] w-full sm:h-[360px]"></div>
-          </BaseModule>
+          <div v-show="showLiveGardenMap" class="mt-4">
+            <GardenMap :seeds="mapSeeds" :range="routeRange" :visible="showLiveGardenMap" />
+          </div>
 
           <template v-if="!isSeedDetailView">
             <div class="mt-6">
@@ -146,12 +146,11 @@ import {
   chevronForward,
   hammerOutline,
 } from 'ionicons/icons';
-import mapboxgl from 'mapbox-gl';
-import 'mapbox-gl/dist/mapbox-gl.css';
-import { computed, getCurrentInstance, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import GardenMap from '@/components/garden/GardenMap.vue';
 import GardenSeedList from '@/components/garden/GardenSeedList.vue';
 import GardenSeedSegmentToggle from '@/components/garden/GardenSeedSegmentToggle.vue';
 import GardenTimeframeList from '@/components/garden/GardenTimeframeList.vue';
@@ -165,7 +164,6 @@ import {
   getCurrentSpotifyUser,
   listCurrentUserPlaylists,
 } from '@/services/spotify';
-import { mountSeedMarkerElement, unmountSeedMarkerElement, useMapStore } from '@/stores/map';
 import { useSeedStore, type Seed } from '@/stores/seeds';
 
 type GardenRange = 'today' | 'yesterday' | 'past-7-days' | 'past-month' | 'archive';
@@ -190,17 +188,10 @@ const ROUTE_LABELS: Record<GardenRange, string> = {
 const route = useRoute();
 const router = useRouter();
 const seedStore = useSeedStore();
-const mapStore = useMapStore();
-const vueInstance = getCurrentInstance();
 
 const selectedSegment = ref<GardenSegment>('dropped');
 const isRangeLoading = ref(false);
 const playlistBusy = ref(false);
-const gardenMapElement = ref<HTMLElement | null>(null);
-
-const gardenMap = shallowRef<mapboxgl.Map | null>(null);
-const gardenMarkers = shallowRef<mapboxgl.Marker[]>([]);
-const mapReady = ref(false);
 
 const historyOptions = HISTORY_OPTIONS;
 
@@ -230,24 +221,6 @@ const pageTitle = computed(() => {
   if (!routeRange.value) return 'Garden';
   return ROUTE_LABELS[routeRange.value];
 });
-
-const parseSeedCoords = (location: string | any): [number, number] | null => {
-  if (typeof location === 'object' && Array.isArray(location.coordinates)) {
-    const [lng, lat] = location.coordinates as [number, number];
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
-    return [lng, lat];
-  }
-
-  if (typeof location !== 'string') return null;
-  const match = location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
-  if (!match) return null;
-
-  const lng = parseFloat(match[1]);
-  const lat = parseFloat(match[2]);
-  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
-
-  return [lng, lat];
-};
 
 const startOfDay = (date = new Date()) => {
   const copy = new Date(date);
@@ -337,10 +310,6 @@ const activeSeed = computed(() => {
 });
 
 const mapSeeds = computed(() => {
-  if (isSeedDetailView.value && activeSeed.value) {
-    return [activeSeed.value];
-  }
-
   if (routeRange.value) {
     return rangeSeeds.value;
   }
@@ -455,138 +424,6 @@ const getSeedTimeLabel = (seed: Seed) => {
   return formatClock(seedTimestamp(seed, selectedSegment.value));
 };
 
-const rangeZoom = (range: GardenRange | null, single = false) => {
-  if (single) return 16.3;
-  if (range === 'today') return 15.4;
-  if (range === 'yesterday') return 14.8;
-  if (range === 'past-7-days') return 13.8;
-  if (range === 'past-month') return 12.9;
-  if (range === 'archive') return 11.8;
-  return 12.7;
-};
-
-const initGardenMap = () => {
-  if (gardenMap.value || !gardenMapElement.value) return;
-
-  const loc = mapStore.userLocation;
-  const center: [number, number] = loc
-    ? [loc.longitude, loc.latitude]
-    : [-79.3832, 43.6532];
-
-  mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
-  gardenMap.value = new mapboxgl.Map({
-    container: gardenMapElement.value,
-    style: 'mapbox://styles/quadralift/cme4nh21m01md01qp9u63bp9e',
-    center,
-    zoom: 12.7,
-    interactive: false,
-    attributionControl: false,
-    dragRotate: false,
-  });
-
-  gardenMap.value.on('load', () => {
-    mapReady.value = true;
-    gardenMap.value?.resize();
-    renderMapSeeds();
-  });
-};
-
-const clearMapMarkers = () => {
-  gardenMarkers.value.forEach(marker => {
-    unmountSeedMarkerElement(marker.getElement());
-    marker.remove();
-  });
-  gardenMarkers.value = [];
-};
-
-const renderMapSeeds = () => {
-  if (!showLiveGardenMap.value || !gardenMap.value || !mapReady.value) return;
-
-  clearMapMarkers();
-
-  const seeds = mapSeeds.value;
-
-  for (const seed of seeds) {
-    const coords = parseSeedCoords(seed.location);
-    if (!coords) continue;
-
-    const markerElement = mountSeedMarkerElement(
-      seed.id,
-      seed,
-      vueInstance?.appContext,
-      undefined,
-      { interactive: false },
-    );
-
-    const marker = new mapboxgl.Marker({ element: markerElement })
-      .setLngLat(coords)
-      .addTo(gardenMap.value);
-
-    gardenMarkers.value.push(marker);
-  }
-
-  if (!seeds.length) {
-    const loc = mapStore.userLocation;
-    gardenMap.value.flyTo({
-      center: loc ? [loc.longitude, loc.latitude] : [-79.3832, 43.6532],
-      zoom: rangeZoom(routeRange.value),
-      essential: true,
-    });
-    return;
-  }
-
-  const validCoords = seeds
-    .map(seed => parseSeedCoords(seed.location))
-    .filter((coords): coords is [number, number] => {
-      if (!coords) return false;
-      return Number.isFinite(coords[0]) && Number.isFinite(coords[1]);
-    });
-
-  if (!validCoords.length) {
-    const loc = mapStore.userLocation;
-    gardenMap.value.flyTo({
-      center: loc ? [loc.longitude, loc.latitude] : [-79.3832, 43.6532],
-      zoom: rangeZoom(routeRange.value),
-      essential: true,
-    });
-    return;
-  }
-
-  if (validCoords.length === 1) {
-    gardenMap.value.flyTo({
-      center: validCoords[0],
-      zoom: rangeZoom(routeRange.value, true),
-      essential: true,
-    });
-    return;
-  }
-
-  try {
-    const bounds = new mapboxgl.LngLatBounds();
-    validCoords.forEach(coord => bounds.extend(coord));
-    gardenMap.value.fitBounds(bounds, {
-      padding: 40,
-      maxZoom: rangeZoom(routeRange.value),
-      duration: 500,
-      essential: true,
-    });
-  } catch (error) {
-    console.warn('Garden map bounds failed, falling back to first seed center.', error);
-    gardenMap.value.flyTo({
-      center: validCoords[0],
-      zoom: rangeZoom(routeRange.value, true),
-      essential: true,
-    });
-  }
-};
-
-const destroyGardenMap = () => {
-  clearMapMarkers();
-  gardenMap.value?.remove();
-  gardenMap.value = null;
-  mapReady.value = false;
-};
-
 const fetchGardenSeeds = async () => {
   isRangeLoading.value = true;
   await seedStore.fetchGardenSeeds();
@@ -679,9 +516,8 @@ const handleBufferPlaylist = async () => {
 watch([
   routeRange,
   routeSeedId,
-  selectedSegment,
   () => seedStore.gardenSeeds.length,
-], async () => {
+], () => {
   if (!routeRange.value && routeSeedId.value) {
     router.replace('/tabs/tab2/main');
     return;
@@ -694,29 +530,10 @@ watch([
 
   if (routeRange.value && routeSeedId.value && !activeSeed.value) {
     router.replace(`/tabs/tab2/main/${routeRange.value}`);
-    return;
   }
-
-  await nextTick();
-  if (showLiveGardenMap.value && !gardenMap.value) {
-    initGardenMap();
-  }
-  gardenMap.value?.resize();
-  renderMapSeeds();
-}, { flush: 'post' });
-
-onIonViewDidEnter(async () => {
-  await nextTick();
-  if (showLiveGardenMap.value) {
-    initGardenMap();
-  }
-  await fetchGardenSeeds();
-  await nextTick();
-  gardenMap.value?.resize();
-  renderMapSeeds();
 });
 
-onUnmounted(() => {
-  destroyGardenMap();
+onIonViewDidEnter(async () => {
+  await fetchGardenSeeds();
 });
 </script>

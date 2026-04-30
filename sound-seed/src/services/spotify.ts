@@ -2,9 +2,14 @@
 import { useAuthStore } from '@/stores/auth';
 
 const SPOTIFY_API_URL = 'https://api.spotify.com/v1';
+const SPOTIFY_ACCOUNTS_URL = 'https://accounts.spotify.com/api/token';
 
-const extractIdentityToken = (identities: any[] | undefined) => {
+const extractIdentityAccessToken = (identities: any[] | undefined) => {
     return identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_access_token || null;
+};
+
+const extractIdentityRefreshToken = (identities: any[] | undefined) => {
+    return identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_refresh_token || null;
 };
 
 const buildSearchRequest = (query: string, token: string) => {
@@ -19,9 +24,72 @@ const buildTrackRequest = (trackId: string, token: string) => {
     });
 };
 
-const spotifyRequest = async (path: string, options: RequestInit = {}, retry = true) => {
+const refreshSpotifyAccessToken = async () => {
+    const authStore = useAuthStore();
+    const refreshToken = authStore.spotifyRefreshToken || extractIdentityRefreshToken(authStore.user?.identities as any[] | undefined);
+    const clientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID;
+
+    if (!refreshToken || !clientId) {
+        return null;
+    }
+
+    const response = await fetch(SPOTIFY_ACCOUNTS_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: refreshToken,
+            client_id: clientId,
+        }),
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        if (data?.error === 'invalid_grant') {
+            authStore.clearSpotifyTokens();
+        }
+
+        return null;
+    }
+
+    const accessToken = typeof data?.access_token === 'string' ? data.access_token : null;
+    if (!accessToken) {
+        return null;
+    }
+
+    const nextRefreshToken = typeof data?.refresh_token === 'string' ? data.refresh_token : refreshToken;
+    authStore.storeSpotifyTokens(accessToken, nextRefreshToken, true);
+
+    return accessToken;
+};
+
+const recoverSpotifyToken = async (currentToken?: string | null) => {
     const authStore = useAuthStore();
 
+    const directRefreshToken = await refreshSpotifyAccessToken();
+    if (directRefreshToken && directRefreshToken !== currentToken) {
+        return directRefreshToken;
+    }
+
+    const refreshedSession = await authStore.refreshSession(true);
+    const sessionToken = refreshedSession?.provider_token || extractIdentityAccessToken(refreshedSession?.user?.identities as any[] | undefined);
+
+    if (sessionToken && sessionToken !== currentToken) {
+        return sessionToken;
+    }
+
+    const refreshedAfterSession = await refreshSpotifyAccessToken();
+    if (refreshedAfterSession && refreshedAfterSession !== currentToken) {
+        return refreshedAfterSession;
+    }
+
+    return null;
+};
+
+const spotifyRequest = async (path: string, options: RequestInit = {}, retry = true) => {
     let token = await getFreshToken();
     if (!token) {
         throw new Error('SPOTIFY_AUTH_EXPIRED');
@@ -37,8 +105,7 @@ const spotifyRequest = async (path: string, options: RequestInit = {}, retry = t
     });
 
     if (response.status === 401 && retry) {
-        const refreshedSession = await authStore.refreshSession(true);
-        const refreshedToken = refreshedSession?.provider_token || extractIdentityToken(refreshedSession?.user?.identities as any[] | undefined);
+        const refreshedToken = await recoverSpotifyToken(token);
 
         if (refreshedToken && refreshedToken !== token) {
             return fetch(`${SPOTIFY_API_URL}${path}`, {
@@ -58,11 +125,10 @@ const spotifyRequest = async (path: string, options: RequestInit = {}, retry = t
 const getFreshToken = async () => {
     const authStore = useAuthStore();
 
-    let token = authStore.spotifyAccessToken || extractIdentityToken(authStore.user?.identities as any[] | undefined);
+    let token = authStore.spotifyAccessToken || extractIdentityAccessToken(authStore.user?.identities as any[] | undefined);
 
     if (!token) {
-        const session = await authStore.refreshSession(true);
-        token = session?.provider_token || extractIdentityToken(session?.user?.identities as any[] | undefined);
+        token = await recoverSpotifyToken();
     }
 
     return token;
@@ -81,8 +147,7 @@ export const searchTracks = async (query: string) => {
     let response = await buildSearchRequest(query, token);
 
     if (response.status === 401) {
-        const refreshedSession = await authStore.refreshSession(true);
-        const refreshedToken = refreshedSession?.provider_token || extractIdentityToken(refreshedSession?.user?.identities as any[] | undefined);
+        const refreshedToken = await recoverSpotifyToken(token);
 
         if (refreshedToken && refreshedToken !== token) {
             response = await buildSearchRequest(query, refreshedToken);
@@ -114,8 +179,7 @@ export const getTrackDetails = async (trackId: string) => {
     let response = await buildTrackRequest(trackId, token);
 
     if (response.status === 401) {
-        const refreshedSession = await authStore.refreshSession(true);
-        const refreshedToken = refreshedSession?.provider_token || extractIdentityToken(refreshedSession?.user?.identities as any[] | undefined);
+        const refreshedToken = await recoverSpotifyToken(token);
 
         if (refreshedToken && refreshedToken !== token) {
             response = await buildTrackRequest(trackId, refreshedToken);

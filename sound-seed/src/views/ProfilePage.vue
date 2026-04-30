@@ -32,7 +32,7 @@
           </div>
           <div class="bg-ss-surface1 border border-ss-border rounded-ss p-4">
             <p class="text-[0.68rem] uppercase tracking-widest text-ss-text3 mb-2">Spotify</p>
-            <p class="font-semibold" :class="hasSpotifyLinked ? 'text-ss-green' : 'text-white'">{{ hasSpotifyLinked ? 'Connected' : 'Needs reconnection' }}</p>
+            <p class="font-semibold" :class="hasSpotifyApiAccess ? 'text-ss-green' : hasSpotifyLinked ? 'text-yellow-300' : 'text-white'">{{ hasSpotifyApiAccess ? 'Connected' : hasSpotifyLinked ? 'Needs reconnection' : 'Not linked' }}</p>
             <p class="text-ss-text2 text-xs mt-1">Re-linking Spotify should never sign the user out of SoundSeed.</p>
           </div>
         </div>
@@ -149,7 +149,7 @@ import { computed, ref } from 'vue';
 const authStore = useAuthStore();
 const seedStore = useSeedStore();
 const router = useRouter();
-const { user, profile, displayName, avatarUrl, hasSpotifyLinked } = storeToRefs(authStore);
+const { user, profile, displayName, avatarUrl, hasSpotifyLinked, hasSpotifyApiAccess } = storeToRefs(authStore);
 
 const stats = ref({ dropped: 0, collected: 0, totalPickups: 0, streak: 0 });
 const initials = computed(() => displayName.value
