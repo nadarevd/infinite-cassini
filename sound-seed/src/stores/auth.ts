@@ -293,14 +293,34 @@ export const useAuthStore = defineStore('auth', () => {
         return profile.value;
     };
 
-    const refreshSession = async () => {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
+    const refreshSession = async (force = false) => {
+        const { data: currentData, error: currentError } = await supabase.auth.getSession();
+        if (currentError) throw currentError;
 
-        session.value = data.session;
-        user.value = data.session?.user || null;
+        const currentSession = currentData.session;
 
-        return data.session;
+        const shouldForceRefresh = force || (() => {
+            if (!currentSession?.expires_at) return false;
+            const secondsUntilExpiry = currentSession.expires_at - Math.floor(Date.now() / 1000);
+            return secondsUntilExpiry < 120;
+        })();
+
+        if (shouldForceRefresh && currentSession?.refresh_token) {
+            const { data: refreshedData, error: refreshedError } = await supabase.auth.refreshSession({
+                refresh_token: currentSession.refresh_token,
+            });
+
+            if (!refreshedError && refreshedData.session) {
+                session.value = refreshedData.session;
+                user.value = refreshedData.session.user;
+                return refreshedData.session;
+            }
+        }
+
+        session.value = currentSession;
+        user.value = currentSession?.user || null;
+
+        return currentSession;
     };
 
     const initialize = async () => {

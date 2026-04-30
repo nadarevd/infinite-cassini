@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import mapboxgl from 'mapbox-gl';
 import { supabase } from '@/supabase';
+import { useAuthStore } from './auth';
 import { useMapStore } from './map';
 import { useLocation } from '@/composables/useLocation';
 
@@ -23,6 +24,9 @@ export interface Seed {
     track_name: string;
     artist_name: string;
     album_art_url: string;
+    album_name?: string;
+    author_display_name?: string;
+    author_avatar_url?: string | null;
     message?: string;
     location: string;
     created_at: string;
@@ -43,6 +47,7 @@ export const useSeedStore = defineStore('seeds', () => {
     const collectedSeedIds = new Set<string>(); // local cache to avoid repeated DB calls
 
     const { getCurrentPosition } = useLocation();
+    const authStore = useAuthStore();
 
     // ── Actions ────────────────────────────────────────
 
@@ -72,6 +77,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 track_name: track.name,
                 artist_name: track.artists[0].name,
                 album_art_url: track.album.images[0]?.url,
+                album_name: track.album?.name,
                 location: locationWKT,
                 message: message || 'Check this out!',
             })
@@ -86,7 +92,9 @@ export const useSeedStore = defineStore('seeds', () => {
         // Transform the returned data to use WKT format instead of WKB hex
         const seedWithWKT = {
             ...data,
-            location: locationWKT
+            location: locationWKT,
+            author_display_name: authStore.displayName,
+            author_avatar_url: authStore.avatarUrl,
         };
 
         nearbySeeds.value.push(seedWithWKT);
@@ -189,13 +197,19 @@ export const useSeedStore = defineStore('seeds', () => {
                         },
                         properties: {
                             id: seed.id,
+                            user_id: seed.user_id,
+                            spotify_track_id: seed.spotify_track_id,
                             track_name: seed.track_name,
                             artist_name: seed.artist_name,
                             album_art_url: seed.album_art_url,
+                            album_name: seed.album_name,
+                            author_display_name: seed.author_display_name,
+                            author_avatar_url: seed.author_avatar_url,
                             message: seed.message,
                             pick_ups: seed.pick_ups || 0,
                             created_at: seed.created_at,
-                            expires_at: seed.expires_at
+                            expires_at: seed.expires_at,
+                            location: seed.location
                         }
                     };
                 })

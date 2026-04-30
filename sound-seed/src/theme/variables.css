@@ -8,20 +8,25 @@
    ═══════════════════════════════════════════════ */
 
 :root {
+  --ss-font-sans: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --ss-font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
   /* ── Surfaces ── */
-  --ss-bg:        #0A0A0A;
-  --ss-surface-1: #141414;
-  --ss-surface-2: #1C1C1C;
-  --ss-surface-3: #242424;
+  --ss-bg:        #0E0C0C;
+  --ss-surface:   #090707;
+  --ss-surface-1: #0E0C0C;
+  --ss-surface-2: #090707;
+  --ss-surface-3: #151112;
 
   /* ── Borders ── */
-  --ss-border:       #2A2A2A;
-  --ss-border-light: #333333;
+  --ss-hairline:     #2B2829;
+  --ss-border:       #2B2829;
+  --ss-border-light: #3A3637;
 
   /* ── Text ── */
-  --ss-text:      #FFFFFF;
-  --ss-text-2:    #8D8D8D;
-  --ss-text-3:    #555555;
+  --ss-text:      #F5F1F1;
+  --ss-text-2:    #AAA2A4;
+  --ss-text-3:    #736D6F;
 
   /* ── Accent ── */
   --ss-green:     #1DB954;
@@ -64,18 +69,31 @@
 }
 
 /* ── Global resets ── */
+html,
+body,
+ion-app,
+ion-content,
+button,
+input,
+textarea,
+select {
+  font-family: var(--ss-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 ion-content {
   --background: var(--ss-bg);
 }
 
 ion-modal {
-  --background: var(--ss-surface-1);
+  --background: var(--ss-bg);
   --border-radius: 8px;
 }
 
 ion-tab-bar {
   border-top: 1px solid var(--ss-border);
-  --background: var(--ss-surface-1);
+  --background: var(--ss-bg);
   padding-top: 4px;
 }
 

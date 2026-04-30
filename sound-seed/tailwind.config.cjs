@@ -8,17 +8,23 @@ module.exports = {
         extend: {
             colors: {
                 ss: {
-                    bg:        '#0A0A0A',
-                    surface1:  '#141414',
-                    surface2:  '#1C1C1C',
-                    surface3:  '#242424',
-                    border:    '#2A2A2A',
+                    bg:        '#0E0C0C',
+                    surface:   '#090707',
+                    surface1:  '#0E0C0C',
+                    surface2:  '#090707',
+                    surface3:  '#151112',
+                    hairline:  '#2B2829',
+                    border:    '#2B2829',
                     green:     '#1DB954',
                     blue:      '#007AFF',
-                    text:      '#FFFFFF',
-                    text2:     '#8D8D8D',
-                    text3:     '#555555',
+                    text:      '#F5F1F1',
+                    text2:     '#AAA2A4',
+                    text3:     '#736D6F',
                 },
+            },
+            fontFamily: {
+                sans: ['"Geist Mono Variable"', '"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
+                mono: ['"Geist Mono Variable"', '"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
             },
             borderRadius: {
                 ss: '6px',

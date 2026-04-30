@@ -1,74 +1,91 @@
 <template>
-  <ion-header class="ion-no-border">
-    <ion-toolbar color="transparent" class="absolute top-0 w-full z-10">
-      <ion-buttons slot="end">
-        <ion-button @click="dismiss" class="bg-black/50 rounded-full w-10 h-10 right-2 relative">
-          <ion-icon :icon="close" color="light"></ion-icon>
-        </ion-button>
-      </ion-buttons>
-    </ion-toolbar>
-  </ion-header>
+  <ion-content class="seed-info-content" :fullscreen="true">
+    <div class="min-h-full bg-ss-bg pb-10 pt-6">
+      <SeedInfoActionDock
+        :collecting="collecting"
+        :collected="collected"
+        @collect="handleCollect"
+        @jump-to-links="scrollToListen"
+        @dismiss="dismiss"
+      />
 
-  <ion-content class="ion-padding custom-scroll" :fullscreen="true">
-    <div class="flex flex-col items-center mt-6">
-      <!-- Album Image -->
-      <div class="relative w-48 h-48 rounded-xl shadow-2xl overflow-hidden mb-6">
-        <img :src="props.seed.album_art_url" class="absolute w-full h-full object-cover" />
-      </div>
+      <div class="px-3 pb-10">
+        <div class="space-y-8">
+          <SeedInfoDetailsSection
+            :track-name="props.seed.track_name"
+            :artist-name="props.seed.artist_name"
+            :album-art-url="props.seed.album_art_url"
+            :release-name="albumName"
+          />
 
-      <!-- Track Info -->
-      <h1 class="text-3xl font-bold text-center text-white mb-2 tracking-tight">{{ props.seed.track_name }}</h1>
-      <h2 class="text-xl text-gray-400 text-center mb-6">{{ props.seed.artist_name }}</h2>
+          <SeedInfoStatsSection
+            :pick-ups="props.seed.pick_ups"
+            :dropped-label="droppedLabel"
+            :expiry-label="expiryLabel"
+            :is-expiring-soon="isExpiringSoon"
+          />
 
-      <!-- Message Bubble -->
-      <div v-if="props.seed.message" class="bg-gray-800/60 rounded-2xl p-4 mb-6 relative w-full border border-gray-700">
-        <p class="text-gray-200 text-lg italic text-center">"{{ props.seed.message }}"</p>
-      </div>
+          <SeedInfoAboutSection
+            v-if="props.seed.message"
+            :message="props.seed.message"
+            :caption="authorName"
+            :avatar-url="authorAvatarUrl"
+          />
 
-      <!-- Stats Area -->
-      <div class="w-full bg-gray-900/50 rounded-xl p-4 flex justify-between items-center mt-2 border border-gray-800">
-        <div class="flex flex-col items-center w-1/3 border-r border-gray-700">
-          <span class="text-gray-500 text-xs uppercase tracking-wider mb-1">Dropped</span>
-          <span class="text-gray-300 font-medium text-sm">{{ timeAgo(props.seed.created_at) }}</span>
+          <div ref="listenAnchor">
+            <SeedInfoListenSection :links="listenLinks" />
+          </div>
+
+          <SeedInfoPickupLocationSection
+            v-if="pickupPreviewUrl"
+            :image-url="pickupPreviewUrl"
+          />
         </div>
-        <div class="flex flex-col items-center w-1/3 border-r border-gray-700">
-          <span class="text-gray-500 text-xs uppercase tracking-wider mb-1">Pick ups</span>
-          <span class="text-[#1DB954] font-bold text-lg">{{ props.seed.pick_ups || 0 }}</span>
-        </div>
-        <div class="flex flex-col items-center w-1/3">
-          <span class="text-gray-500 text-xs uppercase tracking-wider mb-1">Expires</span>
-          <span class="font-medium text-sm" :class="isExpiringSoon ? 'text-red-400' : 'text-gray-300'">{{ timeUntil(props.seed.expires_at) }}</span>
-        </div>
       </div>
-      
-      <!-- Action Button -->
-      <button
-        @click="handleCollect"
-        :disabled="collecting || collected"
-        class="w-full mt-6 font-bold text-base py-3.5 rounded-ss transition-all active:scale-[0.98]"
-        :class="collected
-          ? 'bg-ss-surface2 text-ss-text3 border border-ss-border'
-          : 'bg-ss-green text-black'"
-      >
-        {{ collected ? 'Collected ✓' : collecting ? 'Collecting...' : 'Collect Seed' }}
-      </button>
     </div>
   </ion-content>
 </template>
 
 <script setup lang="ts">
-import { IonHeader, IonToolbar, IonButtons, IonButton, IonIcon, IonContent, modalController, toastController } from '@ionic/vue';
-import { close } from 'ionicons/icons';
-import { ref, computed } from 'vue';
+import { IonContent, modalController, toastController } from '@ionic/vue';
+import { computed, onMounted, ref } from 'vue';
+import SeedInfoAboutSection from '@/components/seed-info/SeedInfoAboutSection.vue';
+import SeedInfoActionDock from '@/components/seed-info/SeedInfoActionDock.vue';
+import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSection.vue';
+import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.vue';
+import SeedInfoPickupLocationSection from '@/components/seed-info/SeedInfoPickupLocationSection.vue';
+import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
+import { getTrackDetails } from '@/services/spotify';
 import { useSeedStore } from '@/stores/seeds';
 
+interface SeedInfoSeed {
+  id: string;
+  user_id?: string;
+  spotify_track_id?: string;
+  track_name: string;
+  artist_name: string;
+  album_art_url?: string;
+  album_name?: string | null;
+  author_display_name?: string | null;
+  author_avatar_url?: string | null;
+  message?: string;
+  created_at: string;
+  expires_at?: string;
+  pick_ups?: number;
+  location?: string;
+}
+
 const props = defineProps<{
-  seed: any;
+  seed: SeedInfoSeed;
 }>();
 
 const seedStore = useSeedStore();
 const collecting = ref(false);
 const collected = ref(false);
+const albumName = ref<string | null>(props.seed.album_name ?? null);
+const listenAnchor = ref<HTMLElement | null>(null);
+const authorName = computed(() => props.seed.author_display_name || 'Shared nearby');
+const authorAvatarUrl = computed(() => props.seed.author_avatar_url || undefined);
 
 const isExpiringSoon = computed(() => {
   if (!props.seed.expires_at) return false;
@@ -76,31 +93,67 @@ const isExpiringSoon = computed(() => {
   return hoursLeft < 24;
 });
 
-const timeAgo = (dateStr: string) => {
-  if (!dateStr) return '—';
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-};
+const droppedLabel = computed(() => formatAge(props.seed.created_at));
+const expiryLabel = computed(() => formatExpiry(props.seed.expires_at));
+const pickupPreviewUrl = computed(() => {
+  if (!props.seed.location || !import.meta.env.VITE_MAPBOX_TOKEN) return '';
 
-const timeUntil = (dateStr: string) => {
-  if (!dateStr) return '—';
-  const diff = new Date(dateStr).getTime() - Date.now();
-  if (diff <= 0) return 'Expired';
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  if (hours < 1) return '<1h left';
-  if (hours < 24) return `${hours}h left`;
-  const days = Math.floor(hours / 24);
-  return `${days}d left`;
-};
+  const match = props.seed.location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
+  if (!match) return '';
+
+  const longitude = match[1];
+  const latitude = match[2];
+  const overlay = `pin-s+1DB954(${longitude},${latitude})`;
+
+  return `https://api.mapbox.com/styles/v1/quadralift/cme4nh21m01md01qp9u63bp9e/static/${overlay}/${longitude},${latitude},16.3,15,50/720x480@2x?access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`;
+});
+
+const listenLinks = computed(() => {
+  const searchQuery = encodeURIComponent(`${props.seed.track_name} ${props.seed.artist_name}`);
+  const spotifyHref = props.seed.spotify_track_id
+    ? `https://open.spotify.com/track/${props.seed.spotify_track_id}`
+    : `https://open.spotify.com/search/${searchQuery}`;
+
+  return [
+    {
+      key: 'spotify',
+      label: 'Spotify',
+      href: spotifyHref,
+      subtitle: seedStore.autoCollectEnabled ? 'Auto gather is on' : 'Auto gather is off',
+      platform: 'spotify' as const,
+    },
+    {
+      key: 'youtube',
+      label: 'YouTube',
+      href: `https://www.youtube.com/results?search_query=${searchQuery}`,
+      platform: 'youtube' as const,
+    },
+    {
+      key: 'soundcloud',
+      label: 'SoundCloud',
+      href: `https://soundcloud.com/search?q=${searchQuery}`,
+      platform: 'soundcloud' as const,
+    },
+  ];
+});
+
+onMounted(async () => {
+  if (albumName.value || !props.seed.spotify_track_id) return;
+
+  try {
+    const track = await getTrackDetails(props.seed.spotify_track_id);
+    albumName.value = track?.album?.name || null;
+  } catch {
+    albumName.value = null;
+  }
+});
 
 const dismiss = () => {
   modalController.dismiss();
+};
+
+const scrollToListen = () => {
+  listenAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 const handleCollect = async () => {
@@ -113,13 +166,16 @@ const handleCollect = async () => {
   if (result === 'collected') {
     collected.value = true;
     const toast = await toastController.create({
-      message: `Added "${props.seed.track_name}" to your collection!`,
+      message: `Added "${props.seed.track_name}" to your collection.`,
       duration: 2000,
       color: 'success',
       position: 'top',
     });
     toast.present();
-  } else if (result === 'already') {
+    return;
+  }
+
+  if (result === 'already') {
     collected.value = true;
     const toast = await toastController.create({
       message: 'You already collected this seed.',
@@ -128,20 +184,50 @@ const handleCollect = async () => {
       position: 'top',
     });
     toast.present();
-  } else {
-    const toast = await toastController.create({
-      message: 'Failed to collect seed. Try again.',
-      duration: 2000,
-      color: 'danger',
-      position: 'top',
-    });
-    toast.present();
+    return;
   }
+
+  const toast = await toastController.create({
+    message: 'Failed to collect seed. Try again.',
+    duration: 2000,
+    color: 'danger',
+    position: 'top',
+  });
+  toast.present();
+};
+
+const formatAge = (dateStr: string) => {
+  if (!dateStr) return 'JUST NOW';
+
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.max(0, Math.floor(diff / 60000));
+  if (mins < 1) return 'JUST NOW';
+  if (mins < 60) return `${mins} ${mins === 1 ? 'MIN' : 'MINS'} AGO`;
+
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} ${hours === 1 ? 'HOUR' : 'HOURS'} AGO`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'DAY' : 'DAYS'} AGO`;
+};
+
+const formatExpiry = (dateStr?: string) => {
+  if (!dateStr) return 'OPEN ENDED';
+
+  const diff = new Date(dateStr).getTime() - Date.now();
+  if (diff <= 0) return 'EXPIRED';
+
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  if (hours < 1) return '< 1 HOUR LEFT';
+  if (hours < 24) return `${hours} ${hours === 1 ? 'HOUR' : 'HOURS'} LEFT`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'DAY' : 'DAYS'} LEFT`;
 };
 </script>
 
 <style scoped>
 ion-content {
-  --background: var(--ss-surface-1);
+  --background: var(--ss-bg);
 }
 </style>

@@ -25,7 +25,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/auth/signup/email',
-    component: () => import('@/views/AuthEmailSignupPage.vue')
+    redirect: '/auth/signup'
   },
   {
     path: '/login',

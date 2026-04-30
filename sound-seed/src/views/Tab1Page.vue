@@ -46,8 +46,8 @@ onMounted(async () => {
     const modal = await modalController.create({
       component: SeedInfoModal,
       componentProps: { seed: props },
-      initialBreakpoint: 0.65,
-      breakpoints: [0, 0.65, 0.9]
+      initialBreakpoint: 0.54,
+      breakpoints: [0, 0.54, 0.94]
     });
     modal.present();
   });
