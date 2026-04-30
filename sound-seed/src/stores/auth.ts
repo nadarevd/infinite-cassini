@@ -106,7 +106,9 @@ const mapProfileRow = (row: ProfileRow): AccountProfile => {
 };
 
 const buildRedirectUrl = (path: string) => {
-    const baseUrl = import.meta.env.VITE_SITE_URL || window.location.origin;
+    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const baseUrl = currentOrigin || import.meta.env.VITE_SITE_URL;
+
     return new URL(path, baseUrl).toString();
 };
 
