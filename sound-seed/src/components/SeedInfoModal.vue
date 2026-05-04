@@ -27,6 +27,10 @@
             :artist-name="displayArtistName"
             :album-art-url="displayAlbumArtUrl"
             :release-name="displayReleaseName"
+            :preview-url="displayPreviewUrl"
+            :preview-loading="showPreviewLoading"
+            :can-request-preview="Boolean(!isLocked && seedView.spotify_track_id)"
+            @request-preview="handlePreviewRequest"
           />
 
           <SeedInfoStatsSection
@@ -84,6 +88,7 @@ interface SeedInfoSeed {
   artist_name: string;
   album_art_url?: string;
   album_name?: string | null;
+  preview_url?: string | null;
   author_display_name?: string | null;
   author_avatar_url?: string | null;
   message?: string;
@@ -108,8 +113,9 @@ const { user } = storeToRefs(authStore);
 const collecting = ref(false);
 const collected = ref(false);
 const albumName = ref<string | null>(props.seed.album_name ?? null);
+const previewUrl = ref<string | null>(props.seed.preview_url ?? null);
 const listenAnchor = ref<HTMLElement | null>(null);
-const albumLookupTrackId = ref<string | null>(null);
+const trackDetailsLookupTrackId = ref<string | null>(null);
 const navigatingToAuthor = ref(false);
 
 const liveSeed = computed(() => nearbySeeds.value.find(seed => seed.id === props.seed.id));
@@ -159,6 +165,13 @@ const displayTrackName = computed(() => isLocked.value ? 'Hidden Seed' : seedVie
 const displayArtistName = computed(() => isLocked.value ? (distanceLabel.value || 'Move closer to unlock') : seedView.value.artist_name);
 const displayAlbumArtUrl = computed(() => isLocked.value ? undefined : seedView.value.album_art_url);
 const displayReleaseName = computed(() => isLocked.value ? unlockLabel.value : albumName.value);
+const displayPreviewUrl = computed(() => isLocked.value ? null : previewUrl.value);
+const showPreviewLoading = computed(() => {
+  return !isLocked.value
+    && Boolean(seedView.value.spotify_track_id)
+    && trackDetailsLookupTrackId.value === seedView.value.spotify_track_id
+    && !previewUrl.value;
+});
 const authorName = computed(() => isLocked.value ? 'Hidden nearby' : seedView.value.author_display_name || 'Shared nearby');
 const authorAvatarUrl = computed(() => isLocked.value ? undefined : seedView.value.author_avatar_url || undefined);
 
@@ -212,37 +225,85 @@ const listenLinks = computed(() => {
   ];
 });
 
-const ensureAlbumName = async (trackId: string) => {
-  if (albumName.value || albumLookupTrackId.value === trackId) return;
+type TrackDetailsStatus = 'loaded' | 'missing_preview' | 'link_required' | 'auth_expired' | 'error';
 
-  albumLookupTrackId.value = trackId;
+const ensureTrackDetails = async (trackId: string): Promise<TrackDetailsStatus> => {
+  if (trackDetailsLookupTrackId.value === trackId) {
+    return previewUrl.value ? 'loaded' : 'error';
+  }
+
+  trackDetailsLookupTrackId.value = trackId;
 
   try {
     const track = await getTrackDetails(trackId);
     albumName.value = track?.album?.name || null;
-  } catch {
-    albumName.value = null;
+    previewUrl.value = track?.preview_url || null;
+    return track?.preview_url ? 'loaded' : 'missing_preview';
+  } catch (error: any) {
+    if (!albumName.value) {
+      albumName.value = null;
+    }
+
+    previewUrl.value = null;
+
+    if (error?.message === 'SPOTIFY_LINK_REQUIRED') {
+      return 'link_required';
+    }
+
+    if (error?.message === 'SPOTIFY_AUTH_EXPIRED') {
+      return 'auth_expired';
+    }
+
+    return 'error';
   } finally {
-    if (albumLookupTrackId.value === trackId) {
-      albumLookupTrackId.value = null;
+    if (trackDetailsLookupTrackId.value === trackId) {
+      trackDetailsLookupTrackId.value = null;
     }
   }
 };
 
 watch(
-  () => [seedView.value.album_name, seedView.value.spotify_track_id, isLocked.value] as const,
-  ([nextAlbumName, nextTrackId, locked]) => {
+  () => [seedView.value.album_name, seedView.value.preview_url, seedView.value.spotify_track_id, isLocked.value] as const,
+  ([nextAlbumName, nextPreviewUrl, nextTrackId, locked]) => {
     if (nextAlbumName) {
       albumName.value = nextAlbumName;
-      return;
     }
 
-    if (!locked && nextTrackId) {
-      void ensureAlbumName(nextTrackId);
+    if (nextPreviewUrl) {
+      previewUrl.value = nextPreviewUrl;
+    }
+
+    if (!locked && nextTrackId && (!nextAlbumName || !nextPreviewUrl)) {
+      void ensureTrackDetails(nextTrackId);
     }
   },
   { immediate: true }
 );
+
+const handlePreviewRequest = async () => {
+  const trackId = seedView.value.spotify_track_id;
+  if (!trackId || isLocked.value) return;
+
+  const status = await ensureTrackDetails(trackId);
+  if (status === 'loaded') return;
+
+  const message = status === 'missing_preview'
+    ? 'No sample preview is available for this track.'
+    : status === 'link_required'
+      ? 'Link Spotify in setup to load song samples for older seeds.'
+      : status === 'auth_expired'
+        ? 'Spotify access expired. Reconnect Spotify to load song samples.'
+        : 'Unable to load this song sample right now.';
+
+  const toast = await toastController.create({
+    message,
+    duration: 2400,
+    color: status === 'error' ? 'danger' : 'warning',
+    position: 'top',
+  });
+
+  toast.present();
+};
 
 const dismiss = () => {
   modalController.dismiss();

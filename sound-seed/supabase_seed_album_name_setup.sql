@@ -3,12 +3,16 @@
 -- ============================================
 -- Purpose:
 -- 1. Persist album_name on public.seeds
--- 2. Return album_name from nearby_seeds so map modals can render it
+-- 2. Persist preview_url on public.seeds
+-- 3. Return album_name and preview_url from nearby_seeds so map modals can render them
 --
 -- Usage: Run this in Supabase SQL Editor
 
 ALTER TABLE public.seeds
 ADD COLUMN IF NOT EXISTS album_name text;
+
+ALTER TABLE public.seeds
+ADD COLUMN IF NOT EXISTS preview_url text;
 
 DROP FUNCTION IF EXISTS public.nearby_seeds(double precision, double precision, double precision);
 
@@ -25,6 +29,7 @@ RETURNS TABLE (
   artist_name text,
   album_art_url text,
   album_name text,
+  preview_url text,
   author_display_name text,
   author_avatar_url text,
   message text,
@@ -44,6 +49,7 @@ AS $$
     seeds.artist_name,
     seeds.album_art_url,
     seeds.album_name,
+    seeds.preview_url,
     user_profiles.display_name AS author_display_name,
     user_profiles.avatar_url AS author_avatar_url,
     seeds.message,
@@ -70,6 +76,7 @@ AS $$
     seeds.artist_name,
     seeds.album_art_url,
     seeds.album_name,
+    seeds.preview_url,
     user_profiles.display_name,
     user_profiles.avatar_url,
     seeds.message,

@@ -24,6 +24,35 @@ const buildTrackRequest = (trackId: string, token: string) => {
     });
 };
 
+const resolveFallbackPreviewUrl = async (trackName?: string | null, artistName?: string | null) => {
+    if (!trackName || !artistName) {
+        return null;
+    }
+
+    const response = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(`${trackName} ${artistName}`)}&entity=song&limit=5`
+    );
+
+    if (!response.ok) {
+        return null;
+    }
+
+    const data = await response.json().catch(() => null);
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const normalizedTrackName = trackName.toLowerCase().trim();
+    const normalizedArtistName = artistName.toLowerCase().trim();
+
+    const exactMatch = results.find((result: any) => {
+        const candidateTrack = typeof result?.trackName === 'string' ? result.trackName.toLowerCase().trim() : '';
+        const candidateArtist = typeof result?.artistName === 'string' ? result.artistName.toLowerCase().trim() : '';
+
+        return candidateTrack === normalizedTrackName && candidateArtist === normalizedArtistName;
+    });
+
+    const fallbackMatch = exactMatch || results.find((result: any) => typeof result?.previewUrl === 'string');
+    return typeof fallbackMatch?.previewUrl === 'string' ? fallbackMatch.previewUrl : null;
+};
+
 const refreshSpotifyAccessToken = async () => {
     const authStore = useAuthStore();
     const refreshToken = authStore.spotifyRefreshToken || extractIdentityRefreshToken(authStore.user?.identities as any[] | undefined);
@@ -202,7 +231,20 @@ export const getTrackDetails = async (trackId: string) => {
         throw new Error('Failed to fetch track details from Spotify');
     }
 
-    return response.json();
+    const track = await response.json();
+
+    if (!track?.preview_url) {
+        const fallbackPreviewUrl = await resolveFallbackPreviewUrl(track?.name, track?.artists?.[0]?.name);
+
+        if (fallbackPreviewUrl) {
+            return {
+                ...track,
+                preview_url: fallbackPreviewUrl,
+            };
+        }
+    }
+
+    return track;
 };
 
 export const getCurrentSpotifyUser = async () => {

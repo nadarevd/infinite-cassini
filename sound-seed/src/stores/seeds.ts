@@ -26,6 +26,7 @@ export interface Seed {
     artist_name: string;
     album_art_url: string;
     album_name?: string;
+    preview_url?: string | null;
     author_display_name?: string;
     author_avatar_url?: string | null;
     message?: string;
@@ -152,6 +153,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 artist_name: track.artists[0].name,
                 album_art_url: track.album.images[0]?.url,
                 album_name: track.album?.name,
+                preview_url: track.preview_url ?? null,
                 location: locationWKT,
                 message: message || 'Check this out!',
             })
@@ -273,6 +275,7 @@ export const useSeedStore = defineStore('seeds', () => {
                             artist_name: seed.artist_name,
                             album_art_url: seed.album_art_url,
                             album_name: seed.album_name,
+                            preview_url: seed.preview_url ?? null,
                             author_display_name: seed.author_display_name,
                             author_avatar_url: seed.author_avatar_url,
                             message: seed.message,
