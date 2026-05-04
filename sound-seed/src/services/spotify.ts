@@ -12,8 +12,8 @@ const extractIdentityRefreshToken = (identities: any[] | undefined) => {
     return identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_refresh_token || null;
 };
 
-const buildSearchRequest = (query: string, token: string) => {
-    return fetch(`${SPOTIFY_API_URL}/search?q=${encodeURIComponent(query)}&type=track&limit=10`, {
+const buildSearchRequest = (query: string, token: string, type: 'track' | 'album' = 'track') => {
+    return fetch(`${SPOTIFY_API_URL}/search?q=${encodeURIComponent(query)}&type=${type}&limit=10`, {
         headers: { Authorization: `Bearer ${token}` }
     });
 };
@@ -134,7 +134,7 @@ const getFreshToken = async () => {
     return token;
 };
 
-export const searchTracks = async (query: string) => {
+const searchSpotifyItems = async (query: string, type: 'track' | 'album') => {
     const authStore = useAuthStore();
     if (!authStore.hasSpotifyLinked) {
         throw new Error('SPOTIFY_LINK_REQUIRED');
@@ -144,13 +144,13 @@ export const searchTracks = async (query: string) => {
 
     if (!token) throw new Error('SPOTIFY_AUTH_EXPIRED');
 
-    let response = await buildSearchRequest(query, token);
+    let response = await buildSearchRequest(query, token, type);
 
     if (response.status === 401) {
         const refreshedToken = await recoverSpotifyToken(token);
 
         if (refreshedToken && refreshedToken !== token) {
-            response = await buildSearchRequest(query, refreshedToken);
+            response = await buildSearchRequest(query, refreshedToken, type);
         }
     }
 
@@ -163,7 +163,15 @@ export const searchTracks = async (query: string) => {
     }
 
     const data = await response.json();
-    return data.tracks.items;
+    return type === 'album' ? data.albums.items : data.tracks.items;
+};
+
+export const searchTracks = async (query: string) => {
+    return searchSpotifyItems(query, 'track');
+};
+
+export const searchAlbums = async (query: string) => {
+    return searchSpotifyItems(query, 'album');
 };
 
 export const getTrackDetails = async (trackId: string) => {

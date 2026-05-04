@@ -3,15 +3,68 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/supabase';
-import type { AccountProfile, AccountProfileInput, TasteProfile, TasteProfileInput } from '@/types/account';
+import type {
+    AccountDetailsInput,
+    AccountProfile,
+    AccountProfileInput,
+    FavoriteAlbumEntry,
+    ProfileSocialStats,
+    PublicProfile,
+    PublicProfileInput,
+    TasteProfile,
+    TasteProfileInput,
+} from '@/types/account';
 
 const SPOTIFY_SCOPES = 'user-read-email user-library-read playlist-read-private playlist-modify-public playlist-modify-private user-read-private';
-const ONBOARDING_SCHEMA_ERROR = 'SoundSeed onboarding tables are missing. Run the Supabase onboarding SQL before finishing setup.';
+const ACCOUNT_SCHEMA_ERROR = 'SoundSeed account tables are missing. Run the Supabase onboarding SQL before finishing setup.';
+const PUBLIC_PROFILE_SCHEMA_ERROR = 'SoundSeed public profile table is missing. Run the public profile SQL before editing or sharing profiles.';
+const PROFILE_FOLLOW_SCHEMA_ERROR = 'SoundSeed follow table is missing. Run the latest public profile SQL before using follows.';
 const SPOTIFY_TOKEN_STORAGE_KEY = 'soundseed.spotify.oauth';
 
-type ProfileRow = Omit<AccountProfile, 'taste_profile'> & {
+type AccountProfileRow = Omit<AccountProfile, 'taste_profile'> & {
     user_music_tastes?: TasteProfile[] | TasteProfile | null;
 };
+
+type PublicProfileRow = PublicProfile;
+
+const ACCOUNT_PROFILE_SELECT = `
+    user_id,
+    display_name,
+    first_name,
+    last_name,
+    birthdate,
+    avatar_url,
+    spotify_connected,
+    onboarding_completed,
+    setup_completed_at,
+    created_at,
+    updated_at,
+    user_music_tastes (
+        favorite_genres,
+        favorite_artists,
+        discovery_modes,
+        energy_level,
+        favorite_decade,
+        notes,
+        updated_at
+    )
+`;
+
+const PUBLIC_PROFILE_SELECT = `
+    user_id,
+    handle,
+    display_name,
+    avatar_url,
+    banner_url,
+    status_text,
+    bio,
+    favorite_albums,
+    provider_connections,
+    show_provider_connections,
+    joined_at,
+    created_at,
+    updated_at
+`;
 
 type StoredSpotifyTokens = {
     userId: string;
@@ -21,7 +74,7 @@ type StoredSpotifyTokens = {
 
 let authListenerBound = false;
 
-const isMissingOnboardingSchema = (error: { code?: string; message?: string } | null | undefined) => {
+const isMissingAccountSchema = (error: { code?: string; message?: string } | null | undefined) => {
     const message = error?.message || '';
 
     return error?.code === '42P01' ||
@@ -29,11 +82,57 @@ const isMissingOnboardingSchema = (error: { code?: string; message?: string } | 
         message.includes('user_music_tastes');
 };
 
+const isMissingPublicProfileSchema = (error: { code?: string; message?: string } | null | undefined) => {
+    const message = error?.message || '';
+
+    return error?.code === '42P01' || message.includes('public_profiles');
+};
+
+const isMissingProfileFollowSchema = (error: { code?: string; message?: string } | null | undefined) => {
+    const message = error?.message || '';
+
+    return error?.code === '42P01' || message.includes('profile_follows');
+};
+
 const normalizeText = (value: string | null | undefined) => {
     if (!value) return null;
 
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : null;
+};
+
+const resolveNullableText = (value: string | null | undefined, fallbackValue: string | null) => {
+    return value === undefined ? fallbackValue : normalizeText(value);
+};
+
+const normalizeHandle = (value: string | null | undefined) => {
+    const normalized = (value || '')
+        .toLowerCase()
+        .trim()
+        .replace(/['’]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32);
+
+    return normalized || 'listener';
+};
+
+const sameStringArray = (left: string[] | null | undefined, right: string[] | null | undefined) => {
+    const leftValue = [...(left || [])].sort().join('|');
+    const rightValue = [...(right || [])].sort().join('|');
+
+    return leftValue === rightValue;
+};
+
+const sanitizeFavoriteAlbums = (albums: FavoriteAlbumEntry[] | null | undefined) => {
+    return (albums || [])
+        .map(album => ({
+            album_name: (album?.album_name || '').trim(),
+            artist_name: (album?.artist_name || '').trim(),
+            album_art_url: normalizeText(album?.album_art_url),
+        }))
+        .filter(album => album.album_name && album.artist_name)
+        .slice(0, 5);
 };
 
 const inferDisplayName = (user: User) => {
@@ -74,7 +173,28 @@ const buildSeedProfile = (user: User): Omit<AccountProfile, 'taste_profile'> => 
     setup_completed_at: null,
 });
 
-const mapProfileRow = (row: ProfileRow): AccountProfile => {
+const buildDefaultHandle = (user: User, displayName?: string | null) => {
+    const handleBase = normalizeHandle(displayName || inferDisplayName(user)).slice(0, 24);
+    return `${handleBase}-${user.id.slice(0, 6).toLowerCase()}`;
+};
+
+const buildSeedPublicProfile = (user: User, accountProfile: AccountProfile | null): PublicProfile => ({
+    user_id: user.id,
+    handle: buildDefaultHandle(user, accountProfile?.display_name),
+    display_name: accountProfile?.display_name || inferDisplayName(user),
+    avatar_url: accountProfile?.avatar_url || normalizeText(user.user_metadata?.avatar_url),
+    banner_url: null,
+    status_text: null,
+    bio: null,
+    favorite_albums: [],
+    provider_connections: collectProviders(user),
+    show_provider_connections: true,
+    joined_at: user.created_at || accountProfile?.created_at || new Date().toISOString(),
+    created_at: accountProfile?.created_at,
+    updated_at: accountProfile?.updated_at,
+});
+
+const mapProfileRow = (row: AccountProfileRow): AccountProfile => {
     const taste = Array.isArray(row.user_music_tastes)
         ? row.user_music_tastes[0] || null
         : row.user_music_tastes || null;
@@ -104,6 +224,22 @@ const mapProfileRow = (row: ProfileRow): AccountProfile => {
             : null,
     };
 };
+
+const mapPublicProfileRow = (row: PublicProfileRow): PublicProfile => ({
+    user_id: row.user_id,
+    handle: row.handle,
+    display_name: row.display_name,
+    avatar_url: row.avatar_url,
+    banner_url: row.banner_url,
+    status_text: row.status_text,
+    bio: row.bio,
+    favorite_albums: sanitizeFavoriteAlbums(row.favorite_albums),
+    provider_connections: row.provider_connections || [],
+    show_provider_connections: row.show_provider_connections,
+    joined_at: row.joined_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+});
 
 const buildRedirectUrl = (path: string) => {
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -161,10 +297,13 @@ export const useAuthStore = defineStore('auth', () => {
     const user = ref<User | null>(null);
     const session = ref<Session | null>(null);
     const profile = ref<AccountProfile | null>(null);
+    const publicProfile = ref<PublicProfile | null>(null);
     const loading = ref(true);
     const initialized = ref(false);
     const profileLoading = ref(false);
+    const publicProfileLoading = ref(false);
     const onboardingSchemaReady = ref(true);
+    const publicProfileSchemaReady = ref(true);
     const storedSpotifyTokens = ref<StoredSpotifyTokens | null>(readStoredSpotifyTokens());
 
     const clearSpotifyTokens = () => {
@@ -211,8 +350,8 @@ export const useAuthStore = defineStore('auth', () => {
 
         return Boolean(profile.value?.spotify_connected);
     });
-    const displayName = computed(() => profile.value?.display_name || (user.value ? inferDisplayName(user.value) : 'Music Explorer'));
-    const avatarUrl = computed(() => profile.value?.avatar_url || normalizeText(user.value?.user_metadata?.avatar_url));
+    const displayName = computed(() => publicProfile.value?.display_name || profile.value?.display_name || (user.value ? inferDisplayName(user.value) : 'Music Explorer'));
+    const avatarUrl = computed(() => publicProfile.value?.avatar_url || profile.value?.avatar_url || normalizeText(user.value?.user_metadata?.avatar_url));
     const spotifyAccessToken = computed(() => {
         if (session.value?.provider_token) {
             return session.value.provider_token;
@@ -245,7 +384,7 @@ export const useAuthStore = defineStore('auth', () => {
     const hasSpotifyApiAccess = computed(() => Boolean(spotifyAccessToken.value || canRefreshSpotifyAccess.value));
     const needsSpotifyReconnect = computed(() => hasSpotifyLinked.value && !hasSpotifyApiAccess.value);
     const hasProfileBasics = computed(() => Boolean(
-        profile.value?.display_name &&
+        displayName.value &&
         profile.value?.first_name &&
         profile.value?.last_name &&
         profile.value?.birthdate
@@ -291,7 +430,7 @@ export const useAuthStore = defineStore('auth', () => {
         });
 
         if (error) {
-            if (isMissingOnboardingSchema(error)) {
+            if (isMissingAccountSchema(error)) {
                 onboardingSchemaReady.value = false;
                 profile.value = { ...seedProfile, taste_profile: null };
                 return seedProfile;
@@ -305,6 +444,71 @@ export const useAuthStore = defineStore('auth', () => {
         return seedProfile;
     };
 
+    const buildPublicProfileRecord = (payload: Partial<PublicProfileInput>) => {
+        if (!user.value) throw new Error('AUTH_REQUIRED');
+
+        const fallbackProfile = publicProfile.value || buildSeedPublicProfile(user.value, profile.value);
+
+        return {
+            user_id: user.value.id,
+            handle: normalizeHandle(payload.handle === undefined ? fallbackProfile.handle : payload.handle),
+            display_name: normalizeText(payload.display_name) || fallbackProfile.display_name,
+            avatar_url: resolveNullableText(payload.avatar_url, fallbackProfile.avatar_url),
+            banner_url: resolveNullableText(payload.banner_url, fallbackProfile.banner_url),
+            status_text: resolveNullableText(payload.status_text, fallbackProfile.status_text),
+            bio: resolveNullableText(payload.bio, fallbackProfile.bio),
+            favorite_albums: sanitizeFavoriteAlbums(payload.favorite_albums === undefined ? fallbackProfile.favorite_albums : payload.favorite_albums),
+            provider_connections: linkedProviders.value,
+            show_provider_connections: payload.show_provider_connections ?? fallbackProfile.show_provider_connections,
+            joined_at: fallbackProfile.joined_at || user.value.created_at || new Date().toISOString(),
+        };
+    };
+
+    const upsertSeedPublicProfile = async (payload: Partial<PublicProfileInput> = {}) => {
+        if (!user.value) {
+            publicProfile.value = null;
+            return null;
+        }
+
+        const record = buildPublicProfileRecord(payload);
+        const { error } = await supabase.from('public_profiles').upsert(record, {
+            onConflict: 'user_id',
+        });
+
+        if (error) {
+            if (isMissingPublicProfileSchema(error)) {
+                publicProfileSchemaReady.value = false;
+                publicProfile.value = buildSeedPublicProfile(user.value, profile.value);
+                return publicProfile.value;
+            }
+
+            throw error;
+        }
+
+        publicProfileSchemaReady.value = true;
+
+        return record;
+    };
+
+    const buildPublicProfileSystemPatch = (currentProfile: PublicProfile) => {
+        if (!user.value) {
+            return {} as Partial<PublicProfile>;
+        }
+
+        const providerConnections = linkedProviders.value;
+        const patch: Partial<PublicProfile> = {};
+
+        if (!sameStringArray(currentProfile.provider_connections, providerConnections)) {
+            patch.provider_connections = providerConnections;
+        }
+
+        if (!currentProfile.joined_at) {
+            patch.joined_at = user.value.created_at || profile.value?.created_at || new Date().toISOString();
+        }
+
+        return patch;
+    };
+
     const refreshProfile = async () => {
         if (!user.value) {
             profile.value = null;
@@ -315,33 +519,12 @@ export const useAuthStore = defineStore('auth', () => {
 
         const { data, error } = await supabase
             .from('user_profiles')
-            .select(`
-                user_id,
-                display_name,
-                first_name,
-                last_name,
-                birthdate,
-                avatar_url,
-                spotify_connected,
-                onboarding_completed,
-                setup_completed_at,
-                created_at,
-                updated_at,
-                user_music_tastes (
-                    favorite_genres,
-                    favorite_artists,
-                    discovery_modes,
-                    energy_level,
-                    favorite_decade,
-                    notes,
-                    updated_at
-                )
-            `)
+            .select(ACCOUNT_PROFILE_SELECT)
             .eq('user_id', user.value.id)
-            .maybeSingle<ProfileRow>();
+            .maybeSingle<AccountProfileRow>();
 
         if (error) {
-            if (isMissingOnboardingSchema(error)) {
+            if (isMissingAccountSchema(error)) {
                 onboardingSchemaReady.value = false;
                 profile.value = { ...buildSeedProfile(user.value), taste_profile: null };
                 profileLoading.value = false;
@@ -364,35 +547,14 @@ export const useAuthStore = defineStore('auth', () => {
 
             const { data: seeded, error: seededError } = await supabase
                 .from('user_profiles')
-                .select(`
-                    user_id,
-                    display_name,
-                    first_name,
-                    last_name,
-                    birthdate,
-                    avatar_url,
-                    spotify_connected,
-                    onboarding_completed,
-                    setup_completed_at,
-                    created_at,
-                    updated_at,
-                    user_music_tastes (
-                        favorite_genres,
-                        favorite_artists,
-                        discovery_modes,
-                        energy_level,
-                        favorite_decade,
-                        notes,
-                        updated_at
-                    )
-                `)
+                .select(ACCOUNT_PROFILE_SELECT)
                 .eq('user_id', user.value.id)
-                .maybeSingle<ProfileRow>();
+                .maybeSingle<AccountProfileRow>();
 
             profileLoading.value = false;
 
             if (seededError) {
-                if (isMissingOnboardingSchema(seededError)) {
+                if (isMissingAccountSchema(seededError)) {
                     onboardingSchemaReady.value = false;
                     profile.value = { ...buildSeedProfile(user.value), taste_profile: null };
                     return profile.value;
@@ -411,6 +573,105 @@ export const useAuthStore = defineStore('auth', () => {
         profileLoading.value = false;
 
         return profile.value;
+    };
+
+    const refreshPublicProfile = async () => {
+        if (!user.value) {
+            publicProfile.value = null;
+            return null;
+        }
+
+        publicProfileLoading.value = true;
+
+        const { data, error } = await supabase
+            .from('public_profiles')
+            .select(PUBLIC_PROFILE_SELECT)
+            .eq('user_id', user.value.id)
+            .maybeSingle<PublicProfileRow>();
+
+        if (error) {
+            if (isMissingPublicProfileSchema(error)) {
+                publicProfileSchemaReady.value = false;
+                publicProfile.value = buildSeedPublicProfile(user.value, profile.value);
+                publicProfileLoading.value = false;
+                return publicProfile.value;
+            }
+
+            publicProfileLoading.value = false;
+            throw error;
+        }
+
+        publicProfileSchemaReady.value = true;
+
+        if (!data) {
+            await upsertSeedPublicProfile({
+                display_name: profile.value?.display_name || inferDisplayName(user.value),
+                avatar_url: profile.value?.avatar_url || normalizeText(user.value.user_metadata?.avatar_url),
+            });
+
+            if (!publicProfileSchemaReady.value) {
+                publicProfileLoading.value = false;
+                return publicProfile.value;
+            }
+
+            const { data: seeded, error: seededError } = await supabase
+                .from('public_profiles')
+                .select(PUBLIC_PROFILE_SELECT)
+                .eq('user_id', user.value.id)
+                .maybeSingle<PublicProfileRow>();
+
+            if (seededError) {
+                publicProfileLoading.value = false;
+
+                if (isMissingPublicProfileSchema(seededError)) {
+                    publicProfileSchemaReady.value = false;
+                    publicProfile.value = buildSeedPublicProfile(user.value, profile.value);
+                    return publicProfile.value;
+                }
+
+                throw seededError;
+            }
+
+            publicProfile.value = seeded ? mapPublicProfileRow(seeded) : buildSeedPublicProfile(user.value, profile.value);
+            publicProfileLoading.value = false;
+            return publicProfile.value;
+        }
+
+        let nextPublicProfile = mapPublicProfileRow(data);
+        const systemPatch = buildPublicProfileSystemPatch(nextPublicProfile);
+
+        if (Object.keys(systemPatch).length > 0) {
+            const { data: patched, error: patchError } = await supabase
+                .from('public_profiles')
+                .update(systemPatch)
+                .eq('user_id', user.value.id)
+                .select(PUBLIC_PROFILE_SELECT)
+                .maybeSingle<PublicProfileRow>();
+
+            if (patchError) {
+                publicProfileLoading.value = false;
+
+                if (isMissingPublicProfileSchema(patchError)) {
+                    publicProfileSchemaReady.value = false;
+                    publicProfile.value = buildSeedPublicProfile(user.value, profile.value);
+                    return publicProfile.value;
+                }
+
+                throw patchError;
+            }
+
+            nextPublicProfile = patched ? mapPublicProfileRow(patched) : { ...nextPublicProfile, ...systemPatch };
+        }
+
+        publicProfile.value = nextPublicProfile;
+        publicProfileLoading.value = false;
+
+        return publicProfile.value;
+    };
+
+    const refreshAllProfiles = async () => {
+        await refreshProfile();
+        await refreshPublicProfile();
     };
 
     const refreshSession = async (force = false) => {
@@ -454,9 +715,10 @@ export const useAuthStore = defineStore('auth', () => {
 
         const currentSession = await refreshSession();
         if (currentSession?.user) {
-            await refreshProfile();
+            await refreshAllProfiles();
         } else {
             profile.value = null;
+            publicProfile.value = null;
         }
 
         if (!authListenerBound) {
@@ -467,13 +729,14 @@ export const useAuthStore = defineStore('auth', () => {
 
                 if (!nextSession?.user) {
                     profile.value = null;
+                    publicProfile.value = null;
                     loading.value = false;
                     initialized.value = true;
                     return;
                 }
 
                 if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || !profile.value) {
-                    await refreshProfile();
+                    await refreshAllProfiles();
                 }
 
                 if (event === 'TOKEN_REFRESHED' && profile.value) {
@@ -512,9 +775,27 @@ export const useAuthStore = defineStore('auth', () => {
         }
     };
 
+    const syncPublicProfileFromAccount = async (payload: Pick<AccountProfileInput, 'display_name' | 'avatar_url'>) => {
+        if (!user.value) return;
+
+        try {
+            await upsertSeedPublicProfile({
+                display_name: payload.display_name,
+                avatar_url: payload.avatar_url,
+            });
+        } catch (error: any) {
+            if (isMissingPublicProfileSchema(error)) {
+                publicProfileSchemaReady.value = false;
+                return;
+            }
+
+            throw error;
+        }
+    };
+
     const updateAccountProfile = async (payload: AccountProfileInput) => {
         if (!user.value) throw new Error('AUTH_REQUIRED');
-        if (!onboardingSchemaReady.value) throw new Error(ONBOARDING_SCHEMA_ERROR);
+        if (!onboardingSchemaReady.value) throw new Error(ACCOUNT_SCHEMA_ERROR);
 
         const record = {
             user_id: user.value.id,
@@ -531,9 +812,9 @@ export const useAuthStore = defineStore('auth', () => {
         });
 
         if (error) {
-            if (isMissingOnboardingSchema(error)) {
+            if (isMissingAccountSchema(error)) {
                 onboardingSchemaReady.value = false;
-                throw new Error(ONBOARDING_SCHEMA_ERROR);
+                throw new Error(ACCOUNT_SCHEMA_ERROR);
             }
 
             throw error;
@@ -541,11 +822,174 @@ export const useAuthStore = defineStore('auth', () => {
 
         await syncUserMetadata(payload);
         await refreshProfile();
+        await syncPublicProfileFromAccount(payload);
+        await refreshPublicProfile();
+    };
+
+    const updateAccountDetails = async (payload: AccountDetailsInput) => {
+        await updateAccountProfile({
+            display_name: displayName.value,
+            first_name: payload.first_name,
+            last_name: payload.last_name,
+            birthdate: payload.birthdate,
+            avatar_url: avatarUrl.value,
+        });
+    };
+
+    const updatePublicProfile = async (payload: PublicProfileInput) => {
+        if (!user.value) throw new Error('AUTH_REQUIRED');
+        if (!publicProfileSchemaReady.value) throw new Error(PUBLIC_PROFILE_SCHEMA_ERROR);
+
+        const nextHandle = normalizeHandle(payload.handle);
+        if (nextHandle.length < 3) {
+            throw new Error('Handle must be at least 3 characters long.');
+        }
+
+        if (!normalizeText(payload.display_name)) {
+            throw new Error('Display name is required.');
+        }
+
+        const record = buildPublicProfileRecord(payload);
+        const { error } = await supabase.from('public_profiles').upsert(record, {
+            onConflict: 'user_id',
+        });
+
+        if (error) {
+            if (isMissingPublicProfileSchema(error)) {
+                publicProfileSchemaReady.value = false;
+                throw new Error(PUBLIC_PROFILE_SCHEMA_ERROR);
+            }
+
+            if (error.code === '23505') {
+                throw new Error('That handle is already taken.');
+            }
+
+            throw error;
+        }
+
+        await refreshPublicProfile();
+    };
+
+    const getPublicProfileByHandle = async (handle: string) => {
+        const normalized = normalizeHandle(handle);
+        const { data, error } = await supabase
+            .from('public_profiles')
+            .select(PUBLIC_PROFILE_SELECT)
+            .eq('handle', normalized)
+            .maybeSingle<PublicProfileRow>();
+
+        if (error) {
+            if (isMissingPublicProfileSchema(error)) {
+                publicProfileSchemaReady.value = false;
+                throw new Error(PUBLIC_PROFILE_SCHEMA_ERROR);
+            }
+
+            throw error;
+        }
+
+        publicProfileSchemaReady.value = true;
+
+        return data ? mapPublicProfileRow(data) : null;
+    };
+
+    const getProfileSocialStats = async (profileUserId: string): Promise<ProfileSocialStats> => {
+        if (!profileUserId) {
+            return {
+                follower_count: 0,
+                following_count: 0,
+                is_following: false,
+            };
+        }
+
+        const relationPromise = user.value
+            ? supabase
+                .from('profile_follows')
+                .select('follower_user_id')
+                .eq('follower_user_id', user.value.id)
+                .eq('following_user_id', profileUserId)
+                .maybeSingle<{ follower_user_id: string }>()
+            : Promise.resolve({ data: null, error: null });
+
+        const [followersResult, followingResult, relationResult] = await Promise.all([
+            supabase
+                .from('profile_follows')
+                .select('following_user_id', { count: 'exact', head: true })
+                .eq('following_user_id', profileUserId),
+            supabase
+                .from('profile_follows')
+                .select('follower_user_id', { count: 'exact', head: true })
+                .eq('follower_user_id', profileUserId),
+            relationPromise,
+        ]);
+
+        const error = followersResult.error || followingResult.error || relationResult.error;
+        if (error) {
+            if (isMissingProfileFollowSchema(error)) {
+                throw new Error(PROFILE_FOLLOW_SCHEMA_ERROR);
+            }
+
+            throw error;
+        }
+
+        return {
+            follower_count: followersResult.count || 0,
+            following_count: followingResult.count || 0,
+            is_following: Boolean(relationResult.data),
+        };
+    };
+
+    const followProfile = async (profileUserId: string) => {
+        if (!user.value) throw new Error('AUTH_REQUIRED');
+
+        if (profileUserId === user.value.id) {
+            return getProfileSocialStats(profileUserId);
+        }
+
+        const { error } = await supabase.from('profile_follows').upsert({
+            follower_user_id: user.value.id,
+            following_user_id: profileUserId,
+        }, {
+            onConflict: 'follower_user_id,following_user_id',
+        });
+
+        if (error) {
+            if (isMissingProfileFollowSchema(error)) {
+                throw new Error(PROFILE_FOLLOW_SCHEMA_ERROR);
+            }
+
+            if (error.code === '23514') {
+                throw new Error('You cannot follow your own profile.');
+            }
+
+            throw error;
+        }
+
+        return getProfileSocialStats(profileUserId);
+    };
+
+    const unfollowProfile = async (profileUserId: string) => {
+        if (!user.value) throw new Error('AUTH_REQUIRED');
+
+        const { error } = await supabase
+            .from('profile_follows')
+            .delete()
+            .eq('follower_user_id', user.value.id)
+            .eq('following_user_id', profileUserId);
+
+        if (error) {
+            if (isMissingProfileFollowSchema(error)) {
+                throw new Error(PROFILE_FOLLOW_SCHEMA_ERROR);
+            }
+
+            throw error;
+        }
+
+        return getProfileSocialStats(profileUserId);
     };
 
     const saveTasteProfile = async (payload: TasteProfileInput) => {
         if (!user.value) throw new Error('AUTH_REQUIRED');
-        if (!onboardingSchemaReady.value) throw new Error(ONBOARDING_SCHEMA_ERROR);
+        if (!onboardingSchemaReady.value) throw new Error(ACCOUNT_SCHEMA_ERROR);
 
         const record = {
             user_id: user.value.id,
@@ -562,21 +1006,22 @@ export const useAuthStore = defineStore('auth', () => {
         });
 
         if (error) {
-            if (isMissingOnboardingSchema(error)) {
+            if (isMissingAccountSchema(error)) {
                 onboardingSchemaReady.value = false;
-                throw new Error(ONBOARDING_SCHEMA_ERROR);
+                throw new Error(ACCOUNT_SCHEMA_ERROR);
             }
 
             throw error;
         }
 
         await refreshProfile();
+        await refreshPublicProfile();
     };
 
     const completeOnboarding = async () => {
         if (!user.value) throw new Error('AUTH_REQUIRED');
         if (!hasSpotifyLinked.value) throw new Error('SPOTIFY_REQUIRED');
-        if (!onboardingSchemaReady.value) throw new Error(ONBOARDING_SCHEMA_ERROR);
+        if (!onboardingSchemaReady.value) throw new Error(ACCOUNT_SCHEMA_ERROR);
 
         const { error } = await supabase
             .from('user_profiles')
@@ -588,15 +1033,16 @@ export const useAuthStore = defineStore('auth', () => {
             .eq('user_id', user.value.id);
 
         if (error) {
-            if (isMissingOnboardingSchema(error)) {
+            if (isMissingAccountSchema(error)) {
                 onboardingSchemaReady.value = false;
-                throw new Error(ONBOARDING_SCHEMA_ERROR);
+                throw new Error(ACCOUNT_SCHEMA_ERROR);
             }
 
             throw error;
         }
 
         await refreshProfile();
+        await refreshPublicProfile();
     };
 
     const signUpWithEmail = async (params: { email: string; password: string; displayName?: string }) => {
@@ -619,11 +1065,12 @@ export const useAuthStore = defineStore('auth', () => {
             session.value = null;
             user.value = null;
             profile.value = null;
+            publicProfile.value = null;
         }
 
         if (data.session && data.user) {
             await upsertSeedProfile();
-            await refreshProfile();
+            await refreshAllProfiles();
         }
 
         return {
@@ -642,7 +1089,7 @@ export const useAuthStore = defineStore('auth', () => {
 
         session.value = data.session;
         user.value = data.user;
-        await refreshProfile();
+        await refreshAllProfiles();
 
         return data;
     };
@@ -700,6 +1147,7 @@ export const useAuthStore = defineStore('auth', () => {
         session.value = null;
         user.value = null;
         profile.value = null;
+        publicProfile.value = null;
         clearSpotifyTokens();
     };
 
@@ -707,10 +1155,13 @@ export const useAuthStore = defineStore('auth', () => {
         user,
         session,
         profile,
+        publicProfile,
         loading,
         initialized,
         profileLoading,
+        publicProfileLoading,
         onboardingSchemaReady,
+        publicProfileSchemaReady,
         linkedProviders,
         hasSpotifyLinked,
         hasSpotifyApiAccess,
@@ -726,8 +1177,15 @@ export const useAuthStore = defineStore('auth', () => {
         needsOnboarding,
         initialize,
         refreshProfile,
+        refreshPublicProfile,
         refreshSession,
         updateAccountProfile,
+        updateAccountDetails,
+        updatePublicProfile,
+        getPublicProfileByHandle,
+        getProfileSocialStats,
+        followProfile,
+        unfollowProfile,
         saveTasteProfile,
         completeOnboarding,
         signUpWithEmail,

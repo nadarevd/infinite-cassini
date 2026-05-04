@@ -13,10 +13,10 @@
 import { useAuthStore } from '@/stores/auth';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
-import { modalController } from '@ionic/vue';
-import ProfileModal from './ProfileModal.vue';
+import { useRouter } from 'vue-router';
 
 const authStore = useAuthStore();
+const router = useRouter();
 const { avatarUrl, displayName } = storeToRefs(authStore);
 
 const initials = computed(() => displayName.value
@@ -27,11 +27,6 @@ const initials = computed(() => displayName.value
     .join('') || 'SS');
 
 const openProfile = async () => {
-    const modal = await modalController.create({
-        component: ProfileModal,
-        initialBreakpoint: 0.5,
-        breakpoints: [0, 0.5, 0.75],
-    });
-    modal.present();
+    router.push('/tabs/profile');
 };
 </script>

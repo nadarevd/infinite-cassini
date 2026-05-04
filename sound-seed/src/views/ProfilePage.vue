@@ -1,132 +1,178 @@
 <template>
   <ion-page>
-    <ion-content :fullscreen="true" :scroll-y="true">
-      <div class="pb-28">
-        <!-- Hero -->
-        <div class="flex flex-col items-center pt-16 pb-6 px-5">
-          <div class="relative mb-4">
-            <div class="w-24 h-24 rounded-full overflow-hidden border-2 border-ss-green/60">
-              <img
-                v-if="avatarUrl"
-                :src="avatarUrl"
-                class="w-full h-full object-cover"
+    <ion-content :fullscreen="true" :style="{ '--background': 'var(--ss-bg)' }">
+      <div class="min-h-full bg-ss-bg px-[10px] pt-6 pb-[120px] sm:px-3">
+        <div class="mx-auto flex max-w-[720px] flex-col gap-6 sm:gap-7">
+          <div v-if="isLoading" class="text-[0.9rem] text-ss-text2">Loading profile...</div>
+
+          <template v-else-if="activeProfile">
+            <section class="-mx-[10px] -mt-6 space-y-4 sm:-mx-3">
+              <div class="relative overflow-hidden ">
+                <div
+                  class="relative h-[196px] overflow-hidden"
+                  style="background: linear-gradient(180deg, #95a087 0%, #20231f 48%, #0e0c0c 100%);"
+                >
+                  <img v-if="activeProfile.banner_url" :src="activeProfile.banner_url" alt="Profile banner" class="block h-full w-full object-cover" />
+                  <div
+                    v-else
+                    class="absolute inset-0"
+                    style="background: linear-gradient(180deg, rgba(172, 186, 151, 0.8), rgba(52, 57, 52, 0.54) 36%, rgba(14, 12, 12, 0.92));"
+                  ></div>
+                  <div
+                    class="absolute inset-0"
+                    style="background: linear-gradient(180deg, rgba(14, 12, 12, 0.08), rgba(14, 12, 12, 0.72));"
+                  ></div>
+                </div>
+
+                <div class="relative z-[1] -mt-[50px] px-4 pb-[18px]">
+                  <div class="flex items-end justify-between gap-3 sm:gap-4">
+                    <div class="relative z-[2] h-24 w-24 shrink-0 border-4 border-ss-surface bg-ss-surface shadow-[0_10px_28px_rgba(0,0,0,0.28)] sm:h-[108px] sm:w-[108px]">
+                      <img v-if="activeProfile.avatar_url" :src="activeProfile.avatar_url" alt="Profile avatar" class="block h-full w-full object-cover" />
+                      <div v-else class="flex h-full w-full items-center justify-center text-2xl font-bold text-white sm:text-[2rem]">{{ initials }}</div>
+                    </div>
+
+                    <div class="ml-auto flex flex-nowrap items-center justify-end gap-2.5 pb-6 sm:pb-3">
+                      <button
+                        v-if="showSettingsAction"
+                        class="inline-flex h-[42px] w-[42px] items-center justify-center border border-ss-hairline bg-ss-surface text-ss-text transition duration-150 active:scale-[0.98]"
+                        type="button"
+                        @click="router.push('/tabs/account')"
+                      >
+                        <ion-icon :icon="settingsOutline" />
+                      </button>
+
+                      <button
+                        class="h-[42px] min-w-[110px] border border-[#f6f2f2] bg-[#f6f2f2] px-[14px] text-[0.98rem] font-semibold text-[#090707] transition duration-150 active:scale-[0.98] disabled:opacity-70 sm:min-w-[126px] sm:px-[18px]"
+                        type="button"
+                        :disabled="isFollowBusy"
+                        @click="handlePrimaryAction"
+                      >
+                        {{ primaryActionLabel }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="mt-4">
+                    <BaseHeader
+                      :title="activeProfile.display_name"
+                      as="div"
+                      font-size="34px"
+                      icon-size="14px"
+                      gap="0.8rem"
+                      letter-spacing="-0.05em"
+                      title-class="normal-case font-medium text-white leading-[0.94]"
+                      icon-class="text-ss-text3"
+                    />
+
+                    <p class="mt-2.5 text-[0.98rem] text-ss-text2">@{{ activeProfile.handle }}</p>
+                    <p v-if="activeProfile.status_text" class="mt-4 max-w-[38rem] text-[0.94rem] leading-[1.65] text-[#dadada]">{{ activeProfile.status_text }}</p>
+                    <p class="mt-3 max-w-[38rem] text-[0.98rem] leading-[1.65] text-[#dadada]">{{ profileDescription }}</p>
+
+                    <div class="mt-[18px] flex flex-wrap gap-[18px]">
+                      <span v-for="metric in metrics" :key="metric.label" class="text-[0.98rem] text-[#dadada]">
+                        <strong class="mr-1.5 text-[1.08rem] font-bold text-white">{{ metric.value }}</strong>
+                        {{ metric.label }}
+                      </span>
+                    </div>
+
+                    <div class="mt-[14px] flex flex-wrap gap-[18px]">
+                      <span class="inline-flex items-center gap-2 text-[0.84rem] text-ss-text2">
+                        <ion-icon :icon="calendarOutline" />
+                        Joined {{ joinedLabel }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="space-y-4">
+              <BaseHeader title="FAVOURITE ALBUMS" />
+              <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
+                <div v-if="favoriteAlbums.length === 0" class="text-[0.9rem] text-ss-text2">No favourite albums added yet.</div>
+
+                <div v-else class="grid grid-cols-5 gap-2.5">
+                  <div v-for="album in favoriteAlbums" :key="album.key" class="min-w-0">
+                    <div class="relative aspect-square w-full overflow-hidden border border-ss-hairline bg-white/[0.04]">
+                      <img v-if="album.artUrl" :src="album.artUrl" :alt="album.title" class="h-full w-full object-cover" />
+                      <div v-else class="flex h-full w-full items-center justify-center text-[1.2rem] font-bold text-white">{{ album.title.slice(0, 2).toUpperCase() }}</div>
+                    </div>
+                    <p class="mt-2 hidden truncate text-[0.74rem] text-white sm:block">{{ album.title }}</p>
+                    <p class="mt-2 hidden truncate text-[0.7rem] text-ss-text2 sm:block">{{ album.subtitle }}</p>
+                  </div>
+                </div>
+              </BaseModule>
+            </section>
+
+            <section class="space-y-4">
+              <BaseHeader title="POPULAR SEEDS" />
+              <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
+                <div v-if="popularSeeds.length === 0" class="text-[0.9rem] text-ss-text2">Plant seeds to build your public showcase.</div>
+
+                <div v-else class="grid grid-cols-5 gap-2.5">
+                  <div v-for="seed in popularSeeds" :key="seed.key" class="min-w-0">
+                    <div class="relative aspect-square w-full overflow-hidden border border-ss-hairline bg-white/[0.04]">
+                      <img v-if="seed.artUrl" :src="seed.artUrl" :alt="seed.title" class="h-full w-full object-cover" />
+                      <div v-else class="flex h-full w-full items-center justify-center text-[1.2rem] font-bold text-white">{{ seed.title.slice(0, 2).toUpperCase() }}</div>
+                      <span class="absolute bottom-0 right-0 border border-ss-hairline bg-[rgba(14,12,12,0.9)] px-1 py-0.5 text-[0.65rem] text-white">{{ formatNumber(seed.pickups) }}</span>
+                    </div>
+                    <p class="mt-2 hidden truncate text-[0.74rem] text-white sm:block">{{ seed.title }}</p>
+                    <p class="mt-2 hidden truncate text-[0.7rem] text-ss-text2 sm:block">{{ seed.subtitle }}</p>
+                  </div>
+                </div>
+              </BaseModule>
+            </section>
+
+            <section class="space-y-4">
+              <BaseHeader
+                title="Activity"
+                as="div"
+                font-size="18px"
+                icon-size="14px"
+                gap="0.8rem"
+                letter-spacing="0"
+                title-class="normal-case font-medium text-white"
+                icon-class="text-ss-text3"
               />
-              <div v-else class="w-full h-full flex items-center justify-center bg-ss-surface2">
-                <span class="text-3xl font-extrabold text-ss-text2">{{ initials }}</span>
-              </div>
-            </div>
-            <!-- Online dot -->
-            <span class="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-ss-green border-2 border-ss-bg"></span>
-          </div>
-          <h1 class="text-xl font-extrabold text-white tracking-tight">
-            {{ displayName }}
-          </h1>
-          <p class="text-ss-text2 text-sm mt-0.5">{{ user?.email }}</p>
-        </div>
+              <p class="-mt-2.5 text-[0.84rem] text-ss-text2">Last 180 days</p>
+              <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
+                <div v-if="!hasActivity" class="text-[0.9rem] text-ss-text2">No planting activity in the last six months.</div>
 
-        <div class="mx-5 mb-4 grid grid-cols-2 gap-3">
-          <div class="bg-ss-surface1 border border-ss-border rounded-ss p-4">
-            <p class="text-[0.68rem] uppercase tracking-widest text-ss-text3 mb-2">Account status</p>
-            <p class="text-white font-semibold">{{ profile?.onboarding_completed ? 'Setup complete' : 'Setup pending' }}</p>
-            <p class="text-ss-text2 text-xs mt-1">This toggle controls whether setup runs again.</p>
-          </div>
-          <div class="bg-ss-surface1 border border-ss-border rounded-ss p-4">
-            <p class="text-[0.68rem] uppercase tracking-widest text-ss-text3 mb-2">Spotify</p>
-            <p class="font-semibold" :class="hasSpotifyApiAccess ? 'text-ss-green' : hasSpotifyLinked ? 'text-yellow-300' : 'text-white'">{{ hasSpotifyApiAccess ? 'Connected' : hasSpotifyLinked ? 'Needs reconnection' : 'Not linked' }}</p>
-            <p class="text-ss-text2 text-xs mt-1">Re-linking Spotify should never sign the user out of SoundSeed.</p>
-          </div>
-        </div>
+                <div v-else>
+                  <svg class="block h-[220px] w-full" viewBox="0 0 640 240" preserveAspectRatio="none" aria-hidden="true">
+                    <line
+                      v-for="line in chartGridLines"
+                      :key="line"
+                      x1="0"
+                      :y1="line"
+                      x2="640"
+                      :y2="line"
+                      stroke="rgba(255, 255, 255, 0.18)"
+                      stroke-width="1"
+                    />
+                    <path
+                      :d="chartPath"
+                      fill="none"
+                      stroke="#08c5c3"
+                      stroke-width="4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                    <circle v-for="point in chartPoints" :key="point.label" :cx="point.x" :cy="point.y" r="6" fill="#08c5c3" />
+                  </svg>
 
-        <!-- Stats row -->
-        <div class="mx-5 bg-ss-surface1 border border-ss-border rounded-ss flex divide-x divide-ss-border mb-4">
-          <div class="flex-1 flex flex-col items-center py-4">
-            <span class="text-2xl font-extrabold text-ss-blue leading-none">{{ stats.dropped }}</span>
-            <span class="text-[0.68rem] text-ss-text2 mt-1 uppercase tracking-wider">Dropped</span>
-          </div>
-          <div class="flex-1 flex flex-col items-center py-4">
-            <span class="text-2xl font-extrabold text-ss-green leading-none">{{ stats.collected }}</span>
-            <span class="text-[0.68rem] text-ss-text2 mt-1 uppercase tracking-wider">Collected</span>
-          </div>
-          <div class="flex-1 flex flex-col items-center py-4">
-            <span class="text-2xl font-extrabold text-purple-400 leading-none">{{ stats.totalPickups }}</span>
-            <span class="text-[0.68rem] text-ss-text2 mt-1 uppercase tracking-wider">Pickups</span>
-          </div>
-        </div>
+                  <div class="mt-2.5 grid grid-cols-6 gap-2 text-[0.78rem] text-ss-text3">
+                    <span v-for="point in activityPoints" :key="`label-${point.label}`">{{ point.label }}</span>
+                  </div>
+                </div>
+              </BaseModule>
+            </section>
+          </template>
 
-        <!-- Streak card -->
-        <div class="mx-5 mb-5 bg-ss-surface1 border border-ss-border rounded-ss px-4 py-3 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-ss bg-orange-500/10 flex items-center justify-center flex-shrink-0">
-            <ion-icon :icon="flame" class="text-xl text-orange-400" />
-          </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-white font-bold text-sm">
-              {{ stats.streak > 0 ? `${stats.streak} day streak` : 'No active streak' }}
-            </p>
-            <p class="text-ss-text3 text-xs">Collect a seed daily to keep it going</p>
-          </div>
-          <span
-            v-if="stats.streak > 0"
-            class="text-orange-400 font-extrabold text-lg"
-          >🔥</span>
-        </div>
-
-        <!-- Navigate section -->
-        <div class="mx-5 mb-4">
-          <p class="text-ss-text3 text-[0.65rem] uppercase tracking-widest font-semibold mb-2 px-1">Navigate</p>
-          <div class="bg-ss-surface1 border border-ss-border rounded-ss overflow-hidden divide-y divide-ss-border">
-            <button class="menu-row" @click="router.push('/tabs/tab1')">
-              <div class="menu-row-icon bg-ss-blue/10">
-                <ion-icon :icon="mapOutline" class="text-ss-blue" />
-              </div>
-              <span class="flex-1 text-left text-white text-sm font-medium">Explore Map</span>
-              <ion-icon :icon="chevronForward" class="text-ss-text3 text-base" />
-            </button>
-            <button class="menu-row" @click="router.push('/tabs/tab2')">
-              <div class="menu-row-icon bg-ss-green/10">
-                <ion-icon :icon="leafOutline" class="text-ss-green" />
-              </div>
-              <span class="flex-1 text-left text-white text-sm font-medium">Seed Garden</span>
-              <ion-icon :icon="chevronForward" class="text-ss-text3 text-base" />
-            </button>
-            <button class="menu-row" @click="router.push('/tabs/tab3')">
-              <div class="menu-row-icon bg-purple-500/10">
-                <ion-icon :icon="statsChartOutline" class="text-purple-400" />
-              </div>
-              <span class="flex-1 text-left text-white text-sm font-medium">Your Stats</span>
-              <ion-icon :icon="chevronForward" class="text-ss-text3 text-base" />
-            </button>
-          </div>
-        </div>
-
-        <!-- Settings section -->
-        <div class="mx-5 mb-5">
-          <p class="text-ss-text3 text-[0.65rem] uppercase tracking-widest font-semibold mb-2 px-1">Settings</p>
-          <div class="bg-ss-surface1 border border-ss-border rounded-ss overflow-hidden divide-y divide-ss-border">
-            <div class="menu-row">
-              <div class="menu-row-icon bg-ss-green/10">
-                <ion-icon :icon="flashOutline" class="text-ss-green" />
-              </div>
-              <div class="flex-1 min-w-0">
-                <p class="text-white text-sm font-medium">Auto-Collect</p>
-                <p class="text-ss-text3 text-xs">Collect seeds within 25m automatically</p>
-              </div>
-              <ion-toggle
-                :checked="seedStore.autoCollectEnabled"
-                @ionChange="seedStore.autoCollectEnabled = $event.detail.checked"
-                style="--track-background-checked: var(--ss-green); --handle-background: #fff; padding: 0;"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Logout -->
-        <div class="mx-5">
-          <button
-            @click="handleLogout"
-            class="w-full py-3.5 rounded-ss border border-red-500/20 text-red-400 font-semibold text-sm active:scale-[0.98] transition-transform"
-          >
-            Log Out
-          </button>
+          <BaseModule v-else padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
+            <p class="text-white font-medium">Profile unavailable</p>
+            <p class="mt-2 text-sm text-ss-text2">{{ viewError || 'This profile could not be found.' }}</p>
+          </BaseModule>
         </div>
       </div>
     </ion-content>
@@ -134,108 +180,324 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonIcon, IonToggle, onIonViewDidEnter } from '@ionic/vue';
-import {
-  flame, mapOutline, leafOutline, statsChartOutline,
-  chevronForward, flashOutline
-} from 'ionicons/icons';
-import { useAuthStore } from '@/stores/auth';
-import { useSeedStore } from '@/stores/seeds';
+import { IonContent, IonIcon, IonPage, toastController } from '@ionic/vue';
+import { calendarOutline, settingsOutline } from 'ionicons/icons';
 import { storeToRefs } from 'pinia';
-import { useRouter } from 'vue-router';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import BaseHeader from '@/components/base/BaseHeader.vue';
+import BaseModule from '@/components/base/BaseModule.vue';
 import { supabase } from '@/supabase';
-import { computed, ref } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import type { FavoriteAlbumEntry, ProfileSocialStats, PublicProfile } from '@/types/account';
+
+type SeedSnapshot = {
+  id: string;
+  track_name: string;
+  artist_name: string;
+  album_art_url: string | null;
+  created_at: string;
+  pick_ups?: number | null;
+};
+
+type GalleryItem = {
+  key: string;
+  title: string;
+  subtitle: string;
+  artUrl: string | null;
+  pickups: number;
+};
+
+type ActivityPoint = {
+  label: string;
+  count: number;
+};
+
+const CHART_WIDTH = 640;
+const CHART_HEIGHT = 240;
+const CHART_PADDING_X = 18;
+const CHART_PADDING_TOP = 20;
+const CHART_PADDING_BOTTOM = 34;
 
 const authStore = useAuthStore();
-const seedStore = useSeedStore();
+const route = useRoute();
 const router = useRouter();
-const { user, profile, displayName, avatarUrl, hasSpotifyLinked, hasSpotifyApiAccess } = storeToRefs(authStore);
 
-const stats = ref({ dropped: 0, collected: 0, totalPickups: 0, streak: 0 });
-const initials = computed(() => displayName.value
+const { publicProfile, user } = storeToRefs(authStore);
+
+const previewProfile = ref<PublicProfile | null>(null);
+const isLoading = ref(true);
+const isFollowBusy = ref(false);
+const viewError = ref('');
+const profileStats = ref({ planted: 0, pickups: 0 });
+const socialStats = ref<ProfileSocialStats>({
+  follower_count: 0,
+  following_count: 0,
+  is_following: false,
+});
+const popularSeeds = ref<GalleryItem[]>([]);
+const activityPoints = ref<ActivityPoint[]>([]);
+
+const isOwnerView = computed(() => !route.path.startsWith('/u/'));
+const activeProfile = computed(() => (isOwnerView.value ? publicProfile.value : previewProfile.value));
+const isSelfProfile = computed(() => Boolean(user.value?.id && activeProfile.value?.user_id === user.value.id));
+const showSettingsAction = computed(() => isOwnerView.value || isSelfProfile.value);
+const favoriteAlbums = computed(() => (activeProfile.value?.favorite_albums || []).map((album: FavoriteAlbumEntry, index) => ({
+  key: `${album.album_name}-${album.artist_name}-${index}`,
+  title: album.album_name,
+  subtitle: album.artist_name,
+  artUrl: album.album_art_url,
+})));
+const joinedLabel = computed(() => {
+  const value = activeProfile.value?.joined_at || activeProfile.value?.created_at;
+  if (!value) return 'recently';
+
+  return new Date(value).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+});
+const initials = computed(() => (activeProfile.value?.display_name || 'SoundSeed')
   .split(' ')
   .filter(Boolean)
   .slice(0, 2)
-  .map((part: string) => part[0]?.toUpperCase())
+  .map(part => part[0]?.toUpperCase())
   .join('') || 'SS');
-
-const loadStats = async () => {
-  const userId = user.value?.id;
-  if (!userId) return;
-
-  const [{ count: dropped }, { count: collected }, { count: pickups }] = await Promise.all([
-    supabase.from('seeds').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('collections').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('collections').select('*, seeds!inner(*)', { count: 'exact', head: true }).eq('seeds.user_id', userId),
-  ]);
-
-  // Compute streak: count consecutive days with at least 1 collection, going back from today
-  const { data: streakData } = await supabase
-    .from('collections')
-    .select('created_at')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-
-  const uniqueDays = [...new Set((streakData || []).map(c =>
-    new Date(c.created_at).toDateString()
-  ))];
-
-  let streak = 0;
-  if (uniqueDays.length > 0) {
-    const todayStr = new Date().toDateString();
-    const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
-    // Only count streak if active today or yesterday
-    if (uniqueDays[0] === todayStr || uniqueDays[0] === yesterdayStr) {
-      for (let i = 0; i < uniqueDays.length; i++) {
-        const offset = uniqueDays[0] === todayStr ? i : i + 1;
-        const expected = new Date(Date.now() - offset * 86400000).toDateString();
-        if (uniqueDays[i] === expected) streak++;
-        else break;
-      }
-    }
+const primaryActionLabel = computed(() => {
+  if (isOwnerView.value || isSelfProfile.value) {
+    return 'Edit Profile';
   }
 
-  stats.value = {
-    dropped: dropped || 0,
-    collected: collected || 0,
-    totalPickups: pickups || 0,
-    streak,
+  if (isFollowBusy.value) {
+    return socialStats.value.is_following ? 'Updating...' : 'Following...';
+  }
+
+  return socialStats.value.is_following ? 'Following' : 'Follow';
+});
+const profileDescription = computed(() => {
+  if (activeProfile.value?.bio) {
+    return activeProfile.value.bio;
+  }
+
+  return isOwnerView.value || isSelfProfile.value
+    ? 'Add a public description that explains your listening taste and what people should expect from your profile.'
+    : 'No public description yet.';
+});
+const metrics = computed(() => [
+  { label: 'Following', value: formatNumber(socialStats.value.following_count) },
+  { label: 'Followers', value: formatNumber(socialStats.value.follower_count) },
+  { label: 'Planted', value: formatNumber(profileStats.value.planted) },
+]);
+const hasActivity = computed(() => activityPoints.value.some(point => point.count > 0));
+const chartPoints = computed(() => {
+  const points = activityPoints.value;
+  if (points.length === 0) return [] as Array<{ x: number; y: number; label: string }>;
+
+  const maxCount = Math.max(1, ...points.map(point => point.count));
+  const usableWidth = CHART_WIDTH - CHART_PADDING_X * 2;
+  const usableHeight = CHART_HEIGHT - CHART_PADDING_TOP - CHART_PADDING_BOTTOM;
+
+  return points.map((point, index) => ({
+    x: CHART_PADDING_X + (points.length === 1 ? usableWidth / 2 : (usableWidth / (points.length - 1)) * index),
+    y: CHART_PADDING_TOP + usableHeight - ((point.count / maxCount) * usableHeight),
+    label: point.label,
+  }));
+});
+const chartPath = computed(() => chartPoints.value
+  .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
+  .join(' '));
+const chartGridLines = computed(() => {
+  const usableHeight = CHART_HEIGHT - CHART_PADDING_TOP - CHART_PADDING_BOTTOM;
+  return [0, 1, 2, 3].map(index => CHART_PADDING_TOP + ((usableHeight / 3) * index));
+});
+
+const showToast = async (message: string, color: 'success' | 'warning' | 'danger' = 'warning') => {
+  const toast = await toastController.create({
+    message,
+    duration: 2400,
+    color,
+    position: 'top',
+  });
+
+  await toast.present();
+};
+
+const buildPopularSeeds = (seeds: SeedSnapshot[]) => {
+  return [...seeds]
+    .sort((left, right) => (right.pick_ups || 0) - (left.pick_ups || 0) || new Date(right.created_at).getTime() - new Date(left.created_at).getTime())
+    .slice(0, 5)
+    .map(seed => ({
+      key: seed.id,
+      title: seed.track_name,
+      subtitle: seed.artist_name,
+      artUrl: seed.album_art_url || null,
+      pickups: seed.pick_ups || 0,
+    }));
+};
+
+const buildActivityPoints = (seeds: SeedSnapshot[]) => {
+  const points: ActivityPoint[] = [];
+  const now = new Date();
+
+  for (let index = 5; index >= 0; index -= 1) {
+    const monthDate = new Date(now.getFullYear(), now.getMonth() - index, 1);
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() - index + 1, 1);
+    const count = seeds.filter(seed => {
+      const createdAt = new Date(seed.created_at);
+      return createdAt >= monthDate && createdAt < nextMonth;
+    }).length;
+
+    points.push({
+      label: monthDate.toLocaleDateString('en-US', { month: 'short' }),
+      count,
+    });
+  }
+
+  return points;
+};
+
+const resetShowcase = () => {
+  profileStats.value = { planted: 0, pickups: 0 };
+  popularSeeds.value = [];
+  activityPoints.value = buildActivityPoints([]);
+};
+
+const resetSocialStats = () => {
+  socialStats.value = {
+    follower_count: 0,
+    following_count: 0,
+    is_following: false,
   };
 };
 
-const handleLogout = async () => {
-  await authStore.signOut();
-  router.replace('/auth');
+const loadSocialStats = async (profileUserId?: string) => {
+  resetSocialStats();
+  if (!profileUserId) return;
+
+  try {
+    socialStats.value = await authStore.getProfileSocialStats(profileUserId);
+  } catch {
+    resetSocialStats();
+  }
 };
 
-onIonViewDidEnter(() => {
-  loadStats();
-});
+const loadShowcase = async (profileUserId?: string) => {
+  resetShowcase();
+  if (!profileUserId) return;
+
+  try {
+    const { data, error } = await supabase
+      .from('seeds')
+      .select('id, track_name, artist_name, album_art_url, created_at')
+      .eq('user_id', profileUserId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return;
+    }
+
+    const seeds = (data || []) as SeedSnapshot[];
+    const seedIds = seeds.map(seed => seed.id);
+    let pickupCounts = new Map<string, number>();
+
+    if (seedIds.length > 0) {
+      const { data: collectionsData, error: collectionsError } = await supabase
+        .from('collections')
+        .select('seed_id')
+        .in('seed_id', seedIds);
+
+      if (!collectionsError) {
+        pickupCounts = (collectionsData || []).reduce((counts, collection: { seed_id: string | null }) => {
+          if (!collection.seed_id) return counts;
+
+          counts.set(collection.seed_id, (counts.get(collection.seed_id) || 0) + 1);
+          return counts;
+        }, new Map<string, number>());
+      }
+    }
+
+    const seedsWithPickups = seeds.map(seed => ({
+      ...seed,
+      pick_ups: pickupCounts.get(seed.id) || 0,
+    }));
+
+    profileStats.value = {
+      planted: seedsWithPickups.length,
+      pickups: seedsWithPickups.reduce((sum, seed) => sum + (seed.pick_ups || 0), 0),
+    };
+    popularSeeds.value = buildPopularSeeds(seedsWithPickups);
+    activityPoints.value = buildActivityPoints(seedsWithPickups);
+  } catch {
+    resetShowcase();
+  }
+};
+
+const loadView = async () => {
+  isLoading.value = true;
+  viewError.value = '';
+
+  try {
+    if (isOwnerView.value) {
+      await authStore.refreshPublicProfile();
+      previewProfile.value = null;
+      await Promise.all([
+        loadShowcase(publicProfile.value?.user_id),
+        loadSocialStats(publicProfile.value?.user_id),
+      ]);
+    } else {
+      const handle = typeof route.params.handle === 'string' ? route.params.handle : '';
+      if (!handle) {
+        previewProfile.value = null;
+        viewError.value = 'This profile link is missing a handle.';
+      } else {
+        previewProfile.value = await authStore.getPublicProfileByHandle(handle);
+        if (!previewProfile.value) {
+          viewError.value = 'No public profile matches that handle yet.';
+        }
+
+        await Promise.all([
+          loadShowcase(previewProfile.value?.user_id),
+          loadSocialStats(previewProfile.value?.user_id),
+        ]);
+      }
+    }
+  } catch (error: any) {
+    viewError.value = error?.message || 'Unable to load this profile right now.';
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+const handlePrimaryAction = async () => {
+  if (isOwnerView.value || isSelfProfile.value) {
+    router.push('/profile/edit');
+    return;
+  }
+
+  const profileUserId = activeProfile.value?.user_id;
+  if (!profileUserId) return;
+
+  if (!user.value) {
+    router.push('/auth/login');
+    return;
+  }
+
+  isFollowBusy.value = true;
+
+  try {
+    socialStats.value = socialStats.value.is_following
+      ? await authStore.unfollowProfile(profileUserId)
+      : await authStore.followProfile(profileUserId);
+  } catch (error: any) {
+    await showToast(error?.message || 'Unable to update follow status right now.', 'danger');
+  } finally {
+    isFollowBusy.value = false;
+  }
+};
+
+const formatNumber = (value: number) => value.toLocaleString('en-US');
+
+watch(() => route.fullPath, () => {
+  loadView();
+}, { immediate: true });
 </script>
-
-<style scoped>
-.menu-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  width: 100%;
-  background: transparent;
-  transition: background 0.15s;
-}
-
-.menu-row:active {
-  background: var(--ss-surface-2);
-}
-
-.menu-row-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 1rem;
-}
-</style>

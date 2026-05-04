@@ -3,15 +3,15 @@
     <ion-content :fullscreen="true">
       <AuthStageShell
         eyebrow="Step 3 of 4"
-        title="Add your profile details"
-        subtitle="This screen is only about personal account info. Spotify authorization is already handled separately."
+        title="Add your account details"
+        subtitle="These private details stay on your account. Your display name and avatar will also seed the public profile you can customize later."
         :current-step="3"
         :total-steps="4"
       >
         <form class="auth-form" @submit.prevent="saveProfile">
           <div class="profile-grid">
             <label class="auth-field profile-grid-span-2">
-              <span class="auth-label">Display name</span>
+              <span class="auth-label">Public display name</span>
               <input v-model="form.displayName" class="auth-input" type="text" autocomplete="nickname" placeholder="How SoundSeed should show you" />
             </label>
 
@@ -31,7 +31,7 @@
             </label>
 
             <label class="auth-field">
-              <span class="auth-label">Avatar URL</span>
+              <span class="auth-label">Public avatar URL</span>
               <input v-model="form.avatarUrl" class="auth-input" type="url" placeholder="Optional image URL" />
             </label>
           </div>
@@ -41,7 +41,7 @@
           </button>
         </form>
 
-        <p class="auth-muted">If Spotify already gave us some data, it should be prefilled here. The user can still change it before finishing setup.</p>
+        <p class="auth-muted">If Spotify already gave us some data, it should be prefilled here. You can fine-tune the public-facing profile after setup from the Profile tab.</p>
         <p v-if="error" class="auth-error">{{ error }}</p>
       </AuthStageShell>
     </ion-content>

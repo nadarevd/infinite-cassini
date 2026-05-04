@@ -31,6 +31,51 @@ export interface AccountProfileInput {
   avatar_url?: string | null;
 }
 
+export interface AccountDetailsInput {
+  first_name: string;
+  last_name: string;
+  birthdate: string | null;
+}
+
+export interface FavoriteAlbumEntry {
+  album_name: string;
+  artist_name: string;
+  album_art_url: string | null;
+}
+
+export interface ProfileSocialStats {
+  follower_count: number;
+  following_count: number;
+  is_following: boolean;
+}
+
+export interface PublicProfile {
+  user_id: string;
+  handle: string;
+  display_name: string;
+  avatar_url: string | null;
+  banner_url: string | null;
+  status_text: string | null;
+  bio: string | null;
+  favorite_albums: FavoriteAlbumEntry[];
+  provider_connections: string[];
+  show_provider_connections: boolean;
+  joined_at: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PublicProfileInput {
+  handle: string;
+  display_name: string;
+  avatar_url?: string | null;
+  banner_url?: string | null;
+  status_text?: string | null;
+  bio?: string | null;
+  favorite_albums?: FavoriteAlbumEntry[];
+  show_provider_connections?: boolean;
+}
+
 export interface TasteProfileInput {
   favorite_genres: string[];
   favorite_artists: string[];

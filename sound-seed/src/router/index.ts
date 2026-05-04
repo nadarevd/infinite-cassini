@@ -52,6 +52,14 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import('@/views/SetupCompletePage.vue')
   },
   {
+    path: '/profile/edit',
+    component: () => import('@/views/ProfileEditPage.vue')
+  },
+  {
+    path: '/u/:handle',
+    component: () => import('@/views/ProfilePage.vue')
+  },
+  {
     path: '/tabs/',
     component: TabsPage,
     children: [
@@ -78,6 +86,10 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: 'profile',
         component: () => import('@/views/ProfilePage.vue')
+      },
+      {
+        path: 'account',
+        component: () => import('@/views/AccountPage.vue')
       }
     ]
   }
@@ -90,12 +102,13 @@ const router = createRouter({
 
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore();
+  const isPublicProfileRoute = to.path.startsWith('/u/');
 
   if (!authStore.initialized) {
     await authStore.initialize();
   }
 
-  const authRequired = !authPages.includes(to.path);
+  const authRequired = !authPages.includes(to.path) && !isPublicProfileRoute;
   const redirectTarget = typeof to.query.redirect === 'string' ? to.query.redirect : '/tabs/tab1';
   const nextOnboardingPath = authStore.nextOnboardingPath;
 
