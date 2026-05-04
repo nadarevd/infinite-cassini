@@ -6,6 +6,10 @@ import { useLocation } from '@/composables/useLocation';
 import MapSeedMarker from '@/components/MapSeedMarker.vue';
 import { Geolocation } from '@capacitor/geolocation';
 
+const SEED_CLUSTER_MAX_ZOOM = 17;
+const SEED_CLUSTER_MIN_POINTS = 4;
+const SEED_CLUSTER_RADIUS = 90;
+
 export const mountSeedMarkerElement = (
 	seedId: string,
 	properties: any,
@@ -156,8 +160,9 @@ export const useMapStore = defineStore('map', () => {
 					type: 'geojson',
 					data: { type: 'FeatureCollection', features: [] },
 					cluster: true,
-					clusterMaxZoom: 14,
-					clusterRadius: 50
+					clusterMaxZoom: SEED_CLUSTER_MAX_ZOOM,
+					clusterMinPoints: SEED_CLUSTER_MIN_POINTS,
+					clusterRadius: SEED_CLUSTER_RADIUS
 				});
 
 				// Clusters (Spotify Green)
@@ -229,11 +234,19 @@ export const useMapStore = defineStore('map', () => {
 				// Interactions
 				mapInstance.on('click', 'clusters', (e) => {
 					const features = mapInstance.queryRenderedFeatures(e.point, { layers: ['clusters'] });
+					if (features.length === 0) return;
+
 					const clusterId = features[0].properties?.cluster_id;
 					const source = mapInstance.getSource('seeds') as mapboxgl.GeoJSONSource;
 					source.getClusterExpansionZoom(clusterId, (err, zoom) => {
 						if (err || zoom === null || zoom === undefined) return;
-						mapInstance.easeTo({ center: (features[0].geometry as any).coordinates, zoom: zoom });
+
+						const targetZoom = Math.min(
+							Math.max(zoom, SEED_CLUSTER_MAX_ZOOM + 1),
+							mapInstance.getMaxZoom(),
+						);
+
+						mapInstance.easeTo({ center: (features[0].geometry as any).coordinates, zoom: targetZoom });
 					});
 				});
 

@@ -57,7 +57,13 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/u/:handle',
-    component: () => import('@/views/ProfilePage.vue')
+    component: TabsPage,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/ProfilePage.vue')
+      }
+    ]
   },
   {
     path: '/tabs/',

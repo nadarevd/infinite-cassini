@@ -6,6 +6,7 @@
         :collected="collected"
         :can-collect="canCollect"
         :can-jump-to-links="!isLocked"
+        :is-own-seed="isOwnSeedAuthor"
         @collect="handleCollect"
         @jump-to-links="scrollToListen"
         @dismiss="dismiss"
@@ -41,6 +42,8 @@
             :message="seedView.message"
             :caption="authorName"
             :avatar-url="authorAvatarUrl"
+            :author-clickable="Boolean(seedView.user_id)"
+            @author-click="handleAuthorClick"
           />
 
           <div v-if="!isLocked" ref="listenAnchor">
@@ -61,6 +64,7 @@
 import { IonContent, modalController, toastController } from '@ionic/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import SeedInfoAboutSection from '@/components/seed-info/SeedInfoAboutSection.vue';
 import SeedInfoActionDock from '@/components/seed-info/SeedInfoActionDock.vue';
 import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSection.vue';
@@ -68,6 +72,8 @@ import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.
 import SeedInfoPickupLocationSection from '@/components/seed-info/SeedInfoPickupLocationSection.vue';
 import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
 import { getTrackDetails } from '@/services/spotify';
+import { supabase } from '@/supabase';
+import { useAuthStore } from '@/stores/auth';
 import { SEED_PICKUP_RADIUS_METERS, useSeedStore } from '@/stores/seeds';
 
 interface SeedInfoSeed {
@@ -95,12 +101,16 @@ const props = defineProps<{
 }>();
 
 const seedStore = useSeedStore();
+const authStore = useAuthStore();
+const router = useRouter();
 const { nearbySeeds, autoCollectEnabled } = storeToRefs(seedStore);
+const { user } = storeToRefs(authStore);
 const collecting = ref(false);
 const collected = ref(false);
 const albumName = ref<string | null>(props.seed.album_name ?? null);
 const listenAnchor = ref<HTMLElement | null>(null);
 const albumLookupTrackId = ref<string | null>(null);
+const navigatingToAuthor = ref(false);
 
 const liveSeed = computed(() => nearbySeeds.value.find(seed => seed.id === props.seed.id));
 const seedView = computed<SeedInfoSeed>(() => ({
@@ -116,7 +126,9 @@ const distanceMeters = computed(() => {
   return Number.isFinite(value) ? Math.max(0, Math.round(value)) : null;
 });
 
-const canCollect = computed(() => {
+const isOwnSeedAuthor = computed(() => !!user.value?.id && !!seedView.value.user_id && seedView.value.user_id === user.value.id);
+
+const isWithinPickupRange = computed(() => {
   const value = seedView.value.is_collectible;
   if (value === true || value === 'true') return true;
   if (value === false || value === 'false') return false;
@@ -124,7 +136,11 @@ const canCollect = computed(() => {
   return distanceMeters.value <= SEED_PICKUP_RADIUS_METERS;
 });
 
-const isLocked = computed(() => !canCollect.value);
+const canCollect = computed(() => {
+  return !isOwnSeedAuthor.value && isWithinPickupRange.value;
+});
+
+const isLocked = computed(() => !isWithinPickupRange.value);
 const distanceLabel = computed(() => distanceMeters.value === null ? '' : `${distanceMeters.value} m away`);
 const unlockLabel = computed(() => {
   if (distanceMeters.value === null) {
@@ -232,12 +248,68 @@ const dismiss = () => {
   modalController.dismiss();
 };
 
+const handleAuthorClick = async () => {
+  if (!seedView.value.user_id || navigatingToAuthor.value) return;
+
+  navigatingToAuthor.value = true;
+
+  try {
+    if (user.value?.id && seedView.value.user_id === user.value.id) {
+      await modalController.dismiss();
+      await router.push('/tabs/profile');
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('public_profiles')
+      .select('handle')
+      .eq('user_id', seedView.value.user_id)
+      .maybeSingle<{ handle: string }>();
+
+    if (error) throw error;
+    if (!data?.handle) {
+      const toast = await toastController.create({
+        message: 'This author does not have a public profile yet.',
+        duration: 2200,
+        color: 'warning',
+        position: 'top',
+      });
+      toast.present();
+      return;
+    }
+
+    await modalController.dismiss();
+    await router.push(`/u/${data.handle}`);
+  } catch {
+    const toast = await toastController.create({
+      message: 'Unable to open this profile right now.',
+      duration: 2200,
+      color: 'danger',
+      position: 'top',
+    });
+    toast.present();
+  } finally {
+    navigatingToAuthor.value = false;
+  }
+};
+
 const scrollToListen = () => {
   if (isLocked.value) return;
   listenAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 const handleCollect = async () => {
+  if (isOwnSeedAuthor.value) {
+    const toast = await toastController.create({
+      message: 'You cannot harvest your own seed.',
+      duration: 2200,
+      color: 'warning',
+      position: 'top',
+    });
+    toast.present();
+    return;
+  }
+
   if (!canCollect.value) {
     const toast = await toastController.create({
       message: `Move within ${SEED_PICKUP_RADIUS_METERS} m to collect this seed.`,
@@ -251,7 +323,7 @@ const handleCollect = async () => {
 
   collecting.value = true;
 
-  const result = await seedStore.collectSeed(seedView.value.id);
+  const result = await seedStore.collectSeed(seedView.value.id, seedView.value.user_id);
 
   collecting.value = false;
 
@@ -272,6 +344,17 @@ const handleCollect = async () => {
     const toast = await toastController.create({
       message: 'You already collected this seed.',
       duration: 2000,
+      color: 'warning',
+      position: 'top',
+    });
+    toast.present();
+    return;
+  }
+
+  if (result === 'own_seed') {
+    const toast = await toastController.create({
+      message: 'You cannot harvest your own seed.',
+      duration: 2200,
       color: 'warning',
       position: 'top',
     });

@@ -7,7 +7,12 @@
         “{{ message }}”
       </p>
 
-      <div class="mt-5 flex items-center gap-3">
+      <button
+        type="button"
+        class="mt-5 flex items-center gap-3 text-left transition duration-150 active:scale-[0.98] disabled:cursor-default disabled:active:scale-100"
+        :disabled="!authorClickable"
+        @click="$emit('authorClick')"
+      >
         <div class="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-white/5 bg-white/[0.06] text-sm font-medium uppercase text-ss-text2">
           <img
             v-if="avatarUrl"
@@ -17,10 +22,10 @@
           />
           <span v-else>{{ captionInitial }}</span>
         </div>
-        <p class="text-sm font-semibold text-ss-text">
+        <p class="text-sm font-semibold text-ss-text" :class="authorClickable ? 'underline decoration-white/20 underline-offset-4' : ''">
           {{ caption }}
         </p>
-      </div>
+      </button>
     </BaseModule>
   </section>
 </template>
@@ -34,6 +39,11 @@ const props = defineProps<{
   message: string;
   caption: string;
   avatarUrl?: string;
+  authorClickable?: boolean;
+}>();
+
+defineEmits<{
+  authorClick: [];
 }>();
 
 const captionInitial = computed(() => props.caption.trim().charAt(0) || 'S');

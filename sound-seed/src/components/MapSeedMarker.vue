@@ -8,7 +8,7 @@
     @click="handleClick"
   >
     <div class="relative flex transition-all duration-250 ease-in-out">
-      <div v-if="isHidden" class="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-[rgba(9,7,7,0.94)] shadow-[0_12px_28px_rgba(0,0,0,0.34)]" :class="{ '-top-2 scale-110': isSelected }">
+      <div v-if="isHidden" class="relative flex h-14 w-14 items-center justify-center overflow-hidden border border-white/10 bg-[rgba(9,7,7,0.94)] shadow-[0_12px_28px_rgba(0,0,0,0.34)]" :class="{ '-top-2 scale-110': isSelected }">
         <div class="text-[10px] font-semibold uppercase tracking-[0.24em] text-ss-green">Seed</div>
         <div v-if="distanceLabel" class="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/10 bg-black/70 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
           {{ distanceLabel }}

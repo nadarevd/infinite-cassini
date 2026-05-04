@@ -1,7 +1,17 @@
 <template>
   <ion-page>
     <ion-content :fullscreen="true" :style="{ '--background': 'var(--ss-bg)' }">
-      <div class="min-h-full bg-ss-bg px-[10px] pt-6 pb-[120px] sm:px-3">
+      <div class="relative min-h-full bg-ss-bg px-[10px] pt-6 pb-[120px] sm:px-3">
+        <button
+          v-if="showBackToMapAction"
+          class="absolute left-[10px] top-6 z-[20] inline-flex min-h-[42px] items-center justify-center gap-2 border border-ss-hairline bg-[rgba(14,12,12,0.88)] px-4 text-ss-text shadow-[0_12px_30px_rgba(0,0,0,0.22)] transition duration-150 active:scale-[0.98] sm:left-3"
+          type="button"
+          @click="handleBackToMap"
+        >
+          <ion-icon :icon="arrowBackOutline" />
+          <span>Back to map</span>
+        </button>
+
         <div class="mx-auto flex max-w-[720px] flex-col gap-6 sm:gap-7">
           <div v-if="isLoading" class="text-[0.9rem] text-ss-text2">Loading profile...</div>
 
@@ -181,7 +191,7 @@
 
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage, toastController } from '@ionic/vue';
-import { calendarOutline, settingsOutline } from 'ionicons/icons';
+import { arrowBackOutline, calendarOutline, settingsOutline } from 'ionicons/icons';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -238,9 +248,11 @@ const socialStats = ref<ProfileSocialStats>({
 const popularSeeds = ref<GalleryItem[]>([]);
 const activityPoints = ref<ActivityPoint[]>([]);
 
-const isOwnerView = computed(() => !route.path.startsWith('/u/'));
+const isPublicProfileRoute = computed(() => route.path.startsWith('/u/'));
+const isOwnerView = computed(() => !isPublicProfileRoute.value);
 const activeProfile = computed(() => (isOwnerView.value ? publicProfile.value : previewProfile.value));
 const isSelfProfile = computed(() => Boolean(user.value?.id && activeProfile.value?.user_id === user.value.id));
+const showBackToMapAction = computed(() => isPublicProfileRoute.value && !isSelfProfile.value);
 const showSettingsAction = computed(() => isOwnerView.value || isSelfProfile.value);
 const favoriteAlbums = computed(() => (activeProfile.value?.favorite_albums || []).map((album: FavoriteAlbumEntry, index) => ({
   key: `${album.album_name}-${album.artist_name}-${index}`,
@@ -493,6 +505,10 @@ const handlePrimaryAction = async () => {
   } finally {
     isFollowBusy.value = false;
   }
+};
+
+const handleBackToMap = () => {
+  router.push('/tabs/tab1');
 };
 
 const formatNumber = (value: number) => value.toLocaleString('en-US');

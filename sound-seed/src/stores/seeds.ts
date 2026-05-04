@@ -103,6 +103,26 @@ export const useSeedStore = defineStore('seeds', () => {
         return data.location as string;
     };
 
+    const isSeedOwnedByUser = async (seedId: string, userId: string, seedUserId?: string | null) => {
+        if (seedUserId) return seedUserId === userId;
+
+        const localSeed = nearbySeeds.value.find(seed => seed.id === seedId);
+        if (localSeed?.user_id) return localSeed.user_id === userId;
+
+        const { data, error } = await supabase
+            .from('seeds')
+            .select('user_id')
+            .eq('id', seedId)
+            .maybeSingle();
+
+        if (error) {
+            console.error('Error resolving seed owner:', error);
+            return false;
+        }
+
+        return data?.user_id === userId;
+    };
+
     // ── Actions ────────────────────────────────────────
 
     /**
@@ -317,11 +337,16 @@ export const useSeedStore = defineStore('seeds', () => {
 
     /**
      * Collect a seed (add to user's collection).
-     * Returns 'collected' on success, 'already' if duplicate, 'out_of_range' if too far, or 'error' on failure.
+     * Returns 'collected' on success, 'already' if duplicate, 'own_seed' if authored by the current user,
+     * 'out_of_range' if too far, or 'error' on failure.
      */
-    const collectSeed = async (seedId: string): Promise<'collected' | 'already' | 'out_of_range' | 'error'> => {
+    const collectSeed = async (seedId: string, seedUserId?: string | null): Promise<'collected' | 'already' | 'own_seed' | 'out_of_range' | 'error'> => {
         const user = (await supabase.auth.getUser()).data.user;
         if (!user) return 'error';
+
+        if (await isSeedOwnedByUser(seedId, user.id, seedUserId)) {
+            return 'own_seed';
+        }
 
         const mapStore = useMapStore();
         const location = mapStore.userLocation || await getCurrentPosition();
@@ -374,9 +399,12 @@ export const useSeedStore = defineStore('seeds', () => {
         if (!mapStore.userLocation || nearbySeeds.value.length === 0) return;
 
         const { latitude, longitude } = mapStore.userLocation;
+        const user = (await supabase.auth.getUser()).data.user;
+        if (!user) return;
 
         for (const seed of nearbySeeds.value) {
             if (collectedSeedIds.has(seed.id)) continue;
+            if (seed.user_id === user.id) continue;
 
             const parsed = parseLocation(seed.location);
             const dist = seed.distance_meters ?? getDistance(latitude, longitude, parsed.coordinates[1], parsed.coordinates[0]);
@@ -386,7 +414,7 @@ export const useSeedStore = defineStore('seeds', () => {
             // Mark immediately so we don't try again on the next tick
             collectedSeedIds.add(seed.id);
 
-            const result = await collectSeed(seed.id);
+            const result = await collectSeed(seed.id, seed.user_id);
 
             if (result === 'collected') {
                 const { toastController } = await import('@ionic/vue');
