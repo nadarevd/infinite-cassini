@@ -7,8 +7,9 @@ import { useMapStore } from './map';
 import { useLocation } from '@/composables/useLocation';
 
 
-const WALKING_DISTANCE = 200;
-const AUTO_COLLECT_RADIUS = 25; // meters — must be right on top of the seed
+export const NEARBY_DISCOVERY_RADIUS_METERS = 1000;
+export const SEED_PICKUP_RADIUS_METERS = 40;
+const LOCATION_REFRESH_DISTANCE_METERS = 15;
 
 /**
  * Seeds Store
@@ -35,19 +36,72 @@ export interface Seed {
     is_collected?: boolean;
     is_placed?: boolean;
     collected_at?: string;
+    distance_meters?: number;
+    is_collectible?: boolean;
+    is_hidden?: boolean;
 }
 
 export const useSeedStore = defineStore('seeds', () => {
     // ── State ──────────────────────────────────────────
     const nearbySeeds = ref<Seed[]>([]);
     const isLoading = ref(false);
-    const radiusMeters = WALKING_DISTANCE;
+    const radiusMeters = NEARBY_DISCOVERY_RADIUS_METERS;
     const lastFetchLocation = ref<{ latitude: number; longitude: number } | null>(null);
     const autoCollectEnabled = ref(true); // flip to false to gate behind premium
     const collectedSeedIds = new Set<string>(); // local cache to avoid repeated DB calls
 
-    const { getCurrentPosition } = useLocation();
+    const { coords, getCurrentPosition } = useLocation();
     const authStore = useAuthStore();
+
+    const hydrateSeedProximity = (seed: Seed, location: { latitude: number; longitude: number } | null) => {
+        if (!location || seed.id.startsWith('mock-')) {
+            return {
+                ...seed,
+                distance_meters: seed.id.startsWith('mock-') ? 0 : seed.distance_meters,
+                is_collectible: seed.id.startsWith('mock-') ? true : seed.is_collectible,
+                is_hidden: seed.id.startsWith('mock-') ? false : seed.is_hidden,
+            };
+        }
+
+        const parsedLocation = parseLocation(seed.location);
+        const distanceMeters = Math.round(getDistance(
+            location.latitude,
+            location.longitude,
+            parsedLocation.coordinates[1],
+            parsedLocation.coordinates[0]
+        ));
+
+        return {
+            ...seed,
+            distance_meters: distanceMeters,
+            is_collectible: distanceMeters <= SEED_PICKUP_RADIUS_METERS,
+            is_hidden: distanceMeters > SEED_PICKUP_RADIUS_METERS,
+        };
+    };
+
+    const hydrateNearbySeeds = (seeds: Seed[], location: { latitude: number; longitude: number } | null) => seeds
+        .map(seed => hydrateSeedProximity(seed, location))
+        .filter(seed => seed.id.startsWith('mock-') || (seed.distance_meters ?? Infinity) <= NEARBY_DISCOVERY_RADIUS_METERS);
+
+    const getSeedLocation = async (seedId: string) => {
+        const localSeed = nearbySeeds.value.find(seed => seed.id === seedId);
+        if (localSeed?.location) return localSeed.location;
+
+        const { data, error } = await supabase
+            .from('seeds')
+            .select('location')
+            .eq('id', seedId)
+            .maybeSingle();
+
+        if (error || !data?.location) {
+            if (error) {
+                console.error('Error resolving seed location:', error);
+            }
+            return null;
+        }
+
+        return data.location as string;
+    };
 
     // ── Actions ────────────────────────────────────────
 
@@ -97,7 +151,7 @@ export const useSeedStore = defineStore('seeds', () => {
             author_avatar_url: authStore.avatarUrl,
         };
 
-        nearbySeeds.value.push(seedWithWKT);
+        nearbySeeds.value.push(hydrateSeedProximity(seedWithWKT, location));
         syncMapWithSeeds();
 
         return seedWithWKT;
@@ -126,8 +180,6 @@ export const useSeedStore = defineStore('seeds', () => {
      * Optimization: Only fetches if the user has moved more than 15 meters.
      */
     const loadNearbySeeds = async (force = false) => {
-        const { coords, getCurrentPosition } = useLocation();
-
         // Use the existing tracked location from mapStore or composable if available,
         // otherwise wait for a fresh position
         const mapStore = useMapStore();
@@ -145,7 +197,11 @@ export const useSeedStore = defineStore('seeds', () => {
                 location.latitude, location.longitude,
                 lastFetchLocation.value.latitude, lastFetchLocation.value.longitude
             );
-            if (dist < WALKING_DISTANCE) return;
+            if (dist < LOCATION_REFRESH_DISTANCE_METERS) {
+                nearbySeeds.value = hydrateNearbySeeds(nearbySeeds.value, location);
+                syncMapWithSeeds();
+                return;
+            }
         }
 
         isLoading.value = true;
@@ -153,7 +209,7 @@ export const useSeedStore = defineStore('seeds', () => {
         const { data, error } = await supabase.rpc('nearby_seeds', {
             lat: location.latitude,
             long: location.longitude,
-            radius_meters: WALKING_DISTANCE, // Fetch more data for browsing/clustering
+            radius_meters: NEARBY_DISCOVERY_RADIUS_METERS,
         });
 
         isLoading.value = false;
@@ -163,7 +219,7 @@ export const useSeedStore = defineStore('seeds', () => {
             return;
         }
 
-        nearbySeeds.value = data || [];
+        nearbySeeds.value = hydrateNearbySeeds(data || [], location);
         lastFetchLocation.value = location;
         syncMapWithSeeds();
     };
@@ -176,16 +232,10 @@ export const useSeedStore = defineStore('seeds', () => {
             type: 'FeatureCollection',
             features: nearbySeeds.value
                 .filter(seed => {
-                    // Allow mock data to bypass the 150m discovery filter for developer testing
+                    // Allow mock data to bypass discovery filtering for developer testing
                     if (seed.id.startsWith('mock-')) return true;
 
-                    const parsedLocation = parseLocation(seed.location);
-
-                    const dist = getDistance(
-                        mapStore.userLocation!.latitude, mapStore.userLocation!.longitude,
-                        parsedLocation.coordinates[1], parsedLocation.coordinates[0]
-                    );
-                    return dist <= radiusMeters;
+                    return (seed.distance_meters ?? Infinity) <= radiusMeters;
                 })
                 .map(seed => {
                     const parsedLocation = parseLocation(seed.location);
@@ -207,6 +257,9 @@ export const useSeedStore = defineStore('seeds', () => {
                             author_avatar_url: seed.author_avatar_url,
                             message: seed.message,
                             pick_ups: seed.pick_ups || 0,
+                            distance_meters: seed.distance_meters ?? null,
+                            is_collectible: seed.is_collectible ?? false,
+                            is_hidden: seed.is_hidden ?? true,
                             created_at: seed.created_at,
                             expires_at: seed.expires_at,
                             location: seed.location
@@ -264,11 +317,32 @@ export const useSeedStore = defineStore('seeds', () => {
 
     /**
      * Collect a seed (add to user's collection).
-     * Returns 'collected' on success, 'already' if duplicate, or 'error' on failure.
+     * Returns 'collected' on success, 'already' if duplicate, 'out_of_range' if too far, or 'error' on failure.
      */
-    const collectSeed = async (seedId: string): Promise<'collected' | 'already' | 'error'> => {
+    const collectSeed = async (seedId: string): Promise<'collected' | 'already' | 'out_of_range' | 'error'> => {
         const user = (await supabase.auth.getUser()).data.user;
         if (!user) return 'error';
+
+        const mapStore = useMapStore();
+        const location = mapStore.userLocation || await getCurrentPosition();
+        if (!location) return 'error';
+
+        const seedLocation = await getSeedLocation(seedId);
+        if (!seedLocation) return 'error';
+
+        const parsedLocation = parseLocation(seedLocation);
+        const distanceMeters = getDistance(
+            location.latitude,
+            location.longitude,
+            parsedLocation.coordinates[1],
+            parsedLocation.coordinates[0]
+        );
+
+        if (distanceMeters > SEED_PICKUP_RADIUS_METERS) {
+            nearbySeeds.value = hydrateNearbySeeds(nearbySeeds.value, location);
+            syncMapWithSeeds();
+            return 'out_of_range';
+        }
 
         const { error } = await supabase
             .from('collections')
@@ -276,16 +350,20 @@ export const useSeedStore = defineStore('seeds', () => {
 
         if (error) {
             // 23505 = unique_violation (already collected)
-            if (error.code === '23505') return 'already';
+            if (error.code === '23505') {
+                collectedSeedIds.add(seedId);
+                return 'already';
+            }
             console.error('Error collecting seed:', error);
             return 'error';
         }
 
+        collectedSeedIds.add(seedId);
         return 'collected';
     };
 
     /**
-     * Check nearby seeds and auto-collect any within 25m.
+    * Check nearby seeds and auto-collect any within pickup range.
      * Called on every userLocation update from Tab1.
      * Skips seeds already collected this session (tracked in collectedSeedIds).
      */
@@ -301,9 +379,9 @@ export const useSeedStore = defineStore('seeds', () => {
             if (collectedSeedIds.has(seed.id)) continue;
 
             const parsed = parseLocation(seed.location);
-            const dist = getDistance(latitude, longitude, parsed.coordinates[1], parsed.coordinates[0]);
+            const dist = seed.distance_meters ?? getDistance(latitude, longitude, parsed.coordinates[1], parsed.coordinates[0]);
 
-            if (dist > AUTO_COLLECT_RADIUS) continue;
+            if (dist > SEED_PICKUP_RADIUS_METERS) continue;
 
             // Mark immediately so we don't try again on the next tick
             collectedSeedIds.add(seed.id);

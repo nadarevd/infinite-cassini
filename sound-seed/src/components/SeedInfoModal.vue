@@ -4,40 +4,51 @@
       <SeedInfoActionDock
         :collecting="collecting"
         :collected="collected"
+        :can-collect="canCollect"
+        :can-jump-to-links="!isLocked"
         @collect="handleCollect"
         @jump-to-links="scrollToListen"
         @dismiss="dismiss"
       />
 
+      <div v-if="isLocked" class="px-3 pb-4">
+        <div class="border border-ss-hairline bg-ss-surface px-4 py-4">
+          <p class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Hidden nearby seed</p>
+          <p class="mt-2 text-[0.95rem] uppercase tracking-[0.1em] text-white">{{ distanceLabel || 'Seed nearby' }}</p>
+          <p class="mt-2 text-[0.86rem] leading-6 text-ss-text2">{{ unlockLabel }}</p>
+        </div>
+      </div>
+
       <div class="px-3 pb-10">
         <div class="space-y-8">
           <SeedInfoDetailsSection
-            :track-name="props.seed.track_name"
-            :artist-name="props.seed.artist_name"
-            :album-art-url="props.seed.album_art_url"
-            :release-name="albumName"
+            :track-name="displayTrackName"
+            :artist-name="displayArtistName"
+            :album-art-url="displayAlbumArtUrl"
+            :release-name="displayReleaseName"
           />
 
           <SeedInfoStatsSection
-            :pick-ups="props.seed.pick_ups"
+            :pick-ups="isLocked ? undefined : seedView.pick_ups"
+            :distance-label="isLocked ? distanceLabel : undefined"
             :dropped-label="droppedLabel"
             :expiry-label="expiryLabel"
             :is-expiring-soon="isExpiringSoon"
           />
 
           <SeedInfoAboutSection
-            v-if="props.seed.message"
-            :message="props.seed.message"
+            v-if="!isLocked && seedView.message"
+            :message="seedView.message"
             :caption="authorName"
             :avatar-url="authorAvatarUrl"
           />
 
-          <div ref="listenAnchor">
+          <div v-if="!isLocked" ref="listenAnchor">
             <SeedInfoListenSection :links="listenLinks" />
           </div>
 
           <SeedInfoPickupLocationSection
-            v-if="pickupPreviewUrl"
+            v-if="!isLocked && pickupPreviewUrl"
             :image-url="pickupPreviewUrl"
           />
         </div>
@@ -48,7 +59,8 @@
 
 <script setup lang="ts">
 import { IonContent, modalController, toastController } from '@ionic/vue';
-import { computed, onMounted, ref } from 'vue';
+import { storeToRefs } from 'pinia';
+import { computed, ref, watch } from 'vue';
 import SeedInfoAboutSection from '@/components/seed-info/SeedInfoAboutSection.vue';
 import SeedInfoActionDock from '@/components/seed-info/SeedInfoActionDock.vue';
 import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSection.vue';
@@ -56,7 +68,7 @@ import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.
 import SeedInfoPickupLocationSection from '@/components/seed-info/SeedInfoPickupLocationSection.vue';
 import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
 import { getTrackDetails } from '@/services/spotify';
-import { useSeedStore } from '@/stores/seeds';
+import { SEED_PICKUP_RADIUS_METERS, useSeedStore } from '@/stores/seeds';
 
 interface SeedInfoSeed {
   id: string;
@@ -73,6 +85,9 @@ interface SeedInfoSeed {
   expires_at?: string;
   pick_ups?: number;
   location?: string;
+  distance_meters?: number | string | null;
+  is_collectible?: boolean | string | null;
+  is_hidden?: boolean | string | null;
 }
 
 const props = defineProps<{
@@ -80,25 +95,69 @@ const props = defineProps<{
 }>();
 
 const seedStore = useSeedStore();
+const { nearbySeeds, autoCollectEnabled } = storeToRefs(seedStore);
 const collecting = ref(false);
 const collected = ref(false);
 const albumName = ref<string | null>(props.seed.album_name ?? null);
 const listenAnchor = ref<HTMLElement | null>(null);
-const authorName = computed(() => props.seed.author_display_name || 'Shared nearby');
-const authorAvatarUrl = computed(() => props.seed.author_avatar_url || undefined);
+const albumLookupTrackId = ref<string | null>(null);
+
+const liveSeed = computed(() => nearbySeeds.value.find(seed => seed.id === props.seed.id));
+const seedView = computed<SeedInfoSeed>(() => ({
+  ...props.seed,
+  ...(liveSeed.value || {}),
+}));
+
+const distanceMeters = computed(() => {
+  const raw = seedView.value.distance_meters;
+  if (raw === null || raw === undefined || raw === '') return null;
+
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.max(0, Math.round(value)) : null;
+});
+
+const canCollect = computed(() => {
+  const value = seedView.value.is_collectible;
+  if (value === true || value === 'true') return true;
+  if (value === false || value === 'false') return false;
+  if (distanceMeters.value === null) return true;
+  return distanceMeters.value <= SEED_PICKUP_RADIUS_METERS;
+});
+
+const isLocked = computed(() => !canCollect.value);
+const distanceLabel = computed(() => distanceMeters.value === null ? '' : `${distanceMeters.value} m away`);
+const unlockLabel = computed(() => {
+  if (distanceMeters.value === null) {
+    return `Move within ${SEED_PICKUP_RADIUS_METERS} m to reveal and collect this seed.`;
+  }
+
+  const remainingDistance = Math.max(0, distanceMeters.value - SEED_PICKUP_RADIUS_METERS);
+  if (remainingDistance <= 0) {
+    return `Move within ${SEED_PICKUP_RADIUS_METERS} m to reveal and collect this seed.`;
+  }
+
+  return `Move ${remainingDistance} m closer to reveal and collect this seed.`;
+});
+
+const displayTrackName = computed(() => isLocked.value ? 'Hidden Seed' : seedView.value.track_name);
+const displayArtistName = computed(() => isLocked.value ? (distanceLabel.value || 'Move closer to unlock') : seedView.value.artist_name);
+const displayAlbumArtUrl = computed(() => isLocked.value ? undefined : seedView.value.album_art_url);
+const displayReleaseName = computed(() => isLocked.value ? unlockLabel.value : albumName.value);
+const authorName = computed(() => isLocked.value ? 'Hidden nearby' : seedView.value.author_display_name || 'Shared nearby');
+const authorAvatarUrl = computed(() => isLocked.value ? undefined : seedView.value.author_avatar_url || undefined);
 
 const isExpiringSoon = computed(() => {
-  if (!props.seed.expires_at) return false;
-  const hoursLeft = (new Date(props.seed.expires_at).getTime() - Date.now()) / (1000 * 60 * 60);
+  if (!seedView.value.expires_at) return false;
+  const hoursLeft = (new Date(seedView.value.expires_at).getTime() - Date.now()) / (1000 * 60 * 60);
   return hoursLeft < 24;
 });
 
-const droppedLabel = computed(() => formatAge(props.seed.created_at));
-const expiryLabel = computed(() => formatExpiry(props.seed.expires_at));
+const droppedLabel = computed(() => formatAge(seedView.value.created_at));
+const expiryLabel = computed(() => formatExpiry(seedView.value.expires_at));
 const pickupPreviewUrl = computed(() => {
-  if (!props.seed.location || !import.meta.env.VITE_MAPBOX_TOKEN) return '';
+  if (isLocked.value || !seedView.value.location || !import.meta.env.VITE_MAPBOX_TOKEN) return '';
 
-  const match = props.seed.location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
+  const match = seedView.value.location.match(/POINT\(([-\d.]+) ([-\d.]+)\)/);
   if (!match) return '';
 
   const longitude = match[1];
@@ -109,9 +168,9 @@ const pickupPreviewUrl = computed(() => {
 });
 
 const listenLinks = computed(() => {
-  const searchQuery = encodeURIComponent(`${props.seed.track_name} ${props.seed.artist_name}`);
-  const spotifyHref = props.seed.spotify_track_id
-    ? `https://open.spotify.com/track/${props.seed.spotify_track_id}`
+  const searchQuery = encodeURIComponent(`${seedView.value.track_name} ${seedView.value.artist_name}`);
+  const spotifyHref = seedView.value.spotify_track_id
+    ? `https://open.spotify.com/track/${seedView.value.spotify_track_id}`
     : `https://open.spotify.com/search/${searchQuery}`;
 
   return [
@@ -119,7 +178,7 @@ const listenLinks = computed(() => {
       key: 'spotify',
       label: 'Spotify',
       href: spotifyHref,
-      subtitle: seedStore.autoCollectEnabled ? 'Auto gather is on' : 'Auto gather is off',
+      subtitle: autoCollectEnabled.value ? 'Auto gather is on' : 'Auto gather is off',
       platform: 'spotify' as const,
     },
     {
@@ -137,36 +196,69 @@ const listenLinks = computed(() => {
   ];
 });
 
-onMounted(async () => {
-  if (albumName.value || !props.seed.spotify_track_id) return;
+const ensureAlbumName = async (trackId: string) => {
+  if (albumName.value || albumLookupTrackId.value === trackId) return;
+
+  albumLookupTrackId.value = trackId;
 
   try {
-    const track = await getTrackDetails(props.seed.spotify_track_id);
+    const track = await getTrackDetails(trackId);
     albumName.value = track?.album?.name || null;
   } catch {
     albumName.value = null;
+  } finally {
+    if (albumLookupTrackId.value === trackId) {
+      albumLookupTrackId.value = null;
+    }
   }
-});
+};
+
+watch(
+  () => [seedView.value.album_name, seedView.value.spotify_track_id, isLocked.value] as const,
+  ([nextAlbumName, nextTrackId, locked]) => {
+    if (nextAlbumName) {
+      albumName.value = nextAlbumName;
+      return;
+    }
+
+    if (!locked && nextTrackId) {
+      void ensureAlbumName(nextTrackId);
+    }
+  },
+  { immediate: true }
+);
 
 const dismiss = () => {
   modalController.dismiss();
 };
 
 const scrollToListen = () => {
+  if (isLocked.value) return;
   listenAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 const handleCollect = async () => {
+  if (!canCollect.value) {
+    const toast = await toastController.create({
+      message: `Move within ${SEED_PICKUP_RADIUS_METERS} m to collect this seed.`,
+      duration: 2200,
+      color: 'warning',
+      position: 'top',
+    });
+    toast.present();
+    return;
+  }
+
   collecting.value = true;
 
-  const result = await seedStore.collectSeed(props.seed.id);
+  const result = await seedStore.collectSeed(seedView.value.id);
 
   collecting.value = false;
 
   if (result === 'collected') {
     collected.value = true;
     const toast = await toastController.create({
-      message: `Added "${props.seed.track_name}" to your collection.`,
+      message: `Added "${seedView.value.track_name}" to your collection.`,
       duration: 2000,
       color: 'success',
       position: 'top',
@@ -180,6 +272,17 @@ const handleCollect = async () => {
     const toast = await toastController.create({
       message: 'You already collected this seed.',
       duration: 2000,
+      color: 'warning',
+      position: 'top',
+    });
+    toast.present();
+    return;
+  }
+
+  if (result === 'out_of_range') {
+    const toast = await toastController.create({
+      message: `Move within ${SEED_PICKUP_RADIUS_METERS} m to collect this seed.`,
+      duration: 2200,
       color: 'warning',
       position: 'top',
     });

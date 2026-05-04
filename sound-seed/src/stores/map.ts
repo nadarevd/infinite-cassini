@@ -16,6 +16,35 @@ export const mountSeedMarkerElement = (
 	},
 ) => {
 	const el = document.createElement('div');
+	renderSeedMarkerElement(el, seedId, properties, appContext, onClick, options);
+	return el;
+};
+
+export const updateSeedMarkerElement = (
+	element: Element | null | undefined,
+	seedId: string,
+	properties: any,
+	appContext?: any,
+	onClick?: (seedId: string, props: any) => void,
+	options?: {
+		interactive?: boolean;
+	},
+) => {
+	if (!(element instanceof HTMLElement)) return;
+
+	renderSeedMarkerElement(element, seedId, properties, appContext, onClick, options);
+};
+
+const renderSeedMarkerElement = (
+	element: HTMLElement,
+	seedId: string,
+	properties: any,
+	appContext?: any,
+	onClick?: (seedId: string, props: any) => void,
+	options?: {
+		interactive?: boolean;
+	},
+) => {
 	const vnode = h(MapSeedMarker, {
 		seedId,
 		properties,
@@ -27,8 +56,7 @@ export const mountSeedMarkerElement = (
 		(vnode as any).appContext = appContext;
 	}
 
-	render(vnode, el);
-	return el;
+	render(vnode, element);
 };
 
 export const unmountSeedMarkerElement = (element: Element | null | undefined) => {
@@ -53,6 +81,7 @@ export const useMapStore = defineStore('map', () => {
 
 	// Markers management
 	const activeMarkers = shallowRef<Map<string, mapboxgl.Marker>>(new Map());
+	const activeMarkerSignatures = new Map<string, string>();
 	const userMarker = shallowRef<mapboxgl.Marker | null>(null);
 	let watchId: string | null = null;
 	let currentAppContext: any = null;
@@ -267,6 +296,7 @@ export const useMapStore = defineStore('map', () => {
 				render(null, marker.getElement());
 				marker.remove();
 				activeMarkers.value.delete(id);
+				activeMarkerSignatures.delete(id);
 			}
 		});
 
@@ -274,25 +304,47 @@ export const useMapStore = defineStore('map', () => {
 		inView.forEach(feature => {
 			const id = feature.properties?.id;
 			const lngLat = (feature.geometry as any).coordinates;
+			const signature = JSON.stringify(feature.properties || {});
 
-			if (!activeMarkers.value.has(id)) {
-				const el = mountSeedMarkerElement(
-					id,
-					feature.properties,
-					currentAppContext,
-					(seedId: string, props: any) => {
-						if (onPointClickCallback) onPointClickCallback(props, lngLat);
-					},
-				);
+			if (!id) return;
 
-				const marker = new mapboxgl.Marker({ element: el })
-					.setLngLat(lngLat)
-					.addTo(instance.value!);
+			const existingMarker = activeMarkers.value.get(id);
+			const previousSignature = activeMarkerSignatures.get(id);
 
-				activeMarkers.value.set(id, marker);
-			} else {
-				activeMarkers.value.get(id)?.setLngLat(lngLat);
+			if (existingMarker) {
+				existingMarker.setLngLat(lngLat);
+
+				if (previousSignature !== signature) {
+					updateSeedMarkerElement(
+						existingMarker.getElement(),
+						id,
+						feature.properties,
+						currentAppContext,
+						(seedId: string, props: any) => {
+							if (onPointClickCallback) onPointClickCallback(props, lngLat);
+						},
+					);
+					activeMarkerSignatures.set(id, signature);
+				}
+
+				return;
 			}
+
+			const el = mountSeedMarkerElement(
+				id,
+				feature.properties,
+				currentAppContext,
+				(seedId: string, props: any) => {
+					if (onPointClickCallback) onPointClickCallback(props, lngLat);
+				},
+			);
+
+			const marker = new mapboxgl.Marker({ element: el })
+				.setLngLat(lngLat)
+				.addTo(instance.value!);
+
+			activeMarkers.value.set(id, marker);
+			activeMarkerSignatures.set(id, signature);
 		});
 	};
 
@@ -345,6 +397,7 @@ export const useMapStore = defineStore('map', () => {
 			marker.remove();
 		});
 		activeMarkers.value.clear();
+		activeMarkerSignatures.clear();
 	};
 
 	const destroyMap = () => {
