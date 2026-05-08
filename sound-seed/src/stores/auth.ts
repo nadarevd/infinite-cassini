@@ -73,6 +73,7 @@ type StoredSpotifyTokens = {
 };
 
 let authListenerBound = false;
+let tokenRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
 const isMissingAccountSchema = (error: { code?: string; message?: string } | null | undefined) => {
     const message = error?.message || '';
@@ -242,9 +243,8 @@ const mapPublicProfileRow = (row: PublicProfileRow): PublicProfile => ({
 });
 
 const buildRedirectUrl = (path: string) => {
-    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-    const baseUrl = currentOrigin || import.meta.env.VITE_SITE_URL;
-
+    // Prefer explicit config over window.location.origin
+    const baseUrl = import.meta.env.VITE_SITE_URL || window.location.origin;
     return new URL(path, baseUrl).toString();
 };
 
@@ -706,6 +706,28 @@ export const useAuthStore = defineStore('auth', () => {
         return currentSession;
     };
 
+    const stopTokenRefreshTimer = () => {
+        if (tokenRefreshTimer !== null) {
+            clearInterval(tokenRefreshTimer);
+            tokenRefreshTimer = null;
+        }
+    };
+
+    const startTokenRefreshTimer = () => {
+        stopTokenRefreshTimer();
+
+        tokenRefreshTimer = setInterval(async () => {
+            if (!session.value?.expires_at || !user.value) return;
+
+            const secondsUntilExpiry = session.value.expires_at - Math.floor(Date.now() / 1000);
+
+            // Refresh proactively 5 minutes before the session expires
+            if (secondsUntilExpiry < 300 && secondsUntilExpiry > 0) {
+                await refreshSession(true);
+            }
+        }, 60_000); // Check once per minute
+    };
+
     const initialize = async () => {
         if (initialized.value) {
             return;
@@ -716,6 +738,7 @@ export const useAuthStore = defineStore('auth', () => {
         const currentSession = await refreshSession();
         if (currentSession?.user) {
             await refreshAllProfiles();
+            startTokenRefreshTimer();
         } else {
             profile.value = null;
             publicProfile.value = null;
@@ -730,6 +753,7 @@ export const useAuthStore = defineStore('auth', () => {
                 if (!nextSession?.user) {
                     profile.value = null;
                     publicProfile.value = null;
+                    stopTokenRefreshTimer();
                     loading.value = false;
                     initialized.value = true;
                     return;
@@ -737,6 +761,7 @@ export const useAuthStore = defineStore('auth', () => {
 
                 if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || !profile.value) {
                     await refreshAllProfiles();
+                    startTokenRefreshTimer();
                 }
 
                 if (event === 'TOKEN_REFRESHED' && profile.value) {
@@ -1143,6 +1168,7 @@ export const useAuthStore = defineStore('auth', () => {
     };
 
     const signOut = async () => {
+        stopTokenRefreshTimer();
         await supabase.auth.signOut();
         session.value = null;
         user.value = null;
