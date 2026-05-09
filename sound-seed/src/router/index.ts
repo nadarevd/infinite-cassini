@@ -4,7 +4,7 @@ import TabsPage from '../views/TabsPage.vue'
 import { useAuthStore } from '@/stores/auth';
 
 const authPages = ['/auth', '/auth/login', '/auth/signup', '/auth/signup/email', '/login'];
-const setupPages = ['/setup', '/setup/spotify', '/setup/profile', '/setup/taste', '/setup/complete'];
+const setupPages = ['/setup', '/setup/profile', '/setup/taste', '/setup/complete'];
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -37,7 +37,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/setup/spotify',
-    component: () => import('@/views/SetupSpotifyPage.vue')
+    redirect: '/setup/profile'
   },
   {
     path: '/setup/profile',
@@ -152,11 +152,6 @@ router.beforeEach(async (to, from, next) => {
 
   if (nextOnboardingPath && !setupPages.includes(to.path)) {
     next(nextOnboardingPath);
-    return;
-  }
-
-  if (!nextOnboardingPath && to.path === '/setup/spotify') {
-    next();
     return;
   }
 

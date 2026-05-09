@@ -458,7 +458,6 @@ export const useAuthStore = defineStore('auth', () => {
     });
     const nextOnboardingPath = computed(() => {
         if (!user.value) return null;
-        if (!hasSpotifyLinked.value) return '/setup/spotify';
         if (!hasProfileBasics.value) return '/setup/profile';
         if (!hasTasteProfile.value) return '/setup/taste';
         if (!profile.value?.onboarding_completed) return '/setup/complete';
@@ -1096,7 +1095,6 @@ export const useAuthStore = defineStore('auth', () => {
 
     const completeOnboarding = async () => {
         if (!user.value) throw new Error('AUTH_REQUIRED');
-        if (!hasSpotifyLinked.value) throw new Error('SPOTIFY_REQUIRED');
         if (!onboardingSchemaReady.value) throw new Error(ACCOUNT_SCHEMA_ERROR);
 
         const { error } = await supabase
@@ -1104,7 +1102,7 @@ export const useAuthStore = defineStore('auth', () => {
             .update({
                 onboarding_completed: true,
                 setup_completed_at: new Date().toISOString(),
-                spotify_connected: true,
+                spotify_connected: hasSpotifyLinked.value,
             })
             .eq('user_id', user.value.id);
 
@@ -1175,6 +1173,17 @@ export const useAuthStore = defineStore('auth', () => {
             provider: 'spotify',
             options: {
                 scopes: SPOTIFY_SCOPES,
+                redirectTo: buildRedirectUrl(redirectPath),
+            },
+        });
+
+        if (error) throw error;
+    };
+
+    const signInWithGoogle = async (redirectPath = '/auth') => {
+        const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
                 redirectTo: buildRedirectUrl(redirectPath),
             },
         });
@@ -1267,6 +1276,7 @@ export const useAuthStore = defineStore('auth', () => {
         completeOnboarding,
         signUpWithEmail,
         signInWithEmail,
+        signInWithGoogle,
         signInWithSpotify,
         linkSpotify,
         reauthorizeSpotify,

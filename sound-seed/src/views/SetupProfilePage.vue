@@ -2,11 +2,11 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <AuthStageShell
-        eyebrow="Step 3 of 4"
+        eyebrow="Step 2 of 3"
         title="Add your account details"
         subtitle="These private details stay on your account. Your display name and avatar will also seed the public profile you can customize later."
-        :current-step="3"
-        :total-steps="4"
+        :current-step="2"
+        :total-steps="3"
       >
         <form class="auth-form" @submit.prevent="saveProfile">
           <div class="profile-grid">

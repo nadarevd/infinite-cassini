@@ -74,11 +74,9 @@ import DropSeedModal from './DropSeedModal.vue';
 import BaseItemList from './BaseItemList.vue';
 import SeedDropConfirmationOverlay from './SeedDropConfirmationOverlay.vue';
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { searchTracks } from '@/services/spotify';
 
 const seedStore = useSeedStore();
-const router = useRouter();
 
 const tracks = ref<any[]>([]);
 const searchQuery = ref('');
@@ -115,14 +113,13 @@ const runSearch = async (query: string, token: number) => {
     if (e.message === 'SPOTIFY_AUTH_EXPIRED' || e.message === 'SPOTIFY_LINK_REQUIRED') {
       const toast = await toastController.create({
         message: e.message === 'SPOTIFY_LINK_REQUIRED'
-          ? 'Connect Spotify in setup before searching for tracks.'
-          : 'Spotify access needs attention. Reconnect Spotify to keep searching.',
+          ? 'Track search is temporarily unavailable for accounts without Spotify while the provider migration is underway.'
+          : 'Spotify access needs attention. Track search is temporarily unavailable until it is reconnected.',
         duration: 3000,
         color: 'warning',
         position: 'top'
       });
       await toast.present();
-      router.push('/setup/spotify');
     }
   } finally {
     if (token === latestSearchToken) {

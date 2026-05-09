@@ -20,7 +20,7 @@
                 Walk into tracks, not forms.
               </h1>
               <p class="mx-auto max-w-[34rem] text-[15px] leading-7 text-ss-text2 sm:mx-0">
-                Sign up, connect Spotify, finish the rest in short steps, and get straight to the map.
+                Sign up with email or Google, finish the short setup, and get straight to the map. Music services can connect later.
               </p>
             </div>
 

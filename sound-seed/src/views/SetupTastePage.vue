@@ -2,11 +2,11 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <AuthStageShell
-        eyebrow="Step 4 of 4"
+        eyebrow="Step 3 of 3"
         title="Tell us about your taste"
         subtitle="Keep the questions small. We only need enough to personalize the account before setup is complete."
-        :current-step="4"
-        :total-steps="4"
+        :current-step="3"
+        :total-steps="3"
       >
         <div class="auth-stack">
           <div class="auth-card">

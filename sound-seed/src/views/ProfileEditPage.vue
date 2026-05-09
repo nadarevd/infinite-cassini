@@ -439,11 +439,10 @@ const runAlbumSearch = async (query: string, token: number) => {
     if (error?.message === 'SPOTIFY_AUTH_EXPIRED' || error?.message === 'SPOTIFY_LINK_REQUIRED') {
       await showToast(
         error.message === 'SPOTIFY_LINK_REQUIRED'
-          ? 'Connect Spotify in setup before searching for albums.'
-          : 'Spotify access needs attention. Reconnect Spotify to keep searching.',
+          ? 'Album search is temporarily unavailable for accounts without Spotify while the provider migration is underway.'
+          : 'Spotify access needs attention. Album search is temporarily unavailable until it is reconnected.',
         'warning'
       );
-      router.push('/setup/spotify');
     }
   } finally {
     if (token === latestAlbumSearchToken) {

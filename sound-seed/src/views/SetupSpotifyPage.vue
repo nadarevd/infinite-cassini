@@ -2,11 +2,9 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <AuthStageShell
-        eyebrow="Step 2 of 4"
-        title="Authorize Spotify"
-        subtitle="Track search, nearby seeds, and planting actions all depend on Spotify access, so this is its own dedicated step."
-        :current-step="2"
-        :total-steps="4"
+        eyebrow="Optional connection"
+        title="Connect Spotify"
+        subtitle="Spotify is no longer required for account setup, but it can still power track search, previews, and playlist actions while the provider migration is underway."
       >
         <div class="auth-card">
           <p class="auth-option-title">What this unlocks</p>
@@ -75,7 +73,7 @@ onMounted(() => {
 
   if (errorCode === 'identity_already_exists') {
     isIdentityConflict.value = true;
-    error.value = 'This Spotify account is already linked to a different SoundSeed account. Sign out and log in with "Continue with Spotify" to access that account instead.';
+    error.value = 'This Spotify account is already linked to a different SoundSeed account. Use a different Spotify account, or sign in to the original SoundSeed account and manage the connection there.';
     // Clean the error params from the URL without triggering a navigation
     router.replace({ path: route.path, query: {} });
   }
@@ -90,7 +88,7 @@ const spotifyStatusCopy = computed(() => {
     return 'Spotify is linked, but SoundSeed needs a fresh authorization before it can search or update playlists again.';
   }
 
-  return 'Spotify is not linked yet. Authorize it now to continue.';
+  return 'Spotify is not linked. Connect it only if you want Spotify-powered search, previews, or playlist actions.';
 });
 
 const spotifyActionLabel = computed(() => {

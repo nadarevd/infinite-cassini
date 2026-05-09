@@ -4,7 +4,7 @@
       <AuthStageShell
         eyebrow="Welcome back"
         title="Log in"
-        subtitle="Email first, with Spotify and Google right below."
+        subtitle="Use email or Google to get back into SoundSeed."
         back-to="/auth"
         centered
       >
@@ -58,16 +58,6 @@
           <div class="space-y-3">
             <button
               type="button"
-              class="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#171717] px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition active:scale-[0.985] disabled:opacity-60"
-              :disabled="isSubmitting"
-              @click="handleSpotifyLogin"
-            >
-              <ion-icon :icon="musicalNotesOutline" class="text-base text-ss-green" />
-              <span>Continue with Spotify</span>
-            </button>
-
-            <button
-              type="button"
               class="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#171717] px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition active:scale-[0.985]"
               @click="handleGoogleLogin"
             >
@@ -93,7 +83,7 @@
 
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage } from '@ionic/vue';
-import { lockClosedOutline, logoGoogle, mailOutline, musicalNotesOutline } from 'ionicons/icons';
+import { lockClosedOutline, logoGoogle, mailOutline } from 'ionicons/icons';
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
@@ -144,28 +134,21 @@ const handleLogin = async () => {
   }
 };
 
-const handleSpotifyLogin = async () => {
+const handleGoogleLogin = () => {
   error.value = '';
   notice.value = '';
   isSubmitting.value = true;
 
-  try {
-    authStore.persistAuthRedirect(typeof route.query.redirect === 'string' ? route.query.redirect : null);
-    await authStore.signInWithSpotify('/auth/login');
-  } catch (err: any) {
-    error.value = err?.message || 'Unable to start Spotify login.';
+  authStore.persistAuthRedirect(typeof route.query.redirect === 'string' ? route.query.redirect : null);
+  authStore.signInWithGoogle('/auth/login').catch((err: any) => {
+    error.value = err?.message || 'Unable to start Google login.';
     isSubmitting.value = false;
-  }
-};
-
-const handleGoogleLogin = () => {
-  error.value = '';
-  notice.value = 'Google login is next on the auth roadmap. Use email or Spotify for now.';
+  });
 };
 
 const handleForgotPassword = () => {
   error.value = '';
-  notice.value = 'Password reset is not wired yet. Use your existing email or Spotify path for now.';
+  notice.value = 'Password reset is not wired yet. Use your existing email or Google login for now.';
 };
 
 const goToSignup = () => {

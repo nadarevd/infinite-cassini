@@ -2,11 +2,11 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <AuthStageShell
-        eyebrow="Step 1 of 4"
+        eyebrow="Step 1 of 3"
         title="Sign up"
-        subtitle="Email first, with Spotify and Google right below."
+        subtitle="Create your SoundSeed account with email or Google."
         :current-step="1"
-        :total-steps="4"
+        :total-steps="3"
         back-to="/auth"
         centered
       >
@@ -52,16 +52,6 @@
           <div class="space-y-3">
             <button
               type="button"
-              class="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#171717] px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition active:scale-[0.985] disabled:opacity-60"
-              :disabled="isSubmitting"
-              @click="handleSpotifySignup"
-            >
-              <ion-icon :icon="musicalNotesOutline" class="text-base text-ss-green" />
-              <span>Continue with Spotify</span>
-            </button>
-
-            <button
-              type="button"
               class="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#171717] px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition active:scale-[0.985]"
               @click="handleGoogleSignup"
             >
@@ -71,7 +61,7 @@
           </div>
         </div>
 
-        <p class="text-center text-[13px] leading-6 text-ss-text2">Email and Spotify are live today. Google stays visible now so the auth stack will not shift later.</p>
+        <p class="text-center text-[13px] leading-6 text-ss-text2">Email and Google both create a SoundSeed account and continue into the same setup flow.</p>
         <p v-if="notice" class="rounded-[24px] bg-white/5 px-4 py-3 text-sm leading-6 text-[#d4d4d8]">{{ notice }}</p>
         <p v-if="error" class="rounded-[24px] bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-300">{{ error }}</p>
 
@@ -87,7 +77,7 @@
 
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage } from '@ionic/vue';
-import { lockClosedOutline, logoGoogle, mailOutline, musicalNotesOutline } from 'ionicons/icons';
+import { lockClosedOutline, logoGoogle, mailOutline } from 'ionicons/icons';
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
@@ -109,7 +99,7 @@ const redirectQuery = computed(() => typeof route.query.redirect === 'string'
   ? { redirect: route.query.redirect }
   : undefined);
 
-const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/spotify';
+const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/profile';
 
 const handleEmailSignup = async () => {
   error.value = '';
@@ -145,23 +135,16 @@ const handleEmailSignup = async () => {
   }
 };
 
-const handleSpotifySignup = async () => {
+const handleGoogleSignup = () => {
   error.value = '';
   notice.value = '';
   isSubmitting.value = true;
 
-  try {
-    authStore.persistAuthRedirect(typeof route.query.redirect === 'string' ? route.query.redirect : null);
-    await authStore.signInWithSpotify('/auth/signup');
-  } catch (err: any) {
-    error.value = err?.message || 'Unable to start Spotify signup.';
+  authStore.persistAuthRedirect(typeof route.query.redirect === 'string' ? route.query.redirect : null);
+  authStore.signInWithGoogle('/auth/signup').catch((err: any) => {
+    error.value = err?.message || 'Unable to start Google signup.';
     isSubmitting.value = false;
-  }
-};
-
-const handleGoogleSignup = () => {
-  error.value = '';
-  notice.value = 'Google signup is the next auth connection. Use email or Spotify for now.';
+  });
 };
 
 const goToLogin = () => {

@@ -4,9 +4,9 @@
       <AuthStageShell
         eyebrow="Ready to plant"
         title="You're all set"
-        subtitle="Once you continue, this setup is marked complete and should not show again for this account."
-        :current-step="4"
-        :total-steps="4"
+        subtitle="Once you continue, this setup is marked complete and should not show again for this account. Music services can be connected later."
+        :current-step="3"
+        :total-steps="3"
       >
         <div class="complete-visual">Completion artwork placeholder</div>
 
@@ -16,8 +16,8 @@
             <p class="summary-value">{{ displayName }}</p>
           </div>
           <div>
-            <p class="summary-label">Spotify</p>
-            <p class="summary-value">{{ hasSpotifyApiAccess ? 'Connected' : hasSpotifyLinked ? 'Needs reconnection' : 'Needs attention' }}</p>
+            <p class="summary-label">Music Access</p>
+            <p class="summary-value">{{ hasSpotifyApiAccess ? 'Spotify connected' : hasSpotifyLinked ? 'Spotify needs reconnection' : 'Optional for now' }}</p>
           </div>
           <div>
             <p class="summary-label">Taste</p>

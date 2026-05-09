@@ -19,7 +19,7 @@
                     <div class="flex gap-2 mt-3 text-[0.68rem] uppercase tracking-wider">
                             <span class="px-2.5 py-1 rounded-full border border-ss-border text-ss-text2">{{ profile?.onboarding_completed ? 'Setup complete' : 'Setup pending' }}</span>
                             <span class="px-2.5 py-1 rounded-full border border-ss-border" :class="hasSpotifyLinked ? 'text-ss-green' : 'text-ss-text2'">
-                                    {{ hasSpotifyLinked ? 'Spotify linked' : 'Spotify needed' }}
+                                    {{ hasSpotifyLinked ? 'Spotify linked' : 'Spotify optional' }}
                             </span>
                     </div>
             </div>

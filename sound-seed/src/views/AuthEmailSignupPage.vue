@@ -2,11 +2,11 @@
   <ion-page>
     <ion-content :fullscreen="true">
       <AuthStageShell
-        eyebrow="Step 1 of 4"
+        eyebrow="Step 1 of 3"
         title="Create with email"
-        subtitle="This screen only creates the SoundSeed account. Spotify authorization happens immediately after if the account is created successfully."
+        subtitle="This screen creates the SoundSeed account only. Music services can be connected later if needed."
         :current-step="1"
-        :total-steps="4"
+        :total-steps="3"
         back-to="/auth/signup"
       >
         <form class="auth-form" @submit.prevent="handleEmailSignup">
@@ -67,7 +67,7 @@ const redirectQuery = computed(() => typeof route.query.redirect === 'string'
   ? { redirect: route.query.redirect }
   : undefined);
 
-const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/spotify';
+const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/profile';
 
 const handleEmailSignup = async () => {
   error.value = '';
