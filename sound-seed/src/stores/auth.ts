@@ -20,6 +20,7 @@ const ACCOUNT_SCHEMA_ERROR = 'SoundSeed account tables are missing. Run the Supa
 const PUBLIC_PROFILE_SCHEMA_ERROR = 'SoundSeed public profile table is missing. Run the public profile SQL before editing or sharing profiles.';
 const PROFILE_FOLLOW_SCHEMA_ERROR = 'SoundSeed follow table is missing. Run the latest public profile SQL before using follows.';
 const SPOTIFY_TOKEN_STORAGE_KEY = 'soundseed.spotify.oauth';
+const AUTH_REDIRECT_STORAGE_KEY = 'soundseed.auth.redirect';
 
 type AccountProfileRow = Omit<AccountProfile, 'taste_profile'> & {
     user_music_tastes?: TasteProfile[] | TasteProfile | null;
@@ -293,6 +294,42 @@ const writeStoredSpotifyTokens = (tokens: StoredSpotifyTokens | null) => {
     }
 };
 
+const normalizeAuthRedirect = (value: string | null | undefined) => {
+    if (!value) return null;
+
+    const trimmed = value.trim();
+    if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+        return null;
+    }
+
+    return trimmed;
+};
+
+const readStoredAuthRedirect = () => {
+    if (typeof window === 'undefined') return null;
+
+    try {
+        return normalizeAuthRedirect(window.sessionStorage.getItem(AUTH_REDIRECT_STORAGE_KEY));
+    } catch {
+        return null;
+    }
+};
+
+const writeStoredAuthRedirect = (path: string | null) => {
+    if (typeof window === 'undefined') return;
+
+    try {
+        if (!path) {
+            window.sessionStorage.removeItem(AUTH_REDIRECT_STORAGE_KEY);
+            return;
+        }
+
+        window.sessionStorage.setItem(AUTH_REDIRECT_STORAGE_KEY, path);
+    } catch {
+        // Ignore storage failures and fall back to default auth routing.
+    }
+};
+
 export const useAuthStore = defineStore('auth', () => {
     const user = ref<User | null>(null);
     const session = ref<Session | null>(null);
@@ -305,10 +342,24 @@ export const useAuthStore = defineStore('auth', () => {
     const onboardingSchemaReady = ref(true);
     const publicProfileSchemaReady = ref(true);
     const storedSpotifyTokens = ref<StoredSpotifyTokens | null>(readStoredSpotifyTokens());
+    const storedAuthRedirect = ref<string | null>(readStoredAuthRedirect());
 
     const clearSpotifyTokens = () => {
         storedSpotifyTokens.value = null;
         writeStoredSpotifyTokens(null);
+    };
+
+    const persistAuthRedirect = (path?: string | null) => {
+        const nextPath = normalizeAuthRedirect(path);
+        storedAuthRedirect.value = nextPath;
+        writeStoredAuthRedirect(nextPath);
+    };
+
+    const consumeAuthRedirect = () => {
+        const nextPath = storedAuthRedirect.value;
+        storedAuthRedirect.value = null;
+        writeStoredAuthRedirect(null);
+        return nextPath;
     };
 
     const storeSpotifyTokens = (accessToken: string | null, refreshToken: string | null, replace = false) => {
@@ -1219,6 +1270,8 @@ export const useAuthStore = defineStore('auth', () => {
         signInWithSpotify,
         linkSpotify,
         reauthorizeSpotify,
+        persistAuthRedirect,
+        consumeAuthRedirect,
         storeSpotifyTokens,
         clearSpotifyTokens,
         signOut,

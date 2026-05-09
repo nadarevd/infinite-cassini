@@ -117,17 +117,7 @@ const redirectQuery = computed(() => typeof route.query.redirect === 'string'
 
 const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || (typeof route.query.redirect === 'string'
   ? route.query.redirect
-  : '/tabs/tab1');
-
-const buildReturnPath = (path: string) => {
-  const params = new URLSearchParams();
-
-  if (typeof route.query.redirect === 'string') {
-    params.set('redirect', route.query.redirect);
-  }
-
-  return `${path}${params.toString() ? `?${params.toString()}` : ''}`;
-};
+  : authStore.consumeAuthRedirect() || '/tabs/tab1');
 
 const handleLogin = async () => {
   error.value = '';
@@ -160,7 +150,8 @@ const handleSpotifyLogin = async () => {
   isSubmitting.value = true;
 
   try {
-    await authStore.signInWithSpotify(buildReturnPath('/auth/login'));
+    authStore.persistAuthRedirect(typeof route.query.redirect === 'string' ? route.query.redirect : null);
+    await authStore.signInWithSpotify('/auth/login');
   } catch (err: any) {
     error.value = err?.message || 'Unable to start Spotify login.';
     isSubmitting.value = false;

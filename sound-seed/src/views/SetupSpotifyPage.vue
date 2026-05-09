@@ -55,18 +55,31 @@
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage } from '@ionic/vue';
 import { libraryOutline, lockClosedOutline, searchOutline } from 'ionicons/icons';
-import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
 import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();
 const router = useRouter();
+const route = useRoute();
 const { hasSpotifyLinked, hasSpotifyApiAccess, needsSpotifyReconnect } = storeToRefs(authStore);
 
 const isSubmitting = ref(false);
 const error = ref('');
+const isIdentityConflict = ref(false);
+
+onMounted(() => {
+  const errorCode = route.query.error_code as string | undefined;
+
+  if (errorCode === 'identity_already_exists') {
+    isIdentityConflict.value = true;
+    error.value = 'This Spotify account is already linked to a different SoundSeed account. Sign out and log in with "Continue with Spotify" to access that account instead.';
+    // Clean the error params from the URL without triggering a navigation
+    router.replace({ path: route.path, query: {} });
+  }
+});
 
 const spotifyStatusCopy = computed(() => {
   if (hasSpotifyApiAccess.value) {
@@ -82,6 +95,7 @@ const spotifyStatusCopy = computed(() => {
 
 const spotifyActionLabel = computed(() => {
   if (isSubmitting.value) return 'Redirecting...';
+  if (isIdentityConflict.value) return 'Sign out and switch account';
   if (hasSpotifyApiAccess.value) return 'Continue to profile';
   if (hasSpotifyLinked.value) return 'Reconnect Spotify';
   return 'Authorize Spotify';
@@ -89,6 +103,12 @@ const spotifyActionLabel = computed(() => {
 
 const handleSpotifyStep = async () => {
   error.value = '';
+
+  if (isIdentityConflict.value) {
+    await authStore.signOut();
+    router.replace('/auth/login');
+    return;
+  }
 
   if (hasSpotifyApiAccess.value) {
     router.replace('/setup/profile');

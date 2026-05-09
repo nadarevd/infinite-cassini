@@ -115,7 +115,6 @@ router.beforeEach(async (to, from, next) => {
   }
 
   const authRequired = !authPages.includes(to.path) && !isPublicProfileRoute;
-  const redirectTarget = typeof to.query.redirect === 'string' ? to.query.redirect : '/tabs/tab1';
   const nextOnboardingPath = authStore.nextOnboardingPath;
 
   if (!authStore.user) {
@@ -128,13 +127,21 @@ router.beforeEach(async (to, from, next) => {
     return;
   }
 
+  const defaultAuthenticatedTarget = typeof to.query.redirect === 'string'
+    ? to.query.redirect
+    : '/tabs/tab1';
+
   if (authPages.includes(to.path)) {
+    const redirectTarget = typeof to.query.redirect === 'string'
+      ? to.query.redirect
+      : authStore.consumeAuthRedirect() || '/tabs/tab1';
+
     next(nextOnboardingPath || redirectTarget);
     return;
   }
 
   if (to.path === '/setup') {
-    next(nextOnboardingPath || redirectTarget);
+    next(nextOnboardingPath || defaultAuthenticatedTarget);
     return;
   }
 
@@ -154,7 +161,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   if (!nextOnboardingPath && setupPages.includes(to.path)) {
-    next(redirectTarget);
+    next(defaultAuthenticatedTarget);
     return;
   }
 

@@ -109,16 +109,6 @@ const redirectQuery = computed(() => typeof route.query.redirect === 'string'
   ? { redirect: route.query.redirect }
   : undefined);
 
-const buildReturnPath = (path: string) => {
-  const params = new URLSearchParams();
-
-  if (typeof route.query.redirect === 'string') {
-    params.set('redirect', route.query.redirect);
-  }
-
-  return `${path}${params.toString() ? `?${params.toString()}` : ''}`;
-};
-
 const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/spotify';
 
 const handleEmailSignup = async () => {
@@ -161,7 +151,8 @@ const handleSpotifySignup = async () => {
   isSubmitting.value = true;
 
   try {
-    await authStore.signInWithSpotify(buildReturnPath('/auth/signup'));
+    authStore.persistAuthRedirect(typeof route.query.redirect === 'string' ? route.query.redirect : null);
+    await authStore.signInWithSpotify('/auth/signup');
   } catch (err: any) {
     error.value = err?.message || 'Unable to start Spotify signup.';
     isSubmitting.value = false;
