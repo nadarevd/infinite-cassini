@@ -23,7 +23,7 @@
                 <img
                   v-if="albumArtUrl"
                   :src="albumArtUrl"
-                  :alt="track?.name || 'Dropped track'"
+                  :alt="track?.title || 'Dropped track'"
                   class="h-full w-full object-cover"
                 />
               </div>
@@ -52,7 +52,7 @@
               </div>
 
               <p class="mt-5 max-w-[30rem] text-[16px] leading-8 text-ss-text3 sm:text-[18px]">
-                {{ track?.name || 'Your track' }} has been planted here, thanks for contributing to the community.
+                {{ track?.title || 'Your track' }} has been planted here, thanks for contributing to the community.
               </p>
             </div>
           </div>
@@ -72,10 +72,11 @@ import { IonIcon } from '@ionic/vue';
 import { checkmarkOutline, closeOutline, leafOutline } from 'ionicons/icons';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import type { MusicCatalogTrack } from '@/types/music';
 
 const props = defineProps<{
   isOpen: boolean;
-  track?: any | null;
+  track?: MusicCatalogTrack | null;
 }>();
 
 defineEmits<{
@@ -83,7 +84,7 @@ defineEmits<{
   (e: 'plant-another'): void;
 }>();
 
-const albumArtUrl = computed(() => props.track?.album?.images?.[0]?.url || '');
+const albumArtUrl = computed(() => props.track?.album?.artworkUrl || '');
 const artistName = computed(() => props.track?.artists?.[0]?.name || 'Unknown artist');
 </script>
 

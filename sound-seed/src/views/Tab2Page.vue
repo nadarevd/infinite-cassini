@@ -22,13 +22,7 @@
                 :aria-label="`Open ${link.label}`"
                 @click="openExternal(link.href)"
               >
-                <svg v-if="link.key === 'spotify'" viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
-                  <circle cx="20" cy="20" r="20" fill="#1ED760" />
-                  <path d="M11.4 15.7c5.6-1.7 12-1.2 17.8 1.4" stroke="#fff" stroke-linecap="round" stroke-width="2.8" />
-                  <path d="M12.9 20.5c4.8-1.3 9.9-.9 14.5 1.1" stroke="#fff" stroke-linecap="round" stroke-width="2.4" />
-                  <path d="M14.7 25.1c3.5-.9 7.3-.6 10.6.8" stroke="#fff" stroke-linecap="round" stroke-width="2.1" />
-                </svg>
-                <svg v-else-if="link.key === 'soundcloud'" viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
+                <svg v-if="link.key === 'soundcloud'" viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
                   <rect width="40" height="40" rx="0" fill="#FF7A00" />
                   <path d="M11 25.6h2.1v-7.1H11v7.1Zm3.1 0h2.1v-9.1h-2.1v9.1Zm3.1 0h2.1V15h-2.1v10.6Zm3.1 0h2.1V13.8h-2.1v11.8Zm3.1 0h7.4a4.2 4.2 0 0 0 .2-8.4 6.2 6.2 0 0 0-12 1.9v6.5Z" fill="#fff" />
                 </svg>
@@ -57,36 +51,6 @@
               <div class="mt-8">
                 <GardenTimeframeList :items="timeframeItems" @select="openRange" />
               </div>
-
-              <section class="mt-8 space-y-4">
-                <BaseHeader title="ACTIONS" />
-                <BaseModule padding="p-0" overflow-hidden>
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-4 border border-ss-green p-4 text-left transition hover:bg-white/[0.03]"
-                    :disabled="playlistBusy"
-                    @click="handleBufferPlaylist"
-                  >
-                    <span class="flex h-16 w-16 items-center justify-center rounded-[14px] bg-[#1ED760]/20">
-                      <svg viewBox="0 0 40 40" class="h-12 w-12" aria-hidden="true">
-                        <circle cx="20" cy="20" r="20" fill="#1ED760" />
-                        <path d="M11.4 15.7c5.6-1.7 12-1.2 17.8 1.4" stroke="#fff" stroke-linecap="round" stroke-width="2.8" />
-                        <path d="M12.9 20.5c4.8-1.3 9.9-.9 14.5 1.1" stroke="#fff" stroke-linecap="round" stroke-width="2.4" />
-                        <path d="M14.7 25.1c3.5-.9 7.3-.6 10.6.8" stroke="#fff" stroke-linecap="round" stroke-width="2.1" />
-                      </svg>
-                    </span>
-                    <span class="min-w-0 flex-1">
-                      <span class="block text-[16px] font-medium text-white">
-                        {{ playlistBusy ? 'Updating Buffer Playlist…' : 'Update Buffer Playlist' }}
-                      </span>
-                      <span class="mt-1 block text-[14px] text-ss-text3">
-                        {{ seedStore.autoCollectEnabled ? 'Auto gather is on' : 'Auto gather is off' }}
-                      </span>
-                    </span>
-                    <ion-icon :icon="hammerOutline" class="text-[24px] text-ss-text2" />
-                  </button>
-                </BaseModule>
-              </section>
             </template>
 
             <section v-else class="mt-6">
@@ -144,7 +108,6 @@ import { IonContent, IonIcon, IonPage, onIonViewDidEnter, toastController } from
 import {
   chevronBack,
   chevronForward,
-  hammerOutline,
 } from 'ionicons/icons';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -158,12 +121,6 @@ import SeedInfoAboutSection from '@/components/seed-info/SeedInfoAboutSection.vu
 import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSection.vue';
 import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.vue';
 import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
-import {
-  addTracksToPlaylist,
-  createPlaylist,
-  getCurrentSpotifyUser,
-  listCurrentUserPlaylists,
-} from '@/services/spotify';
 import { useSeedStore, type Seed } from '@/stores/seeds';
 
 type GardenRange = 'today' | 'yesterday' | 'past-7-days' | 'past-month' | 'archive';
@@ -191,7 +148,6 @@ const seedStore = useSeedStore();
 
 const selectedSegment = ref<GardenSegment>('dropped');
 const isRangeLoading = ref(false);
-const playlistBusy = ref(false);
 
 const historyOptions = HISTORY_OPTIONS;
 
@@ -323,13 +279,6 @@ const quickListenLinks = computed(() => {
 
   return [
     {
-      key: 'spotify',
-      label: 'Spotify',
-      href: activeSeed.value.spotify_track_id
-        ? `https://open.spotify.com/track/${activeSeed.value.spotify_track_id}`
-        : `https://open.spotify.com/search/${query}`,
-    },
-    {
       key: 'soundcloud',
       label: 'SoundCloud',
       href: `https://soundcloud.com/search?q=${query}`,
@@ -347,10 +296,7 @@ const listenLinks = computed(() => {
 
   return quickListenLinks.value.map(link => ({
     ...link,
-    platform: link.key as 'spotify' | 'soundcloud' | 'youtube',
-    subtitle: link.key === 'spotify'
-      ? (seedStore.autoCollectEnabled ? 'Auto gather is on' : 'Auto gather is off')
-      : undefined,
+    platform: link.key as 'soundcloud' | 'youtube',
   }));
 });
 
@@ -456,62 +402,6 @@ const openSeed = (seed: Seed) => {
   if (!routeRange.value) return;
   router.push(`/tabs/tab2/main/${routeRange.value}/${seed.id}`);
 };
-
-const toastMessage = async (message: string, color: 'success' | 'warning' | 'danger' = 'success') => {
-  const toast = await toastController.create({
-    message,
-    duration: 2200,
-    color,
-    position: 'top',
-  });
-  await toast.present();
-};
-
-const handleBufferPlaylist = async () => {
-  if (playlistBusy.value) return;
-
-  const collectedMonthSeeds = seedStore.gardenSeeds.filter(seed => seed.is_collected && inRange(seed, 'past-month', 'collected'));
-  const trackIds = [...new Set(collectedMonthSeeds.map(seed => seed.spotify_track_id).filter(Boolean))];
-
-  if (!trackIds.length) {
-    await toastMessage('No picked-up tracks in the last month to add.', 'warning');
-    return;
-  }
-
-  playlistBusy.value = true;
-
-  try {
-    const playlistName = 'SoundSeed Buffer';
-    const playlists = await listCurrentUserPlaylists();
-    let playlist = playlists.find((item: any) => item?.name?.toLowerCase?.() === playlistName.toLowerCase());
-
-    if (!playlist) {
-      const currentUser = await getCurrentSpotifyUser();
-      playlist = await createPlaylist(currentUser.id, {
-        name: playlistName,
-        description: 'Buffer playlist generated from picked-up SoundSeed tracks.',
-        isPublic: false,
-      });
-    }
-
-    await addTracksToPlaylist(
-      playlist.id,
-      trackIds.map(id => `spotify:track:${id}`),
-    );
-
-    await toastMessage(`Buffer playlist updated with ${trackIds.length} track${trackIds.length === 1 ? '' : 's'}.`);
-  } catch (error: any) {
-    if (error?.message === 'SPOTIFY_SCOPE_MISSING') {
-      await toastMessage('Spotify permissions changed. Reconnect Spotify in setup to manage playlists.', 'warning');
-    } else if (error?.message === 'SPOTIFY_AUTH_EXPIRED' || error?.message === 'SPOTIFY_LINK_REQUIRED') {
-      await toastMessage('Spotify needs reconnection before updating your buffer playlist.', 'warning');
-    } else {
-      await toastMessage('Unable to update buffer playlist right now.', 'danger');
-    }
-   } finally {
-     playlistBusy.value = false;
-   }
- };
 
 watch([
   routeRange,

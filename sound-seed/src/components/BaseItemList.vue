@@ -54,29 +54,29 @@
       >
         <button
           v-for="track in tracks"
-          :key="track.id"
+          :key="`${track.provider}:${track.providerTrackId}`"
           type="button"
           class="group flex w-full items-center gap-3 rounded-ss border border-ss-hairline bg-ss-surface px-3 py-3 text-left transition duration-200 hover:border-white/30 hover:bg-white/[0.04] active:scale-[0.99]"
           @click="handleSelect(track)"
         >
           <div class="relative h-16 w-16 flex-none overflow-hidden rounded-ss border border-white/10 bg-black/40">
             <img
-              v-if="track.album?.images[0]?.url"
-              :src="track.album.images[0].url"
-              :alt="track.name"
+              v-if="track.album?.artworkUrl"
+              :src="track.album.artworkUrl"
+              :alt="track.title"
               class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
             />
           </div>
 
           <div class="min-w-0 flex-1">
             <div class="truncate text-[17px] font-semibold leading-tight text-white">
-              {{ track.name }}
+              {{ track.title }}
             </div>
             <div class="mt-1 truncate text-[13px] text-ss-text2">
               {{ track.artists?.[0]?.name }}
             </div>
             <div class="mt-1 truncate text-[11px] uppercase tracking-[0.16em] text-ss-text3">
-              {{ track.album?.name || 'Album unavailable' }}
+              {{ track.album?.title || 'Album unavailable' }}
             </div>
           </div>
 
@@ -100,9 +100,10 @@
 import { computed } from 'vue';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import type { MusicCatalogTrack } from '@/types/music';
 
 const props = defineProps<{
-  tracks: any[];
+  tracks: MusicCatalogTrack[];
   loading?: boolean;
   query?: string;
   hasSearched?: boolean;
@@ -110,12 +111,12 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'select', track: any): void;
+  (e: 'select', track: MusicCatalogTrack): void;
 }>();
 
 const helperText = computed(() => {
   if (props.error) return props.error;
-  if (props.loading) return `Searching Spotify for "${props.query}".`;
+  if (props.loading) return `Searching for "${props.query}".`;
   if (props.tracks.length) return 'Pick a track to open the planting flow.';
   if (props.hasSearched) return `No tracks found for "${props.query}".`;
   return 'Type at least two characters to start searching.';
@@ -127,7 +128,7 @@ const emptyText = computed(() => {
   return 'Search results will appear here with album art, artist, and release details.';
 });
 
-const handleSelect = (track: any) => {
+const handleSelect = (track: MusicCatalogTrack) => {
   emit('select', track);
 };
 </script>

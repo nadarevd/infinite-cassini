@@ -18,9 +18,6 @@
                     <p class="text-ss-text2 text-sm">{{ user?.email }}</p>
                     <div class="flex gap-2 mt-3 text-[0.68rem] uppercase tracking-wider">
                             <span class="px-2.5 py-1 rounded-full border border-ss-border text-ss-text2">{{ profile?.onboarding_completed ? 'Setup complete' : 'Setup pending' }}</span>
-                            <span class="px-2.5 py-1 rounded-full border border-ss-border" :class="hasSpotifyLinked ? 'text-ss-green' : 'text-ss-text2'">
-                                    {{ hasSpotifyLinked ? 'Spotify linked' : 'Spotify optional' }}
-                            </span>
                     </div>
             </div>
 
@@ -57,7 +54,7 @@ import { supabase } from '@/supabase';
 import { computed, ref, onMounted } from 'vue';
 
 const authStore = useAuthStore();
-const { user, profile, hasSpotifyLinked, displayName, avatarUrl } = storeToRefs(authStore);
+const { user, profile, displayName, avatarUrl } = storeToRefs(authStore);
 const router = useRouter();
 
 const stats = ref({ dropped: 0, collected: 0, totalPickups: 0 });

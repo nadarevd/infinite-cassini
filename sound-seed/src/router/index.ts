@@ -36,10 +36,6 @@ const routes: Array<RouteRecordRaw> = [
     redirect: '/setup/profile'
   },
   {
-    path: '/setup/spotify',
-    redirect: '/setup/profile'
-  },
-  {
     path: '/setup/profile',
     component: () => import('@/views/SetupProfilePage.vue')
   },

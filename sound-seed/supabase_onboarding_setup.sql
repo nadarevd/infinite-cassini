@@ -47,7 +47,6 @@ create table if not exists public.user_profiles (
   last_name text,
   birthdate date,
   avatar_url text,
-  spotify_connected boolean not null default false,
   onboarding_completed boolean not null default false,
   setup_completed_at timestamptz,
   created_at timestamptz not null default timezone('utc', now()),
@@ -156,8 +155,7 @@ begin
     first_name,
     last_name,
     birthdate,
-    avatar_url,
-    spotify_connected
+    avatar_url
   )
   values (
     new.id,
@@ -169,8 +167,7 @@ begin
     nullif(trim(new.raw_user_meta_data ->> 'first_name'), ''),
     nullif(trim(new.raw_user_meta_data ->> 'last_name'), ''),
     nullif(new.raw_user_meta_data ->> 'birthdate', '')::date,
-    nullif(trim(new.raw_user_meta_data ->> 'avatar_url'), ''),
-    coalesce(new.raw_app_meta_data -> 'providers', '[]'::jsonb) ? 'spotify'
+    nullif(trim(new.raw_user_meta_data ->> 'avatar_url'), '')
   )
   on conflict (user_id) do nothing;
 
@@ -200,10 +197,7 @@ begin
     ),
     nullif(trim(new.raw_user_meta_data ->> 'avatar_url'), ''),
     '[]'::jsonb,
-    case
-      when coalesce(new.raw_app_meta_data -> 'providers', '[]'::jsonb) ? 'spotify' then array['spotify']::text[]
-      else '{}'::text[]
-    end,
+    '{}'::text[],
     coalesce(new.created_at, timezone('utc', now()))
   )
   on conflict (user_id) do nothing;
@@ -225,7 +219,6 @@ insert into public.user_profiles (
   last_name,
   birthdate,
   avatar_url,
-  spotify_connected,
   onboarding_completed,
   setup_completed_at
 )
@@ -240,7 +233,6 @@ select
   nullif(trim(users.raw_user_meta_data ->> 'last_name'), ''),
   nullif(users.raw_user_meta_data ->> 'birthdate', '')::date,
   nullif(trim(users.raw_user_meta_data ->> 'avatar_url'), ''),
-  coalesce(users.raw_app_meta_data -> 'providers', '[]'::jsonb) ? 'spotify',
   false,
   null
 from auth.users as users
@@ -250,8 +242,7 @@ set
   first_name = coalesce(excluded.first_name, public.user_profiles.first_name),
   last_name = coalesce(excluded.last_name, public.user_profiles.last_name),
   birthdate = coalesce(excluded.birthdate, public.user_profiles.birthdate),
-  avatar_url = coalesce(excluded.avatar_url, public.user_profiles.avatar_url),
-  spotify_connected = public.user_profiles.spotify_connected or excluded.spotify_connected;
+  avatar_url = coalesce(excluded.avatar_url, public.user_profiles.avatar_url);
 
 insert into public.public_profiles (
   user_id,
@@ -284,10 +275,7 @@ select
     nullif(trim(users.raw_user_meta_data ->> 'avatar_url'), '')
   ),
   coalesce(existing_public_profiles.favorite_albums, '[]'::jsonb),
-  case
-    when coalesce(users.raw_app_meta_data -> 'providers', '[]'::jsonb) ? 'spotify' then array['spotify']::text[]
-    else '{}'::text[]
-  end,
+  '{}'::text[],
   coalesce(users.created_at, profiles.created_at, timezone('utc', now()))
 from auth.users as users
 left join public.user_profiles as profiles on profiles.user_id = users.id

@@ -28,9 +28,8 @@
             :album-art-url="displayAlbumArtUrl"
             :release-name="displayReleaseName"
             :preview-url="displayPreviewUrl"
-            :preview-loading="showPreviewLoading"
-            :can-request-preview="Boolean(!isLocked && seedView.spotify_track_id)"
-            @request-preview="handlePreviewRequest"
+            :preview-loading="false"
+            :can-request-preview="false"
           />
 
           <SeedInfoStatsSection
@@ -75,7 +74,6 @@ import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSectio
 import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.vue';
 import SeedInfoPickupLocationSection from '@/components/seed-info/SeedInfoPickupLocationSection.vue';
 import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
-import { getTrackDetails } from '@/services/spotify';
 import { supabase } from '@/supabase';
 import { useAuthStore } from '@/stores/auth';
 import { SEED_PICKUP_RADIUS_METERS, useSeedStore } from '@/stores/seeds';
@@ -83,7 +81,6 @@ import { SEED_PICKUP_RADIUS_METERS, useSeedStore } from '@/stores/seeds';
 interface SeedInfoSeed {
   id: string;
   user_id?: string;
-  spotify_track_id?: string;
   track_name: string;
   artist_name: string;
   album_art_url?: string;
@@ -108,14 +105,13 @@ const props = defineProps<{
 const seedStore = useSeedStore();
 const authStore = useAuthStore();
 const router = useRouter();
-const { nearbySeeds, autoCollectEnabled } = storeToRefs(seedStore);
+const { nearbySeeds } = storeToRefs(seedStore);
 const { user } = storeToRefs(authStore);
 const collecting = ref(false);
 const collected = ref(false);
 const albumName = ref<string | null>(props.seed.album_name ?? null);
 const previewUrl = ref<string | null>(props.seed.preview_url ?? null);
 const listenAnchor = ref<HTMLElement | null>(null);
-const trackDetailsLookupTrackId = ref<string | null>(null);
 const navigatingToAuthor = ref(false);
 
 const liveSeed = computed(() => nearbySeeds.value.find(seed => seed.id === props.seed.id));
@@ -166,12 +162,6 @@ const displayArtistName = computed(() => isLocked.value ? (distanceLabel.value |
 const displayAlbumArtUrl = computed(() => isLocked.value ? undefined : seedView.value.album_art_url);
 const displayReleaseName = computed(() => isLocked.value ? unlockLabel.value : albumName.value);
 const displayPreviewUrl = computed(() => isLocked.value ? null : previewUrl.value);
-const showPreviewLoading = computed(() => {
-  return !isLocked.value
-    && Boolean(seedView.value.spotify_track_id)
-    && trackDetailsLookupTrackId.value === seedView.value.spotify_track_id
-    && !previewUrl.value;
-});
 const authorName = computed(() => isLocked.value ? 'Hidden nearby' : seedView.value.author_display_name || 'Shared nearby');
 const authorAvatarUrl = computed(() => isLocked.value ? undefined : seedView.value.author_avatar_url || undefined);
 
@@ -198,18 +188,8 @@ const pickupPreviewUrl = computed(() => {
 
 const listenLinks = computed(() => {
   const searchQuery = encodeURIComponent(`${seedView.value.track_name} ${seedView.value.artist_name}`);
-  const spotifyHref = seedView.value.spotify_track_id
-    ? `https://open.spotify.com/track/${seedView.value.spotify_track_id}`
-    : `https://open.spotify.com/search/${searchQuery}`;
 
   return [
-    {
-      key: 'spotify',
-      label: 'Spotify',
-      href: spotifyHref,
-      subtitle: autoCollectEnabled.value ? 'Auto gather is on' : 'Auto gather is off',
-      platform: 'spotify' as const,
-    },
     {
       key: 'youtube',
       label: 'YouTube',
@@ -225,46 +205,9 @@ const listenLinks = computed(() => {
   ];
 });
 
-type TrackDetailsStatus = 'loaded' | 'missing_preview' | 'link_required' | 'auth_expired' | 'error';
-
-const ensureTrackDetails = async (trackId: string): Promise<TrackDetailsStatus> => {
-  if (trackDetailsLookupTrackId.value === trackId) {
-    return previewUrl.value ? 'loaded' : 'error';
-  }
-
-  trackDetailsLookupTrackId.value = trackId;
-
-  try {
-    const track = await getTrackDetails(trackId);
-    albumName.value = track?.album?.name || null;
-    previewUrl.value = track?.preview_url || null;
-    return track?.preview_url ? 'loaded' : 'missing_preview';
-  } catch (error: any) {
-    if (!albumName.value) {
-      albumName.value = null;
-    }
-
-    previewUrl.value = null;
-
-    if (error?.message === 'SPOTIFY_LINK_REQUIRED') {
-      return 'link_required';
-    }
-
-    if (error?.message === 'SPOTIFY_AUTH_EXPIRED') {
-      return 'auth_expired';
-    }
-
-    return 'error';
-  } finally {
-    if (trackDetailsLookupTrackId.value === trackId) {
-      trackDetailsLookupTrackId.value = null;
-    }
-  }
-};
-
 watch(
-  () => [seedView.value.album_name, seedView.value.preview_url, seedView.value.spotify_track_id, isLocked.value] as const,
-  ([nextAlbumName, nextPreviewUrl, nextTrackId, locked]) => {
+  () => [seedView.value.album_name, seedView.value.preview_url] as const,
+  ([nextAlbumName, nextPreviewUrl]) => {
     if (nextAlbumName) {
       albumName.value = nextAlbumName;
     }
@@ -272,38 +215,9 @@ watch(
     if (nextPreviewUrl) {
       previewUrl.value = nextPreviewUrl;
     }
-
-    if (!locked && nextTrackId && (!nextAlbumName || !nextPreviewUrl)) {
-      void ensureTrackDetails(nextTrackId);
-    }
   },
   { immediate: true }
 );
-
-const handlePreviewRequest = async () => {
-  const trackId = seedView.value.spotify_track_id;
-  if (!trackId || isLocked.value) return;
-
-  const status = await ensureTrackDetails(trackId);
-  if (status === 'loaded') return;
-
-  const message = status === 'missing_preview'
-    ? 'No sample preview is available for this track.'
-    : status === 'link_required'
-      ? 'Link Spotify in setup to load song samples for older seeds.'
-      : status === 'auth_expired'
-        ? 'Spotify access expired. Reconnect Spotify to load song samples.'
-        : 'Unable to load this song sample right now.';
-
-  const toast = await toastController.create({
-    message,
-    duration: 2400,
-    color: status === 'error' ? 'danger' : 'warning',
-    position: 'top',
-  });
-
-  toast.present();
-};
 
 const dismiss = () => {
   modalController.dismiss();

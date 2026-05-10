@@ -124,7 +124,7 @@ const emit = defineEmits<{
 
 const helperText = computed(() => {
   if (props.error) return props.error;
-  if (props.loading) return `Searching Spotify albums for "${props.query}".`;
+  if (props.loading) return `Searching albums for "${props.query}".`;
   if (props.albums.length) return 'Pick an album to add it to the public profile.';
   if (props.hasSearched) return `No albums found for "${props.query}".`;
   return 'Type at least two characters to start searching.';

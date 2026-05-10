@@ -15,11 +15,9 @@ import type {
     TasteProfileInput,
 } from '@/types/account';
 
-const SPOTIFY_SCOPES = 'user-read-email user-library-read playlist-read-private playlist-modify-public playlist-modify-private user-read-private';
 const ACCOUNT_SCHEMA_ERROR = 'SoundSeed account tables are missing. Run the Supabase onboarding SQL before finishing setup.';
 const PUBLIC_PROFILE_SCHEMA_ERROR = 'SoundSeed public profile table is missing. Run the public profile SQL before editing or sharing profiles.';
 const PROFILE_FOLLOW_SCHEMA_ERROR = 'SoundSeed follow table is missing. Run the latest public profile SQL before using follows.';
-const SPOTIFY_TOKEN_STORAGE_KEY = 'soundseed.spotify.oauth';
 const AUTH_REDIRECT_STORAGE_KEY = 'soundseed.auth.redirect';
 
 type AccountProfileRow = Omit<AccountProfile, 'taste_profile'> & {
@@ -35,7 +33,6 @@ const ACCOUNT_PROFILE_SELECT = `
     last_name,
     birthdate,
     avatar_url,
-    spotify_connected,
     onboarding_completed,
     setup_completed_at,
     created_at,
@@ -66,12 +63,6 @@ const PUBLIC_PROFILE_SELECT = `
     created_at,
     updated_at
 `;
-
-type StoredSpotifyTokens = {
-    userId: string;
-    accessToken: string | null;
-    refreshToken: string | null;
-};
 
 let authListenerBound = false;
 let tokenRefreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -170,7 +161,6 @@ const buildSeedProfile = (user: User): Omit<AccountProfile, 'taste_profile'> => 
     last_name: normalizeText(user.user_metadata?.family_name || user.user_metadata?.last_name),
     birthdate: normalizeText(user.user_metadata?.birthdate),
     avatar_url: normalizeText(user.user_metadata?.avatar_url),
-    spotify_connected: collectProviders(user).includes('spotify'),
     onboarding_completed: false,
     setup_completed_at: null,
 });
@@ -208,7 +198,6 @@ const mapProfileRow = (row: AccountProfileRow): AccountProfile => {
         last_name: row.last_name,
         birthdate: row.birthdate,
         avatar_url: row.avatar_url,
-        spotify_connected: row.spotify_connected,
         onboarding_completed: row.onboarding_completed,
         setup_completed_at: row.setup_completed_at,
         created_at: row.created_at,
@@ -247,51 +236,6 @@ const buildRedirectUrl = (path: string) => {
     // Prefer explicit config over window.location.origin
     const baseUrl = import.meta.env.VITE_SITE_URL || window.location.origin;
     return new URL(path, baseUrl).toString();
-};
-
-const extractSpotifyIdentityAccessToken = (user: User | null) => {
-    return user?.identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_access_token || null;
-};
-
-const extractSpotifyIdentityRefreshToken = (user: User | null) => {
-    return user?.identities?.find(identity => identity.provider === 'spotify')?.identity_data?.provider_refresh_token || null;
-};
-
-const readStoredSpotifyTokens = (): StoredSpotifyTokens | null => {
-    if (typeof window === 'undefined') return null;
-
-    try {
-        const raw = window.localStorage.getItem(SPOTIFY_TOKEN_STORAGE_KEY);
-        if (!raw) return null;
-
-        const parsed = JSON.parse(raw) as Partial<StoredSpotifyTokens>;
-        if (typeof parsed?.userId !== 'string') {
-            return null;
-        }
-
-        return {
-            userId: parsed.userId,
-            accessToken: typeof parsed.accessToken === 'string' ? parsed.accessToken : null,
-            refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : null,
-        };
-    } catch {
-        return null;
-    }
-};
-
-const writeStoredSpotifyTokens = (tokens: StoredSpotifyTokens | null) => {
-    if (typeof window === 'undefined') return;
-
-    try {
-        if (!tokens || (!tokens.accessToken && !tokens.refreshToken)) {
-            window.localStorage.removeItem(SPOTIFY_TOKEN_STORAGE_KEY);
-            return;
-        }
-
-        window.localStorage.setItem(SPOTIFY_TOKEN_STORAGE_KEY, JSON.stringify(tokens));
-    } catch {
-        // Ignore storage failures and fall back to in-memory session state.
-    }
 };
 
 const normalizeAuthRedirect = (value: string | null | undefined) => {
@@ -341,13 +285,7 @@ export const useAuthStore = defineStore('auth', () => {
     const publicProfileLoading = ref(false);
     const onboardingSchemaReady = ref(true);
     const publicProfileSchemaReady = ref(true);
-    const storedSpotifyTokens = ref<StoredSpotifyTokens | null>(readStoredSpotifyTokens());
     const storedAuthRedirect = ref<string | null>(readStoredAuthRedirect());
-
-    const clearSpotifyTokens = () => {
-        storedSpotifyTokens.value = null;
-        writeStoredSpotifyTokens(null);
-    };
 
     const persistAuthRedirect = (path?: string | null) => {
         const nextPath = normalizeAuthRedirect(path);
@@ -362,78 +300,9 @@ export const useAuthStore = defineStore('auth', () => {
         return nextPath;
     };
 
-    const storeSpotifyTokens = (accessToken: string | null, refreshToken: string | null, replace = false) => {
-        if (!user.value) return;
-
-        const existing = storedSpotifyTokens.value?.userId === user.value.id ? storedSpotifyTokens.value : null;
-        const nextStored: StoredSpotifyTokens = {
-            userId: user.value.id,
-            accessToken: replace ? accessToken : accessToken || existing?.accessToken || null,
-            refreshToken: replace ? refreshToken : refreshToken || existing?.refreshToken || null,
-        };
-
-        storedSpotifyTokens.value = nextStored.accessToken || nextStored.refreshToken ? nextStored : null;
-        writeStoredSpotifyTokens(storedSpotifyTokens.value);
-    };
-
-    const syncSpotifyTokens = (nextSession: Session | null = session.value, nextUser: User | null = user.value) => {
-        if (!nextUser) {
-            clearSpotifyTokens();
-            return;
-        }
-
-        const existing = storedSpotifyTokens.value?.userId === nextUser.id ? storedSpotifyTokens.value : null;
-        const nextStored: StoredSpotifyTokens = {
-            userId: nextUser.id,
-            accessToken: nextSession?.provider_token || extractSpotifyIdentityAccessToken(nextUser) || existing?.accessToken || null,
-            refreshToken: nextSession?.provider_refresh_token || extractSpotifyIdentityRefreshToken(nextUser) || existing?.refreshToken || null,
-        };
-
-        storedSpotifyTokens.value = nextStored.accessToken || nextStored.refreshToken ? nextStored : null;
-        writeStoredSpotifyTokens(storedSpotifyTokens.value);
-    };
-
     const linkedProviders = computed(() => collectProviders(user.value));
-    const hasSpotifyLinked = computed(() => {
-        if (linkedProviders.value.includes('spotify')) {
-            return true;
-        }
-
-        return Boolean(profile.value?.spotify_connected);
-    });
     const displayName = computed(() => publicProfile.value?.display_name || profile.value?.display_name || (user.value ? inferDisplayName(user.value) : 'Music Explorer'));
     const avatarUrl = computed(() => publicProfile.value?.avatar_url || profile.value?.avatar_url || normalizeText(user.value?.user_metadata?.avatar_url));
-    const spotifyAccessToken = computed(() => {
-        if (session.value?.provider_token) {
-            return session.value.provider_token;
-        }
-
-        if (user.value) {
-            const identityToken = extractSpotifyIdentityAccessToken(user.value);
-            if (identityToken) return identityToken;
-        }
-
-        return storedSpotifyTokens.value?.userId === user.value?.id
-            ? storedSpotifyTokens.value?.accessToken || null
-            : null;
-    });
-    const spotifyRefreshToken = computed(() => {
-        if (session.value?.provider_refresh_token) {
-            return session.value.provider_refresh_token;
-        }
-
-        if (user.value) {
-            const identityRefreshToken = extractSpotifyIdentityRefreshToken(user.value);
-            if (identityRefreshToken) return identityRefreshToken;
-        }
-
-        return storedSpotifyTokens.value?.userId === user.value?.id
-            ? storedSpotifyTokens.value?.refreshToken || null
-            : null;
-    });
-    const canRefreshSpotifyAccess = computed(() => Boolean(spotifyRefreshToken.value && import.meta.env.VITE_SPOTIFY_CLIENT_ID));
-    const hasSpotifyApiAccess = computed(() => Boolean(spotifyAccessToken.value || canRefreshSpotifyAccess.value));
-    const needsSpotifyReconnect = computed(() => hasSpotifyLinked.value && !hasSpotifyApiAccess.value);
     const hasProfileBasics = computed(() => Boolean(
         displayName.value &&
         profile.value?.first_name &&
@@ -744,14 +613,12 @@ export const useAuthStore = defineStore('auth', () => {
             if (!refreshedError && refreshedData.session) {
                 session.value = refreshedData.session;
                 user.value = refreshedData.session.user;
-                syncSpotifyTokens(refreshedData.session, refreshedData.session.user);
                 return refreshedData.session;
             }
         }
 
         session.value = currentSession;
         user.value = currentSession?.user || null;
-        syncSpotifyTokens(currentSession, currentSession?.user || null);
 
         return currentSession;
     };
@@ -798,7 +665,6 @@ export const useAuthStore = defineStore('auth', () => {
             supabase.auth.onAuthStateChange(async (event, nextSession) => {
                 session.value = nextSession;
                 user.value = nextSession?.user || null;
-                syncSpotifyTokens(nextSession, nextSession?.user || null);
 
                 if (!nextSession?.user) {
                     profile.value = null;
@@ -812,13 +678,6 @@ export const useAuthStore = defineStore('auth', () => {
                 if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || !profile.value) {
                     await refreshAllProfiles();
                     startTokenRefreshTimer();
-                }
-
-                if (event === 'TOKEN_REFRESHED' && profile.value) {
-                    profile.value = {
-                        ...profile.value,
-                        spotify_connected: hasSpotifyLinked.value,
-                    };
                 }
 
                 loading.value = false;
@@ -879,7 +738,6 @@ export const useAuthStore = defineStore('auth', () => {
             last_name: payload.last_name.trim(),
             birthdate: payload.birthdate,
             avatar_url: normalizeText(payload.avatar_url),
-            spotify_connected: hasSpotifyLinked.value,
         };
 
         const { error } = await supabase.from('user_profiles').upsert(record, {
@@ -1102,7 +960,6 @@ export const useAuthStore = defineStore('auth', () => {
             .update({
                 onboarding_completed: true,
                 setup_completed_at: new Date().toISOString(),
-                spotify_connected: hasSpotifyLinked.value,
             })
             .eq('user_id', user.value.id);
 
@@ -1168,18 +1025,6 @@ export const useAuthStore = defineStore('auth', () => {
         return data;
     };
 
-    const signInWithSpotify = async (redirectPath = '/auth') => {
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: 'spotify',
-            options: {
-                scopes: SPOTIFY_SCOPES,
-                redirectTo: buildRedirectUrl(redirectPath),
-            },
-        });
-
-        if (error) throw error;
-    };
-
     const signInWithGoogle = async (redirectPath = '/auth') => {
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
@@ -1191,42 +1036,6 @@ export const useAuthStore = defineStore('auth', () => {
         if (error) throw error;
     };
 
-    const startSpotifyOAuth = async (redirectPath: string, forcePrompt = false) => {
-        const options = {
-            scopes: SPOTIFY_SCOPES,
-            redirectTo: buildRedirectUrl(redirectPath),
-            queryParams: forcePrompt ? { show_dialog: 'true' } : undefined,
-        };
-
-        if (user.value && !linkedProviders.value.includes('spotify')) {
-            const { error } = await supabase.auth.linkIdentity({
-                provider: 'spotify',
-                options,
-            });
-
-            if (error) throw error;
-            return;
-        }
-
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: 'spotify',
-            options,
-        });
-
-        if (error) throw error;
-    };
-
-    const linkSpotify = async (redirectPath = '/setup/spotify', forcePrompt = false) => {
-        if (!user.value) throw new Error('AUTH_REQUIRED');
-        if (linkedProviders.value.includes('spotify') && !forcePrompt) return;
-
-        await startSpotifyOAuth(redirectPath, forcePrompt);
-    };
-
-    const reauthorizeSpotify = async (redirectPath = '/setup/spotify') => {
-        await startSpotifyOAuth(redirectPath, true);
-    };
-
     const signOut = async () => {
         stopTokenRefreshTimer();
         await supabase.auth.signOut();
@@ -1234,7 +1043,6 @@ export const useAuthStore = defineStore('auth', () => {
         user.value = null;
         profile.value = null;
         publicProfile.value = null;
-        clearSpotifyTokens();
     };
 
     return {
@@ -1249,16 +1057,10 @@ export const useAuthStore = defineStore('auth', () => {
         onboardingSchemaReady,
         publicProfileSchemaReady,
         linkedProviders,
-        hasSpotifyLinked,
-        hasSpotifyApiAccess,
-        needsSpotifyReconnect,
         hasProfileBasics,
         hasTasteProfile,
         displayName,
         avatarUrl,
-        spotifyAccessToken,
-        spotifyRefreshToken,
-        canRefreshSpotifyAccess,
         nextOnboardingPath,
         needsOnboarding,
         initialize,
@@ -1277,13 +1079,8 @@ export const useAuthStore = defineStore('auth', () => {
         signUpWithEmail,
         signInWithEmail,
         signInWithGoogle,
-        signInWithSpotify,
-        linkSpotify,
-        reauthorizeSpotify,
         persistAuthRedirect,
         consumeAuthRedirect,
-        storeSpotifyTokens,
-        clearSpotifyTokens,
         signOut,
     };
 });

@@ -15,7 +15,6 @@ export interface AccountProfile {
   last_name: string | null;
   birthdate: string | null;
   avatar_url: string | null;
-  spotify_connected: boolean;
   onboarding_completed: boolean;
   setup_completed_at: string | null;
   created_at?: string;

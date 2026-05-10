@@ -74,18 +74,19 @@ import DropSeedModal from './DropSeedModal.vue';
 import BaseItemList from './BaseItemList.vue';
 import SeedDropConfirmationOverlay from './SeedDropConfirmationOverlay.vue';
 import { computed, ref } from 'vue';
-import { searchTracks } from '@/services/spotify';
+import { MUSIC_SEARCH_UNAVAILABLE_MESSAGE } from '@/services/musicCatalog';
+import type { MusicCatalogTrack } from '@/types/music';
 
 const seedStore = useSeedStore();
 
-const tracks = ref<any[]>([]);
+const tracks = ref<MusicCatalogTrack[]>([]);
 const searchQuery = ref('');
 const isSearching = ref(false);
 const hasSearched = ref(false);
 const searchError = ref<string | null>(null);
 const isPlanting = ref(false);
 const isConfirmationOpen = ref(false);
-const confirmationTrack = ref<any | null>(null);
+const confirmationTrack = ref<MusicCatalogTrack | null>(null);
 let searchTimeout: number | undefined;
 let latestSearchToken = 0;
 
@@ -95,36 +96,14 @@ const showResultsPanel = computed(() => {
 });
 
 const runSearch = async (query: string, token: number) => {
-  try {
-    const results = await searchTracks(query);
-    if (token !== latestSearchToken) return;
+  if (token !== latestSearchToken) return;
 
-    tracks.value = results;
-    hasSearched.value = true;
-    searchError.value = null;
-  } catch (e: any) {
-    if (token !== latestSearchToken) return;
+  tracks.value = [];
+  hasSearched.value = true;
+  searchError.value = MUSIC_SEARCH_UNAVAILABLE_MESSAGE;
 
-    console.error(e);
-    tracks.value = [];
-    hasSearched.value = true;
-    searchError.value = 'Unable to search right now. Try again in a moment.';
-
-    if (e.message === 'SPOTIFY_AUTH_EXPIRED' || e.message === 'SPOTIFY_LINK_REQUIRED') {
-      const toast = await toastController.create({
-        message: e.message === 'SPOTIFY_LINK_REQUIRED'
-          ? 'Track search is temporarily unavailable for accounts without Spotify while the provider migration is underway.'
-          : 'Spotify access needs attention. Track search is temporarily unavailable until it is reconnected.',
-        duration: 3000,
-        color: 'warning',
-        position: 'top'
-      });
-      await toast.present();
-    }
-  } finally {
-    if (token === latestSearchToken) {
-      isSearching.value = false;
-    }
+  if (token === latestSearchToken) {
+    isSearching.value = false;
   }
 };
 
@@ -167,7 +146,7 @@ const clearSearch = () => {
   tracks.value = [];
 };
 
-const handleSelectTrack = async (track: any) => {
+const handleSelectTrack = async (track: MusicCatalogTrack) => {
   const modal = await modalController.create({
     component: DropSeedModal,
     componentProps: { track },

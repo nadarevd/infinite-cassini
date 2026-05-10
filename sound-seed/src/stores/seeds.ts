@@ -5,6 +5,7 @@ import { supabase } from '@/supabase';
 import { useAuthStore } from './auth';
 import { useMapStore } from './map';
 import { useLocation } from '@/composables/useLocation';
+import type { MusicCatalogTrack } from '@/types/music';
 
 
 export const NEARBY_DISCOVERY_RADIUS_METERS = 1000;
@@ -21,7 +22,6 @@ const LOCATION_REFRESH_DISTANCE_METERS = 15;
 export interface Seed {
     id: string;
     user_id: string;
-    spotify_track_id: string;
     track_name: string;
     artist_name: string;
     album_art_url: string;
@@ -130,7 +130,7 @@ export const useSeedStore = defineStore('seeds', () => {
      * Drop a new seed at the user's current location.
      * Inserts into DB and updates the map store.
      */
-    const dropSeed = async (track: any, message?: string) => {
+    const dropSeed = async (track: MusicCatalogTrack, message?: string) => {
         const location = await getCurrentPosition();
         if (!location) return;
 
@@ -148,12 +148,11 @@ export const useSeedStore = defineStore('seeds', () => {
             .from('seeds')
             .insert({
                 user_id: (await supabase.auth.getUser()).data.user?.id,
-                spotify_track_id: track.id,
-                track_name: track.name,
+                track_name: track.title,
                 artist_name: track.artists[0].name,
-                album_art_url: track.album.images[0]?.url,
-                album_name: track.album?.name,
-                preview_url: track.preview_url ?? null,
+                album_art_url: track.album?.artworkUrl || null,
+                album_name: track.album?.title || null,
+                preview_url: track.previewUrl ?? null,
                 location: locationWKT,
                 message: message || 'Check this out!',
             })
@@ -270,7 +269,6 @@ export const useSeedStore = defineStore('seeds', () => {
                         properties: {
                             id: seed.id,
                             user_id: seed.user_id,
-                            spotify_track_id: seed.spotify_track_id,
                             track_name: seed.track_name,
                             artist_name: seed.artist_name,
                             album_art_url: seed.album_art_url,

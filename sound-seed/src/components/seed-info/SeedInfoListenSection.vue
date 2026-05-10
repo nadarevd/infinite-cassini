@@ -13,19 +13,7 @@
       >
         <span class="flex h-7 w-7 flex-none items-center justify-center rounded-[14px]" :class="tileClass(link.platform)">
           <svg
-            v-if="link.platform === 'spotify'"
-            viewBox="0 0 40 40"
-            class="h-6 w-6"
-            aria-hidden="true"
-          >
-            <circle cx="20" cy="20" r="20" fill="#1ED760" />
-            <path d="M11.4 15.7c5.6-1.7 12-1.2 17.8 1.4" stroke="#fff" stroke-linecap="round" stroke-width="2.8" />
-            <path d="M12.9 20.5c4.8-1.3 9.9-.9 14.5 1.1" stroke="#fff" stroke-linecap="round" stroke-width="2.4" />
-            <path d="M14.7 25.1c3.5-.9 7.3-.6 10.6.8" stroke="#fff" stroke-linecap="round" stroke-width="2.1" />
-          </svg>
-
-          <svg
-            v-else-if="link.platform === 'youtube'"
+            v-if="link.platform === 'youtube'"
             viewBox="0 0 40 40"
             class="h-6 w-6"
             aria-hidden="true"
@@ -66,7 +54,7 @@ import { chevronForward } from 'ionicons/icons';
 import BaseHeader from '../base/BaseHeader.vue';
 import BaseModule from '../base/BaseModule.vue';
 
-type Platform = 'spotify' | 'youtube' | 'soundcloud';
+type Platform = 'youtube' | 'soundcloud';
 
 defineProps<{
   links: Array<{
@@ -79,7 +67,6 @@ defineProps<{
 }>();
 
 const tileClass = (platform: Platform) => {
-  if (platform === 'spotify') return 'bg-[#1ED760]/10';
   if (platform === 'youtube') return 'bg-[#FF2323]/10';
   return 'bg-[#FF7A00]/10';
 };

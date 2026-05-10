@@ -152,45 +152,20 @@
             <section class="space-y-4">
               <BaseHeader title="FAVOURITE ALBUMS" />
               <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
-                <p class="text-[0.86rem] leading-[1.6] text-ss-text2">Use the same Spotify search flow as seed planting. Select up to five albums.</p>
+                <p class="text-[0.86rem] leading-[1.6] text-ss-text2">Album search is temporarily unavailable while SoundSeed switches music providers. Existing featured albums can still be managed below.</p>
 
                 <div class="relative mt-4">
                   <ion-searchbar
                     class="m-0 border border-ss-hairline"
                     style="--background: rgba(9, 7, 7, 0.92); --border-radius: 0; --box-shadow: none; --clear-button-color: #f5f0ee; --color: #f5f0ee; --icon-color: #8f8a86; --placeholder-color: #8f8a86; --placeholder-opacity: 1; --padding-start: 12px; --padding-end: 88px;"
-                    placeholder="Search an album to feature..."
+                    placeholder="Album search unavailable"
                     :value="albumQuery"
+                    :disabled="true"
                     :debounce="0"
                     @ionInput="handleAlbumSearchInput"
                     @ionClear="clearAlbumSearch"
                   />
-
-                  <div
-                    v-if="albumQuery.trim().length > 1"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 border border-white/10 bg-black/50 px-2 py-1 text-[0.62rem] uppercase tracking-[0.18em] text-ss-text3"
-                    :class="isSearchingAlbums ? 'text-ss-green' : ''"
-                  >
-                    {{ isSearchingAlbums ? 'Searching' : favoriteAlbumCount >= 5 ? 'Max reached' : albumResults.length ? `${albumResults.length} found` : hasSearchedAlbums ? 'No match' : 'Ready' }}
-                  </div>
                 </div>
-
-                <Transition
-                  enter-active-class="transition duration-200 ease-out"
-                  leave-active-class="transition duration-200 ease-in"
-                  enter-from-class="-translate-y-2 opacity-0"
-                  leave-to-class="-translate-y-2 opacity-0"
-                >
-                  <div v-if="showAlbumResultsPanel" class="mt-2.5">
-                    <BaseAlbumList
-                      :albums="albumResults"
-                      :loading="isSearchingAlbums"
-                      :query="albumQuery.trim()"
-                      :has-searched="hasSearchedAlbums"
-                      :error="albumSearchError"
-                      @select="handleSelectAlbum"
-                    />
-                  </div>
-                </Transition>
 
                 <div class="mt-4 flex flex-col gap-2.5">
                   <div v-if="form.favoriteAlbums.length === 0" class="text-[0.86rem] leading-[1.6] text-ss-text2">No favourite albums selected yet.</div>
@@ -236,11 +211,9 @@ import { arrowBackOutline, closeOutline, imageOutline, settingsOutline } from 'i
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import BaseAlbumList from '@/components/BaseAlbumList.vue';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
 import { uploadProfileImage } from '@/services/profileMedia';
-import { searchAlbums } from '@/services/spotify';
 import { useAuthStore } from '@/stores/auth';
 import type { FavoriteAlbumEntry, PublicProfile } from '@/types/account';
 
@@ -259,13 +232,7 @@ const saveSuccess = ref('');
 const avatarFileInput = ref<HTMLInputElement | null>(null);
 const bannerFileInput = ref<HTMLInputElement | null>(null);
 
-const albumResults = ref<any[]>([]);
 const albumQuery = ref('');
-const albumSearchError = ref<string | null>(null);
-const isSearchingAlbums = ref(false);
-const hasSearchedAlbums = ref(false);
-let albumSearchTimeout: number | undefined;
-let latestAlbumSearchToken = 0;
 
 const form = reactive({
   displayName: '',
@@ -328,10 +295,6 @@ const publicLinkPreview = computed(() => {
 });
 
 const favoriteAlbumCount = computed(() => sanitizeFavoriteAlbums(form.favoriteAlbums).length);
-const showAlbumResultsPanel = computed(() => {
-  const hasQuery = albumQuery.value.trim().length > 1;
-  return hasQuery || isSearchingAlbums.value || albumResults.value.length > 0 || hasSearchedAlbums.value || Boolean(albumSearchError.value);
-});
 
 const showToast = async (message: string, color: 'success' | 'warning' | 'danger' = 'success') => {
   const toast = await toastController.create({
@@ -421,95 +384,12 @@ const handleMediaInput = async (event: Event, kind: 'avatar' | 'banner') => {
   }
 };
 
-const runAlbumSearch = async (query: string, token: number) => {
-  try {
-    const results = await searchAlbums(query);
-    if (token !== latestAlbumSearchToken) return;
-
-    albumResults.value = results;
-    hasSearchedAlbums.value = true;
-    albumSearchError.value = null;
-  } catch (error: any) {
-    if (token !== latestAlbumSearchToken) return;
-
-    albumResults.value = [];
-    hasSearchedAlbums.value = true;
-    albumSearchError.value = 'Unable to search right now. Try again in a moment.';
-
-    if (error?.message === 'SPOTIFY_AUTH_EXPIRED' || error?.message === 'SPOTIFY_LINK_REQUIRED') {
-      await showToast(
-        error.message === 'SPOTIFY_LINK_REQUIRED'
-          ? 'Album search is temporarily unavailable for accounts without Spotify while the provider migration is underway.'
-          : 'Spotify access needs attention. Album search is temporarily unavailable until it is reconnected.',
-        'warning'
-      );
-    }
-  } finally {
-    if (token === latestAlbumSearchToken) {
-      isSearchingAlbums.value = false;
-    }
-  }
-};
-
 const handleAlbumSearchInput = (event: CustomEvent) => {
-  const query = (event.detail.value || '').trimStart();
-  albumQuery.value = query;
-
-  if (albumSearchTimeout) {
-    window.clearTimeout(albumSearchTimeout);
-  }
-
-  if (query.length <= 1) {
-    latestAlbumSearchToken += 1;
-    isSearchingAlbums.value = false;
-    hasSearchedAlbums.value = false;
-    albumSearchError.value = null;
-    albumResults.value = [];
-    return;
-  }
-
-  const currentToken = latestAlbumSearchToken + 1;
-  latestAlbumSearchToken = currentToken;
-  isSearchingAlbums.value = true;
-  albumSearchError.value = null;
-
-  albumSearchTimeout = window.setTimeout(() => {
-    runAlbumSearch(query, currentToken);
-  }, 320);
+  albumQuery.value = (event.detail.value || '').trimStart();
 };
 
 const clearAlbumSearch = () => {
-  if (albumSearchTimeout) {
-    window.clearTimeout(albumSearchTimeout);
-  }
-
   albumQuery.value = '';
-  isSearchingAlbums.value = false;
-  hasSearchedAlbums.value = false;
-  albumSearchError.value = null;
-  albumResults.value = [];
-};
-
-const handleSelectAlbum = async (album: any) => {
-  if (favoriteAlbumCount.value >= FAVORITE_ALBUM_SLOTS) {
-    await showToast('You can only feature up to five albums.', 'warning');
-    return;
-  }
-
-  const artistName = album.artists?.map((artist: any) => artist.name).join(', ') || 'Unknown artist';
-  const duplicate = form.favoriteAlbums.some(entry => entry.album_name === album.name && entry.artist_name === artistName);
-  if (duplicate) {
-    await showToast('That album is already featured.', 'warning');
-    return;
-  }
-
-  form.favoriteAlbums.push({
-    album_name: album.name,
-    artist_name: artistName,
-    album_art_url: album.images?.[0]?.url || null,
-  });
-
-  clearAlbumSearch();
 };
 
 const removeFavoriteAlbum = (index: number) => {

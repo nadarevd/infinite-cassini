@@ -64,7 +64,6 @@ BEGIN
 				user_id,
 				display_name,
 				avatar_url,
-				spotify_connected,
 				onboarding_completed,
 				setup_completed_at
 			)
@@ -77,7 +76,6 @@ BEGIN
 					'SoundSeed Explorer'
 				),
 				NULLIF(TRIM(users.raw_user_meta_data ->> 'avatar_url'), ''),
-				COALESCE(users.raw_app_meta_data -> 'providers', '[]'::jsonb) ? 'spotify',
 				false,
 				null
 			FROM auth.users AS users
@@ -101,7 +99,6 @@ available_user_count AS (
 ),
 seed_rows (
 	owner_slot,
-	spotify_track_id,
 	track_name,
 	artist_name,
 	album_art_url,
@@ -124,7 +121,6 @@ seed_rows (
 )
 INSERT INTO public.seeds (
 	user_id,
-	spotify_track_id,
 	track_name,
 	artist_name,
 	album_art_url,
@@ -135,7 +131,6 @@ INSERT INTO public.seeds (
 )
 SELECT
 	owner.id,
-	seed_rows.spotify_track_id,
 	seed_rows.track_name,
 	seed_rows.artist_name,
 	seed_rows.album_art_url,

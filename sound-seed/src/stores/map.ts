@@ -165,7 +165,7 @@ export const useMapStore = defineStore('map', () => {
 					clusterRadius: SEED_CLUSTER_RADIUS
 				});
 
-				// Clusters (Spotify Green)
+				// Clusters (Seed Green)
 				// Will have to re-visit this because im having trouble figuring out how to make it look good.
 				mapInstance.addLayer({
 					id: 'clusters',

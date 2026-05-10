@@ -41,7 +41,7 @@
           </button>
         </form>
 
-        <p class="auth-muted">If Spotify already gave us some data, it should be prefilled here. You can fine-tune the public-facing profile after setup from the Profile tab.</p>
+        <p class="auth-muted">If account data was available from your sign-in provider, it should be prefilled here. You can fine-tune the public-facing profile after setup from the Profile tab.</p>
         <p v-if="error" class="auth-error">{{ error }}</p>
       </AuthStageShell>
     </ion-content>

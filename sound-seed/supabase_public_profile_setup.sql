@@ -126,10 +126,7 @@ select
     nullif(trim(users.raw_user_meta_data ->> 'avatar_url'), '')
   ),
   coalesce(existing_public_profiles.favorite_albums, '[]'::jsonb),
-  case
-    when coalesce(users.raw_app_meta_data -> 'providers', '[]'::jsonb) ? 'spotify' then array['spotify']::text[]
-    else '{}'::text[]
-  end,
+  '{}'::text[],
   coalesce(users.created_at, profiles.created_at, timezone('utc', now()))
 from auth.users as users
 left join public.user_profiles as profiles on profiles.user_id = users.id

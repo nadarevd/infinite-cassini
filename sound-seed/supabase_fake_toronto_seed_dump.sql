@@ -183,7 +183,6 @@ insert into public.user_profiles (
   last_name,
   birthdate,
   avatar_url,
-  spotify_connected,
   onboarding_completed,
   setup_completed_at,
   created_at,
@@ -248,7 +247,6 @@ set
   last_name = excluded.last_name,
   birthdate = excluded.birthdate,
   avatar_url = excluded.avatar_url,
-  spotify_connected = excluded.spotify_connected,
   onboarding_completed = excluded.onboarding_completed,
   setup_completed_at = excluded.setup_completed_at,
   updated_at = timezone('utc', now());
@@ -365,7 +363,6 @@ set
 
 insert into public.seeds (
   user_id,
-  spotify_track_id,
   track_name,
   artist_name,
   album_art_url,
@@ -407,7 +404,7 @@ track_catalog as (
       (7, '1r9xUipOqQbjKAiGBcz4H9', 'Heat Waves', 'Glass Animals', 'https://i.scdn.co/image/ab67616d0000b273608367c8340e3e9a5d8f6da4', 'Dreamland'),
       (8, '2takcwOaAZWiXQijPHIx7B', 'Anti-Hero', 'Taylor Swift', 'https://i.scdn.co/image/ab67616d0000b273bb54dde68cd23e2a268ae0f5', 'Midnights'),
       (9, '5Z01UMMf7V1o0MzF86s6WJ', 'Someone Like You', 'Adele', 'https://i.scdn.co/image/ab67616d0000b2732118bf9b198b05a95ded6300', '21')
-  ) as tracks(slot, spotify_track_id, track_name, artist_name, album_art_url, album_name)
+  ) as tracks(slot, source_track_id, track_name, artist_name, album_art_url, album_name)
 ),
 cluster_centers as (
   select *
@@ -441,7 +438,6 @@ track_total as (
 )
 select
   fake_users.user_id,
-  track.spotify_track_id,
   track.track_name,
   track.artist_name,
   track.album_art_url,

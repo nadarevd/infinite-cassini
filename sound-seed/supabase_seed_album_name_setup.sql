@@ -24,7 +24,6 @@ CREATE FUNCTION public.nearby_seeds(
 RETURNS TABLE (
   id uuid,
   user_id uuid,
-  spotify_track_id text,
   track_name text,
   artist_name text,
   album_art_url text,
@@ -44,7 +43,6 @@ AS $$
   SELECT
     seeds.id,
     seeds.user_id,
-    seeds.spotify_track_id,
     seeds.track_name,
     seeds.artist_name,
     seeds.album_art_url,
@@ -71,7 +69,6 @@ AS $$
   GROUP BY
     seeds.id,
     seeds.user_id,
-    seeds.spotify_track_id,
     seeds.track_name,
     seeds.artist_name,
     seeds.album_art_url,

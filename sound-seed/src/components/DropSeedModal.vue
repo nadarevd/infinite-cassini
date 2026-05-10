@@ -21,14 +21,14 @@
                 <img
                   v-if="albumArtUrl"
                   :src="albumArtUrl"
-                  :alt="props.track.name"
+                  :alt="props.track.title"
                   class="h-full w-full object-cover"
                 />
               </div>
 
               <div class="min-w-0 flex-1">
                 <h2 class="text-[28px] font-semibold leading-[1.02] tracking-[0.02em] text-white">
-                  {{ props.track.name }}
+                  {{ props.track.title }}
                 </h2>
                 <p class="mt-1 text-[14px] text-ss-text2">
                   {{ albumName }}
@@ -88,15 +88,16 @@ import { closeOutline, leafOutline } from 'ionicons/icons';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import type { MusicCatalogTrack } from '@/types/music';
 
 const props = defineProps<{
-  track: any;
+  track: MusicCatalogTrack;
 }>();
 
 const message = ref('');
 
-const albumArtUrl = computed(() => props.track.album?.images?.[0]?.url || '');
-const albumName = computed(() => props.track.album?.name || 'Unknown release');
+const albumArtUrl = computed(() => props.track.album?.artworkUrl || '');
+const albumName = computed(() => props.track.album?.title || 'Unknown release');
 const artistName = computed(() => props.track.artists?.[0]?.name || 'Unknown artist');
 
 const dismiss = () => modalController.dismiss(undefined, 'cancel');
