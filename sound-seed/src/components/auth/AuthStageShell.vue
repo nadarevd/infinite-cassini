@@ -1,15 +1,15 @@
 <template>
-  <div class="relative min-h-full max-w-[560px] mx-auto px-5 pb-8 pt-5 font-sans sm:px-6">
+  <div class="relative mx-auto min-h-full max-w-[560px] px-5 pb-6 pt-4 font-sans sm:px-6">
     <div class="pointer-events-none absolute inset-0 overflow-hidden">
-      <div class="absolute left-1/2 top-0 h-36 w-36 -translate-x-1/2 rounded-full bg-white/5 blur-3xl"></div>
-      <div class="absolute right-0 top-16 h-40 w-40 rounded-full bg-ss-green/10 blur-3xl"></div>
+      <div class="absolute left-1/2 top-0 h-36 w-36 -translate-x-1/2 rounded-full bg-white/[0.04] blur-3xl"></div>
+      <div class="absolute right-0 top-16 h-40 w-40 rounded-full bg-white/[0.03] blur-3xl"></div>
     </div>
 
     <header class="relative flex min-h-10 items-center gap-3">
       <button
         v-if="props.backTo"
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-white transition active:scale-95"
+        class="flex h-10 w-10 items-center justify-center border border-meadow-line bg-meadow-panel text-meadow-text3 transition hover:border-meadow-lineStrong hover:text-meadow-text active:scale-[0.98]"
         @click="handleBack"
       >
         <ion-icon :icon="arrowBack" />
@@ -17,14 +17,14 @@
 
       <div
         v-if="props.totalSteps > 0"
-        class="grid flex-1 gap-1.5"
+        class="grid flex-1 gap-1 border border-meadow-line bg-meadow-canvas p-[2px]"
         :style="{ gridTemplateColumns: `repeat(${props.totalSteps}, minmax(0, 1fr))` }"
       >
         <span
           v-for="segment in props.totalSteps"
           :key="segment"
-          class="h-1.5 rounded-full transition-colors"
-          :class="segment <= props.currentStep ? 'bg-white' : 'bg-white/10'"
+          class="h-1.5 transition-colors"
+          :class="segment <= props.currentStep ? 'bg-meadow-text' : 'bg-white/[0.06]'"
         />
       </div>
     </header>
@@ -35,16 +35,16 @@
     >
       <p
         v-if="props.eyebrow"
-        class="m-0 text-[11px] uppercase tracking-[0.22em] text-ss-text3"
+        class="m-0 font-mono text-[11px] uppercase tracking-[0.22em] text-meadow-text3"
       >
         {{ props.eyebrow }}
       </p>
-      <h1 class="m-0 text-[clamp(2.05rem,5vw,3.35rem)] font-bold leading-none tracking-[-0.05em] text-white">
+      <h1 class="m-0 font-mono text-[clamp(2.05rem,5vw,3.35rem)] font-bold leading-none tracking-[-0.05em] text-meadow-text">
         {{ props.title }}
       </h1>
       <p
         v-if="props.subtitle"
-        class="m-0 max-w-[34rem] text-[15px] leading-7 text-ss-text2"
+        class="m-0 max-w-[34rem] text-[14px] leading-6 text-meadow-text2"
       >
         {{ props.subtitle }}
       </p>

@@ -104,12 +104,12 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonIcon, IonPage, onIonViewDidEnter, toastController } from '@ionic/vue';
+import { IonContent, IonIcon, IonPage, toastController } from '@ionic/vue';
 import {
   chevronBack,
   chevronForward,
 } from 'ionicons/icons';
-import { computed, ref, watch } from 'vue';
+import { computed, onActivated, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
@@ -423,7 +423,7 @@ watch([
   }
 });
 
-onIonViewDidEnter(async () => {
+onActivated(async () => {
   await fetchGardenSeeds();
 });
 </script>

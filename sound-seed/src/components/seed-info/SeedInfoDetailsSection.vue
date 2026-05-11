@@ -1,10 +1,16 @@
 <template>
-  <section class="space-y-4">
+  <section class="space-y-3">
     <BaseHeader title="DETAILS" />
 
-    <BaseModule>
-      <div class="flex items-start gap-4">
-        <div class="relative h-28 w-28 flex-none overflow-hidden border border-white/5 bg-white/[0.03]">
+    <BaseModule
+      padding="p-3.5 sm:p-4"
+      surface-class="bg-meadow-canvas"
+      border-class="border-meadow-lineStrong"
+      corner-accent
+    >
+      <div class="flex items-start gap-3.5">
+        <div class="relative h-24 w-24 flex-none overflow-hidden border border-meadow-lineStrong bg-meadow-panel sm:h-28 sm:w-28">
+          <span class="pointer-events-none absolute inset-[3px] border border-white/[0.05]"></span>
           <img
             v-if="albumArtUrl"
             :src="albumArtUrl"
@@ -19,38 +25,43 @@
             :aria-label="isPlaying ? 'Pause sample preview' : 'Play sample preview'"
             @click="togglePreview"
           >
-            <span class="relative flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/70 text-white shadow-[0_12px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm">
-              <ion-icon :icon="isPlaying ? pause : play" class="text-[26px]" />
+            <span class="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/70 text-white shadow-[0_12px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm">
+              <ion-icon :icon="isPlaying ? pause : play" class="text-[22px]" />
               <span v-if="previewLoading && !previewUrl" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-white/90 animate-pulse"></span>
             </span>
           </button>
         </div>
 
         <div class="min-w-0 flex-1">
-          <h3 class="break-words text-[25px] font-semibold leading-[0.95] tracking-[-0.09em] text-ss-text">
+          <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-text3">Track Signal</p>
+
+          <h3 class="mt-2 break-words text-[22px] font-semibold leading-[0.96] tracking-[-0.07em] text-ss-text sm:text-[24px]">
             {{ trackName }}
           </h3>
 
           <p
             v-if="releaseName"
-            class="mt-2 break-words text-[14px] leading-tight text-ss-text2"
+            class="mt-1.5 break-words text-[13px] leading-5 text-ss-text2"
           >
             {{ releaseName }}
           </p>
 
-          <div class="mt-4 flex items-center gap-3">
-            <div class="flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full border border-white/5 bg-white/[0.06] text-[12px] font-medium uppercase text-ss-text2">
-              <img
-                v-if="albumArtUrl"
-                :src="albumArtUrl"
-                :alt="artistName"
-                class="h-full w-full object-cover"
-              />
-              <span v-else>{{ artistInitial }}</span>
+          <div class="mt-4 border-t border-meadow-line pt-3">
+            <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-text3">Artist</p>
+            <div class="mt-2 flex items-center gap-2.5">
+              <div class="flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full border border-meadow-lineStrong bg-meadow-panel text-[12px] font-medium uppercase text-ss-text2">
+                <img
+                  v-if="albumArtUrl"
+                  :src="albumArtUrl"
+                  :alt="artistName"
+                  class="h-full w-full object-cover"
+                />
+                <span v-else>{{ artistInitial }}</span>
+              </div>
+              <p class="min-w-0 truncate text-[13px] font-semibold text-ss-text">
+                {{ artistName }}
+              </p>
             </div>
-            <p class="min-w-0 truncate text-[14px] font-semibold text-ss-text">
-              {{ artistName }}
-            </p>
           </div>
         </div>
       </div>

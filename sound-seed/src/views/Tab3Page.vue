@@ -148,8 +148,8 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, onIonViewDidEnter } from '@ionic/vue';
-import { ref, computed } from 'vue';
+import { IonPage, IonContent } from '@ionic/vue';
+import { ref, computed, onActivated } from 'vue';
 import { supabase } from '@/supabase';
 
 const CIRCUMFERENCE = 239;
@@ -259,7 +259,7 @@ const timeAgo = (dateStr: string) => {
   return `${Math.floor(hours / 24)}d`;
 };
 
-onIonViewDidEnter(() => {
+onActivated(() => {
   loadStats();
 });
 </script>

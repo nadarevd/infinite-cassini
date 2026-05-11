@@ -1,33 +1,210 @@
 <template>
   <ion-page>
-    <ion-tabs>
-      <ion-router-outlet></ion-router-outlet>
-      <ion-tab-bar slot="bottom">
-        <ion-tab-button tab="tab1" href="/tabs/tab1">
-          <ion-icon aria-hidden="true" :icon="mapOutline" />
-          <ion-label>Explore</ion-label>
-        </ion-tab-button>
+    <div class="ss-tabs-shell">
+      <div class="ss-tabs-stage">
+        <Transition :name="transitionName">
+          <KeepAlive :max="8">
+            <component :is="activeRouteComponent" v-if="activeRouteComponent" :key="resolveViewCacheKey(route)" />
+          </KeepAlive>
+        </Transition>
+      </div>
 
-        <ion-tab-button tab="tab2" href="/tabs/tab2">
-          <ion-icon aria-hidden="true" :icon="leafOutline" />
-          <ion-label>Garden</ion-label>
-        </ion-tab-button>
-
-        <ion-tab-button tab="tab3" href="/tabs/tab3">
-          <ion-icon aria-hidden="true" :icon="statsChartOutline" />
-          <ion-label>Stats</ion-label>
-        </ion-tab-button>
-
-        <ion-tab-button tab="profile" href="/tabs/profile">
-          <ion-icon aria-hidden="true" :icon="personOutline" />
-          <ion-label>Profile</ion-label>
-        </ion-tab-button>
-      </ion-tab-bar>
-    </ion-tabs>
+      <nav class="ss-tab-bar" role="tablist" aria-label="Primary tabs">
+        <button
+          v-for="tab in primaryTabs"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          class="ss-tab-button"
+          :class="{ 'is-active': activePrimaryTabKey === tab.key }"
+          :aria-selected="activePrimaryTabKey === tab.key ? 'true' : 'false'"
+          :aria-current="activePrimaryTabKey === tab.key ? 'page' : undefined"
+          @click="navigateToPrimaryTab(tab.href)"
+        >
+          <ion-icon aria-hidden="true" :icon="tab.icon" class="ss-tab-button__icon" />
+          <span class="ss-tab-button__label">{{ tab.label }}</span>
+        </button>
+      </nav>
+    </div>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { IonTabBar, IonTabButton, IonTabs, IonLabel, IonIcon, IonPage, IonRouterOutlet } from '@ionic/vue';
+import { IonIcon, IonPage } from '@ionic/vue';
 import { mapOutline, leafOutline, statsChartOutline, personOutline } from 'ionicons/icons';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router';
+
+type PrimaryTabKey = 'tab1' | 'tab2' | 'tab3' | 'profile';
+
+const primaryTabs = [
+  { key: 'tab1' as const, label: 'Explore', icon: mapOutline, href: '/tabs/tab1' },
+  { key: 'tab2' as const, label: 'Garden', icon: leafOutline, href: '/tabs/tab2/main' },
+  { key: 'tab3' as const, label: 'Stats', icon: statsChartOutline, href: '/tabs/tab3' },
+  { key: 'profile' as const, label: 'Profile', icon: personOutline, href: '/tabs/profile' },
+];
+
+const route = useRoute();
+const router = useRouter();
+const transitionName = ref('');
+const activeRouteComponent = computed(() => {
+  return route.matched.at(-1)?.components?.default ?? null;
+});
+
+const resolvePrimaryTabKey = (path: string): PrimaryTabKey | null => {
+  if (path.startsWith('/tabs/tab1')) return 'tab1';
+  if (path.startsWith('/tabs/tab2')) return 'tab2';
+  if (path.startsWith('/tabs/tab3')) return 'tab3';
+  if (path.startsWith('/tabs/profile') || path.startsWith('/tabs/account') || path.startsWith('/u/')) return 'profile';
+  return null;
+};
+
+const resolvePrimaryTabIndex = (path: string) => {
+  const tabKey = resolvePrimaryTabKey(path);
+  if (!tabKey) return -1;
+  return primaryTabs.findIndex(tab => tab.key === tabKey);
+};
+
+const resolveViewCacheKey = (childRoute: RouteLocationNormalizedLoaded) => {
+  if (childRoute.path.startsWith('/tabs/tab1')) return 'tab1';
+  if (childRoute.path.startsWith('/tabs/tab2')) return 'tab2';
+  if (childRoute.path.startsWith('/tabs/tab3')) return 'tab3';
+  if (childRoute.path.startsWith('/tabs/profile')) return 'profile-self';
+  if (childRoute.path.startsWith('/tabs/account')) return 'profile-account';
+  if (childRoute.path.startsWith('/u/')) {
+    return `public-profile:${String(childRoute.params.handle ?? '')}`;
+  }
+
+  return childRoute.fullPath;
+};
+
+const activePrimaryTabKey = computed<PrimaryTabKey>(() => {
+  return resolvePrimaryTabKey(route.path) ?? 'profile';
+});
+
+const resolveTransitionName = (fromPath: string, toPath: string) => {
+  const fromIndex = resolvePrimaryTabIndex(fromPath);
+  const toIndex = resolvePrimaryTabIndex(toPath);
+
+  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
+    return '';
+  }
+
+  return toIndex < fromIndex ? 'tab-slide-left' : 'tab-slide-right';
+};
+
+const navigateToPrimaryTab = (href: string) => {
+  if (route.path === href || (href === '/tabs/tab2/main' && route.path.startsWith('/tabs/tab2'))) {
+    return;
+  }
+
+  router.push(href);
+};
+
+watch(
+  () => route.path,
+  (toPath, fromPath) => {
+    transitionName.value = resolveTransitionName(fromPath, toPath);
+  }
+);
 </script>
+
+<style scoped>
+.ss-tabs-shell {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  background: var(--ss-bg);
+}
+
+.ss-tabs-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ss-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--meadow-line);
+  background: var(--meadow-panel);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.ss-tab-button {
+  display: flex;
+  min-height: 56px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--meadow-text-3);
+  font-family: var(--meadow-font-mono);
+  font-size: 0.63rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+.ss-tab-button:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ss-tab-button.is-active {
+  color: var(--meadow-lush);
+}
+
+.ss-tab-button__icon {
+  font-size: 1.35rem;
+}
+
+.ss-tab-button__label {
+  line-height: 1;
+}
+
+.ss-tabs-stage :deep(.ion-page) {
+  inset: 0;
+}
+
+.ss-tabs-stage :deep(.tab-slide-left-enter-active),
+.ss-tabs-stage :deep(.tab-slide-left-leave-active),
+.ss-tabs-stage :deep(.tab-slide-right-enter-active),
+.ss-tabs-stage :deep(.tab-slide-right-leave-active) {
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.ss-tabs-stage :deep(.tab-slide-left-enter-active),
+.ss-tabs-stage :deep(.tab-slide-right-enter-active) {
+  z-index: 2;
+}
+
+.ss-tabs-stage :deep(.tab-slide-left-leave-active),
+.ss-tabs-stage :deep(.tab-slide-right-leave-active) {
+  z-index: 1;
+}
+
+.ss-tabs-stage :deep(.tab-slide-left-enter-from) {
+  opacity: 0.88;
+  transform: translateX(-14%);
+}
+
+.ss-tabs-stage :deep(.tab-slide-left-leave-to) {
+  opacity: 0.78;
+  transform: translateX(10%);
+}
+
+.ss-tabs-stage :deep(.tab-slide-right-enter-from) {
+  opacity: 0.88;
+  transform: translateX(14%);
+}
+
+.ss-tabs-stage :deep(.tab-slide-right-leave-to) {
+  opacity: 0.78;
+  transform: translateX(-10%);
+}
+</style>

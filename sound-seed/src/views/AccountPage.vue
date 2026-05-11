@@ -89,10 +89,10 @@
                     <p class="text-[0.9rem] text-white">Auto gather</p>
                     <p class="mt-1.5 text-[0.85rem] leading-[1.6] text-ss-text2">Collect nearby seeds automatically when you move into range.</p>
                   </div>
-                  <ion-toggle
-                    :checked="seedStore.autoCollectEnabled"
-                    @ionChange="seedStore.autoCollectEnabled = $event.detail.checked"
-                    style="--track-background-checked: var(--ss-green); --handle-background: #fff; padding: 0;"
+                  <BaseToggle
+                    :model-value="seedStore.autoCollectEnabled"
+                    aria-label="Toggle auto gather"
+                    @update:model-value="seedStore.autoCollectEnabled = $event"
                   />
                 </div>
 
@@ -144,13 +144,14 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonIcon, IonPage, IonToggle } from '@ionic/vue';
+import { IonContent, IonIcon, IonPage } from '@ionic/vue';
 import { arrowBackOutline, logOutOutline, openOutline } from 'ionicons/icons';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import BaseToggle from '@/components/base/BaseToggle.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useSeedStore } from '@/stores/seeds';
 

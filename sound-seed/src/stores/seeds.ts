@@ -36,6 +36,8 @@ export interface Seed {
     created_at: string;
     expires_at?: string;
     pick_ups?: number;
+    likes_count?: number;
+    is_liked_by_user?: boolean;
     is_collected?: boolean;
     is_placed?: boolean;
     collected_at?: string;
@@ -332,6 +334,8 @@ export const useSeedStore = defineStore('seeds', () => {
                         properties: {
                             id: seed.id,
                             user_id: seed.user_id,
+                            provider_id: seed.provider_id ?? null,
+                            provider_track_id: seed.provider_track_id ?? null,
                             track_name: seed.track_name,
                             artist_name: seed.artist_name,
                             album_art_url: seed.album_art_url,
@@ -452,6 +456,117 @@ export const useSeedStore = defineStore('seeds', () => {
     };
 
     /**
+     * Like or unlike a seed.
+     * Returns 'liked', 'unliked', or 'error'.
+     */
+    const likeSeed = async (seedId: string): Promise<'liked' | 'unliked' | 'error'> => {
+        const user = (await supabase.auth.getUser()).data.user;
+        if (!user) return 'error';
+
+        // First check if user already liked this seed
+        const { data: existingLike, error: checkError } = await supabase
+            .from('seed_likes')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('seed_id', seedId)
+            .maybeSingle();
+
+        if (checkError) {
+            console.error('Error checking like status:', checkError);
+            return 'error';
+        }
+
+        // If already liked, unlike it
+        if (existingLike) {
+            const { error: deleteError } = await supabase
+                .from('seed_likes')
+                .delete()
+                .eq('user_id', user.id)
+                .eq('seed_id', seedId);
+
+            if (deleteError) {
+                console.error('Error unliking seed:', deleteError);
+                return 'error';
+            }
+
+            // Update local seed data
+            const seedIndex = nearbySeeds.value.findIndex(s => s.id === seedId);
+            if (seedIndex !== -1) {
+                const seed = nearbySeeds.value[seedIndex];
+                nearbySeeds.value[seedIndex] = {
+                    ...seed,
+                    likes_count: Math.max(0, (seed.likes_count ?? 0) - 1),
+                    is_liked_by_user: false,
+                };
+            }
+
+            return 'unliked';
+        }
+
+        // Otherwise, like it
+        const { error: insertError } = await supabase
+            .from('seed_likes')
+            .insert({ user_id: user.id, seed_id: seedId });
+
+        if (insertError) {
+            console.error('Error liking seed:', insertError);
+            return 'error';
+        }
+
+        // Update local seed data
+        const seedIndex = nearbySeeds.value.findIndex(s => s.id === seedId);
+        if (seedIndex !== -1) {
+            const seed = nearbySeeds.value[seedIndex];
+            nearbySeeds.value[seedIndex] = {
+                ...seed,
+                likes_count: (seed.likes_count ?? 0) + 1,
+                is_liked_by_user: true,
+            };
+        }
+
+        return 'liked';
+    };
+
+    /**
+     * Fetch likes information for a specific seed (count and whether current user liked it).
+     * Called when displaying seed details to populate likes_count and is_liked_by_user.
+     */
+    const fetchSeedLikesInfo = async (seedId: string): Promise<{ likesCount: number; isLikedByUser: boolean }> => {
+        const user = (await supabase.auth.getUser()).data.user;
+
+        // Get total likes count
+        const { count, error: countError } = await supabase
+            .from('seed_likes')
+            .select('*', { count: 'exact', head: true })
+            .eq('seed_id', seedId);
+
+        if (countError) {
+            console.error('Error fetching likes count:', countError);
+            return { likesCount: 0, isLikedByUser: false };
+        }
+
+        // Check if current user liked this seed
+        let isLikedByUser = false;
+        if (user) {
+            const { data, error: checkError } = await supabase
+                .from('seed_likes')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('seed_id', seedId)
+                .maybeSingle();
+
+            if (!checkError && data) {
+                isLikedByUser = true;
+            }
+        }
+
+        return {
+            likesCount: count ?? 0,
+            isLikedByUser,
+        };
+    };
+
+    /**
     * Check nearby seeds and auto-collect any within pickup range.
      * Called on every userLocation update from Tab1.
      * Skips seeds already collected this session (tracked in collectedSeedIds).
@@ -504,6 +619,8 @@ export const useSeedStore = defineStore('seeds', () => {
         dropSeed,
         loadNearbySeeds,
         collectSeed,
+        likeSeed,
+        fetchSeedLikesInfo,
         fetchGardenSeeds,
         autoCollectNearbySeeds,
         autoCollectEnabled,

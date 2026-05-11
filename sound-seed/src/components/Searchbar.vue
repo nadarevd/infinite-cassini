@@ -212,8 +212,7 @@ const handlePlantAnother = () => {
   --icon-color: #8f8a86;
   --placeholder-color: #8f8a86;
   --placeholder-opacity: 1;
-  --padding-start: 12px;
-  --padding-end: 48px;
+  padding: 0px;
   margin: 0;
   border: 0;
 }

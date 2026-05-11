@@ -2,26 +2,43 @@
   <div 
     class="seed-marker-wrapper group"
     :class="[
-      interactive ? 'cursor-pointer transition-all duration-300 ease-out hover:scale-110 active:scale-95' : 'pointer-events-none',
+      interactive ? 'cursor-pointer transition-all duration-200 ease-out hover:scale-[1.04] active:scale-[0.98]' : 'pointer-events-none',
       { 'is-selected': isSelected },
     ]"
     @click="handleClick"
   >
-    <div class="relative flex transition-all duration-250 ease-in-out">
-      <div v-if="isHidden" class="relative flex h-14 w-14 items-center justify-center overflow-hidden border border-white/10 bg-[rgba(9,7,7,0.94)] shadow-[0_12px_28px_rgba(0,0,0,0.34)]" :class="{ '-top-2 scale-110': isSelected }">
-        <div class="text-[10px] font-semibold uppercase tracking-[0.24em] text-ss-green">Seed</div>
-        <div v-if="distanceLabel" class="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/10 bg-black/70 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
+    <div class="relative flex items-start transition-all duration-200 ease-out">
+      <div
+        v-if="isHidden"
+        class="relative flex h-[52px] w-[52px] items-center justify-center border border-meadow-lineStrong bg-meadow-canvas shadow-[0_12px_24px_rgba(0,0,0,0.28)]"
+        :class="{ '-translate-y-1 scale-[1.04]': isSelected }"
+      >
+        <span class="pointer-events-none absolute inset-[3px] border border-white/[0.04]"></span>
+        <div class="relative flex flex-col items-center gap-1">
+          <div class="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] bg-gradient-to-r from-meadow-lush to-meadow-lushBright bg-clip-text text-transparent">Seed</div>
+          <div class="h-px w-5 bg-gradient-to-r from-meadow-lush/20 via-meadow-lushBright to-meadow-lush/20"></div>
+        </div>
+        <div v-if="distanceLabel" class="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap border border-meadow-line bg-meadow-panel px-2 py-[3px] font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-meadow-text2 shadow-[0_6px_16px_rgba(0,0,0,0.22)]">
           {{ distanceLabel }}
         </div>
       </div>
 
-      <div v-else class="group relative min-w-0 w-fit flex">
-        <img :src="props.properties.album_art_url" :alt="props.properties.track_name" class="relative max-w-[unset] w-12 rounded-sm shadow-[0_10px_24px_rgba(0,0,0,0.28)]" :class="{ '-top-2 w-16': isSelected }"/>
+      <div
+        v-else
+        class="relative flex h-[54px] w-[54px] items-center justify-center border border-meadow-lineStrong bg-meadow-canvas p-[3px] shadow-[0_12px_24px_rgba(0,0,0,0.28)]"
+        :class="{ '-translate-y-1 scale-[1.05]': isSelected }"
+      >
+        <span class="pointer-events-none absolute inset-[3px] border border-white/[0.05]"></span>
+        <img
+          :src="props.properties.album_art_url"
+          :alt="props.properties.track_name"
+          class="relative h-full w-full object-cover"
+        />
       </div>
     </div>
     
     <!-- Subtle Shadow -->
-    <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-black/20 rounded-full blur-[2px] transition-all"
+    <div class="absolute bottom-[8px] left-1/2 h-[3px] w-8 -translate-x-1/2 bg-black/25 blur-[2px] transition-all"
          :class="{ 'opacity-0 scale-50': isSelected }"></div>
   </div>
 </template>
@@ -64,22 +81,26 @@ const handleClick = () => {
 
 <style scoped>
 .seed-marker-wrapper {
-  transform: translate(-50%, -100%); /* Center horizontally, bottom-aligned */
-  width: 40px;
-  height: 40px;
+  width: 88px;
+  height: 84px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  overflow: visible;
 }
 
-@keyframes bounce-in {
-  0% { transform: scale(0); opacity: 0; }
-  50% { transform: scale(1.2); }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes fade-in-marker {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
 }
 
 .seed-marker-wrapper {
-  animation: bounce-in 0.5s ease-out forwards;
+  animation: fade-in-marker 180ms ease-out forwards;
 }
 
 .pointer-events-none {

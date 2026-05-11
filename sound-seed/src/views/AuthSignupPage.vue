@@ -10,64 +10,63 @@
         back-to="/auth"
         centered
       >
-        <div class="rounded-[32px] bg-[#0d0d0e] px-5 py-6 shadow-[0_30px_80px_rgba(0,0,0,0.48)] ring-1 ring-white/5">
-          <form class="space-y-3" @submit.prevent="handleEmailSignup">
-            <div class="flex h-14 items-center gap-3 rounded-full bg-[#171717] px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <ion-icon :icon="mailOutline" class="shrink-0 text-[15px] text-ss-text3" />
-              <input
-                v-model="form.email"
-                class="h-full flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-ss-text3"
-                type="email"
-                autocomplete="email"
-                placeholder="Email"
-              />
-            </div>
-
-            <div class="flex h-14 items-center gap-3 rounded-full bg-[#171717] px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <ion-icon :icon="lockClosedOutline" class="shrink-0 text-[15px] text-ss-text3" />
-              <input
-                v-model="form.password"
-                class="h-full flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-ss-text3"
-                type="password"
-                autocomplete="new-password"
-                placeholder="Password"
-              />
-            </div>
-
-            <button
-              class="h-14 w-full rounded-full bg-ss-green text-[15px] font-semibold text-black transition active:scale-[0.985] disabled:opacity-60"
-              type="submit"
-              :disabled="isSubmitting"
-            >
-              {{ isSubmitting ? 'Creating account...' : 'Continue with Email' }}
-            </button>
-          </form>
-
-          <div class="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-ss-text3">
-            <span class="h-px flex-1 bg-white/8"></span>
-            <span>or</span>
-            <span class="h-px flex-1 bg-white/8"></span>
+        <BaseModule padding="p-0" surface-class="bg-meadow-canvas" border-class="border-meadow-lineStrong" :overflow-hidden="true">
+          <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">
+            <span>Account Setup</span>
+            <span>Step 01</span>
           </div>
 
-          <div class="space-y-3">
-            <button
-              type="button"
-              class="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-[#171717] px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition active:scale-[0.985]"
-              @click="handleGoogleSignup"
-            >
-              <ion-icon :icon="logoGoogle" class="text-base text-white" />
-              <span>Continue with Google</span>
-            </button>
-          </div>
-        </div>
+          <div class="px-4 py-4 sm:px-5 sm:py-5">
+            <form class="space-y-3" @submit.prevent="handleEmailSignup">
+              <div class="flex h-11 items-center gap-3 border border-meadow-line bg-meadow-panel2 px-3">
+                <ion-icon :icon="mailOutline" class="shrink-0 text-[14px] text-meadow-text3" />
+                <input
+                  v-model="form.email"
+                  class="h-full flex-1 bg-transparent text-[14px] text-meadow-text outline-none placeholder:text-meadow-text3"
+                  type="email"
+                  autocomplete="email"
+                  placeholder="Email"
+                />
+              </div>
 
-        <p class="text-center text-[13px] leading-6 text-ss-text2">Email and Google both create a SoundSeed account and continue into the same setup flow.</p>
-        <p v-if="notice" class="rounded-[24px] bg-white/5 px-4 py-3 text-sm leading-6 text-[#d4d4d8]">{{ notice }}</p>
-        <p v-if="error" class="rounded-[24px] bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-300">{{ error }}</p>
+              <div class="flex h-11 items-center gap-3 border border-meadow-line bg-meadow-panel2 px-3">
+                <ion-icon :icon="lockClosedOutline" class="shrink-0 text-[14px] text-meadow-text3" />
+                <input
+                  v-model="form.password"
+                  class="h-full flex-1 bg-transparent text-[14px] text-meadow-text outline-none placeholder:text-meadow-text3"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Password"
+                />
+              </div>
+
+              <BaseButton disposition="affirmative" size="md" type="submit" :disabled="isSubmitting">
+                {{ isSubmitting ? 'Creating account...' : 'Continue with Email' }}
+              </BaseButton>
+            </form>
+
+            <div class="my-4 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-meadow-text3">
+              <span class="h-px flex-1 bg-meadow-line"></span>
+              <span>or</span>
+              <span class="h-px flex-1 bg-meadow-line"></span>
+            </div>
+
+            <BaseButton size="md" @click="handleGoogleSignup">
+              <template #icon>
+                <ion-icon :icon="logoGoogle" class="text-[14px] text-meadow-text3" />
+              </template>
+              Continue with Google
+            </BaseButton>
+          </div>
+        </BaseModule>
+
+        <p class="text-center text-[13px] leading-6 text-meadow-text2">Email and Google both create a SoundSeed account and continue into the same setup flow.</p>
+        <p v-if="notice" class="border border-meadow-line bg-meadow-panel px-4 py-3 text-sm leading-6 text-meadow-text2">{{ notice }}</p>
+        <p v-if="error" class="border border-[rgba(225,91,100,0.24)] bg-[rgba(225,91,100,0.08)] px-4 py-3 text-sm leading-6 text-red-300">{{ error }}</p>
 
         <template #footer>
-          <button type="button" class="w-full text-center text-[14px] font-medium text-white/90" @click="goToLogin">
-            Already have an account? <span class="font-semibold text-white">Log in</span>
+          <button type="button" class="w-full text-center font-mono text-[12px] uppercase tracking-[0.12em] text-meadow-text2" @click="goToLogin">
+            Already have an account? <span class="text-meadow-text">Log in</span>
           </button>
         </template>
       </AuthStageShell>
@@ -81,6 +80,8 @@ import { lockClosedOutline, logoGoogle, mailOutline } from 'ionicons/icons';
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
+import BaseButton from '@/components/base/BaseButton.vue';
+import BaseModule from '@/components/base/BaseModule.vue';
 import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();

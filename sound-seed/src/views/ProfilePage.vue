@@ -62,31 +62,33 @@
                     </div>
                   </div>
 
-                  <div class="mt-4">
+                  <div class="mt-4 flex flex-col gap-2">
                     <BaseHeader
                       :title="activeProfile.display_name"
                       as="div"
                       font-size="34px"
                       icon-size="14px"
-                      gap="0.8rem"
-                      letter-spacing="-0.05em"
-                      title-class="normal-case font-medium text-white leading-[0.94]"
-                      icon-class="text-ss-text3"
+                      letter-spacing="0em"
+                      title-class="font-semibold text-white leading-[0.94]"
+                      icon-class="hidden "
+                      :include-icon="false"
                     />
 
-                    <p class="mt-2.5 text-[0.98rem] text-ss-text2">@{{ activeProfile.handle }}</p>
-                    <p v-if="activeProfile.status_text" class="mt-4 max-w-[38rem] text-[0.94rem] leading-[1.65] text-[#dadada]">{{ activeProfile.status_text }}</p>
-                    <p class="mt-3 max-w-[38rem] text-[0.98rem] leading-[1.65] text-[#dadada]">{{ profileDescription }}</p>
+                    <span>
+                      <p class=" text-[0.98rem] text-ss-text2">@{{ activeProfile.handle }}</p>
+                      <p v-if="activeProfile.status_text" class="mt-4 max-w-[38rem] text-[0.94rem] leading-[1.65] text-[#dadada]">{{ activeProfile.status_text }}</p>
+                      <p class="mt-1 max-w-[38rem] leading-[1.65] text-[#dadada]">{{ profileDescription }}</p>
+                    </span>
 
-                    <div class="mt-[18px] flex flex-wrap gap-[18px]">
+                    <div class="flex flex-wrap gap-[18px]">
                       <span v-for="metric in metrics" :key="metric.label" class="text-[0.98rem] text-[#dadada]">
-                        <strong class="mr-1.5 text-[1.08rem] font-bold text-white">{{ metric.value }}</strong>
+                        <strong class="mr-1.5 font-bold text-white">{{ metric.value }}</strong>
                         {{ metric.label }}
                       </span>
                     </div>
 
-                    <div class="mt-[14px] flex flex-wrap gap-[18px]">
-                      <span class="inline-flex items-center gap-2 text-[0.84rem] text-ss-text2">
+                    <div class=" flex flex-wrap gap-[18px]">
+                      <span class="inline-flex items-center gap-2 text-ss-text2">
                         <ion-icon :icon="calendarOutline" />
                         Joined {{ joinedLabel }}
                       </span>

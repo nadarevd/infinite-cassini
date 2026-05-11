@@ -20,9 +20,9 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonFabButton, IonIcon, onIonViewDidEnter, modalController } from '@ionic/vue';
+import { IonPage, IonContent, IonFabButton, IonIcon, modalController } from '@ionic/vue';
 import { locate, flaskOutline } from 'ionicons/icons';
-import { getCurrentInstance, onMounted, watch } from 'vue';
+import { getCurrentInstance, onActivated, onMounted, watch } from 'vue';
 import ProfileAvatar from '@/components/ProfileAvatar.vue';
 import { useMapStore } from '@/stores/map';
 import { useSeedStore } from '@/stores/seeds';
@@ -59,8 +59,7 @@ watch(() => mapStore.userLocation, () => {
   seedStore.autoCollectNearbySeeds();
 });
 
-// Resize map when Ionic tab becomes visible
-onIonViewDidEnter(() => {
+onActivated(() => {
   mapStore.resize();
 });
 

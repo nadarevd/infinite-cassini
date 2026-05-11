@@ -1,32 +1,34 @@
 <template>
   <div class="flex items-center" :style="{ gap }">
-    <slot name="icon">
-      <svg
-        viewBox="0 0 56 56"
-        class="flex-none"
-        :class="iconClass"
-        :style="{ width: iconSize, height: iconSize }"
-        aria-hidden="true"
-      >
-        <circle
-          v-for="cell in cells"
-          :key="`bg-${cell.x}-${cell.y}`"
-          :cx="cell.x"
-          :cy="cell.y"
-          r="2.4"
-          class="dot-matrix-bg"
-        />
-        <circle
-          v-for="cell in cells"
-          :key="`lit-${cell.x}-${cell.y}`"
-          :cx="cell.x"
-          :cy="cell.y"
-          r="3.1"
-          class="dot-matrix-lit"
-          :style="{ animationDelay: `${cell.delay}ms` }"
-        />
-      </svg>
-    </slot>
+    <div v-if="includeIcon">
+      <slot name="icon">
+        <svg
+          viewBox="0 0 56 56"
+          class="flex-none"
+          :class="iconClass"
+          :style="{ width: iconSize, height: iconSize }"
+          aria-hidden="true"
+        >
+          <circle
+            v-for="cell in cells"
+            :key="`bg-${cell.x}-${cell.y}`"
+            :cx="cell.x"
+            :cy="cell.y"
+            r="2.4"
+            class="dot-matrix-bg"
+          />
+          <circle
+            v-for="cell in cells"
+            :key="`lit-${cell.x}-${cell.y}`"
+            :cx="cell.x"
+            :cy="cell.y"
+            r="3.1"
+            class="dot-matrix-lit"
+            :style="{ animationDelay: `${cell.delay}ms` }"
+          />
+        </svg>
+      </slot>
+    </div>
 
     <component
       :is="as"
@@ -99,11 +101,15 @@ export default defineComponent({
     },
     titleClass: {
       type: String,
-      default: 'font-medium uppercase text-ss-text2',
+      default: 'font-mono font-medium uppercase text-meadow-text2',
     },
     iconClass: {
       type: String,
-      default: 'text-ss-text3',
+      default: 'text-meadow-text3',
+    },
+    includeIcon: {
+      type: Boolean,
+      default: true,
     },
   },
   setup() {

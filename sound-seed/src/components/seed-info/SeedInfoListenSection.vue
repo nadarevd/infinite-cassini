@@ -1,21 +1,27 @@
 <template>
-  <section class="space-y-4">
+  <section class="space-y-3">
     <BaseHeader title="WHERE TO LISTEN" />
 
-    <BaseModule padding="p-0" overflow-hidden>
+    <BaseModule
+      padding="p-0"
+      surface-class="bg-meadow-canvas"
+      border-class="border-meadow-lineStrong"
+      overflow-hidden
+      corner-accent
+    >
       <a
         v-for="link in links"
         :key="link.key"
         :href="link.href"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center gap-4 border-b border-ss-hairline px-4 py-4 transition-colors duration-150 last:border-b-0 hover:bg-white/[0.02]"
+        class="flex items-center gap-3 border-b border-meadow-line px-3 py-3 transition-colors duration-150 last:border-b-0 hover:bg-white/[0.02]"
       >
-        <span class="flex h-7 w-7 flex-none items-center justify-center rounded-[14px]" :class="tileClass(link.platform)">
+        <span class="flex h-7 w-7 flex-none items-center justify-center border border-meadow-line" :class="tileClass(link.platform)">
           <svg
             v-if="link.platform === 'youtube'"
             viewBox="0 0 40 40"
-            class="h-6 w-6"
+            class="h-5 w-5"
             aria-hidden="true"
           >
             <rect width="40" height="40" rx="10" fill="#FF2323" />
@@ -25,7 +31,7 @@
           <svg
             v-else
             viewBox="0 0 40 40"
-            class="h-6 w-6"
+            class="h-5 w-5"
             aria-hidden="true"
           >
             <rect width="40" height="40" rx="10" fill="#FF7A00" />
@@ -34,15 +40,18 @@
         </span>
 
         <span class="min-w-0 flex-1">
-          <span class="block text-sm font-medium text-ss-text">
+          <span class="block font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-text3">
+            {{ link.platform }}
+          </span>
+          <span class="block text-[13px] font-medium text-ss-text">
             {{ link.label }}
           </span>
-          <span v-if="link.subtitle" class="mt-1 block text-sm text-ss-text3">
+          <span v-if="link.subtitle" class="mt-0.5 block text-[12px] text-ss-text3">
             {{ link.subtitle }}
           </span>
         </span>
 
-        <ion-icon :icon="chevronForward" class="text-sm text-[#1B9BFF]"></ion-icon>
+        <ion-icon :icon="chevronForward" class="text-[13px] text-meadow-text3"></ion-icon>
       </a>
     </BaseModule>
   </section>

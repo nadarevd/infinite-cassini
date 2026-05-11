@@ -1,47 +1,44 @@
 <template>
   <ion-page>
     <ion-content :fullscreen="true">
-      <div class="relative min-h-full overflow-hidden bg-ss-bg font-sans">
+      <div class="relative min-h-full overflow-hidden bg-meadow-bg font-sans">
         <div class="pointer-events-none absolute inset-0 overflow-hidden">
-          <div class="absolute left-1/2 top-[-2rem] h-56 w-56 -translate-x-1/2 rounded-full bg-white/5 blur-3xl"></div>
-          <div class="absolute bottom-12 right-[-3rem] h-44 w-44 rounded-full bg-ss-green/10 blur-3xl"></div>
+          <div class="absolute left-1/2 top-[-2rem] h-56 w-56 -translate-x-1/2 rounded-full bg-white/[0.04] blur-3xl"></div>
+          <div class="absolute bottom-12 right-[-3rem] h-44 w-44 rounded-full bg-white/[0.03] blur-3xl"></div>
         </div>
 
-        <div class="relative mx-auto flex min-h-full max-w-[560px] flex-col px-5 pb-8 pt-6 sm:px-6">
+        <div class="relative mx-auto flex min-h-full max-w-[560px] flex-col px-5 pb-6 pt-5 sm:px-6">
           <header class="flex items-center gap-3">
-            <div class="flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-sm font-black text-black">S</div>
-            <p class="text-sm font-medium tracking-[-0.01em] text-white">SoundSeed</p>
+            <div class="flex h-9 w-9 items-center justify-center border border-meadow-line bg-meadow-panel text-xs font-black text-meadow-text">S</div>
+            <p class="text-sm font-medium tracking-[-0.01em] text-meadow-text">SoundSeed</p>
           </header>
 
-          <div class="flex flex-1 flex-col justify-center gap-8 py-10">
+          <div class="flex flex-1 flex-col justify-center gap-6 py-8">
             <div class="space-y-4 text-center sm:text-left">
-              <p class="text-[11px] uppercase tracking-[0.24em] text-ss-text3">Real-world music discovery</p>
-              <h1 class="text-[clamp(2.8rem,10vw,4.9rem)] font-bold leading-[0.92] tracking-[-0.07em] text-white">
+              <p class="font-mono text-[11px] uppercase tracking-[0.24em] text-meadow-text3">Real-world music discovery</p>
+              <h1 class="text-[clamp(2.8rem,10vw,4.9rem)] font-semibold leading-[0.92] tracking-[-0.07em] text-meadow-text">
                 Walk into tracks, not forms.
               </h1>
-              <p class="mx-auto max-w-[34rem] text-[15px] leading-7 text-ss-text2 sm:mx-0">
+              <p class="mx-auto max-w-[34rem] text-[15px] leading-7 text-meadow-text2 sm:mx-0">
                 Sign up with email or Google, finish the short setup, and get straight to the map. Music services can connect later.
               </p>
             </div>
 
-            <div class="rounded-[32px] bg-[#0d0d0e] p-5 shadow-[0_30px_80px_rgba(0,0,0,0.45)] ring-1 ring-white/5">
-              <div class="space-y-3">
-                <button
-                  type="button"
-                  class="h-14 w-full rounded-full bg-white text-[15px] font-semibold text-black transition active:scale-[0.985]"
-                  @click="goToLogin"
-                >
-                  Log in
-                </button>
-                <button
-                  type="button"
-                  class="h-14 w-full rounded-full bg-[#171717] text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition active:scale-[0.985]"
-                  @click="goToSignup"
-                >
-                  Sign up
-                </button>
+            <BaseModule padding="p-0" surface-class="bg-meadow-canvas" border-class="border-meadow-lineStrong" :overflow-hidden="true">
+              <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.18em] text-meadow-text3">
+                <span>Entry Point</span>
+                <span>Choose Path</span>
               </div>
-            </div>
+
+              <div class="grid gap-3 p-4 sm:p-5">
+                <BaseButton disposition="affirmative" size="md" @click="goToLogin">
+                  Log in
+                </BaseButton>
+                <BaseButton size="md" @click="goToSignup">
+                  Sign up
+                </BaseButton>
+              </div>
+            </BaseModule>
           </div>
         </div>
       </div>
@@ -53,6 +50,8 @@
 import { IonContent, IonPage } from '@ionic/vue';
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import BaseButton from '@/components/base/BaseButton.vue';
+import BaseModule from '@/components/base/BaseModule.vue';
 
 const route = useRoute();
 const router = useRouter();

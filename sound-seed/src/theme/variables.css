@@ -8,64 +8,90 @@
    ═══════════════════════════════════════════════ */
 
 :root {
-  --ss-font-sans: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  --ss-font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --meadow-font-sans: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', sans-serif;
+  --meadow-font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --ss-font-sans: var(--meadow-font-sans);
+  --ss-font-mono: var(--meadow-font-mono);
+
+  /* ── Meadow Tokens ── */
+  --meadow-bg:           theme('colors.meadow.bg');
+  --meadow-canvas:       theme('colors.meadow.canvas');
+  --meadow-panel:        theme('colors.meadow.panel');
+  --meadow-panel-2:      theme('colors.meadow.panel2');
+  --meadow-panel-3:      theme('colors.meadow.panel3');
+  --meadow-line:         theme('colors.meadow.line');
+  --meadow-line-strong:  theme('colors.meadow.lineStrong');
+  --meadow-text:         theme('colors.meadow.text');
+  --meadow-text-2:       theme('colors.meadow.text2');
+  --meadow-text-3:       theme('colors.meadow.text3');
+  --meadow-lush:         theme('colors.meadow.lush');
+  --meadow-lush-bright:  theme('colors.meadow.lushBright');
+  --meadow-moss:         theme('colors.meadow.moss');
+  --meadow-teal:         theme('colors.meadow.teal');
+  --meadow-blue:         theme('colors.meadow.blue');
+  --meadow-ember:        theme('colors.meadow.ember');
+  --meadow-danger:       theme('colors.meadow.danger');
 
   /* ── Surfaces ── */
-  --ss-bg:        #0E0C0C;
-  --ss-surface:   #090707;
-  --ss-surface-1: #0E0C0C;
-  --ss-surface-2: #090707;
-  --ss-surface-3: #151112;
+  --ss-bg:        var(--meadow-bg);
+  --ss-surface:   var(--meadow-canvas);
+  --ss-surface-1: var(--meadow-panel);
+  --ss-surface-2: var(--meadow-panel-2);
+  --ss-surface-3: var(--meadow-panel-3);
 
   /* ── Borders ── */
-  --ss-hairline:     #2B2829;
-  --ss-border:       #2B2829;
-  --ss-border-light: #3A3637;
+  --ss-hairline:     var(--meadow-line);
+  --ss-border:       var(--meadow-line);
+  --ss-border-light: var(--meadow-line-strong);
 
   /* ── Text ── */
-  --ss-text:      #F5F1F1;
-  --ss-text-2:    #AAA2A4;
-  --ss-text-3:    #736D6F;
+  --ss-text:      var(--meadow-text);
+  --ss-text-2:    var(--meadow-text-2);
+  --ss-text-3:    var(--meadow-text-3);
 
   /* ── Accent ── */
-  --ss-green:     #1DB954;
-  --ss-green-dim: rgba(29, 185, 84, 0.15);
-  --ss-blue:      #007AFF;
+  --ss-green:        var(--meadow-lush);
+  --ss-green-bright: var(--meadow-lush-bright);
+  --ss-green-dim:    rgba(46, 139, 87, 0.18);
+  --ss-blue:         var(--meadow-blue);
+  --ss-teal:         var(--meadow-teal);
+  --ss-moss:         var(--meadow-moss);
 
   /* ── Ionic Overrides (Dark Mode) ── */
-  --ion-background-color:          var(--ss-bg);
+  --ion-font-family:               var(--meadow-font-sans);
+  --ion-default-font:              var(--meadow-font-sans);
+  --ion-background-color:          var(--meadow-bg);
   --ion-background-color-rgb:      10, 10, 10;
 
-  --ion-text-color:                var(--ss-text);
-  --ion-text-color-rgb:            255, 255, 255;
+  --ion-text-color:                var(--meadow-text);
+  --ion-text-color-rgb:            243, 239, 232;
 
-  --ion-toolbar-background:        var(--ss-surface-1);
-  --ion-toolbar-color:             var(--ss-text);
+  --ion-toolbar-background:        var(--meadow-panel);
+  --ion-toolbar-color:             var(--meadow-text);
 
   --ion-item-background:           transparent;
-  --ion-item-color:                var(--ss-text);
-  --ion-item-border-color:         var(--ss-border);
+  --ion-item-color:                var(--meadow-text);
+  --ion-item-border-color:         var(--meadow-line);
 
-  --ion-card-background:           var(--ss-surface-1);
-  --ion-card-color:                var(--ss-text);
+  --ion-card-background:           var(--meadow-panel);
+  --ion-card-color:                var(--meadow-text);
 
-  --ion-tab-bar-background:        var(--ss-surface-1);
-  --ion-tab-bar-color:             var(--ss-text-3);
-  --ion-tab-bar-color-selected:    var(--ss-green);
-  --ion-tab-bar-border-color:      var(--ss-border);
+  --ion-tab-bar-background:        var(--meadow-panel);
+  --ion-tab-bar-color:             var(--meadow-text-3);
+  --ion-tab-bar-color-selected:    var(--meadow-lush);
+  --ion-tab-bar-border-color:      var(--meadow-line);
 
-  --ion-color-primary:             var(--ss-green);
-  --ion-color-primary-rgb:         29, 185, 84;
+  --ion-color-primary:             var(--meadow-lush);
+  --ion-color-primary-rgb:         46, 139, 87;
   --ion-color-primary-contrast:    #000000;
   --ion-color-primary-contrast-rgb: 0, 0, 0;
-  --ion-color-primary-shade:       #19a349;
-  --ion-color-primary-tint:        #34c065;
+  --ion-color-primary-shade:       #296f46;
+  --ion-color-primary-tint:        #44966a;
 
-  --ion-border-color:              var(--ss-border);
+  --ion-border-color:              var(--meadow-line);
 
   /* ── Segment ── */
-  --ion-segment-background:        var(--ss-surface-2);
+  --ion-segment-background:        var(--meadow-panel);
 }
 
 /* ── Global resets ── */
@@ -77,51 +103,58 @@ button,
 input,
 textarea,
 select {
-  font-family: var(--ss-font-sans);
+  font-family: var(--meadow-font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ion-content {
-  --background: var(--ss-bg);
+  --background: var(--meadow-bg);
 }
 
 ion-modal {
-  --background: var(--ss-bg);
-  --border-radius: 8px;
+  --background: var(--meadow-bg);
+  --border-radius: 2px;
 }
 
 ion-tab-bar {
-  border-top: 1px solid var(--ss-border);
-  --background: var(--ss-bg);
-  padding-top: 4px;
+  border-top: 1px solid var(--meadow-line);
+  --background: var(--meadow-panel);
+  padding-top: 0;
 }
 
 ion-searchbar {
-  --background: var(--ss-surface-2);
-  --border-radius: 6px;
+  --background: var(--meadow-canvas);
+  --border-radius: 2px;
   --box-shadow: none;
-  --color: var(--ss-text);
-  --placeholder-color: var(--ss-text-3);
-  --icon-color: var(--ss-text-3);
+  --color: var(--meadow-text);
+  --placeholder-color: var(--meadow-text-3);
+  --icon-color: var(--meadow-text-3);
 }
 
 ion-segment {
-  --background: var(--ss-surface-2);
-  border-radius: 6px;
-  margin: 8px 12px;
+  --background: var(--meadow-panel);
+  border: 1px solid var(--meadow-line);
+  border-radius: 2px;
+  margin: 6px 8px;
+  padding: 2px;
 }
 
 ion-segment-button {
-  --color: var(--ss-text-2);
-  --color-checked: var(--ss-text);
-  --indicator-color: var(--ss-surface-3);
-  --border-radius: 4px;
+  --color: var(--meadow-text-2);
+  --color-checked: var(--meadow-text);
+  --indicator-color: var(--meadow-canvas);
+  --border-radius: 2px;
+  font-family: var(--meadow-font-mono);
   font-weight: 600;
-  font-size: 0.85rem;
-  min-height: 36px;
+  font-size: 0.76rem;
+  min-height: 32px;
   text-transform: none;
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
+}
+
+ion-tab-button {
+  font-family: var(--meadow-font-mono);
 }
 
 ion-list {
@@ -131,22 +164,22 @@ ion-list {
 
 ion-item {
   --background: transparent;
-  --border-color: var(--ss-border);
-  --padding-start: 16px;
-  --inner-padding-end: 16px;
-  --min-height: 56px;
-  font-size: 0.95rem;
+  --border-color: var(--meadow-line);
+  --padding-start: 14px;
+  --inner-padding-end: 14px;
+  --min-height: 48px;
+  font-size: 0.9rem;
 }
 
 ion-fab-button {
-  --background: var(--ss-surface-2);
-  --color: var(--ss-text);
-  --border-radius: 6px;
+  --background: var(--meadow-panel);
+  --color: var(--meadow-text);
+  --border-radius: 2px;
   --box-shadow: 0 2px 8px rgba(0,0,0,0.4);
 }
 
 ion-button {
-  --border-radius: 6px;
+  --border-radius: 2px;
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;

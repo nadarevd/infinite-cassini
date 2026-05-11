@@ -1,3 +1,23 @@
+const meadow = {
+    bg:         '#0A0A0A',
+    canvas:     '#0E0E0E',
+    panel:      '#121212',
+    panel2:     '#161616',
+    panel3:     '#1C1C1C',
+    line:       '#242424',
+    lineStrong: '#323232',
+    text:       '#F3EFE8',
+    text2:      '#C6BFB5',
+    text3:      '#7A746D',
+    lush:       '#2E8B57',
+    lushBright: '#00C996',
+    moss:       '#7FA876',
+    teal:       '#08C5C3',
+    blue:       '#5DA9FF',
+    ember:      '#FF7A00',
+    danger:     '#E15B64',
+};
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
     content: [
@@ -7,27 +27,31 @@ module.exports = {
     theme: {
         extend: {
             colors: {
+                meadow,
                 ss: {
-                    bg:        '#0E0C0C',
-                    surface:   '#090707',
-                    surface1:  '#0E0C0C',
-                    surface2:  '#090707',
-                    surface3:  '#151112',
-                    hairline:  '#2B2829',
-                    border:    '#2B2829',
-                    green:     '#1DB954',
-                    blue:      '#007AFF',
-                    text:      '#F5F1F1',
-                    text2:     '#AAA2A4',
-                    text3:     '#736D6F',
+                    bg:          meadow.bg,
+                    surface:     meadow.canvas,
+                    surface1:    meadow.panel,
+                    surface2:    meadow.panel2,
+                    surface3:    meadow.panel3,
+                    hairline:    meadow.line,
+                    border:      meadow.line,
+                    green:       meadow.lush,
+                    greenBright: meadow.lushBright,
+                    moss:        meadow.moss,
+                    teal:        meadow.teal,
+                    blue:        meadow.blue,
+                    text:        meadow.text,
+                    text2:       meadow.text2,
+                    text3:       meadow.text3,
                 },
             },
             fontFamily: {
-                sans: ['"Geist Mono Variable"', '"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
+                sans: ['"SF Pro Text"', '"SF Pro Display"', '-apple-system', 'BlinkMacSystemFont', 'Inter', '"Helvetica Neue"', 'sans-serif'],
                 mono: ['"Geist Mono Variable"', '"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
             },
             borderRadius: {
-                ss: '6px',
+                ss: '2px',
             },
         },
     },
