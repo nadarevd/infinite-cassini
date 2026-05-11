@@ -4,11 +4,11 @@
       <div class="flex justify-end">
         <button
           type="button"
-          class="flex h-10 w-10 items-center justify-center border border-meadow-line bg-meadow-panel text-meadow-text3 transition hover:border-meadow-lineStrong hover:text-meadow-text active:scale-[0.98]"
+          class="flex h-10 w-10 items-center justify-center border border-meadow-line bg-red-600/70 text-white transition hover:border-meadow-lineStrong hover:text-meadow-text active:scale-[0.98]"
           aria-label="Close drop seed modal"
           @click="dismiss"
         >
-          <ion-icon :icon="closeOutline" class="text-[18px]" />
+          <ion-icon :icon="closeOutline" class="text-[26px]" />
         </button>
       </div>
 
@@ -77,7 +77,7 @@
         </BaseModule>
 
         <div class="flex justify-stretch sm:justify-end">
-          <BaseButton :full-width="false" disposition="affirmative" size="md" @click="confirmDrop">
+          <BaseButton :full-width="true" disposition="affirmative" size="lg" @click="confirmDrop">
             <template #icon>
               <ion-icon :icon="leafOutline" class="text-[16px] text-meadow-lushBright" />
             </template>

@@ -15,25 +15,6 @@
           </div>
 
           <section class="space-y-4">
-            <BaseHeader title="PRIVATE SURFACE" />
-            <BaseModule  surface-class="bg-ss-surface" border-class="border-ss-hairline">
-              <div class="grid gap-[18px]">
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div class="border border-ss-hairline bg-white/[0.03] px-[14px] py-3">
-                    <span class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Email</span>
-                    <p class="mt-2 break-words text-ss-text2">{{ user?.email || 'Unknown' }}</p>
-                  </div>
-                  <div class="border border-ss-hairline bg-white/[0.03] px-[14px] py-3">
-                    <span class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Joined</span>
-                    <p class="mt-2 break-words text-ss-text2">{{ joinedLabel }}</p>
-                  </div>
-                </div>
-              </div>
-            </BaseModule>
-          </section>
-
-          <section class="space-y-4">
             <BaseHeader title="ACCOUNT DETAILS" />
             <BaseModule surface-class="bg-ss-surface" border-class="border-ss-hairline">
               <form class="grid grid-cols-1 gap-3.5 sm:grid-cols-2" @submit.prevent="saveAccountDetails">

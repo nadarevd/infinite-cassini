@@ -456,33 +456,8 @@ export const useAuthStore = defineStore('auth', () => {
 
         if (!data) {
             await upsertSeedProfile();
-
-            if (!onboardingSchemaReady.value) {
-                profileLoading.value = false;
-                return profile.value;
-            }
-
-            const { data: seeded, error: seededError } = await supabase
-                .from('user_profiles')
-                .select(ACCOUNT_PROFILE_SELECT)
-                .eq('user_id', user.value.id)
-                .maybeSingle<AccountProfileRow>();
-
             profileLoading.value = false;
-
-            if (seededError) {
-                if (isMissingAccountSchema(seededError)) {
-                    onboardingSchemaReady.value = false;
-                    profile.value = { ...buildSeedProfile(user.value), taste_profile: null };
-                    return profile.value;
-                }
-
-                throw seededError;
-            }
-
-            onboardingSchemaReady.value = true;
-
-            profile.value = seeded ? mapProfileRow(seeded) : { ...buildSeedProfile(user.value), taste_profile: null };
+            // Return seed profile directly — no need to re-fetch what we just wrote.
             return profile.value;
         }
 
@@ -526,30 +501,7 @@ export const useAuthStore = defineStore('auth', () => {
                 avatar_url: profile.value?.avatar_url || normalizeText(user.value.user_metadata?.avatar_url),
             });
 
-            if (!publicProfileSchemaReady.value) {
-                publicProfileLoading.value = false;
-                return publicProfile.value;
-            }
-
-            const { data: seeded, error: seededError } = await supabase
-                .from('public_profiles')
-                .select(PUBLIC_PROFILE_SELECT)
-                .eq('user_id', user.value.id)
-                .maybeSingle<PublicProfileRow>();
-
-            if (seededError) {
-                publicProfileLoading.value = false;
-
-                if (isMissingPublicProfileSchema(seededError)) {
-                    publicProfileSchemaReady.value = false;
-                    publicProfile.value = buildSeedPublicProfile(user.value, profile.value);
-                    return publicProfile.value;
-                }
-
-                throw seededError;
-            }
-
-            publicProfile.value = seeded ? mapPublicProfileRow(seeded) : buildSeedPublicProfile(user.value, profile.value);
+            // Return seed profile directly — no need to re-fetch what we just wrote.
             publicProfileLoading.value = false;
             return publicProfile.value;
         }
@@ -587,8 +539,7 @@ export const useAuthStore = defineStore('auth', () => {
     };
 
     const refreshAllProfiles = async () => {
-        await refreshProfile();
-        await refreshPublicProfile();
+        await Promise.all([refreshProfile(), refreshPublicProfile()]);
     };
 
     const refreshSession = async (force = false) => {
@@ -674,7 +625,12 @@ export const useAuthStore = defineStore('auth', () => {
                 }
 
                 if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || !profile.value) {
-                    await refreshAllProfiles();
+                    // Skip the reload if initialize() already loaded profiles for this user
+                    // in the same boot cycle — avoids a double round-trip on first page load.
+                    const alreadyLoaded = initialized.value && profile.value?.user_id === nextSession.user.id;
+                    if (!alreadyLoaded) {
+                        await refreshAllProfiles();
+                    }
                     startTokenRefreshTimer();
                 }
 

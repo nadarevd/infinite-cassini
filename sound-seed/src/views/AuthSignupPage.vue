@@ -60,7 +60,6 @@
           </div>
         </BaseModule>
 
-        <p class="text-center text-[13px] leading-6 text-meadow-text2">Email and Google both create a Meadow account and continue into the same setup flow.</p>
         <p v-if="notice" class="border border-meadow-line bg-meadow-panel px-4 py-3 text-sm leading-6 text-meadow-text2">{{ notice }}</p>
         <p v-if="error" class="border border-[rgba(225,91,100,0.24)] bg-[rgba(225,91,100,0.08)] px-4 py-3 text-sm leading-6 text-red-300">{{ error }}</p>
 

@@ -1,33 +1,46 @@
 <template>
   <ion-page>
     <ion-content :fullscreen="true">
-      <div class="relative min-h-full overflow-hidden bg-meadow-bg font-sans">
+      <div class="relative h-full overflow-hidden bg-black font-sans">
+        <img
+          :src="loginHeroImage"
+          alt="Meadow seed details preview"
+          class="absolute inset-0 h-full w-full object-cover object-center"
+        >
+
+        <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.2)_40%,rgba(0,0,0,1)_62%,rgba(0,0,0,1)_100%)]"></div>
+
         <div class="pointer-events-none absolute inset-0 overflow-hidden">
-          <div class="absolute left-1/2 top-[-2rem] h-56 w-56 -translate-x-1/2 rounded-full bg-white/[0.04] blur-3xl"></div>
-          <div class="absolute bottom-12 right-[-3rem] h-44 w-44 rounded-full bg-white/[0.03] blur-3xl"></div>
+          <div class="absolute left-1/2 top-[-2.5rem] h-52 w-52 -translate-x-1/2 rounded-full bg-black/25 blur-3xl"></div>
+          <div class="absolute bottom-12 right-[-3rem] h-44 w-44 rounded-full bg-black/35 blur-3xl"></div>
         </div>
 
-        <div class="relative mx-auto flex min-h-full max-w-[560px] flex-col px-5 pb-6 pt-5 sm:px-6">
-          <header class="flex items-center gap-3">
-            <div class="flex h-9 w-9 items-center justify-center border border-meadow-line bg-meadow-panel text-xs font-black text-meadow-text">S</div>
-            <p class="text-sm font-medium tracking-[-0.01em] text-meadow-text">Meadow</p>
+        <!-- Top branding, absolutely positioned so it never interferes with flex layout -->
+        <div class="absolute left-0 right-0 top-0 px-5 pt-6 sm:px-6">
+          <header class="mx-auto flex max-w-[560px] items-center justify-between">
+            <p class="font-mono text-[11px] uppercase tracking-[0.28em] text-white/70">Meadow</p>
+            <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Music Discovery</p>
           </header>
+        </div>
 
-          <div class="flex flex-1 flex-col justify-center gap-6 py-8">
-            <div class="space-y-4 text-center sm:text-left">
-              <p class="font-mono text-[11px] uppercase tracking-[0.24em] text-meadow-text3">Real-world music discovery</p>
-              <h1 class="text-[clamp(2.8rem,10vw,4.9rem)] font-semibold leading-[0.92] tracking-[-0.07em] text-meadow-text">
-                Walk into tracks, not forms.
+        <!-- Bottom content pinned over the opaque gradient -->
+        <div class="absolute bottom-0 left-0 right-0 px-5 pb-8 sm:px-6 sm:pb-10">
+          <div class="mx-auto max-w-[560px] space-y-5">
+            <div class="space-y-1.5">
+              <p class="font-mono text-[11px] uppercase tracking-[0.22em] text-white/50">Welcome to Meadow</p>
+              <h1 class="max-w-[14ch] text-[48px] font-semibold leading-[0.92] tracking-[-0.04em] text-white">
+                Songs grow where people go.
               </h1>
-              <p class="mx-auto max-w-[34rem] text-[15px] leading-7 text-meadow-text2 sm:mx-0">
-                Sign up with email or Google, finish the short setup, and get straight to the map. Music services can connect later.
-              </p>
             </div>
 
-            <BaseModule padding="p-0" surface-class="bg-meadow-canvas" border-class="border-meadow-lineStrong" :overflow-hidden="true">
-              <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.18em] text-meadow-text3">
-                <span>Entry Point</span>
-                <span>Choose Path</span>
+            <BaseModule
+              padding="p-0"
+              surface-class="bg-black/60 backdrop-blur-sm"
+              border-class="border-white/20"
+              :overflow-hidden="true"
+            >
+              <div class="border-b border-white/15 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.18em] text-white/55">
+                Enter Meadow
               </div>
 
               <div class="grid gap-3 p-4 sm:p-5">
@@ -50,6 +63,7 @@
 import { IonContent, IonPage } from '@ionic/vue';
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import loginHeroImage from '@/assets/hero image.webp';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
 
