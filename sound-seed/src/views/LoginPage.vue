@@ -10,7 +10,7 @@
         <div class="relative mx-auto flex min-h-full max-w-[560px] flex-col px-5 pb-6 pt-5 sm:px-6">
           <header class="flex items-center gap-3">
             <div class="flex h-9 w-9 items-center justify-center border border-meadow-line bg-meadow-panel text-xs font-black text-meadow-text">S</div>
-            <p class="text-sm font-medium tracking-[-0.01em] text-meadow-text">SoundSeed</p>
+            <p class="text-sm font-medium tracking-[-0.01em] text-meadow-text">Meadow</p>
           </header>
 
           <div class="flex flex-1 flex-col justify-center gap-6 py-8">

@@ -34,7 +34,7 @@
               @input="$emit('update:handle', ($event.target as HTMLInputElement).value)"
             />
           </div>
-          <p class="text-[12px] leading-5 text-meadow-text2">Your public link will look like <span class="font-mono text-meadow-text">soundseed / {{ normalizedHandle }}</span></p>
+          <p class="text-[12px] leading-5 text-meadow-text2">Your public link will look like <span class="font-mono text-meadow-text">meadow / {{ normalizedHandle }}</span></p>
         </label>
       </div>
     </BaseModule>

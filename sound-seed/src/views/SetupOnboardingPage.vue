@@ -157,13 +157,13 @@ const steps = [
   {
     eyebrow: 'Onboarding / 02',
     title: 'Shape the account',
-    subtitle: 'Add the essential identity details and the short description that makes the profile feel authored.',
+    subtitle: 'Let\'s add some details to your profile. You can always change these later, so no pressure to get it perfect.',
     nextLabel: 'Continue to taste',
   },
   {
     eyebrow: 'Onboarding / 03',
     title: 'Tune your taste signal',
-    subtitle: 'This is enough to personalize discovery without turning setup into a long questionnaire.',
+    subtitle: 'Experimental: This will help us understand your music preferences and improve your discovery experience.',
     nextLabel: 'Continue to location',
   },
   {

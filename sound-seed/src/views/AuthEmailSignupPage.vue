@@ -4,7 +4,7 @@
       <AuthStageShell
         eyebrow="Step 1 of 3"
         title="Create with email"
-        subtitle="This screen creates the SoundSeed account only. Music services can be connected later if needed."
+        subtitle="This screen creates the Meadow account only. Music services can be connected later if needed."
         :current-step="1"
         :total-steps="3"
         back-to="/auth/signup"

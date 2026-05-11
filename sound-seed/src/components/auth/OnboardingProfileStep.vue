@@ -26,14 +26,12 @@
             placeholder="Last name"
             @input="$emit('update:lastName', ($event.target as HTMLInputElement).value)"
           />
-        </label>
+        </label> 
       </div>
     </BaseModule>
 
     <BaseModule padding="p-4 sm:p-5" surface-class="bg-meadow-panel2" border-class="border-meadow-line">
-      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Birthday</p>
-      <p class="mt-2 text-[13px] leading-5 text-meadow-text2">Use the split controls instead of the native date picker so the step stays predictable across devices.</p>
-
+      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Birthday</p> 
       <div class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)]">
         <label class="block space-y-2">
           <span class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Month</span>

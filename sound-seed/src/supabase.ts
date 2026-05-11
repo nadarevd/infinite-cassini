@@ -10,6 +10,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 		detectSessionInUrl: true,
 		flowType: 'pkce',
 		persistSession: true,
-		storageKey: 'soundseed.auth',
+		storageKey: 'Meadow.auth',
 	},
 })

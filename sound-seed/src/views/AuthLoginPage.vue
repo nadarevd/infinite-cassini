@@ -4,7 +4,7 @@
       <AuthStageShell
         eyebrow="Welcome back"
         title="Log in"
-        subtitle="Use email or Google to get back into SoundSeed."
+        subtitle="Use email or Google to get back into Meadow."
         back-to="/auth"
         centered
       >

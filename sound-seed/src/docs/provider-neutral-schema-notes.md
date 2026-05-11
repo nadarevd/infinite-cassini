@@ -48,4 +48,4 @@ This keeps inserts valid once the migration is applied.
 ## Signup Repair
 
 - If email signup fails with `Database error saving new user`, the hosted project likely still has a stale `auth.users` trigger from the pre-migration schema.
-- Run [sound-seed/supabase_onboarding_setup.sql](sound-seed/supabase_onboarding_setup.sql) in the Supabase SQL Editor to recreate the current onboarding tables and replace the auth signup trigger with a schema-safe version.
+- Run [meadow/supabase_onboarding_setup.sql](meadow/supabase_onboarding_setup.sql) in the Supabase SQL Editor to recreate the current onboarding tables and replace the auth signup trigger with a schema-safe version.

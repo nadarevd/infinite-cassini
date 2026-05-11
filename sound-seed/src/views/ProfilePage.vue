@@ -271,7 +271,7 @@ const joinedLabel = computed(() => {
     year: 'numeric',
   });
 });
-const initials = computed(() => (activeProfile.value?.display_name || 'SoundSeed')
+const initials = computed(() => (activeProfile.value?.display_name || 'Meadow')
   .split(' ')
   .filter(Boolean)
   .slice(0, 2)

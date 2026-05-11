@@ -15,10 +15,10 @@ import type {
     TasteProfileInput,
 } from '@/types/account';
 
-const ACCOUNT_SCHEMA_ERROR = 'SoundSeed account tables are missing or outdated. Run sound-seed/supabase_onboarding_setup.sql in the Supabase SQL Editor before finishing setup.';
-const PUBLIC_PROFILE_SCHEMA_ERROR = 'SoundSeed public profile table is missing. Run the public profile SQL before editing or sharing profiles.';
-const PROFILE_FOLLOW_SCHEMA_ERROR = 'SoundSeed follow table is missing. Run the latest public profile SQL before using follows.';
-const AUTH_REDIRECT_STORAGE_KEY = 'soundseed.auth.redirect';
+const ACCOUNT_SCHEMA_ERROR = 'Meadow account tables are missing or outdated. Run meadow/supabase_onboarding_setup.sql in the Supabase SQL Editor before finishing setup.';
+const PUBLIC_PROFILE_SCHEMA_ERROR = 'Meadow public profile table is missing. Run the public profile SQL before editing or sharing profiles.';
+const PROFILE_FOLLOW_SCHEMA_ERROR = 'Meadow follow table is missing. Run the latest public profile SQL before using follows.';
+const AUTH_REDIRECT_STORAGE_KEY = 'Meadow.auth.redirect';
 
 type AccountProfileRow = Omit<AccountProfile, 'taste_profile'> & {
     user_music_tastes?: TasteProfile[] | TasteProfile | null;
@@ -135,7 +135,7 @@ const inferDisplayName = (user: User) => {
         user.user_metadata?.preferred_username ||
         user.email?.split('@')[0];
 
-    return candidate?.toString().trim() || 'SoundSeed Explorer';
+    return candidate?.toString().trim() || 'Meadow Explorer';
 };
 
 const collectProviders = (user: User | null) => {

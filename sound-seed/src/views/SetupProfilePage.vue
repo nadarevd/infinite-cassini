@@ -12,7 +12,7 @@
           <div class="profile-grid">
             <label class="auth-field profile-grid-span-2">
               <span class="auth-label">Public display name</span>
-              <input v-model="form.displayName" class="auth-input" type="text" autocomplete="nickname" placeholder="How SoundSeed should show you" />
+              <input v-model="form.displayName" class="auth-input" type="text" autocomplete="nickname" placeholder="How Meadow should show you" />
             </label>
 
             <label class="auth-field">

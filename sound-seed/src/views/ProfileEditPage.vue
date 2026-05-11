@@ -71,14 +71,14 @@
                 <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <label class="flex flex-col gap-2 sm:col-span-2">
                     <span class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Display name</span>
-                    <input v-model="form.displayName" class="w-full border border-ss-hairline bg-white/[0.03] px-[14px] py-3 text-ss-text outline-none transition duration-150 focus:border-white/20" type="text" maxlength="48" placeholder="How SoundSeed should show you" />
+                    <input v-model="form.displayName" class="w-full border border-ss-hairline bg-white/[0.03] px-[14px] py-3 text-ss-text outline-none transition duration-150 focus:border-white/20" type="text" maxlength="48" placeholder="How Meadow should show you" />
                   </label>
 
                   <label class="flex flex-col gap-2">
                     <span class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Handle</span>
                     <div class="flex items-center border border-ss-hairline bg-white/[0.03]">
                       <span class="pl-[14px] text-ss-text3">@</span>
-                      <input v-model="form.handle" class="w-full bg-transparent px-[14px] py-3 text-ss-text outline-none" type="text" maxlength="32" placeholder="soundseed-handle" />
+                      <input v-model="form.handle" class="w-full bg-transparent px-[14px] py-3 text-ss-text outline-none" type="text" maxlength="32" placeholder="Meadow-handle" />
                     </div>
                   </label>
 
@@ -152,7 +152,7 @@
             <section class="space-y-4">
               <BaseHeader title="FAVOURITE ALBUMS" />
               <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
-                <p class="text-[0.86rem] leading-[1.6] text-ss-text2">Album search is temporarily unavailable while SoundSeed switches music providers. Existing featured albums can still be managed below.</p>
+                <p class="text-[0.86rem] leading-[1.6] text-ss-text2">Album search is temporarily unavailable while Meadow switches music providers. Existing featured albums can still be managed below.</p>
 
                 <div class="relative mt-4">
                   <ion-searchbar
@@ -256,7 +256,7 @@ const sanitizeFavoriteAlbums = (albums: FavoriteAlbumEntry[]) => albums
 const previewProfile = computed((): PublicProfile => ({
   user_id: publicProfile.value?.user_id || user.value?.id || '',
   handle: form.handle.trim() || publicProfile.value?.handle || 'listener',
-  display_name: form.displayName.trim() || publicProfile.value?.display_name || 'SoundSeed Explorer',
+  display_name: form.displayName.trim() || publicProfile.value?.display_name || 'Meadow Explorer',
   avatar_url: form.avatarUrl.trim() || null,
   banner_url: form.bannerUrl.trim() || null,
   status_text: form.statusText.trim() || null,
@@ -276,7 +276,7 @@ const previewFavoriteAlbums = computed(() => previewProfile.value.favorite_album
 })));
 
 const initials = computed(() => {
-  const source = previewProfile.value.display_name || 'SoundSeed';
+  const source = previewProfile.value.display_name || 'Meadow';
 
   return source
     .split(' ')

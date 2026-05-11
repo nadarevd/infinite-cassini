@@ -1,7 +1,7 @@
 -- ============================================
 -- supabase_onboarding_setup.sql
 -- ============================================
--- Purpose: Repair SoundSeed onboarding/auth schema after the provider-neutral
+-- Purpose: Repair Meadow onboarding/auth schema after the provider-neutral
 -- migration and replace stale auth signup triggers that can cause:
 --   Database error saving new user
 --
@@ -87,7 +87,7 @@ before update on public.user_music_tastes
 for each row
 execute function public.set_current_timestamp_updated_at();
 
-create or replace function public.normalize_soundseed_handle(raw_value text)
+create or replace function public.normalize_Meadow_handle(raw_value text)
 returns text
 language sql
 immutable
@@ -122,7 +122,7 @@ begin
     nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
     nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
     nullif(trim(split_part(new.email, '@', 1)), ''),
-    'SoundSeed Explorer'
+    'Meadow Explorer'
   );
 
   inferred_first_name := nullif(trim(new.raw_user_meta_data ->> 'given_name'), '');
@@ -138,7 +138,7 @@ begin
       inferred_birthdate := null;
   end;
 
-  inferred_handle := public.normalize_soundseed_handle(inferred_display_name) || '-' || lower(left(replace(new.id::text, '-', ''), 6));
+  inferred_handle := public.normalize_Meadow_handle(inferred_display_name) || '-' || lower(left(replace(new.id::text, '-', ''), 6));
 
   insert into public.user_profiles (
     user_id,
@@ -235,7 +235,7 @@ select
     nullif(trim(au.raw_user_meta_data ->> 'full_name'), ''),
     nullif(trim(au.raw_user_meta_data ->> 'name'), ''),
     nullif(trim(split_part(au.email, '@', 1)), ''),
-    'SoundSeed Explorer'
+    'Meadow Explorer'
   ),
   nullif(trim(au.raw_user_meta_data ->> 'given_name'), ''),
   nullif(trim(au.raw_user_meta_data ->> 'family_name'), ''),
@@ -261,7 +261,7 @@ insert into public.public_profiles (
 )
 select
   au.id,
-  public.normalize_soundseed_handle(
+  public.normalize_Meadow_handle(
     coalesce(
       nullif(trim(au.raw_user_meta_data ->> 'full_name'), ''),
       nullif(trim(au.raw_user_meta_data ->> 'name'), ''),
@@ -273,7 +273,7 @@ select
     nullif(trim(au.raw_user_meta_data ->> 'full_name'), ''),
     nullif(trim(au.raw_user_meta_data ->> 'name'), ''),
     nullif(trim(split_part(au.email, '@', 1)), ''),
-    'SoundSeed Explorer'
+    'Meadow Explorer'
   ),
   nullif(trim(au.raw_user_meta_data ->> 'avatar_url'), ''),
   case

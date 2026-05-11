@@ -1,12 +1,12 @@
-# SoundSeed — App Bible
+# Meadow — App Bible
 
-> **Purpose of this document:** This is the single source of truth for what SoundSeed is, how it works technically, and where it's headed. Any future conversation, contributor, or AI agent should be able to read this file and understand the entire project without asking clarifying questions.
+> **Purpose of this document:** This is the single source of truth for what Meadow is, how it works technically, and where it's headed. Any future conversation, contributor, or AI agent should be able to read this file and understand the entire project without asking clarifying questions.
 
 ---
 
-## 1. What Is SoundSeed?
+## 1. What Is Meadow?
 
-SoundSeed is a location-based music discovery app. Users walk around a city and interact with **seeds** — geolocated markers on a map, each containing a song. Think Pokémon Go, but for music.
+Meadow is a location-based music discovery app. Users walk around a city and interact with **seeds** — geolocated markers on a map, each containing a song. Think Pokémon Go, but for music.
 
 **Core loop:**
 1. A user searches for a song on Spotify and **drops a seed** at their current location. Maybe they drop "HOME" by BTS next to their favourite café.
@@ -14,7 +14,7 @@ SoundSeed is a location-based music discovery app. Users walk around a city and 
 3. Other users physically walking nearby **discover the seed** on their map and can **collect it** — adding it to their personal library.
 4. Seeds only appear when you're within ~200 meters (like Pokémon appearing/disappearing based on proximity).
 
-**Why it matters:** Music recommendations today are algorithmic and impersonal. SoundSeed makes discovery *physical and human*. Picking up a song someone left at Yonge-Dundas Square feels different from an algorithm suggesting it. There's context, place, and intent behind every recommendation.
+**Why it matters:** Music recommendations today are algorithmic and impersonal. Meadow makes discovery *physical and human*. Picking up a song someone left at Yonge-Dundas Square feels different from an algorithm suggesting it. There's context, place, and intent behind every recommendation.
 
 ---
 
@@ -38,7 +38,7 @@ SoundSeed is a location-based music discovery app. Users walk around a city and 
 ## 3. Project Structure
 
 ```
-sound-seed/
+meadow/
 ├── src/
 │   ├── App.vue                    # Root — just <ion-app><ion-router-outlet />
 │   ├── main.ts                    # Bootstraps Vue + Ionic + Pinia + Router
@@ -442,7 +442,7 @@ VITE_MAPBOX_TOKEN=<mapbox access token>
 
 **Commands:**
 ```bash
-cd sound-seed
+cd meadow
 npm install
 npm run dev        # Starts Vite dev server on port 3000
 npm run build      # Type-check + production build
