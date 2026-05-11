@@ -74,7 +74,7 @@ import DropSeedModal from './DropSeedModal.vue';
 import BaseItemList from './BaseItemList.vue';
 import SeedDropConfirmationOverlay from './SeedDropConfirmationOverlay.vue';
 import { computed, ref } from 'vue';
-import { MUSIC_SEARCH_UNAVAILABLE_MESSAGE } from '@/services/musicCatalog';
+import { musicCatalogProvider, MUSIC_SEARCH_ERROR_MESSAGE } from '@/services/musicCatalog';
 import type { MusicCatalogTrack } from '@/types/music';
 
 const seedStore = useSeedStore();
@@ -98,9 +98,15 @@ const showResultsPanel = computed(() => {
 const runSearch = async (query: string, token: number) => {
   if (token !== latestSearchToken) return;
 
-  tracks.value = [];
   hasSearched.value = true;
-  searchError.value = MUSIC_SEARCH_UNAVAILABLE_MESSAGE;
+
+  try {
+    tracks.value = await musicCatalogProvider.searchTracks(query);
+    searchError.value = tracks.value.length ? null : 'No tracks found for that search.';
+  } catch (error) {
+    searchError.value = error instanceof Error ? error.message : MUSIC_SEARCH_ERROR_MESSAGE;
+    tracks.value = [];
+  }
 
   if (token === latestSearchToken) {
     isSearching.value = false;
@@ -128,6 +134,7 @@ const handleSearchInput = (event: CustomEvent) => {
   latestSearchToken = currentToken;
   isSearching.value = true;
   searchError.value = null;
+  tracks.value = [];
 
   searchTimeout = window.setTimeout(() => {
     runSearch(query, currentToken);

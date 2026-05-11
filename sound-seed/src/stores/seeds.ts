@@ -22,6 +22,8 @@ const LOCATION_REFRESH_DISTANCE_METERS = 15;
 export interface Seed {
     id: string;
     user_id: string;
+    provider_id?: string;
+    provider_track_id?: string;
     track_name: string;
     artist_name: string;
     album_art_url: string;
@@ -53,6 +55,48 @@ export const useSeedStore = defineStore('seeds', () => {
 
     const { coords, getCurrentPosition } = useLocation();
     const authStore = useAuthStore();
+
+    const getCachedLocation = () => {
+        const mapStore = useMapStore();
+        return mapStore.userLocation || coords.value || lastFetchLocation.value;
+    };
+
+    const getFastLocation = async (timeoutMs = 1800) => {
+        const cached = getCachedLocation();
+        if (cached) return cached;
+
+        try {
+            const timeoutPromise = new Promise<null>((resolve) => {
+                window.setTimeout(() => resolve(null), timeoutMs);
+            });
+
+            const freshLocation = await Promise.race([
+                getCurrentPosition(),
+                timeoutPromise,
+            ]);
+
+            return freshLocation || getCachedLocation();
+        } catch {
+            return getCachedLocation();
+        }
+    };
+
+    const fetchNearbySeedsFallback = async (location: { latitude: number; longitude: number }) => {
+        const nowIso = new Date().toISOString();
+        const { data, error } = await supabase
+            .from('seeds')
+            .select('id, user_id, provider_id, provider_track_id, track_name, artist_name, album_art_url, album_name, preview_url, message, location, created_at, expires_at')
+            .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+            .order('created_at', { ascending: false })
+            .limit(300);
+
+        if (error) {
+            console.error('Fallback seed fetch failed:', error);
+            return null;
+        }
+
+        return hydrateNearbySeeds((data || []) as Seed[], location);
+    };
 
     const hydrateSeedProximity = (seed: Seed, location: { latitude: number; longitude: number } | null) => {
         if (!location || seed.id.startsWith('mock-')) {
@@ -131,7 +175,7 @@ export const useSeedStore = defineStore('seeds', () => {
      * Inserts into DB and updates the map store.
      */
     const dropSeed = async (track: MusicCatalogTrack, message?: string) => {
-        const location = await getCurrentPosition();
+        const location = await getFastLocation();
         if (!location) return;
 
         // Add a random offset of up to ~5 meters to prevent exact stacking
@@ -148,6 +192,8 @@ export const useSeedStore = defineStore('seeds', () => {
             .from('seeds')
             .insert({
                 user_id: (await supabase.auth.getUser()).data.user?.id,
+                provider_id: track.provider,
+                provider_track_id: track.providerTrackId,
                 track_name: track.title,
                 artist_name: track.artists[0].name,
                 album_art_url: track.album?.artworkUrl || null,
@@ -203,8 +249,7 @@ export const useSeedStore = defineStore('seeds', () => {
     const loadNearbySeeds = async (force = false) => {
         // Use the existing tracked location from mapStore or composable if available,
         // otherwise wait for a fresh position
-        const mapStore = useMapStore();
-        let location = mapStore.userLocation || coords.value;
+        let location = getCachedLocation();
 
         if (!location) {
             location = await getCurrentPosition();
@@ -227,20 +272,38 @@ export const useSeedStore = defineStore('seeds', () => {
 
         isLoading.value = true;
 
-        const { data, error } = await supabase.rpc('nearby_seeds', {
-            lat: location.latitude,
-            long: location.longitude,
-            radius_meters: NEARBY_DISCOVERY_RADIUS_METERS,
-        });
+        let data: any[] | null = null;
+        let error: any = null;
 
-        isLoading.value = false;
+        try {
+            const primaryRpc = await supabase.rpc('nearby_seeds', {
+                lat: location.latitude,
+                long: location.longitude,
+                radius_meters: NEARBY_DISCOVERY_RADIUS_METERS,
+            });
 
-        if (error) {
-            console.error('Error fetching seeds:', error);
-            return;
+            data = primaryRpc.data;
+            error = primaryRpc.error;
+
+            // If overloaded functions exist in DB, RPC becomes ambiguous.
+            // In that case we skip retries with alternate param names and fall back to direct table fetch.
+
+            if (error) {
+                console.error('Error fetching seeds via RPC:', error);
+                const fallbackSeeds = await fetchNearbySeedsFallback(location);
+                if (!fallbackSeeds) return;
+
+                nearbySeeds.value = fallbackSeeds;
+                lastFetchLocation.value = location;
+                syncMapWithSeeds();
+                return;
+            }
+
+            nearbySeeds.value = hydrateNearbySeeds(data || [], location);
+        } finally {
+            isLoading.value = false;
         }
 
-        nearbySeeds.value = hydrateNearbySeeds(data || [], location);
         lastFetchLocation.value = location;
         syncMapWithSeeds();
     };

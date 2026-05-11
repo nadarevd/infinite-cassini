@@ -1,6 +1,7 @@
 import type { MusicCatalogTrack, MusicProviderCapabilities, MusicProviderId } from '@/types/music';
 
-export const MUSIC_SEARCH_UNAVAILABLE_MESSAGE = 'Music search is temporarily unavailable while SoundSeed switches providers.';
+const YT_MUSIC_SEARCH_ENDPOINT = '/api/ytmusic-search';
+export const MUSIC_SEARCH_ERROR_MESSAGE = 'Music search is temporarily unavailable right now.';
 
 export interface MusicCatalogProvider {
   id: MusicProviderId;
@@ -8,15 +9,39 @@ export interface MusicCatalogProvider {
   searchTracks(query: string): Promise<MusicCatalogTrack[]>;
 }
 
-export const unavailableMusicCatalogProvider: MusicCatalogProvider = {
-  id: 'soundcloud',
+export const musicCatalogProvider: MusicCatalogProvider = {
+  id: 'youtube',
   capabilities: {
-    search: false,
+    search: true,
     previews: false,
     userLibrary: false,
     userPlaylists: false,
   },
-  async searchTracks() {
-    throw new Error(MUSIC_SEARCH_UNAVAILABLE_MESSAGE);
+  async searchTracks(query: string) {
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) return [];
+
+    const response = await fetch(`${YT_MUSIC_SEARCH_ENDPOINT}?${new URLSearchParams({ q: trimmedQuery })}`);
+
+    let payload: { tracks?: MusicCatalogTrack[]; error?: string } | null = null;
+    const contentType = response.headers.get('content-type') || '';
+
+    if (contentType.includes('application/json')) {
+      payload = await response.json();
+    }
+
+    if (!response.ok) {
+      throw new Error(payload?.error || MUSIC_SEARCH_ERROR_MESSAGE);
+    }
+
+    if (!payload) {
+      throw new Error('Search API returned an unexpected response.');
+    }
+
+    if (payload.error) {
+      throw new Error(payload.error);
+    }
+
+    return payload.tracks || [];
   },
 };

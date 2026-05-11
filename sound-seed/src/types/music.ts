@@ -1,4 +1,4 @@
-export type MusicProviderId = 'soundcloud' | 'apple-music' | 'youtube-music' | 'massive-music';
+export type MusicProviderId = 'youtube' | 'soundcloud' | 'apple-music' | 'massive-music';
 
 export interface MusicTrackArtist {
   name: string;
