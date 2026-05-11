@@ -5,13 +5,11 @@
         :collecting="collecting"
         :collected="collected"
         :can-collect="canCollect"
-        :can-jump-to-links="!isLocked"
         :is-own-seed="isOwnSeedAuthor"
         :is-liked="seedView.is_liked_by_user"
         :liking="liking"
         @collect="handleCollect"
         @like="handleLike"
-        @jump-to-links="scrollToListen"
         @dismiss="dismiss"
       />
 
@@ -38,6 +36,8 @@
             :preview-url="displayPreviewUrl"
             :preview-loading="false"
             :can-request-preview="false"
+            :artist-clickable="!isLocked"
+            @artist-click="handleArtistClick"
           />
 
           <SeedInfoStatsSection
@@ -58,10 +58,6 @@
             @author-click="handleAuthorClick"
           />
 
-          <div v-if="!isLocked" ref="listenAnchor">
-            <SeedInfoListenSection :links="listenLinks" />
-          </div>
-
           <SeedInfoPlaybackSection
             v-if="hasEmbeddedPlayback"
             :track-name="seedView.track_name"
@@ -71,6 +67,10 @@
             :provider-track-id="seedView.provider_track_id"
             :external-url="playbackExternalUrl"
           />
+
+          <div v-if="!isLocked">
+            <SeedInfoListenSection :links="listenLinks" />
+          </div>
 
           <SeedInfoPickupLocationSection
             v-if="!isLocked && pickupPreviewUrl"
@@ -137,7 +137,6 @@ const collecting = ref(false);
 const collected = ref(false);
 const albumName = ref<string | null>(props.seed.album_name ?? null);
 const previewUrl = ref<string | null>(props.seed.preview_url ?? null);
-const listenAnchor = ref<HTMLElement | null>(null);
 const navigatingToAuthor = ref(false);
 const liking = ref(false);
 
@@ -329,9 +328,18 @@ const handleAuthorClick = async () => {
   }
 };
 
-const scrollToListen = () => {
-  if (isLocked.value) return;
-  listenAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+const handleArtistClick = async () => {
+  if (isLocked.value || !seedView.value.artist_name) return;
+
+  await modalController.dismiss();
+  await router.push({
+    name: 'artist-profile',
+    params: { artistName: seedView.value.artist_name },
+    query: {
+      artwork: seedView.value.album_art_url || '',
+      track: seedView.value.track_name || '',
+    },
+  });
 };
 
 const handleCollect = async () => {

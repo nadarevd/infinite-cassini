@@ -33,9 +33,7 @@
         </div>
 
         <div class="min-w-0 flex-1">
-          <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-text3">Track Signal</p>
-
-          <h3 class="mt-2 break-words text-[22px] font-semibold leading-[0.96] tracking-[-0.07em] text-ss-text sm:text-[24px]">
+          <h3 class="break-words text-[22px] font-semibold leading-[0.96] tracking-[-0.07em] text-ss-text sm:text-[24px]">
             {{ trackName }}
           </h3>
 
@@ -48,7 +46,13 @@
 
           <div class="mt-4 border-t border-meadow-line pt-3">
             <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-text3">Artist</p>
-            <div class="mt-2 flex items-center gap-2.5">
+            <button
+              type="button"
+              class="mt-2 flex w-full items-center gap-2.5 text-left transition-opacity duration-150"
+              :class="artistClickable ? 'hover:opacity-90 active:opacity-80' : 'cursor-default'"
+              :disabled="!artistClickable"
+              @click="$emit('artist-click')"
+            >
               <div class="flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-full border border-meadow-lineStrong bg-meadow-panel text-[12px] font-medium uppercase text-ss-text2">
                 <img
                   v-if="albumArtUrl"
@@ -58,10 +62,10 @@
                 />
                 <span v-else>{{ artistInitial }}</span>
               </div>
-              <p class="min-w-0 truncate text-[13px] font-semibold text-ss-text">
+              <p class="min-w-0 truncate text-[13px] font-semibold text-ss-text" :class="artistClickable ? 'underline decoration-white/20 underline-offset-4' : ''">
                 {{ artistName }}
               </p>
-            </div>
+            </button>
           </div>
         </div>
       </div>
@@ -84,10 +88,12 @@ const props = defineProps<{
   previewUrl?: string | null;
   previewLoading?: boolean;
   canRequestPreview?: boolean;
+  artistClickable?: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: 'request-preview'): void;
+  (event: 'artist-click'): void;
 }>();
 
 const artistInitial = computed(() => props.artistName.trim().charAt(0) || '?');

@@ -13,23 +13,13 @@
 
       <button
         type="button"
-        class="flex h-10 w-10 items-center justify-center border border-meadow-lineStrong bg-meadow-canvas transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+        class="flex h-10 w-10 items-center justify-center border border-meadow-lush/50 bg-meadow-canvas text-meadow-lush transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-70"
         :aria-label="isLiked ? 'Unlike this seed' : 'Like this seed'"
-        :class="[isLiked ? 'text-meadow-lushBright' : 'text-meadow-text3', isLiked ? 'animate-pulse' : '']"
+        :class="[isLiked ? 'text-meadow-lushBright shadow-[0_0_0_1px_rgba(29,185,84,0.45)_inset]' : 'text-meadow-lush']"
         :disabled="liking"
         @click="$emit('like')"
       >
         <ion-icon :icon="isLiked ? heart : heartOutline" class="text-[18px]"></ion-icon>
-      </button>
-
-      <button
-        type="button"
-        class="flex h-10 w-10 items-center justify-center border border-meadow-line bg-meadow-panel text-meadow-text transition-transform duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
-        aria-label="Jump to listening links"
-        :disabled="!canJumpToLinks"
-        @click="$emit('jumpToLinks')"
-      >
-        <ion-icon :icon="ellipsisHorizontal" class="text-[18px]"></ion-icon>
       </button>
 
       <button
@@ -46,13 +36,12 @@
 
 <script setup lang="ts">
 import { IonIcon } from '@ionic/vue';
-import { add, checkmark, close, ellipsisHorizontal, heart, heartOutline } from 'ionicons/icons';
+import { add, checkmark, close, heart, heartOutline } from 'ionicons/icons';
 
 defineProps<{
   collecting: boolean;
   collected: boolean;
   canCollect: boolean;
-  canJumpToLinks: boolean;
   isOwnSeed?: boolean;
   isLiked?: boolean;
   liking?: boolean;
@@ -61,7 +50,6 @@ defineProps<{
 defineEmits<{
   collect: [];
   like: [];
-  jumpToLinks: [];
   dismiss: [];
 }>();
 </script>

@@ -13,7 +13,7 @@
           <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-text3">
             {{ distanceLabel ? 'Range' : 'Pickups' }}
           </p>
-          <ion-icon :icon="distanceLabel ? locateOutline : heartOutline" class="text-[18px]" :class="distanceLabel ? 'text-meadow-lush' : 'text-ss-text2'"></ion-icon>
+          <ion-icon :icon="distanceLabel ? locateOutline : arrowDownCircleOutline" class="text-[18px]" :class="distanceLabel ? 'text-meadow-lush' : 'text-ss-text2'"></ion-icon>
           <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em]" :class="distanceLabel ? 'text-meadow-lush' : 'text-ss-text'">
             {{ distanceLabel || pickupLabel }}
           </p>
@@ -50,7 +50,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { IonIcon } from '@ionic/vue';
-import { heartOutline, leafOutline, locateOutline, timeOutline, heart } from 'ionicons/icons';
+import { arrowDownCircleOutline, leafOutline, locateOutline, timeOutline, heart } from 'ionicons/icons';
 import BaseHeader from '../base/BaseHeader.vue';
 import BaseModule from '../base/BaseModule.vue';
 

@@ -20,9 +20,9 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonFabButton, IonIcon, modalController } from '@ionic/vue';
+import { IonPage, IonContent, IonFabButton, IonIcon, modalController, onIonViewDidEnter } from '@ionic/vue';
 import { locate, flaskOutline } from 'ionicons/icons';
-import { getCurrentInstance, onActivated, onMounted, watch } from 'vue';
+import { getCurrentInstance, onActivated, onMounted, onUnmounted, watch } from 'vue';
 import ProfileAvatar from '@/components/ProfileAvatar.vue';
 import { useMapStore } from '@/stores/map';
 import { useSeedStore } from '@/stores/seeds';
@@ -33,10 +33,33 @@ import SeedInfoModal from '@/components/SeedInfoModal.vue';
 const mapStore = useMapStore();
 const seedStore = useSeedStore();
 const instance = getCurrentInstance();
+let mapResizeObserver: ResizeObserver | null = null;
+let resizeTimeoutA: number | null = null;
+let resizeTimeoutB: number | null = null;
+
+const queueMapResize = () => {
+  mapStore.resize();
+
+  // Route transitions and modal dismiss animations can settle a frame later.
+  if (resizeTimeoutA) window.clearTimeout(resizeTimeoutA);
+  if (resizeTimeoutB) window.clearTimeout(resizeTimeoutB);
+
+  resizeTimeoutA = window.setTimeout(() => mapStore.resize(), 80);
+  resizeTimeoutB = window.setTimeout(() => mapStore.resize(), 260);
+};
 
 // Initialize map + load seeds on mount
 onMounted(async () => {
   await mapStore.initMap('map', instance?.appContext);
+  queueMapResize();
+
+  const mapElement = document.getElementById('map');
+  if (mapElement && typeof ResizeObserver !== 'undefined') {
+    mapResizeObserver = new ResizeObserver(() => {
+      queueMapResize();
+    });
+    mapResizeObserver.observe(mapElement);
+  }
 
   // Initial load
   await seedStore.loadNearbySeeds(true);
@@ -60,7 +83,26 @@ watch(() => mapStore.userLocation, () => {
 });
 
 onActivated(() => {
-  mapStore.resize();
+  queueMapResize();
+});
+
+onIonViewDidEnter(() => {
+  queueMapResize();
+});
+
+onUnmounted(() => {
+  mapResizeObserver?.disconnect();
+  mapResizeObserver = null;
+
+  if (resizeTimeoutA) {
+    window.clearTimeout(resizeTimeoutA);
+    resizeTimeoutA = null;
+  }
+
+  if (resizeTimeoutB) {
+    window.clearTimeout(resizeTimeoutB);
+    resizeTimeoutB = null;
+  }
 });
 
 

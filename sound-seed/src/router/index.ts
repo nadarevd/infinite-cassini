@@ -52,6 +52,11 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import('@/views/ProfileEditPage.vue')
   },
   {
+    path: '/artist/:artistName',
+    name: 'artist-profile',
+    component: () => import('@/views/ArtistAlbumPage.vue')
+  },
+  {
     path: '/u/:handle',
     component: TabsPage,
     children: [

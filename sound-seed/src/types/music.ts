@@ -28,3 +28,22 @@ export interface MusicProviderCapabilities {
   userLibrary: boolean;
   userPlaylists: boolean;
 }
+
+export interface MusicArtistRelease {
+  title: string;
+  year?: string | null;
+  type?: string | null;
+  artworkUrl?: string | null;
+  browseId?: string | null;
+}
+
+export interface MusicArtistProfile {
+  name: string;
+  description?: string | null;
+  subscribers?: string | null;
+  imageUrl?: string | null;
+  bannerUrl?: string | null;
+  albums: MusicArtistRelease[];
+  singles: MusicArtistRelease[];
+  featuredOn: MusicArtistRelease[];
+}

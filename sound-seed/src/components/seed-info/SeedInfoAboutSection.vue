@@ -14,7 +14,7 @@
 
       <button
         type="button"
-        class="mt-4 flex items-center gap-2.5 border-t border-meadow-line pt-3 text-left transition duration-150 active:scale-[0.98] disabled:cursor-default disabled:active:scale-100"
+        class="flex items-center gap-2.5 border-t border-meadow-line pt-3 text-left transition duration-150 active:scale-[0.98] disabled:cursor-default disabled:active:scale-100"
         :disabled="!authorClickable"
         @click="$emit('authorClick')"
       >

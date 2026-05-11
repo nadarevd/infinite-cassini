@@ -43,21 +43,24 @@ def _to_music_track(item):
 
     artists = item.get("artists") or []
     artist_name = "Unknown artist"
+    artist_id = None
     if artists and isinstance(artists[0], dict):
         artist_name = artists[0].get("name") or artist_name
+        artist_id = artists[0].get("id") or artists[0].get("browseId")
 
     album = item.get("album") or {}
     album_name = album.get("name") if isinstance(album, dict) else None
+    album_id = album.get("id") if isinstance(album, dict) else None
 
     return {
         "provider": "youtube",
         "providerTrackId": provider_track_id,
         "title": title,
-        "artists": [{"name": artist_name}],
+        "artists": [{"name": artist_name, "providerArtistId": artist_id}],
         "album": {
             "title": album_name,
             "artworkUrl": _pick_artwork_url(item.get("thumbnails")),
-            "providerAlbumId": None,
+            "providerAlbumId": album_id,
         },
         "previewUrl": None,
         "externalUrl": f"https://music.youtube.com/watch?v={provider_track_id}",
