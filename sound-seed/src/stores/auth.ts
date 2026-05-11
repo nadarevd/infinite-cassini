@@ -15,7 +15,7 @@ import type {
     TasteProfileInput,
 } from '@/types/account';
 
-const ACCOUNT_SCHEMA_ERROR = 'SoundSeed account tables are missing. Run the Supabase onboarding SQL before finishing setup.';
+const ACCOUNT_SCHEMA_ERROR = 'SoundSeed account tables are missing or outdated. Run sound-seed/supabase_onboarding_setup.sql in the Supabase SQL Editor before finishing setup.';
 const PUBLIC_PROFILE_SCHEMA_ERROR = 'SoundSeed public profile table is missing. Run the public profile SQL before editing or sharing profiles.';
 const PROFILE_FOLLOW_SCHEMA_ERROR = 'SoundSeed follow table is missing. Run the latest public profile SQL before using follows.';
 const AUTH_REDIRECT_STORAGE_KEY = 'soundseed.auth.redirect';
@@ -327,9 +327,7 @@ export const useAuthStore = defineStore('auth', () => {
     });
     const nextOnboardingPath = computed(() => {
         if (!user.value) return null;
-        if (!hasProfileBasics.value) return '/setup/profile';
-        if (!hasTasteProfile.value) return '/setup/taste';
-        if (!profile.value?.onboarding_completed) return '/setup/complete';
+        if (!profile.value?.onboarding_completed) return '/setup/onboarding';
 
         return null;
     });

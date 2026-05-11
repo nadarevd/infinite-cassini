@@ -44,3 +44,8 @@ This keeps inserts valid once the migration is applied.
 - The migration uses `IF EXISTS` / `IF NOT EXISTS` patterns where possible.
 - It is designed for your current schema shape from the dump and avoids destructive table rewrites.
 - If your production DB has extra function dependencies on `spotify_track_id`, run the migration in staging first and inspect dependency errors before production rollout.
+
+## Signup Repair
+
+- If email signup fails with `Database error saving new user`, the hosted project likely still has a stale `auth.users` trigger from the pre-migration schema.
+- Run [sound-seed/supabase_onboarding_setup.sql](sound-seed/supabase_onboarding_setup.sql) in the Supabase SQL Editor to recreate the current onboarding tables and replace the auth signup trigger with a schema-safe version.

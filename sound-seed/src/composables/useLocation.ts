@@ -21,6 +21,8 @@ export function useLocation() {
 
     const getCurrentPosition = async () => {
         try {
+            error.value = null;
+
             // console.log('Attempting to get current position...');
 
             // Explicitly check/request permissions to avoid silent failures

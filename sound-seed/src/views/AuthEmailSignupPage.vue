@@ -67,7 +67,7 @@ const redirectQuery = computed(() => typeof route.query.redirect === 'string'
   ? { redirect: route.query.redirect }
   : undefined);
 
-const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/profile';
+const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || '/setup/onboarding';
 
 const handleEmailSignup = async () => {
   error.value = '';

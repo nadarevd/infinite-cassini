@@ -4,7 +4,7 @@ import TabsPage from '../views/TabsPage.vue'
 import { useAuthStore } from '@/stores/auth';
 
 const authPages = ['/auth', '/auth/login', '/auth/signup', '/auth/signup/email', '/login'];
-const setupPages = ['/setup', '/setup/profile', '/setup/taste', '/setup/complete'];
+const setupPages = ['/setup', '/setup/onboarding', '/setup/profile', '/setup/taste', '/setup/complete'];
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -33,19 +33,23 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/setup',
-    redirect: '/setup/profile'
+    redirect: '/setup/onboarding'
+  },
+  {
+    path: '/setup/onboarding',
+    component: () => import('@/views/SetupOnboardingPage.vue')
   },
   {
     path: '/setup/profile',
-    component: () => import('@/views/SetupProfilePage.vue')
+    redirect: '/setup/onboarding'
   },
   {
     path: '/setup/taste',
-    component: () => import('@/views/SetupTastePage.vue')
+    redirect: '/setup/onboarding'
   },
   {
     path: '/setup/complete',
-    component: () => import('@/views/SetupCompletePage.vue')
+    redirect: '/setup/onboarding'
   },
   {
     path: '/profile/edit',
