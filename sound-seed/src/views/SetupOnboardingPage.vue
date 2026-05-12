@@ -212,7 +212,7 @@ const canContinue = computed(() => {
   }
 
   if (currentStep.value === 3) {
-    return Boolean(draft.firstName.trim() && draft.lastName.trim() && draft.birthdate);
+    return Boolean(draft.birthdate);
   }
 
   if (currentStep.value === 4) {

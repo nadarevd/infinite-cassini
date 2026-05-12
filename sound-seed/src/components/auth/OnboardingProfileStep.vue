@@ -31,7 +31,7 @@
     </BaseModule>
 
     <BaseModule padding="p-4 sm:p-5" surface-class="bg-meadow-panel2" border-class="border-meadow-line">
-      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Birthday</p>
+      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Birthday <span class="text-red-400 text-lg relative mt-2">*</span></p>
 
       <!-- Drum-roll wheel picker -->
       <div class="relative mt-4 select-none overflow-hidden" style="height: 220px;">
