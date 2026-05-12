@@ -11,6 +11,10 @@
         @complete="completeSetup"
       >
         <template #step1>
+          <OnboardingWelcomeStep />
+        </template>
+
+        <template #step2>
           <OnboardingBasicsStep
             :display-name="draft.displayName"
             :handle="draft.handle"
@@ -21,7 +25,7 @@
           />
         </template>
 
-        <template #step2>
+        <template #step3>
           <OnboardingProfileStep
             :first-name="draft.firstName"
             :last-name="draft.lastName"
@@ -36,7 +40,7 @@
           />
         </template>
 
-        <template #step3>
+        <template #step4>
           <OnboardingTasteStep
             :favorite-genres="draft.favoriteGenres"
             :discovery-modes="draft.discoveryModes"
@@ -53,7 +57,7 @@
           />
         </template>
 
-        <template #step4>
+        <template #step5>
           <OnboardingLocationStep
             :permission-state="locationState"
             :location-label="locationLabel"
@@ -89,7 +93,7 @@
               </BaseButton>
             </div>
 
-            <p v-if="currentStep === 4" class="text-[12px] leading-5 text-meadow-text2">You can finish without granting location access. The map will request it again when needed.</p>
+            <p v-if="currentStep === 5" class="text-[12px] leading-5 text-meadow-text2">You can finish without granting location access. The map will request it again when needed.</p>
           </div>
         </template>
       </BaseMultiStep>
@@ -108,6 +112,7 @@ import OnboardingBasicsStep from '@/components/auth/OnboardingBasicsStep.vue';
 import OnboardingLocationStep from '@/components/auth/OnboardingLocationStep.vue';
 import OnboardingProfileStep from '@/components/auth/OnboardingProfileStep.vue';
 import OnboardingTasteStep from '@/components/auth/OnboardingTasteStep.vue';
+import OnboardingWelcomeStep from '@/components/auth/OnboardingWelcomeStep.vue';
 import { useLocation } from '@/composables/useLocation';
 import { useAuthStore } from '@/stores/auth';
 import type { AccountProfileInput, TasteProfileInput } from '@/types/account';
@@ -148,6 +153,12 @@ const draft = reactive({
 });
 
 const steps = [
+  {
+    eyebrow: 'Welcome',
+    title: 'Thank you for testing',
+    subtitle: 'Read this before you start — it will only take a moment.',
+    nextLabel: 'Got it, let\'s go',
+  },
   {
     eyebrow: 'Onboarding / 01',
     title: 'Claim your public profile',
@@ -192,14 +203,19 @@ const currentTasteArtistList = computed(() => draft.favoriteArtistsText
 
 const canContinue = computed(() => {
   if (currentStep.value === 1) {
-    return draft.displayName.trim().length > 1 && normalizedHandle.value.length >= 3;
+    // Welcome step — always continuable
+    return true;
   }
 
   if (currentStep.value === 2) {
-    return Boolean(draft.firstName.trim() && draft.lastName.trim() && draft.birthdate);
+    return draft.displayName.trim().length > 1 && normalizedHandle.value.length >= 3;
   }
 
   if (currentStep.value === 3) {
+    return Boolean(draft.firstName.trim() && draft.lastName.trim() && draft.birthdate);
+  }
+
+  if (currentStep.value === 4) {
     return draft.favoriteGenres.length > 0 && draft.discoveryModes.length > 0;
   }
 
