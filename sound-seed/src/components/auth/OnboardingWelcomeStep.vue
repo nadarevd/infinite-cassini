@@ -3,7 +3,7 @@
     <!-- Personal message card -->
     <BaseModule
       padding="p-0"
-      surface-class="bg-meadow-canvas"
+      surface-class="bg-meadow-panel2"
       border-class="border-meadow-lineStrong"
       :overflow-hidden="true"
     >

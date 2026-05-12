@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4">
-    <BaseModule padding="p-0" surface-class="bg-meadow-canvas" border-class="border-meadow-lineStrong" :overflow-hidden="true">
+    <BaseModule padding="p-0" surface-class="bg-meadow-panel2" border-class="border-meadow-lineStrong" :overflow-hidden="true">
       <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">
         <span>Public Identity</span>
         <span>{{ accountLabel }}</span>
