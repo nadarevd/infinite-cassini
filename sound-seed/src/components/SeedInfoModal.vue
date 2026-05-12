@@ -320,9 +320,9 @@ const handleAuthorClick = async () => {
     const modal = await modalController.create({
       component: PublicProfileSheet,
       componentProps: { handle: data.handle },
-      initialBreakpoint: 1,
+      initialBreakpoint: 0.85,
       breakpoints: [0, 1],
-      handle: false,
+      handle: true,
     });
     await modal.present();
   } catch {

@@ -3,7 +3,7 @@
     <div class="grid grid-cols-2 divide-x divide-ss-hairline">
       <button
         type="button"
-        class="h-16 font-semibold tracking-[0.02em] transition"
+        class="h-10 text-[13px] font-semibold tracking-[0.02em] transition"
         :class="modelValue === 'collected' ? 'bg-white text-black' : 'bg-ss-surface1 text-white hover:bg-white/[0.05]'"
         @click="update('collected')"
       >
@@ -11,7 +11,7 @@
       </button>
       <button
         type="button"
-        class="h-16 font-semibold tracking-[0.02em] transition"
+        class="h-10 text-[13px] font-semibold tracking-[0.02em] transition"
         :class="modelValue === 'dropped' ? 'bg-white text-black' : 'bg-ss-surface1 text-white hover:bg-white/[0.05]'"
         @click="update('dropped')"
       >

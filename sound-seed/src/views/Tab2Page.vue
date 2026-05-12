@@ -1,39 +1,40 @@
 <template>
   <ion-page>
     <ion-content :fullscreen="true">
-      <div class="min-h-full bg-ss-bg px-3 pb-12 pt-6 text-white">
+      <!-- Floating controls -->
+      <div class="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-50 flex items-center justify-between px-4">
+        <button
+          type="button"
+          class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-[0.97]"
+          @click="handleBack"
+          aria-label="Go back"
+        >
+          <ion-icon :icon="chevronBack" class="text-[20px]" />
+        </button>
+
+        <div v-if="isSeedDetailView" class="pointer-events-auto flex items-center gap-2">
+          <button
+            v-for="link in quickListenLinks"
+            :key="link.key"
+            type="button"
+            class="flex h-10 w-10 items-center justify-center border border-white/5 bg-black/60 shadow-lg backdrop-blur-sm transition hover:bg-black/80 active:scale-[0.98]"
+            :aria-label="`Open ${link.label}`"
+            @click="openExternal(link.href)"
+          >
+            <svg v-if="link.key === 'soundcloud'" viewBox="0 0 40 40" class="h-6 w-6" aria-hidden="true">
+              <rect width="40" height="40" rx="0" fill="#FF7A00" />
+              <path d="M11 25.6h2.1v-7.1H11v7.1Zm3.1 0h2.1v-9.1h-2.1v9.1Zm3.1 0h2.1V15h-2.1v10.6Zm3.1 0h2.1V13.8h-2.1v11.8Zm3.1 0h7.4a4.2 4.2 0 0 0 .2-8.4 6.2 6.2 0 0 0-12 1.9v6.5Z" fill="#fff" />
+            </svg>
+            <svg v-else viewBox="0 0 40 40" class="h-6 w-6" aria-hidden="true">
+              <rect width="40" height="40" rx="0" fill="#FF2323" />
+              <path d="M27.8 20.1 16.6 26.5V13.7l11.2 6.4Z" fill="#fff" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="min-h-full bg-ss-bg px-3 pb-12 pt-16 text-white">
         <div class="mx-auto w-full max-w-[760px]">
-          <div class="flex items-center justify-between">
-            <button
-              type="button"
-              class="flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.06] text-white transition hover:bg-white/[0.1] active:scale-[0.97]"
-              @click="handleBack"
-              aria-label="Go back"
-            >
-              <ion-icon :icon="chevronBack" class="text-[30px]" />
-            </button>
-
-            <div v-if="isSeedDetailView" class="flex items-center gap-2">
-              <button
-                v-for="link in quickListenLinks"
-                :key="link.key"
-                type="button"
-                class="flex h-14 w-14 items-center justify-center border border-white/5 bg-white/[0.04] transition hover:bg-white/[0.09] active:scale-[0.98]"
-                :aria-label="`Open ${link.label}`"
-                @click="openExternal(link.href)"
-              >
-                <svg v-if="link.key === 'soundcloud'" viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
-                  <rect width="40" height="40" rx="0" fill="#FF7A00" />
-                  <path d="M11 25.6h2.1v-7.1H11v7.1Zm3.1 0h2.1v-9.1h-2.1v9.1Zm3.1 0h2.1V15h-2.1v10.6Zm3.1 0h2.1V13.8h-2.1v11.8Zm3.1 0h7.4a4.2 4.2 0 0 0 .2-8.4 6.2 6.2 0 0 0-12 1.9v6.5Z" fill="#fff" />
-                </svg>
-                <svg v-else viewBox="0 0 40 40" class="h-9 w-9" aria-hidden="true">
-                  <rect width="40" height="40" rx="0" fill="#FF2323" />
-                  <path d="M27.8 20.1 16.6 26.5V13.7l11.2 6.4Z" fill="#fff" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
           <div class="mt-6">
             <BaseHeader :title="pageTitle" />
           </div>
