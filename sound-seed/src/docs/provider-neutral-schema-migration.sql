@@ -48,7 +48,9 @@ returns table (
     expires_at timestamptz,
     pick_ups bigint,
     is_collected boolean,
-    is_placed boolean
+    is_placed boolean,
+    author_display_name text,
+    author_avatar_url text
 )
 language sql
 security definer
@@ -75,17 +77,21 @@ as $$
             where c2.seed_id = s.id
               and c2.user_id = auth.uid()
         ) as is_collected,
-        s.user_id = auth.uid() as is_placed
+        s.user_id = auth.uid() as is_placed,
+        pp.display_name as author_display_name,
+        pp.avatar_url as author_avatar_url
     from public.seeds s
     left join public.collections c
         on c.seed_id = s.id
+    left join public.public_profiles pp
+        on pp.user_id = s.user_id
     where st_dwithin(
         s.location,
         st_setsrid(st_makepoint(long, lat), 4326)::geography,
         radius_meters
     )
       and (s.expires_at is null or s.expires_at > now())
-    group by s.id
+    group by s.id, pp.display_name, pp.avatar_url
     order by s.created_at desc;
 $$;
 

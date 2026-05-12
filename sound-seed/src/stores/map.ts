@@ -105,6 +105,13 @@ export const useMapStore = defineStore('map', () => {
 	 * @param appContext Optional Vue app context for global state sharing (e.g. Pinia, Router)
 	 */
 	const initMap = async (containerId = 'map', appContext?: any) => {
+		// Clean up any previous map instance before re-initializing (e.g. after logout/login).
+		// Without this, stale isMapReady=true, a dangling watchId, and orphaned event listeners
+		// on the old detached canvas cause the new map to render black.
+		if (instance.value) {
+			destroyMap();
+		}
+
 		currentAppContext = appContext;
 		const location = await getCurrentPosition();
 		userLocation.value = location;

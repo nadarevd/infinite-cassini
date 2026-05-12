@@ -31,8 +31,10 @@
               <BaseModule padding="p-0" surface-class="bg-ss-surface" border-class="border-ss-hairline" :overflow-hidden="true">
                 <div class="relative">
                   <div
-                    class="relative h-[188px] overflow-hidden"
+                    class="group relative h-[188px] cursor-pointer overflow-hidden"
                     style="background: linear-gradient(180deg, #95a087 0%, #20231f 48%, #0e0c0c 100%);"
+                    :class="{ 'opacity-60': isUploadingBanner }"
+                    @click="triggerMediaPicker('banner')"
                   >
                     <img v-if="previewProfile.banner_url" :src="previewProfile.banner_url" alt="Profile banner preview" class="block h-full w-full object-cover" />
                     <div
@@ -44,13 +46,26 @@
                       class="absolute inset-0"
                       style="background: linear-gradient(180deg, rgba(14, 12, 12, 0.08), rgba(14, 12, 12, 0.72));"
                     ></div>
+                    <div class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-50 transition-opacity group-hover:opacity-100">
+                      <div class="flex flex-col items-center gap-2">
+                        <ion-icon :icon="cameraOutline" class="text-[2rem] text-white drop-shadow" />
+                        <span class="text-[11px] uppercase tracking-[0.14em] text-white/90 drop-shadow">{{ isUploadingBanner ? 'Uploading...' : 'Edit banner' }}</span>
+                      </div>
+                    </div>
                   </div>
 
                   <div class="relative z-[1] -mt-[50px] px-4 pb-[18px]">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-                      <div class="relative z-[2] h-24 w-24 border-4 border-ss-surface bg-ss-surface shadow-[0_10px_28px_rgba(0,0,0,0.28)] sm:h-[108px] sm:w-[108px]">
+                      <div
+                        class="group relative z-[2] h-24 w-24 cursor-pointer overflow-hidden border-4 border-ss-surface bg-ss-surface shadow-[0_10px_28px_rgba(0,0,0,0.28)] sm:h-[108px] sm:w-[108px]"
+                        :class="{ 'opacity-60': isUploadingAvatar }"
+                        @click="triggerMediaPicker('avatar')"
+                      >
                         <img v-if="previewProfile.avatar_url" :src="previewProfile.avatar_url" alt="Profile avatar preview" class="block h-full w-full object-cover" />
                         <div v-else class="flex h-full w-full items-center justify-center text-2xl font-bold text-white sm:text-[2rem]">{{ initials }}</div>
+                        <div class="absolute inset-0 flex items-center justify-center bg-black/40 opacity-50 transition-opacity group-hover:opacity-100">
+                          <ion-icon :icon="cameraOutline" class="text-2xl text-white drop-shadow" />
+                        </div>
                       </div>
                     </div>
 
@@ -100,54 +115,8 @@
               </BaseModule>
             </section>
 
-            <section class="space-y-4">
-              <BaseHeader title="VISUALS" />
-              <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
-                <div class="flex flex-col gap-3.5 sm:flex-row">
-                  <div class="flex flex-1 gap-3.5 border border-ss-hairline bg-white/[0.03] p-[14px]">
-                    <div class="h-24 w-24 overflow-hidden border border-ss-hairline bg-white/[0.04]">
-                      <img v-if="previewProfile.avatar_url" :src="previewProfile.avatar_url" alt="Avatar preview" class="h-full w-full object-cover" />
-                      <div v-else class="flex h-full w-full items-center justify-center text-[1.7rem] font-bold text-white">{{ initials }}</div>
-                    </div>
-                    <div class="flex flex-col gap-2">
-                      <div>
-                        <p class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Avatar image</p>
-                      </div>
-                      <button
-                        class="inline-flex min-h-[42px] items-center justify-center gap-2 border border-ss-hairline bg-ss-surface px-4 text-ss-text transition duration-150 active:scale-[0.98] disabled:opacity-70"
-                        type="button"
-                        :disabled="isUploadingAvatar"
-                        @click="triggerMediaPicker('avatar')"
-                      >
-                        <ion-icon :icon="imageOutline" />
-                        <span>{{ isUploadingAvatar ? 'Uploading...' : 'Choose from library' }}</span>
-                      </button>
-                    </div>
-                    <input ref="avatarFileInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="handleMediaInput($event, 'avatar')" />
-                  </div>
-
-                  <div class="flex flex-1 flex-col gap-3.5 border border-ss-hairline bg-white/[0.03] p-[14px]">
-                    <div class="aspect-[2.4/1] w-full overflow-hidden border border-ss-hairline bg-white/[0.04]">
-                      <img v-if="previewProfile.banner_url" :src="previewProfile.banner_url" alt="Banner preview" class="h-full w-full object-cover" />
-                      <div v-else class="flex h-full w-full items-center justify-center text-[0.9rem] uppercase tracking-[0.16em] text-white">Banner</div>
-                    </div>
-                    <div>
-                      <p class="text-[0.72rem] uppercase tracking-[0.12em] text-ss-text3">Banner image</p>
-                    </div>
-                    <button
-                      class="inline-flex min-h-[42px] items-center justify-center gap-2 border border-ss-hairline bg-ss-surface px-4 text-ss-text transition duration-150 active:scale-[0.98] disabled:opacity-70"
-                      type="button"
-                      :disabled="isUploadingBanner"
-                      @click="triggerMediaPicker('banner')"
-                    >
-                      <ion-icon :icon="imageOutline" />
-                      <span>{{ isUploadingBanner ? 'Uploading...' : 'Choose from library' }}</span>
-                    </button>
-                    <input ref="bannerFileInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="handleMediaInput($event, 'banner')" />
-                  </div>
-                </div>
-              </BaseModule>
-            </section>
+            <input ref="avatarFileInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="handleMediaInput($event, 'avatar')" />
+            <input ref="bannerFileInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="handleMediaInput($event, 'banner')" />
 
             <section class="space-y-4">
               <BaseHeader title="FAVOURITE ALBUMS" />
@@ -207,7 +176,7 @@
 
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage, IonSearchbar, toastController } from '@ionic/vue';
-import { arrowBackOutline, closeOutline, imageOutline, settingsOutline } from 'ionicons/icons';
+import { arrowBackOutline, cameraOutline, closeOutline } from 'ionicons/icons';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';

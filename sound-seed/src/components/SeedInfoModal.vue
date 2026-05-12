@@ -95,6 +95,7 @@ import SeedInfoPlaybackSection from '@/components/seed-info/SeedInfoPlaybackSect
 import SeedInfoPickupLocationSection from '@/components/seed-info/SeedInfoPickupLocationSection.vue';
 import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import PublicProfileSheet from '@/components/PublicProfileSheet.vue';
 import { supabase } from '@/supabase';
 import { useAuthStore } from '@/stores/auth';
 import type { MusicProviderId } from '@/types/music';
@@ -289,6 +290,7 @@ const handleAuthorClick = async () => {
   navigatingToAuthor.value = true;
 
   try {
+    // Own seed — go straight to own profile tab
     if (user.value?.id && seedView.value.user_id === user.value.id) {
       await modalController.dismiss();
       await router.push('/tabs/profile');
@@ -302,6 +304,7 @@ const handleAuthorClick = async () => {
       .maybeSingle<{ handle: string }>();
 
     if (error) throw error;
+
     if (!data?.handle) {
       const toast = await toastController.create({
         message: 'This author does not have a public profile yet.',
@@ -313,8 +316,15 @@ const handleAuthorClick = async () => {
       return;
     }
 
-    await modalController.dismiss();
-    await router.push(`/u/${data.handle}`);
+    // Layer the profile sheet on top of the seed sheet
+    const modal = await modalController.create({
+      component: PublicProfileSheet,
+      componentProps: { handle: data.handle },
+      initialBreakpoint: 1,
+      breakpoints: [0, 1],
+      handle: false,
+    });
+    await modal.present();
   } catch {
     const toast = await toastController.create({
       message: 'Unable to open this profile right now.',

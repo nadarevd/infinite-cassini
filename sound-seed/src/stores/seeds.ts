@@ -87,7 +87,7 @@ export const useSeedStore = defineStore('seeds', () => {
         const nowIso = new Date().toISOString();
         const { data, error } = await supabase
             .from('seeds')
-            .select('id, user_id, provider_id, provider_track_id, track_name, artist_name, album_art_url, album_name, preview_url, message, location, created_at, expires_at')
+            .select('id, user_id, provider_id, provider_track_id, track_name, artist_name, album_art_url, album_name, preview_url, message, location, created_at, expires_at, public_profiles!seeds_user_id_fkey(display_name, avatar_url)')
             .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
             .order('created_at', { ascending: false })
             .limit(300);
@@ -97,7 +97,14 @@ export const useSeedStore = defineStore('seeds', () => {
             return null;
         }
 
-        return hydrateNearbySeeds((data || []) as Seed[], location);
+        const seeds = (data || []).map((row: any) => ({
+            ...row,
+            author_display_name: row.public_profiles?.display_name ?? undefined,
+            author_avatar_url: row.public_profiles?.avatar_url ?? null,
+            public_profiles: undefined,
+        }));
+
+        return hydrateNearbySeeds(seeds as Seed[], location);
     };
 
     const hydrateSeedProximity = (seed: Seed, location: { latitude: number; longitude: number } | null) => {
