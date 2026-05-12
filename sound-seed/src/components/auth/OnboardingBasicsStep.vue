@@ -40,7 +40,7 @@
     </BaseModule>
 
     <BaseModule padding="p-4 sm:p-5" surface-class="bg-meadow-panel2" border-class="border-meadow-line">
-      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Preview</p>
+      <BaseHeader title="Preview" />
 
       <div class="mt-4 flex items-center gap-4 border border-meadow-line bg-meadow-canvas p-4">
         <div class="flex h-14 w-14 items-center justify-center border border-meadow-lineStrong bg-meadow-panel font-mono text-[18px] font-semibold uppercase tracking-[0.04em] text-meadow-text">
@@ -58,6 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
 
 const props = defineProps<{

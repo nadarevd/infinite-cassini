@@ -68,23 +68,21 @@ let authListenerBound = false;
 let tokenRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
 const isMissingAccountSchema = (error: { code?: string; message?: string } | null | undefined) => {
-    const message = error?.message || '';
-
-    return error?.code === '42P01' ||
-        message.includes('user_profiles') ||
-        message.includes('user_music_tastes');
+    return error?.code === '42P01';
 };
 
 const isMissingPublicProfileSchema = (error: { code?: string; message?: string } | null | undefined) => {
-    const message = error?.message || '';
-
-    return error?.code === '42P01' || message.includes('public_profiles');
+    return error?.code === '42P01';
 };
 
 const isMissingProfileFollowSchema = (error: { code?: string; message?: string } | null | undefined) => {
-    const message = error?.message || '';
+    return error?.code === '42P01';
+};
 
-    return error?.code === '42P01' || message.includes('profile_follows');
+// 23503 = foreign key violation: user_id not present in auth.users.
+// This means the local session references a user that no longer exists.
+const isStaleSession = (error: { code?: string } | null | undefined) => {
+    return error?.code === '23503';
 };
 
 const normalizeText = (value: string | null | undefined) => {
@@ -353,6 +351,14 @@ export const useAuthStore = defineStore('auth', () => {
                 return seedProfile;
             }
 
+            if (isStaleSession(error)) {
+                await supabase.auth.signOut();
+                user.value = null;
+                session.value = null;
+                profile.value = null;
+                return null;
+            }
+
             throw error;
         }
 
@@ -397,6 +403,14 @@ export const useAuthStore = defineStore('auth', () => {
                 publicProfileSchemaReady.value = false;
                 publicProfile.value = buildSeedPublicProfile(user.value, profile.value);
                 return publicProfile.value;
+            }
+
+            if (isStaleSession(error)) {
+                await supabase.auth.signOut();
+                user.value = null;
+                session.value = null;
+                publicProfile.value = null;
+                return null;
             }
 
             throw error;
@@ -883,8 +897,8 @@ export const useAuthStore = defineStore('auth', () => {
             favorite_genres: payload.favorite_genres,
             favorite_artists: payload.favorite_artists,
             discovery_modes: payload.discovery_modes,
-            energy_level: payload.energy_level,
-            favorite_decade: payload.favorite_decade,
+            energy_level: payload.energy_level === 'Any' ? null : payload.energy_level,
+            favorite_decade: payload.favorite_decade === 'Any' ? null : payload.favorite_decade,
             notes: normalizeText(payload.notes),
         };
 

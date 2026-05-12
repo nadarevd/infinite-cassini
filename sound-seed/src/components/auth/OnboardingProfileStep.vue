@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <BaseModule padding="p-4 sm:p-5" surface-class="bg-meadow-panel2" border-class="border-meadow-lineStrong">
-      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Account details</p>
+      <BaseHeader title="Account details" />
 
       <div class="mt-4 grid gap-4 sm:grid-cols-2">
         <label class="block space-y-2">
@@ -31,7 +31,7 @@
     </BaseModule>
 
     <BaseModule padding="p-4 sm:p-5" surface-class="bg-meadow-panel2" border-class="border-meadow-line">
-      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Birthday <span class="text-red-400 text-lg relative mt-2">*</span></p>
+      <BaseHeader title="Birthday" />
 
       <!-- Drum-roll wheel picker -->
       <div class="relative mt-4 select-none overflow-hidden" style="height: 220px;">
@@ -95,7 +95,7 @@
     </BaseModule>
 
     <BaseModule padding="p-4 sm:p-5" surface-class="bg-meadow-panel2" border-class="border-meadow-lineStrong">
-      <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">Public description</p>
+      <BaseHeader title="Public description" />
 
       <div class="mt-4 space-y-4">
         <label class="block space-y-2">
@@ -128,6 +128,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
 
 const ITEM_H = 44;

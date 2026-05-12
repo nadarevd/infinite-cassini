@@ -44,14 +44,12 @@
           <OnboardingTasteStep
             :favorite-genres="draft.favoriteGenres"
             :discovery-modes="draft.discoveryModes"
-            :favorite-artists-text="draft.favoriteArtistsText"
-            :notes="draft.notes"
+            :favorite-artists="draft.favoriteArtists"
             :energy-level="draft.energyLevel"
             :favorite-decade="draft.favoriteDecade"
             @toggle-genre="toggleChoice(draft.favoriteGenres, $event)"
             @toggle-discovery-mode="toggleChoice(draft.discoveryModes, $event)"
-            @update:favorite-artists-text="draft.favoriteArtistsText = $event"
-            @update:notes="draft.notes = $event"
+            @update:favorite-artists="draft.favoriteArtists = $event"
             @update:energy-level="draft.energyLevel = $event"
             @update:favorite-decade="draft.favoriteDecade = $event"
           />
@@ -146,8 +144,7 @@ const draft = reactive({
   bio: publicProfile.value?.bio || '',
   favoriteGenres: profile.value?.taste_profile?.favorite_genres ? [...profile.value.taste_profile.favorite_genres] : [] as string[],
   discoveryModes: profile.value?.taste_profile?.discovery_modes ? [...profile.value.taste_profile.discovery_modes] : [] as string[],
-  favoriteArtistsText: profile.value?.taste_profile?.favorite_artists?.join(', ') || '',
-  notes: profile.value?.taste_profile?.notes || '',
+  favoriteArtists: profile.value?.taste_profile?.favorite_artists ? [...profile.value.taste_profile.favorite_artists] : [] as string[],
   energyLevel: profile.value?.taste_profile?.energy_level || null as string | null,
   favoriteDecade: profile.value?.taste_profile?.favorite_decade || null as string | null,
 });
@@ -196,11 +193,6 @@ const locationErrorMessage = ref('');
 const normalizedHandle = computed(() => normalizeHandle(draft.handle));
 const accountLabel = computed(() => user.value?.email || 'Connected account');
 const savedAvatarUrl = computed(() => publicProfile.value?.avatar_url || profile.value?.avatar_url || avatarUrl.value || null);
-const currentTasteArtistList = computed(() => draft.favoriteArtistsText
-  .split(',')
-  .map(value => value.trim())
-  .filter(Boolean));
-
 const canContinue = computed(() => {
   if (currentStep.value === 1) {
     // Welcome step — always continuable
@@ -278,11 +270,11 @@ const completeSetup = async () => {
 
   const tastePayload: TasteProfileInput = {
     favorite_genres: [...draft.favoriteGenres],
-    favorite_artists: currentTasteArtistList.value,
+    favorite_artists: [...draft.favoriteArtists],
     discovery_modes: [...draft.discoveryModes],
     energy_level: draft.energyLevel,
     favorite_decade: draft.favoriteDecade === 'Any' ? null : draft.favoriteDecade,
-    notes: draft.notes.trim() || null,
+    notes: null,
   };
 
   try {
