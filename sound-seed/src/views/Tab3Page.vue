@@ -1,146 +1,225 @@
 <template>
   <ion-page>
-    <ion-content :fullscreen="true" :scroll-y="true">
-      <div class="px-5 pt-14 pb-28">
-        <h1 class="text-2xl font-bold text-white mb-0.5">Your Stats</h1>
-        <p class="text-ss-text2 text-sm mb-5">All time · {{ new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }}</p>
+    <ion-content :fullscreen="true" :style="{ '--background': 'var(--ss-bg)' }">
+      <div class="min-h-full bg-ss-bg px-[10px] pt-6 pb-[120px] sm:px-3">
+        <div class="mx-auto flex max-w-[720px] flex-col gap-6 sm:gap-7">
 
-        <div class="grid grid-cols-2 gap-3 mb-5">
-          <div class="stat-card">
-            <span class="stat-value text-ss-blue">{{ stats.dropped }}</span>
-            <span class="stat-label">Seeds Dropped</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-value text-ss-green">{{ stats.collected }}</span>
-            <span class="stat-label">Collected</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-value text-purple-400">{{ stats.totalPickups }}</span>
-            <span class="stat-label">Your Seed Pickups</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-value text-amber-400">{{ stats.uniqueArtists }}</span>
-            <span class="stat-label">Unique Artists</span>
-          </div>
-        </div>
+          <!-- Page title -->
+          <header>
+            <BaseHeader title="STATS" />
+            <p class="mt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-ss-text3">
+              All time · {{ monthYear }}
+            </p>
+          </header>
 
-        <div class="chart-card mb-5">
-          <p class="chart-title">Dropped vs Collected</p>
-          <div class="flex items-center gap-6 mt-3">
-            <svg viewBox="0 0 100 100" width="90" height="90" class="flex-shrink-0 -rotate-90">
-              <circle cx="50" cy="50" r="38" fill="none" stroke="#2A2A2A" stroke-width="10" />
-              <circle
-                cx="50"
-                cy="50"
-                r="38"
-                fill="none"
-                stroke="#007AFF"
-                stroke-width="10"
-                :stroke-dasharray="`${droppedArc} 239`"
-                stroke-linecap="round"
-              />
-              <circle
-                cx="50"
-                cy="50"
-                r="38"
-                fill="none"
-                stroke="#1DB954"
-                stroke-width="10"
-                :stroke-dasharray="`${collectedArc} 239`"
-                :stroke-dashoffset="`${-droppedArc}`"
-                stroke-linecap="round"
-              />
-            </svg>
-            <div class="flex flex-col gap-2 flex-1">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="w-2.5 h-2.5 rounded-full bg-ss-blue inline-block"></span>
-                  <span class="text-ss-text2 text-xs">Dropped</span>
-                </div>
-                <span class="text-white text-xs font-bold">{{ stats.dropped }}</span>
-              </div>
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="w-2.5 h-2.5 rounded-full bg-ss-green inline-block"></span>
-                  <span class="text-ss-text2 text-xs">Collected</span>
-                </div>
-                <span class="text-white text-xs font-bold">{{ stats.collected }}</span>
-              </div>
-              <div class="border-t border-ss-border pt-2 mt-1">
-                <p class="text-ss-text3 text-[0.65rem]">
-                  {{ stats.dropped + stats.collected > 0
-                    ? `${Math.round(stats.collected / (stats.dropped + stats.collected) * 100)}% collected`
-                    : 'No seeds yet' }}
-                </p>
-              </div>
+          <!-- Key numbers -->
+          <section class="space-y-3">
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <BaseModule
+                v-for="metric in keyMetrics"
+                :key="metric.label"
+                padding="p-4"
+                surface-class="bg-ss-surface"
+                border-class="border-ss-hairline"
+                class="flex flex-col gap-2"
+              >
+                <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-ss-text3">{{ metric.label }}</p>
+                <p class="text-[2rem] font-bold leading-none" :class="metric.color">{{ metric.value }}</p>
+              </BaseModule>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <div class="chart-card mb-5">
-          <div class="flex items-baseline justify-between mb-3">
-            <p class="chart-title">Last 7 Days</p>
-            <span class="text-ss-text3 text-xs">{{ weekTotal }} collections</span>
-          </div>
-          <div v-if="weekTotal === 0" class="text-ss-text3 text-sm py-4 text-center">No collections this week.</div>
-          <div v-else class="flex items-end gap-1.5 h-16">
-            <div
-              v-for="(day, i) in weekData"
-              :key="i"
-              class="flex-1 flex flex-col items-center gap-1"
+          <!-- Dropped vs Collected donut -->
+          <section class="space-y-3">
+            <BaseHeader title="BREAKDOWN" />
+            <BaseModule padding="p-0" surface-class="bg-ss-surface" border-class="border-ss-hairline" :overflow-hidden="true">
+              <div class="flex items-center justify-between border-b border-ss-hairline px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-ss-text3">
+                <span>Dropped vs Collected</span>
+                <span>{{ stats.dropped + stats.collected }} total</span>
+              </div>
+              <div class="flex items-center gap-6 p-4 sm:p-5">
+                <!-- Donut -->
+                <svg viewBox="0 0 100 100" width="80" height="80" class="shrink-0 -rotate-90">
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10" />
+                  <circle
+                    cx="50" cy="50" r="38" fill="none"
+                    stroke="#5DA9FF"
+                    stroke-width="10"
+                    :stroke-dasharray="`${droppedArc} 239`"
+                    stroke-linecap="round"
+                  />
+                  <circle
+                    cx="50" cy="50" r="38" fill="none"
+                    stroke="#2E8B57"
+                    stroke-width="10"
+                    :stroke-dasharray="`${collectedArc} 239`"
+                    :stroke-dashoffset="-droppedArc"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <!-- Legend rows -->
+                <div class="flex flex-1 flex-col gap-2.5">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-meadow-blue"></span>
+                      <span class="text-[0.82rem] text-ss-text2">Dropped</span>
+                    </div>
+                    <span class="font-mono text-[0.82rem] font-bold text-white">{{ stats.dropped }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-meadow-lush"></span>
+                      <span class="text-[0.82rem] text-ss-text2">Collected</span>
+                    </div>
+                    <span class="font-mono text-[0.82rem] font-bold text-white">{{ stats.collected }}</span>
+                  </div>
+                  <div class="border-t border-ss-hairline pt-2">
+                    <p class="font-mono text-[0.7rem] text-ss-text3">
+                      {{ stats.dropped + stats.collected > 0
+                        ? `${Math.round(stats.collected / (stats.dropped + stats.collected) * 100)}% of activity is collecting`
+                        : 'No seeds yet' }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </BaseModule>
+          </section>
+
+          <!-- 7-day bar chart -->
+          <section class="space-y-3">
+            <div class="flex items-baseline justify-between">
+              <BaseHeader title="LAST 7 DAYS" />
+              <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-ss-text3">{{ weekTotal }} collections</span>
+            </div>
+            <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
+              <div v-if="weekTotal === 0" class="py-2 text-[0.9rem] text-ss-text2">No collections this week.</div>
+              <div v-else>
+                <div class="flex items-end gap-2 h-[72px]">
+                  <div
+                    v-for="(day, i) in weekData"
+                    :key="i"
+                    class="flex flex-1 flex-col items-center gap-1.5"
+                  >
+                    <div
+                      class="w-full transition-all duration-300"
+                      :style="{
+                        height: day.count > 0 ? `${Math.max(8, Math.round((day.count / weekMax) * 56))}px` : '3px',
+                        background: day.count > 0
+                          ? (i === weekData.length - 1 ? '#00C996' : '#2E8B57')
+                          : 'rgba(255,255,255,0.06)',
+                      }"
+                    ></div>
+                  </div>
+                </div>
+                <div class="mt-2 flex gap-2">
+                  <span
+                    v-for="(day, i) in weekData"
+                    :key="`lbl-${i}`"
+                    class="flex-1 text-center font-mono text-[10px] uppercase tracking-[0.1em]"
+                    :class="day.count > 0 ? 'text-ss-text3' : 'text-white/18'"
+                  >
+                    {{ day.label }}
+                  </span>
+                </div>
+              </div>
+            </BaseModule>
+          </section>
+
+          <!-- Activity line chart (6 months) -->
+          <section class="space-y-3">
+            <div class="flex items-baseline justify-between">
+              <BaseHeader title="ACTIVITY" />
+              <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-ss-text3">Last 6 months</span>
+            </div>
+            <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
+              <div v-if="!hasMonthActivity" class="py-2 text-[0.9rem] text-ss-text2">No planting activity in the last six months.</div>
+              <ActivityChart v-else :points="monthActivity" />
+            </BaseModule>
+          </section>
+
+          <!-- Most popular seeds you've dropped -->
+          <section class="space-y-3">
+            <BaseHeader title="YOUR TOP SEEDS" />
+            <BaseModule
+              v-if="topDropped.length === 0"
+              padding="p-4 sm:p-5"
+              surface-class="bg-ss-surface"
+              border-class="border-ss-hairline"
+            >
+              <p class="text-[0.9rem] text-ss-text2">Drop some seeds to see them ranked here.</p>
+            </BaseModule>
+            <BaseModule
+              v-else
+              padding="p-0"
+              surface-class="bg-ss-surface"
+              border-class="border-ss-hairline"
+              :overflow-hidden="true"
             >
               <div
-                class="w-full rounded-t-sm transition-all"
-                :style="{
-                  height: day.count > 0 ? `${Math.max(8, Math.round((day.count / weekMax) * 52))}px` : '3px',
-                  background: day.count > 0 ? (i === 6 ? 'var(--ss-green)' : 'var(--ss-blue)') : 'var(--ss-surface-2)',
-                  opacity: day.count > 0 ? 1 : 0.4,
-                }"
-              ></div>
-              <span class="text-[0.6rem] text-ss-text3">{{ day.label }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="mb-5">
-          <p class="chart-title mb-3">Most Popular Seeds</p>
-          <div v-if="topDropped.length === 0" class="empty-card">
-            <p>Drop some seeds to see them here.</p>
-          </div>
-          <div v-else class="flex flex-col gap-2">
-            <div v-for="(seed, i) in topDropped" :key="seed.id" class="seed-row-card">
-              <span class="rank">#{{ i + 1 }}</span>
-              <img :src="seed.album_art_url" class="seed-art" />
-              <div class="flex-1 min-w-0">
-                <p class="text-white text-sm font-semibold truncate leading-tight">{{ seed.track_name }}</p>
-                <p class="text-ss-text2 text-xs truncate mb-1">{{ seed.artist_name }}</p>
-                <div class="h-1 rounded-full bg-ss-surface2 overflow-hidden">
-                  <div
-                    class="h-full rounded-full bg-ss-green"
-                    :style="{ width: topDropped[0].pick_ups > 0 ? `${Math.round((seed.pick_ups / topDropped[0].pick_ups) * 100)}%` : '0%' }"
-                  ></div>
+                v-for="(seed, i) in topDropped"
+                :key="seed.id"
+                class="flex items-center gap-3 px-4 py-3"
+                :class="i < topDropped.length - 1 ? 'border-b border-ss-hairline' : ''"
+              >
+                <span class="w-5 shrink-0 font-mono text-[11px] text-ss-text3">#{{ i + 1 }}</span>
+                <div class="relative h-10 w-10 shrink-0 overflow-hidden border border-ss-hairline bg-white/[0.04]">
+                  <img v-if="seed.album_art_url" :src="seed.album_art_url" :alt="seed.track_name" class="h-full w-full object-cover" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-[0.88rem] font-semibold text-white">{{ seed.track_name }}</p>
+                  <p class="truncate text-[0.78rem] text-ss-text2">{{ seed.artist_name }}</p>
+                  <!-- pickup progress bar -->
+                  <div class="mt-1.5 h-[2px] w-full bg-white/[0.06]">
+                    <div
+                      class="h-full bg-meadow-lush transition-all duration-500"
+                      :style="{ width: topDropped[0].pick_ups > 0 ? `${Math.round((seed.pick_ups / topDropped[0].pick_ups) * 100)}%` : '0%' }"
+                    ></div>
+                  </div>
+                </div>
+                <div class="shrink-0 text-right">
+                  <span class="font-mono text-[0.88rem] font-bold text-meadow-lush">{{ seed.pick_ups }}</span>
+                  <p class="font-mono text-[9px] uppercase tracking-[0.1em] text-ss-text3">pickups</p>
                 </div>
               </div>
-              <span class="text-ss-green font-extrabold text-sm flex-shrink-0">{{ seed.pick_ups || 0 }}</span>
-            </div>
-          </div>
-        </div>
+            </BaseModule>
+          </section>
 
-        <div class="mb-5">
-          <p class="chart-title mb-3">Recently Collected</p>
-          <div v-if="recentCollected.length === 0" class="empty-card">
-            <p>Walk near seeds to collect them.</p>
-          </div>
-          <div v-else class="flex flex-col gap-2">
-            <div v-for="seed in recentCollected" :key="seed.id" class="seed-row-card">
-              <img :src="seed.album_art_url" class="seed-art" />
-              <div class="flex-1 min-w-0">
-                <p class="text-white text-sm font-semibold truncate">{{ seed.track_name }}</p>
-                <p class="text-ss-text2 text-xs truncate">{{ seed.artist_name }}</p>
+          <!-- Recently collected -->
+          <section class="space-y-3">
+            <BaseHeader title="RECENTLY COLLECTED" />
+            <BaseModule
+              v-if="recentCollected.length === 0"
+              padding="p-4 sm:p-5"
+              surface-class="bg-ss-surface"
+              border-class="border-ss-hairline"
+            >
+              <p class="text-[0.9rem] text-ss-text2">Walk near seeds to collect them.</p>
+            </BaseModule>
+            <BaseModule
+              v-else
+              padding="p-0"
+              surface-class="bg-ss-surface"
+              border-class="border-ss-hairline"
+              :overflow-hidden="true"
+            >
+              <div
+                v-for="(seed, i) in recentCollected"
+                :key="seed.id"
+                class="flex items-center gap-3 px-4 py-3"
+                :class="i < recentCollected.length - 1 ? 'border-b border-ss-hairline' : ''"
+              >
+                <div class="relative h-10 w-10 shrink-0 overflow-hidden border border-ss-hairline bg-white/[0.04]">
+                  <img v-if="seed.album_art_url" :src="seed.album_art_url" :alt="seed.track_name" class="h-full w-full object-cover" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-[0.88rem] font-semibold text-white">{{ seed.track_name }}</p>
+                  <p class="truncate text-[0.78rem] text-ss-text2">{{ seed.artist_name }}</p>
+                </div>
+                <span class="shrink-0 font-mono text-[0.78rem] text-ss-text3">{{ timeAgo(seed.collected_at) }}</span>
               </div>
-              <span class="text-ss-text3 text-xs whitespace-nowrap">{{ timeAgo(seed.collected_at) }}</span>
-            </div>
-          </div>
+            </BaseModule>
+          </section>
+
         </div>
       </div>
     </ion-content>
@@ -151,189 +230,142 @@
 import { IonPage, IonContent } from '@ionic/vue';
 import { ref, computed, onActivated } from 'vue';
 import { supabase } from '@/supabase';
+import ActivityChart from '@/components/ActivityChart.vue';
+import BaseHeader from '@/components/base/BaseHeader.vue';
+import BaseModule from '@/components/base/BaseModule.vue';
 
 const CIRCUMFERENCE = 239;
+const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
+// ── State ─────────────────────────────────────────────────────────────────────
 const stats = ref({ dropped: 0, collected: 0, totalPickups: 0, uniqueArtists: 0 });
 const topDropped = ref<any[]>([]);
 const recentCollected = ref<any[]>([]);
 const weekData = ref<{ label: string; count: number }[]>([]);
+const monthActivity = ref<{ label: string; count: number }[]>([]);
+
+// ── Derived ───────────────────────────────────────────────────────────────────
+const monthYear = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
 const droppedArc = computed(() => {
   const total = stats.value.dropped + stats.value.collected;
-  if (total === 0) return 0;
-  return Math.round((stats.value.dropped / total) * CIRCUMFERENCE);
+  return total === 0 ? 0 : Math.round((stats.value.dropped / total) * CIRCUMFERENCE);
 });
-
 const collectedArc = computed(() => {
   const total = stats.value.dropped + stats.value.collected;
-  if (total === 0) return 0;
-  return Math.round((stats.value.collected / total) * CIRCUMFERENCE);
+  return total === 0 ? 0 : Math.round((stats.value.collected / total) * CIRCUMFERENCE);
 });
+const weekTotal = computed(() => weekData.value.reduce((sum, d) => sum + d.count, 0));
+const weekMax = computed(() => Math.max(1, ...weekData.value.map(d => d.count)));
+const hasMonthActivity = computed(() => monthActivity.value.some(p => p.count > 0));
 
-const weekTotal = computed(() => weekData.value.reduce((sum, day) => sum + day.count, 0));
-const weekMax = computed(() => Math.max(1, ...weekData.value.map(day => day.count)));
+const keyMetrics = computed(() => [
+  { label: 'Seeds Dropped',  value: stats.value.dropped,      color: 'text-meadow-blue' },
+  { label: 'Collected',      value: stats.value.collected,    color: 'text-meadow-lush' },
+  { label: 'Your Pickups',   value: stats.value.totalPickups, color: 'text-meadow-teal' },
+  { label: 'Unique Artists', value: stats.value.uniqueArtists, color: 'text-meadow-moss' },
+]);
 
-const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
+// ── Helpers ───────────────────────────────────────────────────────────────────
 const buildWeekData = (collections: { created_at: string }[]) => {
   const days: { label: string; count: number }[] = [];
-  for (let index = 6; index >= 0; index -= 1) {
-    const date = new Date(Date.now() - index * 86400000);
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(Date.now() - i * 86_400_000);
     const dateStr = date.toDateString();
-    const count = collections.filter(collection => new Date(collection.created_at).toDateString() === dateStr).length;
-    days.push({ label: DAY_LABELS[date.getDay()], count });
+    days.push({
+      label: DAY_LABELS[date.getDay()],
+      count: collections.filter(c => new Date(c.created_at).toDateString() === dateStr).length,
+    });
   }
   return days;
 };
 
-const loadStats = async () => {
-  const userId = (await supabase.auth.getUser()).data.user?.id;
-  if (!userId) return;
-
-  const [{ count: droppedCount }, { count: collectedCount }, { count: pickupCount }] = await Promise.all([
-    supabase.from('seeds').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('collections').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('collections').select('*, seeds!inner(*)', { count: 'exact', head: true }).eq('seeds.user_id', userId),
-  ]);
-
-  const { data: collectedSeeds } = await supabase
-    .from('collections')
-    .select('seeds(artist_name)')
-    .eq('user_id', userId);
-  const artists = new Set((collectedSeeds || []).map((collection: any) => collection.seeds?.artist_name).filter(Boolean));
-
-  stats.value = {
-    dropped: droppedCount || 0,
-    collected: collectedCount || 0,
-    totalPickups: pickupCount || 0,
-    uniqueArtists: artists.size,
-  };
-
-  const weekAgo = new Date(Date.now() - 6 * 86400000);
-  weekAgo.setHours(0, 0, 0, 0);
-  const { data: weekActivity } = await supabase
-    .from('collections')
-    .select('created_at')
-    .eq('user_id', userId)
-    .gte('created_at', weekAgo.toISOString());
-  weekData.value = buildWeekData(weekActivity || []);
-
-  const { data: mySeeds } = await supabase
-    .from('seeds')
-    .select('id, track_name, artist_name, album_art_url')
-    .eq('user_id', userId);
-
-  if (mySeeds && mySeeds.length > 0) {
-    const withPickups = await Promise.all(mySeeds.map(async (seed: any) => {
-      const { count } = await supabase
-        .from('collections')
-        .select('*', { count: 'exact', head: true })
-        .eq('seed_id', seed.id);
-      return { ...seed, pick_ups: count || 0 };
-    }));
-    topDropped.value = withPickups.sort((left, right) => right.pick_ups - left.pick_ups).slice(0, 5);
+const buildMonthActivity = (seeds: { created_at: string }[]) => {
+  const now = new Date();
+  const points: { label: string; count: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const end   = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+    points.push({
+      label: start.toLocaleDateString('en-US', { month: 'short' }),
+      count: seeds.filter(s => {
+        const d = new Date(s.created_at);
+        return d >= start && d < end;
+      }).length,
+    });
   }
-
-  const { data: recent } = await supabase
-    .from('collections')
-    .select('created_at, seeds(id, track_name, artist_name, album_art_url)')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(5);
-
-  recentCollected.value = (recent || []).map((collection: any) => ({
-    ...collection.seeds,
-    collected_at: collection.created_at,
-  }));
+  return points;
 };
 
 const timeAgo = (dateStr: string) => {
   if (!dateStr) return '';
   const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'Just now';
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1)  return 'Just now';
   if (mins < 60) return `${mins}m`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
 };
 
-onActivated(() => {
-  loadStats();
-});
+// ── Data loading ──────────────────────────────────────────────────────────────
+const loadStats = async () => {
+  const userId = (await supabase.auth.getUser()).data.user?.id;
+  if (!userId) return;
+
+  // Fire independent aggregates in parallel
+  const [
+    { count: droppedCount },
+    { count: collectedCount },
+    { count: pickupCount },
+    { data: collectedSeeds },
+    { data: weekActivity },
+    { data: mySeeds },
+    { data: recent },
+  ] = await Promise.all([
+    supabase.from('seeds').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('collections').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('collections').select('*, seeds!inner(*)', { count: 'exact', head: true }).eq('seeds.user_id', userId),
+    supabase.from('collections').select('seeds(artist_name)').eq('user_id', userId),
+    supabase.from('collections').select('created_at').eq('user_id', userId)
+      .gte('created_at', new Date(Date.now() - 6 * 86_400_000).toISOString()),
+    supabase.from('seeds').select('id, track_name, artist_name, album_art_url, created_at').eq('user_id', userId),
+    supabase.from('collections')
+      .select('created_at, seeds(id, track_name, artist_name, album_art_url)')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(8),
+  ]);
+
+  const artists = new Set(
+    (collectedSeeds || []).map((c: any) => c.seeds?.artist_name).filter(Boolean)
+  );
+
+  stats.value = {
+    dropped:       droppedCount  || 0,
+    collected:     collectedCount || 0,
+    totalPickups:  pickupCount   || 0,
+    uniqueArtists: artists.size,
+  };
+
+  weekData.value     = buildWeekData(weekActivity || []);
+  monthActivity.value = buildMonthActivity(mySeeds || []);
+
+  // Pickup counts per seed (parallel per-seed queries)
+  if (mySeeds && mySeeds.length > 0) {
+    const withPickups = await Promise.all(
+      (mySeeds as any[]).map(async (seed: any) => {
+        const { count } = await supabase
+          .from('collections').select('*', { count: 'exact', head: true }).eq('seed_id', seed.id);
+        return { ...seed, pick_ups: count || 0 };
+      })
+    );
+    topDropped.value = withPickups.sort((a, b) => b.pick_ups - a.pick_ups).slice(0, 5);
+  }
+
+  recentCollected.value = (recent || []).map((c: any) => ({
+    ...c.seeds,
+    collected_at: c.created_at,
+  }));
+};
+
+onActivated(() => { loadStats(); });
 </script>
-
-<style scoped>
-.stat-card {
-  background: var(--ss-surface-1);
-  border: 1px solid var(--ss-border);
-  border-radius: 6px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.stat-value {
-  font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.stat-label {
-  font-size: 0.72rem;
-  color: var(--ss-text-2);
-  font-weight: 500;
-}
-
-.chart-card {
-  background: var(--ss-surface-1);
-  border: 1px solid var(--ss-border);
-  border-radius: 6px;
-  padding: 14px 14px 12px;
-}
-
-.chart-title {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--ss-text);
-}
-
-.seed-row-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  background: var(--ss-surface-1);
-  border: 1px solid var(--ss-border);
-  border-radius: 6px;
-}
-
-.seed-art {
-  width: 38px;
-  height: 38px;
-  border-radius: 4px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.rank {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--ss-text-3);
-  width: 20px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.empty-card {
-  background: var(--ss-surface-1);
-  border: 1px solid var(--ss-border);
-  border-radius: 6px;
-  padding: 24px;
-  text-align: center;
-  color: var(--ss-text-3);
-  font-size: 0.85rem;
-}
-</style>

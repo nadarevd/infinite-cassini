@@ -136,47 +136,13 @@
             </section>
 
             <section class="space-y-4">
-              <BaseHeader
-                title="Activity"
-                as="div"
-                font-size="18px"
-                icon-size="14px"
-                gap="0.8rem"
-                letter-spacing="0"
-                title-class="normal-case font-medium text-white"
-                icon-class="text-ss-text3"
-              />
-              <p class="-mt-2.5 text-[0.84rem] text-ss-text2">Last 180 days</p>
+              <div class="flex items-baseline justify-between">
+                <BaseHeader title="ACTIVITY" />
+                <span class="font-mono text-[10px] uppercase tracking-[0.18em] text-ss-text3">Last 6 months</span>
+              </div>
               <BaseModule padding="p-4 sm:p-5" surface-class="bg-ss-surface" border-class="border-ss-hairline">
-                <div v-if="!hasActivity" class="text-[0.9rem] text-ss-text2">No planting activity in the last six months.</div>
-
-                <div v-else>
-                  <svg class="block h-[220px] w-full" viewBox="0 0 640 240" preserveAspectRatio="none" aria-hidden="true">
-                    <line
-                      v-for="line in chartGridLines"
-                      :key="line"
-                      x1="0"
-                      :y1="line"
-                      x2="640"
-                      :y2="line"
-                      stroke="rgba(255, 255, 255, 0.18)"
-                      stroke-width="1"
-                    />
-                    <path
-                      :d="chartPath"
-                      fill="none"
-                      stroke="#08c5c3"
-                      stroke-width="4"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                    <circle v-for="point in chartPoints" :key="point.label" :cx="point.x" :cy="point.y" r="6" fill="#08c5c3" />
-                  </svg>
-
-                  <div class="mt-2.5 grid grid-cols-6 gap-2 text-[0.78rem] text-ss-text3">
-                    <span v-for="point in activityPoints" :key="`label-${point.label}`">{{ point.label }}</span>
-                  </div>
-                </div>
+                <div v-if="!hasActivity" class="py-2 text-[0.9rem] text-ss-text2">No planting activity in the last six months.</div>
+                <ActivityChart v-else :points="activityPoints" />
               </BaseModule>
             </section>
           </template>
@@ -197,6 +163,7 @@ import { arrowBackOutline, calendarOutline, settingsOutline } from 'ionicons/ico
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import ActivityChart from '@/components/ActivityChart.vue';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
 import { supabase } from '@/supabase';
@@ -224,12 +191,6 @@ type ActivityPoint = {
   label: string;
   count: number;
 };
-
-const CHART_WIDTH = 640;
-const CHART_HEIGHT = 240;
-const CHART_PADDING_X = 18;
-const CHART_PADDING_TOP = 20;
-const CHART_PADDING_BOTTOM = 34;
 
 const authStore = useAuthStore();
 const route = useRoute();
@@ -303,27 +264,6 @@ const metrics = computed(() => [
   { label: 'Planted', value: formatNumber(profileStats.value.planted) },
 ]);
 const hasActivity = computed(() => activityPoints.value.some(point => point.count > 0));
-const chartPoints = computed(() => {
-  const points = activityPoints.value;
-  if (points.length === 0) return [] as Array<{ x: number; y: number; label: string }>;
-
-  const maxCount = Math.max(1, ...points.map(point => point.count));
-  const usableWidth = CHART_WIDTH - CHART_PADDING_X * 2;
-  const usableHeight = CHART_HEIGHT - CHART_PADDING_TOP - CHART_PADDING_BOTTOM;
-
-  return points.map((point, index) => ({
-    x: CHART_PADDING_X + (points.length === 1 ? usableWidth / 2 : (usableWidth / (points.length - 1)) * index),
-    y: CHART_PADDING_TOP + usableHeight - ((point.count / maxCount) * usableHeight),
-    label: point.label,
-  }));
-});
-const chartPath = computed(() => chartPoints.value
-  .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
-  .join(' '));
-const chartGridLines = computed(() => {
-  const usableHeight = CHART_HEIGHT - CHART_PADDING_TOP - CHART_PADDING_BOTTOM;
-  return [0, 1, 2, 3].map(index => CHART_PADDING_TOP + ((usableHeight / 3) * index));
-});
 
 const showToast = async (message: string, color: 'success' | 'warning' | 'danger' = 'warning') => {
   const toast = await toastController.create({
