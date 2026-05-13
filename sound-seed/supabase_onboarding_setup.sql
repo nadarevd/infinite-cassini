@@ -32,6 +32,7 @@ create table if not exists public.user_music_tastes (
   energy_level text,
   favorite_decade text,
   check (favorite_decade is null or favorite_decade = ANY(ARRAY['70s'::text, '80s'::text, '90s'::text, '2000s'::text, '2010s'::text, '2020s'::text])),
+  check (energy_level is null or energy_level = ANY(ARRAY['low'::text, 'medium'::text, 'high'::text])),
   notes text,
   updated_at timestamptz not null default now()
 );
