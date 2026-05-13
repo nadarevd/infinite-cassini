@@ -194,7 +194,7 @@ const emit = defineEmits<{
 const genreOptions = ['Hip-Hop', 'R&B', 'Pop', 'House', 'Afrobeats', 'Jazz', 'Indie', 'Ambient'];
 const discoveryOptions = ['Hidden gems', 'Late-night mood', 'Local scenes', 'Club energy', 'Lyrics first', 'Instrumental texture'];
 const energyOptions = ['Low', 'Mid', 'High', 'Any'];
-const decadeOptions = ['80s', '90s', '00s', '10s', '20s', 'Any'];
+const decadeOptions = ['70s', '80s', '90s', '2000s', '2010s', '2020s', 'Any'];
 
 // --- Artist search ---
 const artistQuery = ref('');
