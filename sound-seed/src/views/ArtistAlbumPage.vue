@@ -134,6 +134,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { IonContent, IonIcon, IonPage } from '@ionic/vue';
 import { chevronBack } from 'ionicons/icons';
+import { TAB_PATHS } from '@/router/paths';
 import { fetchArtistProfile } from '@/services/musicCatalog';
 import type { MusicArtistProfile, MusicArtistRelease } from '@/types/music';
 import BaseLoaderIcon from '@/components/base/BaseLoaderIcon.vue';
@@ -219,7 +220,7 @@ const goBack = async () => {
     return;
   }
 
-  await router.replace('/tabs/tab1');
+  await router.replace(TAB_PATHS.explore);
 };
 
 onMounted(async () => {

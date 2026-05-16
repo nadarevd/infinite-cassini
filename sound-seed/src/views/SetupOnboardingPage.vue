@@ -112,6 +112,7 @@ import OnboardingProfileStep from '@/components/auth/OnboardingProfileStep.vue';
 import OnboardingTasteStep from '@/components/auth/OnboardingTasteStep.vue';
 import OnboardingWelcomeStep from '@/components/auth/OnboardingWelcomeStep.vue';
 import { useLocation } from '@/composables/useLocation';
+import { TAB_PATHS } from '@/router/paths';
 import { useAuthStore } from '@/stores/auth';
 import type { AccountProfileInput, TasteProfileInput } from '@/types/account';
 
@@ -291,7 +292,7 @@ const completeSetup = async () => {
     });
     await authStore.saveTasteProfile(tastePayload);
     await authStore.completeOnboarding();
-    await router.replace('/tabs/tab1');
+    await router.replace(TAB_PATHS.explore);
   } catch (error: any) {
     stepError.value = error?.message || 'Unable to finish onboarding right now.';
 

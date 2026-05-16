@@ -2,9 +2,16 @@ import { createRouter, createWebHistory } from '@ionic/vue-router';
 import { RouteRecordRaw } from 'vue-router';
 import TabsPage from '../views/TabsPage.vue'
 import { useAuthStore } from '@/stores/auth';
+import { buildGardenPath, TAB_PATHS } from '@/router/paths';
 
 const authPages = ['/auth', '/auth/login', '/auth/signup', '/auth/signup/email', '/login'];
 const setupPages = ['/setup', '/setup/onboarding', '/setup/profile', '/setup/taste', '/setup/complete'];
+const resolveLegacyGardenPath = (params: Record<string, unknown>) => {
+  return buildGardenPath(
+    typeof params.range === 'string' ? params.range : null,
+    typeof params.seedId === 'string' ? params.seedId : null,
+  );
+};
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -76,22 +83,34 @@ const routes: Array<RouteRecordRaw> = [
     children: [
       {
         path: '',
-        redirect: '/tabs/tab1'
+        redirect: TAB_PATHS.explore
       },
       {
         path: 'tab1',
-        component: () => import('@/views/Tab1Page.vue') // Map
+        redirect: TAB_PATHS.explore
       },
       {
         path: 'tab2',
-        redirect: '/tabs/tab2/main'
+        redirect: TAB_PATHS.garden
       },
       {
         path: 'tab2/main/:range?/:seedId?',
-        component: () => import('@/views/Tab2Page.vue')
+        redirect: to => resolveLegacyGardenPath(to.params)
       },
       {
         path: 'tab3',
+        redirect: TAB_PATHS.stats
+      },
+      {
+        path: 'explore',
+        component: () => import('@/views/Tab1Page.vue') // Map
+      },
+      {
+        path: 'garden/:range?/:seedId?',
+        component: () => import('@/views/Tab2Page.vue')
+      },
+      {
+        path: 'stats',
         component: () => import('@/views/Tab3Page.vue')
       },
       {
@@ -134,12 +153,12 @@ router.beforeEach(async (to, from, next) => {
 
   const defaultAuthenticatedTarget = typeof to.query.redirect === 'string'
     ? to.query.redirect
-    : '/tabs/tab1';
+    : TAB_PATHS.explore;
 
   if (authPages.includes(to.path)) {
     const redirectTarget = typeof to.query.redirect === 'string'
       ? to.query.redirect
-      : authStore.consumeAuthRedirect() || '/tabs/tab1';
+      : authStore.consumeAuthRedirect() || TAB_PATHS.explore;
 
     next(nextOnboardingPath || redirectTarget);
     return;

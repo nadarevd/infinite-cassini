@@ -122,6 +122,7 @@ import SeedInfoAboutSection from '@/components/seed-info/SeedInfoAboutSection.vu
 import SeedInfoDetailsSection from '@/components/seed-info/SeedInfoDetailsSection.vue';
 import SeedInfoListenSection from '@/components/seed-info/SeedInfoListenSection.vue';
 import SeedInfoStatsSection from '@/components/seed-info/SeedInfoStatsSection.vue';
+import { TAB_PATHS, buildGardenPath } from '@/router/paths';
 import { useSeedStore, type Seed } from '@/stores/seeds';
 
 type GardenRange = 'today' | 'yesterday' | 'past-7-days' | 'past-month' | 'archive';
@@ -383,25 +384,25 @@ const openExternal = (href: string) => {
 
 const handleBack = () => {
   if (isSeedDetailView.value && routeRange.value) {
-    router.push(`/tabs/tab2/main/${routeRange.value}`);
+    router.push(buildGardenPath(routeRange.value));
     return;
   }
 
   if (routeRange.value) {
-    router.push('/tabs/tab2/main');
+    router.push(TAB_PATHS.garden);
     return;
   }
 
-  router.push('/tabs/tab1');
+  router.push(TAB_PATHS.explore);
 };
 
 const openRange = (range: GardenRange) => {
-  router.push(`/tabs/tab2/main/${range}`);
+  router.push(buildGardenPath(range));
 };
 
 const openSeed = (seed: Seed) => {
   if (!routeRange.value) return;
-  router.push(`/tabs/tab2/main/${routeRange.value}/${seed.id}`);
+  router.push(buildGardenPath(routeRange.value, seed.id));
 };
 
 watch([
@@ -410,17 +411,17 @@ watch([
   () => seedStore.gardenSeeds.length,
 ], () => {
   if (!routeRange.value && routeSeedId.value) {
-    router.replace('/tabs/tab2/main');
+    router.replace(TAB_PATHS.garden);
     return;
   }
 
   if (route.params.range && !routeRange.value) {
-    router.replace('/tabs/tab2/main');
+    router.replace(TAB_PATHS.garden);
     return;
   }
 
   if (routeRange.value && routeSeedId.value && !activeSeed.value) {
-    router.replace(`/tabs/tab2/main/${routeRange.value}`);
+    router.replace(buildGardenPath(routeRange.value));
   }
 });
 

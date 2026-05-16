@@ -34,28 +34,35 @@ import { IonIcon, IonPage } from '@ionic/vue';
 import { mapOutline, leafOutline, statsChartOutline, personOutline } from 'ionicons/icons';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router';
-
-type PrimaryTabKey = 'tab1' | 'tab2' | 'tab3' | 'profile';
+import {
+  TAB_PATHS,
+  isExplorePath,
+  isGardenPath,
+  isProfilePath,
+  isStatsPath,
+} from '@/router/paths';
+import type { PrimaryTabKey } from '@/router/paths';
 
 const primaryTabs = [
-  { key: 'tab1' as const, label: 'Explore', icon: mapOutline, href: '/tabs/tab1' },
-  { key: 'tab2' as const, label: 'Garden', icon: leafOutline, href: '/tabs/tab2/main' },
-  { key: 'tab3' as const, label: 'Stats', icon: statsChartOutline, href: '/tabs/tab3' },
-  { key: 'profile' as const, label: 'Profile', icon: personOutline, href: '/tabs/profile' },
+  { key: 'explore' as const, label: 'Explore', icon: mapOutline, href: TAB_PATHS.explore },
+  { key: 'garden' as const, label: 'Garden', icon: leafOutline, href: TAB_PATHS.garden },
+  { key: 'stats' as const, label: 'Stats', icon: statsChartOutline, href: TAB_PATHS.stats },
+  { key: 'profile' as const, label: 'Profile', icon: personOutline, href: TAB_PATHS.profile },
 ];
 
 const route = useRoute();
 const router = useRouter();
 const transitionName = ref('');
 const activeRouteComponent = computed(() => {
-  return route.matched.at(-1)?.components?.default ?? null;
+  const lastMatchedRoute = route.matched[route.matched.length - 1];
+  return lastMatchedRoute?.components?.default ?? null;
 });
 
 const resolvePrimaryTabKey = (path: string): PrimaryTabKey | null => {
-  if (path.startsWith('/tabs/tab1')) return 'tab1';
-  if (path.startsWith('/tabs/tab2')) return 'tab2';
-  if (path.startsWith('/tabs/tab3')) return 'tab3';
-  if (path.startsWith('/tabs/profile') || path.startsWith('/tabs/account') || path.startsWith('/u/')) return 'profile';
+  if (isExplorePath(path)) return 'explore';
+  if (isGardenPath(path)) return 'garden';
+  if (isStatsPath(path)) return 'stats';
+  if (isProfilePath(path)) return 'profile';
   return null;
 };
 
@@ -66,11 +73,11 @@ const resolvePrimaryTabIndex = (path: string) => {
 };
 
 const resolveViewCacheKey = (childRoute: RouteLocationNormalizedLoaded) => {
-  if (childRoute.path.startsWith('/tabs/tab1')) return 'tab1';
-  if (childRoute.path.startsWith('/tabs/tab2')) return 'tab2';
-  if (childRoute.path.startsWith('/tabs/tab3')) return 'tab3';
-  if (childRoute.path.startsWith('/tabs/profile')) return 'profile-self';
-  if (childRoute.path.startsWith('/tabs/account')) return 'profile-account';
+  if (isExplorePath(childRoute.path)) return 'explore';
+  if (isGardenPath(childRoute.path)) return 'garden';
+  if (isStatsPath(childRoute.path)) return 'stats';
+  if (childRoute.path.startsWith(TAB_PATHS.profile)) return 'profile-self';
+  if (childRoute.path.startsWith(TAB_PATHS.account)) return 'profile-account';
   if (childRoute.path.startsWith('/u/')) {
     return `public-profile:${String(childRoute.params.handle ?? '')}`;
   }
@@ -94,7 +101,7 @@ const resolveTransitionName = (fromPath: string, toPath: string) => {
 };
 
 const navigateToPrimaryTab = (href: string) => {
-  if (route.path === href || (href === '/tabs/tab2/main' && route.path.startsWith('/tabs/tab2'))) {
+  if (route.path === href || (href === TAB_PATHS.garden && isGardenPath(route.path))) {
     return;
   }
 

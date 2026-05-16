@@ -169,7 +169,8 @@ const ytmusicDevApiPlugin = () => ({
       const browserJsonPath = path.join(process.cwd(), 'browser.json')
       if (!fs.existsSync(browserJsonPath)) {
         sendJson(res, 500, {
-          error: 'Missing browser.json. Run ~/Library/Python/3.9/bin/ytmusicapi browser in the project root.',
+          // Missing browser.json. Run ~/Library/Python/3.9/bin/ytmusicapi browser in the project root.
+          error: 'Uh oh! There\'s an issue with youtube music. Let the developers know! (Error code: 001)',
         })
         return
       }
@@ -206,7 +207,8 @@ const ytmusicDevApiPlugin = () => ({
       const browserJsonPath = path.join(process.cwd(), 'browser.json')
       if (!fs.existsSync(browserJsonPath)) {
         sendJson(res, 500, {
-          error: 'Missing browser.json. Run ~/Library/Python/3.9/bin/ytmusicapi browser in the project root.',
+          // Missing browser.json. Run ~/Library/Python/3.9/bin/ytmusicapi browser in the project root.
+          error: 'Uh oh! There\'s an issue with youtube music. Let the developers know! (Error code: 001)',
         })
         return
       }

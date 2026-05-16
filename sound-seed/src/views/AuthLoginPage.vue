@@ -86,6 +86,7 @@ import { useRoute, useRouter } from 'vue-router';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import { TAB_PATHS } from '@/router/paths';
 import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();
@@ -106,7 +107,7 @@ const redirectQuery = computed(() => typeof route.query.redirect === 'string'
 
 const resolveAuthenticatedPath = () => authStore.nextOnboardingPath || (typeof route.query.redirect === 'string'
   ? route.query.redirect
-  : authStore.consumeAuthRedirect() || '/tabs/tab1');
+  : authStore.consumeAuthRedirect() || TAB_PATHS.explore);
 
 const handleLogin = async () => {
   error.value = '';

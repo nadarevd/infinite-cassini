@@ -66,28 +66,27 @@
                     <BaseHeader
                       :title="activeProfile.display_name"
                       as="div"
-                      font-size="34px"
+                      font-size="28px"
                       icon-size="14px"
                       letter-spacing="0em"
                       title-class="font-semibold text-white leading-[0.94]"
-                      icon-class="hidden "
+                      icon-class="hidden"
                       :include-icon="false"
                     />
-
-                    <span>
-                      <p class=" text-[0.98rem] text-ss-text2">@{{ activeProfile.handle }}</p>
-                      <p v-if="activeProfile.status_text" class="mt-4 max-w-[38rem] text-[0.94rem] leading-[1.65] text-[#dadada]">{{ activeProfile.status_text }}</p>
-                      <p class="mt-1 max-w-[38rem] leading-[1.65] text-[#dadada]">{{ profileDescription }}</p>
+                    <p class="text-sm text-ss-text2">@{{ activeProfile.handle }}</p>
+                    <p v-if="activeProfile.status_text" class="max-w-[38rem] text-sm text-[#dadada] italic">{{ activeProfile.status_text }}</p>
+                    <span class="flex flex-col gap-2">
+                      <p class="max-w-[38rem] text-[#dadada] text-sm">{{ profileDescription }}</p>
                     </span>
 
                     <div class="flex flex-wrap gap-[18px]">
-                      <span v-for="metric in metrics" :key="metric.label" class="text-[0.98rem] text-[#dadada]">
+                      <span v-for="metric in metrics" :key="metric.label" class="text-sm text-[#dadada]">
                         <strong class="mr-1.5 font-bold text-white">{{ metric.value }}</strong>
                         {{ metric.label }}
                       </span>
                     </div>
 
-                    <div class=" flex flex-wrap gap-[18px]">
+                    <div class=" flex flex-wrap gap-[18px] text-sm">
                       <span class="inline-flex items-center gap-2 text-ss-text2">
                         <ion-icon :icon="calendarOutline" />
                         Joined {{ joinedLabel }}
@@ -166,6 +165,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ActivityChart from '@/components/ActivityChart.vue';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import { TAB_PATHS } from '@/router/paths';
 import { supabase } from '@/supabase';
 import { useAuthStore } from '@/stores/auth';
 import type { FavoriteAlbumEntry, ProfileSocialStats, PublicProfile } from '@/types/account';
@@ -450,7 +450,7 @@ const handlePrimaryAction = async () => {
 };
 
 const handleBackToMap = () => {
-  router.push('/tabs/tab1');
+  router.push(TAB_PATHS.explore);
 };
 
 const formatNumber = (value: number) => value.toLocaleString('en-US');

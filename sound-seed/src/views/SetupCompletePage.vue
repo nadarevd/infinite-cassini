@@ -22,10 +22,10 @@
         </div>
 
         <div class="auth-inline-actions">
-          <button type="button" class="auth-secondary" :disabled="isSaving" @click="finishSetup('/tabs/profile')">
+          <button type="button" class="auth-secondary" :disabled="isSaving" @click="finishSetup(TAB_PATHS.profile)">
             Check your profile
           </button>
-          <button type="button" class="auth-primary" :disabled="isSaving" @click="finishSetup('/tabs/tab1')">
+          <button type="button" class="auth-primary" :disabled="isSaving" @click="finishSetup(TAB_PATHS.explore)">
             {{ isSaving ? 'Finishing...' : 'Start planting' }}
           </button>
         </div>
@@ -42,6 +42,7 @@ import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRouter } from 'vue-router';
 import AuthStageShell from '@/components/auth/AuthStageShell.vue';
+import { TAB_PATHS } from '@/router/paths';
 import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();

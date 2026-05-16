@@ -25,9 +25,6 @@
         </div>
       </div>
 
-      <p class="mt-2 text-[12px] leading-5 text-ss-text3">
-        {{ helperText }}
-      </p>
     </div>
 
     <div class="max-h-[60vh] overflow-y-auto px-2 py-2">

@@ -10,7 +10,7 @@
           <ion-fab-button size="small" @click="mapStore.startSimulation()" :color="mapStore.isSimulating ? 'warning' : 'medium'">
             <ion-icon :icon="flaskOutline"></ion-icon>
           </ion-fab-button>
-          <ion-fab-button @click="mapStore.centerOnUser()" :color="mapStore.isTrackingUser ? 'primary' : 'light'">
+          <ion-fab-button size="small" @click="mapStore.centerOnUser()" :color="mapStore.isTrackingUser ? 'primary' : 'light'">
             <ion-icon :icon="locate"></ion-icon>
           </ion-fab-button>
         </div>
