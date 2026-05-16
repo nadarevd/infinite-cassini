@@ -508,4 +508,8 @@ const formatExpiry = (dateStr?: string) => {
 ion-content {
   --background: var(--ss-bg);
 }
+
+.seed-info-content::part(scroll) {
+  overscroll-behavior-y: contain;
+}
 </style>

@@ -70,7 +70,8 @@ onMounted(async () => {
       component: SeedInfoModal,
       componentProps: { seed: props },
       initialBreakpoint: 0.54,
-      breakpoints: [0, 0.54, 0.94]
+      breakpoints: [0, 0.54, 0.94],
+      expandToScroll: false,
     });
     modal.present();
   });
