@@ -9,12 +9,13 @@
       >
         <BaseModule padding="p-0" surface-class="bg-meadow-canvas" border-class="border-meadow-lineStrong" :overflow-hidden="true">
           <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">
-            <span>Credentials</span>
+            <span>{{ showResetForm ? 'Reset Password' : 'Credentials' }}</span>
             <span>Secure Entry</span>
           </div>
 
           <div class="px-4 py-4 sm:px-5 sm:py-5">
-            <form class="space-y-3" @submit.prevent="handleLogin">
+            <!-- Login form -->
+            <form v-if="!showResetForm" class="space-y-3" @submit.prevent="handleLogin">
               <div class="flex h-11 items-center gap-3 border border-meadow-line bg-meadow-panel2 px-3">
                 <ion-icon :icon="mailOutline" class="shrink-0 text-[14px] text-meadow-text3" />
                 <input
@@ -40,7 +41,7 @@
               <button
                 type="button"
                 class="w-full text-center font-mono text-[11px] uppercase tracking-[0.14em] text-meadow-text3"
-                @click="handleForgotPassword"
+                @click="showResetForm = true"
               >
                 Forgot password?
               </button>
@@ -50,18 +51,50 @@
               </BaseButton>
             </form>
 
-            <div class="my-4 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-meadow-text3">
-              <span class="h-px flex-1 bg-meadow-line"></span>
-              <span>or</span>
-              <span class="h-px flex-1 bg-meadow-line"></span>
-            </div>
+            <!-- Forgot password form -->
+            <form v-else class="space-y-3" @submit.prevent="handleSendReset">
+              <p class="text-[13px] leading-5 text-meadow-text2">
+                Enter your email address and we'll send you a link to reset your password.
+              </p>
 
-            <BaseButton size="md" @click="handleGoogleLogin">
-              <template #icon>
-                <ion-icon :icon="logoGoogle" class="text-[14px] text-meadow-text3" />
-              </template>
-              Continue with Google
-            </BaseButton>
+              <div class="flex h-11 items-center gap-3 border border-meadow-line bg-meadow-panel2 px-3">
+                <ion-icon :icon="mailOutline" class="shrink-0 text-[14px] text-meadow-text3" />
+                <input
+                  v-model="resetEmail"
+                  class="h-full flex-1 bg-transparent text-[14px] text-meadow-text outline-none placeholder:text-meadow-text3"
+                  type="email"
+                  autocomplete="email"
+                  placeholder="Email"
+                />
+              </div>
+
+              <BaseButton disposition="affirmative" size="md" type="submit" :disabled="isResetting">
+                {{ isResetting ? 'Sending...' : 'Send reset link' }}
+              </BaseButton>
+
+              <button
+                type="button"
+                class="w-full text-center font-mono text-[11px] uppercase tracking-[0.14em] text-meadow-text3"
+                @click="cancelReset"
+              >
+                Back to log in
+              </button>
+            </form>
+
+            <template v-if="!showResetForm">
+              <div class="my-4 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-meadow-text3">
+                <span class="h-px flex-1 bg-meadow-line"></span>
+                <span>or</span>
+                <span class="h-px flex-1 bg-meadow-line"></span>
+              </div>
+
+              <BaseButton size="md" @click="handleGoogleLogin">
+                <template #icon>
+                  <ion-icon :icon="logoGoogle" class="text-[14px] text-meadow-text3" />
+                </template>
+                Continue with Google
+              </BaseButton>
+            </template>
           </div>
         </BaseModule>
 
@@ -101,6 +134,9 @@ const form = reactive({
 const error = ref('');
 const notice = ref('');
 const isSubmitting = ref(false);
+const showResetForm = ref(false);
+const resetEmail = ref('');
+const isResetting = ref(false);
 const redirectQuery = computed(() => typeof route.query.redirect === 'string'
   ? { redirect: route.query.redirect }
   : undefined);
@@ -146,9 +182,39 @@ const handleGoogleLogin = () => {
   });
 };
 
+const handleSendReset = async () => {
+  error.value = '';
+  notice.value = '';
+
+  if (!resetEmail.value.trim()) {
+    error.value = 'Please enter your email address.';
+    return;
+  }
+
+  isResetting.value = true;
+  try {
+    await authStore.sendPasswordReset(resetEmail.value);
+    notice.value = 'Check your inbox — we sent a password reset link to ' + resetEmail.value.trim() + '.';
+    showResetForm.value = false;
+    resetEmail.value = '';
+  } catch (err: any) {
+    error.value = err?.message || 'Unable to send reset email. Try again.';
+  } finally {
+    isResetting.value = false;
+  }
+};
+
+const cancelReset = () => {
+  showResetForm.value = false;
+  error.value = '';
+  notice.value = '';
+};
+
 const handleForgotPassword = () => {
   error.value = '';
-  notice.value = 'Password reset is not wired yet. Use your existing email or Google login for now.';
+  notice.value = '';
+  resetEmail.value = form.email;
+  showResetForm.value = true;
 };
 
 const goToSignup = () => {

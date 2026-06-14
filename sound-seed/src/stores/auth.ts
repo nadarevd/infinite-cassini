@@ -1013,6 +1013,17 @@ export const useAuthStore = defineStore('auth', () => {
         publicProfile.value = null;
     };
 
+    const sendPasswordReset = async (email: string) => {
+        const redirectTo = `${window.location.origin}/auth/reset-password`;
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        if (error) throw new Error(error.message);
+    };
+
+    const updatePassword = async (newPassword: string) => {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) throw new Error(error.message);
+    };
+
     return {
         user,
         session,
@@ -1050,5 +1061,7 @@ export const useAuthStore = defineStore('auth', () => {
         persistAuthRedirect,
         consumeAuthRedirect,
         signOut,
+        sendPasswordReset,
+        updatePassword,
     };
 });

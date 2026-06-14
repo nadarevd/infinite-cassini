@@ -169,7 +169,7 @@ const handleSelectTrack = async (track: MusicCatalogTrack) => {
     isPlanting.value = true;
 
     try {
-      const droppedSeed = await seedStore.dropSeed(data.track, data.message);
+      const droppedSeed = await seedStore.dropSeed(data.track, data.message, data.expiryDays);
 
       if (!droppedSeed) {
         const toast = await toastController.create({
@@ -185,6 +185,15 @@ const handleSelectTrack = async (track: MusicCatalogTrack) => {
       confirmationTrack.value = data.track;
       isConfirmationOpen.value = true;
       clearSearch();
+    } catch (err: any) {
+      // Surface seed limit and other hard errors as a toast
+      const toast = await toastController.create({
+        message: err?.message || 'Failed to plant this seed. Try again.',
+        duration: 3500,
+        color: 'danger',
+        position: 'top',
+      });
+      await toast.present();
     } finally {
       isPlanting.value = false;
     }

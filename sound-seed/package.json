@@ -12,6 +12,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.0",
+    "@capacitor/browser": "^8.0.3",
     "@capacitor/geolocation": "^8.0.0",
     "@capacitor/ios": "^8.1.0",
     "@fontsource-variable/geist-mono": "^5.2.7",

@@ -220,6 +220,59 @@
             </BaseModule>
           </section>
 
+          <!-- ── Premium locked sections ────────────────────────────────────── -->
+          <template v-if="!premiumStore.isPremium">
+
+            <!-- Heatmap teaser -->
+            <section class="space-y-3">
+              <BaseHeader title="HEATMAP" />
+              <div class="relative cursor-pointer overflow-hidden" @click="openPlusModal('See where your seeds are collected most with Meadow Plus')">
+                <BaseModule padding="p-0" surface-class="bg-ss-surface" border-class="border-ss-hairline" :overflow-hidden="true">
+                  <div class="h-[140px] select-none blur-sm" aria-hidden="true">
+                    <div class="flex h-full flex-col justify-between p-4 opacity-40">
+                      <div class="grid grid-cols-7 gap-1">
+                        <div v-for="n in 28" :key="n" class="h-6 rounded-[2px]"
+                          :style="`background:rgba(93,169,255,${(n * 0.037 % 0.7) + 0.1})`" />
+                      </div>
+                    </div>
+                  </div>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 backdrop-blur-[2px]">
+                    <ion-icon :icon="lockClosedOutline" class="text-[22px] text-meadow-lushBright" />
+                    <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-meadow-lushBright">Meadow Plus</span>
+                    <span class="text-[12px] text-ss-text2">Map where your seeds were collected</span>
+                  </div>
+                </BaseModule>
+              </div>
+            </section>
+
+            <!-- Collection streak teaser -->
+            <section class="space-y-3">
+              <BaseHeader title="COLLECTION STREAKS" />
+              <div class="relative cursor-pointer overflow-hidden" @click="openPlusModal('Track your daily collection streaks with Meadow Plus')">
+                <BaseModule padding="p-0" surface-class="bg-ss-surface" border-class="border-ss-hairline" :overflow-hidden="true">
+                  <div class="h-[100px] select-none blur-sm" aria-hidden="true">
+                    <div class="flex h-full items-center gap-6 px-5 opacity-40">
+                      <div class="flex flex-col items-center gap-1">
+                        <span class="text-[2.4rem] font-bold text-meadow-lushBright">7</span>
+                        <span class="font-mono text-[9px] uppercase tracking-[0.14em] text-ss-text3">Day streak</span>
+                      </div>
+                      <div class="flex flex-col items-center gap-1">
+                        <span class="text-[2.4rem] font-bold text-meadow-blue">21</span>
+                        <span class="font-mono text-[9px] uppercase tracking-[0.14em] text-ss-text3">Best streak</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 backdrop-blur-[2px]">
+                    <ion-icon :icon="lockClosedOutline" class="text-[22px] text-meadow-lushBright" />
+                    <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-meadow-lushBright">Meadow Plus</span>
+                    <span class="text-[12px] text-ss-text2">Track how many days in a row you collect</span>
+                  </div>
+                </BaseModule>
+              </div>
+            </section>
+
+          </template>
+
         </div>
       </div>
     </ion-content>
@@ -227,12 +280,28 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent } from '@ionic/vue';
+import { IonPage, IonContent, IonIcon, modalController } from '@ionic/vue';
+import { lockClosedOutline } from 'ionicons/icons';
 import { ref, computed, onActivated } from 'vue';
 import { supabase } from '@/supabase';
 import ActivityChart from '@/components/ActivityChart.vue';
 import BaseHeader from '@/components/base/BaseHeader.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import MeadowPlusModal from '@/components/MeadowPlusModal.vue';
+import { usePremiumStore } from '@/stores/premium';
+
+const premiumStore = usePremiumStore();
+
+const openPlusModal = async (reason: string) => {
+  const modal = await modalController.create({
+    component: MeadowPlusModal,
+    componentProps: { triggerReason: reason },
+    initialBreakpoint: 0.92,
+    breakpoints: [0, 0.92, 1],
+    expandToScroll: false,
+  });
+  await modal.present();
+};
 
 const CIRCUMFERENCE = 239;
 const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];

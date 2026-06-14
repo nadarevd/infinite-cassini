@@ -63,16 +63,25 @@
                   </div>
 
                   <div class="mt-4 flex flex-col gap-2">
-                    <BaseHeader
-                      :title="activeProfile.display_name"
-                      as="div"
-                      font-size="28px"
-                      icon-size="14px"
-                      letter-spacing="0em"
-                      title-class="font-semibold text-white leading-[0.94]"
-                      icon-class="hidden"
-                      :include-icon="false"
-                    />
+                    <div class="flex items-center gap-2.5">
+                      <BaseHeader
+                        :title="activeProfile.display_name"
+                        as="div"
+                        font-size="28px"
+                        icon-size="14px"
+                        letter-spacing="0em"
+                        title-class="font-semibold text-white leading-[0.94]"
+                        icon-class="hidden"
+                        :include-icon="false"
+                      />
+                      <!-- Plus badge — shown when viewing own profile and isPremium -->
+                      <span
+                        v-if="isSelfProfile && premiumStore.isPremium"
+                        class="self-center border border-meadow-lushBright px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.2em] text-meadow-lushBright"
+                      >
+                        Plus
+                      </span>
+                    </div>
                     <p class="text-sm text-ss-text2">@{{ activeProfile.handle }}</p>
                     <p v-if="activeProfile.status_text" class="max-w-[38rem] text-sm text-[#dadada] italic">{{ activeProfile.status_text }}</p>
                     <span class="flex flex-col gap-2">
@@ -168,6 +177,7 @@ import BaseModule from '@/components/base/BaseModule.vue';
 import { TAB_PATHS } from '@/router/paths';
 import { supabase } from '@/supabase';
 import { useAuthStore } from '@/stores/auth';
+import { usePremiumStore } from '@/stores/premium';
 import type { FavoriteAlbumEntry, ProfileSocialStats, PublicProfile } from '@/types/account';
 
 type SeedSnapshot = {
@@ -193,6 +203,7 @@ type ActivityPoint = {
 };
 
 const authStore = useAuthStore();
+const premiumStore = usePremiumStore();
 const route = useRoute();
 const router = useRouter();
 

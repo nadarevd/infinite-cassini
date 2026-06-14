@@ -13,6 +13,35 @@
       </div>
 
       <div class="mx-auto mt-4 max-w-[720px] space-y-4 pb-4">
+
+        <!-- Seed limit usage bar (free users only) -->
+        <div
+          v-if="!premiumStore.isPremium"
+          class="flex items-center gap-3 border border-meadow-line bg-meadow-panel px-4 py-3"
+          :class="limitStatus.color === 'warn' ? 'border-orange-500/30 bg-orange-500/5' : limitStatus.color === 'full' ? 'border-red-500/30 bg-red-500/5' : ''"
+        >
+          <!-- pip track -->
+          <div class="flex flex-1 items-center gap-1">
+            <div
+              v-for="i in FREE_ACTIVE_SEED_LIMIT"
+              :key="i"
+              class="h-1.5 flex-1 rounded-full transition-colors duration-300"
+              :class="i <= activeSeedCount ? 'bg-meadow-lushBright' : 'bg-white/10'"
+            />
+          </div>
+          <div class="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em]" :class="limitStatus.textColor">
+            {{ activeSeedCount }}/{{ FREE_ACTIVE_SEED_LIMIT }} active
+          </div>
+          <button
+            type="button"
+            class="shrink-0 border border-meadow-lushBright px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-lushBright transition active:scale-[0.96]"
+            @click="openUpsell('Unlock more active seeds with Meadow Plus')"
+          >
+            Plus
+          </button>
+        </div>
+
+        <!-- Track info -->
         <BaseModule padding="p-0" surface-class="bg-meadow-canvas" border-class="border-meadow-lineStrong" :overflow-hidden="true">
           <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">
             <span>Drop Seed</span>
@@ -55,6 +84,52 @@
           </div>
         </BaseModule>
 
+        <!-- Expiry picker -->
+        <BaseModule padding="p-0" surface-class="bg-meadow-panel" border-class="border-meadow-line" :overflow-hidden="true">
+          <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">
+            <span>Seed Lifetime</span>
+            <span>Expiry</span>
+          </div>
+
+          <div class="px-4 py-3">
+            <!-- Free tier — locked -->
+            <div v-if="!premiumStore.isPremium" class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <ion-icon :icon="timerOutline" class="text-[14px] text-meadow-text3" />
+                <span class="text-[14px] text-meadow-text">{{ FREE_EXPIRY_DAYS }} days</span>
+              </div>
+              <button
+                type="button"
+                class="flex items-center gap-1.5 border border-meadow-lushBright/40 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-meadow-lushBright transition active:scale-[0.96]"
+                @click="openUpsell('Extend your seed lifetime with Meadow Plus')"
+              >
+                <ion-icon :icon="lockClosedOutline" class="text-[10px]" />
+                Unlock longer with Plus
+              </button>
+            </div>
+
+            <!-- Premium tier — picker -->
+            <div v-else class="flex items-center gap-2">
+              <ion-icon :icon="timerOutline" class="shrink-0 text-[14px] text-meadow-lushBright" />
+              <div class="flex flex-1 gap-1.5">
+                <button
+                  v-for="opt in PREMIUM_EXPIRY_OPTIONS"
+                  :key="opt"
+                  type="button"
+                  class="flex-1 border py-2 font-mono text-[11px] uppercase tracking-[0.14em] transition active:scale-[0.96]"
+                  :class="selectedExpiry === opt
+                    ? 'border-meadow-lushBright bg-meadow-lushBright/10 text-meadow-lushBright'
+                    : 'border-meadow-line text-meadow-text3 hover:border-meadow-lineStrong hover:text-meadow-text'"
+                  @click="selectedExpiry = opt"
+                >
+                  {{ opt }}d
+                </button>
+              </div>
+            </div>
+          </div>
+        </BaseModule>
+
+        <!-- Note -->
         <BaseModule padding="p-0" surface-class="bg-meadow-panel" border-class="border-meadow-line" :overflow-hidden="true">
           <div class="flex items-center justify-between border-b border-meadow-line px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-meadow-text3">
             <span>Context Note</span>
@@ -91,26 +166,61 @@
 
 <script setup lang="ts">
 import { IonContent, IonIcon, modalController } from '@ionic/vue';
-import { computed, ref } from 'vue';
-import { closeOutline, leafOutline } from 'ionicons/icons';
+import { computed, onMounted, ref } from 'vue';
+import { closeOutline, leafOutline, lockClosedOutline, timerOutline } from 'ionicons/icons';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseModule from '@/components/base/BaseModule.vue';
+import MeadowPlusModal from '@/components/MeadowPlusModal.vue';
 import type { MusicCatalogTrack } from '@/types/music';
+import { usePremiumStore, FREE_ACTIVE_SEED_LIMIT, FREE_EXPIRY_DAYS, PREMIUM_EXPIRY_OPTIONS, type ExpiryDays } from '@/stores/premium';
 
 const props = defineProps<{
   track: MusicCatalogTrack;
 }>();
 
+const premiumStore = usePremiumStore();
+
 const message = ref('');
+const activeSeedCount = ref(0);
+const selectedExpiry = ref<ExpiryDays>(premiumStore.defaultExpiryDays);
 
 const albumArtUrl = computed(() => props.track.album?.artworkUrl || '');
 const albumName = computed(() => props.track.album?.title || 'Unknown release');
 const artistName = computed(() => props.track.artists?.[0]?.name || 'Unknown artist');
 
+const limitStatus = computed(() => {
+  const ratio = activeSeedCount.value / FREE_ACTIVE_SEED_LIMIT;
+  if (ratio >= 1) return { color: 'full', textColor: 'text-red-400' };
+  if (ratio >= 0.6) return { color: 'warn', textColor: 'text-orange-400' };
+  return { color: 'ok', textColor: 'text-meadow-text3' };
+});
+
+onMounted(async () => {
+  activeSeedCount.value = await premiumStore.getActiveSeedCount();
+});
+
+const openUpsell = async (reason: string) => {
+  const modal = await modalController.create({
+    component: MeadowPlusModal,
+    componentProps: { triggerReason: reason },
+    initialBreakpoint: 0.92,
+    breakpoints: [0, 0.92, 1],
+    expandToScroll: false,
+  });
+  await modal.present();
+};
+
 const dismiss = () => modalController.dismiss(undefined, 'cancel');
 
 const confirmDrop = () => {
-  modalController.dismiss({ track: props.track, message: message.value }, 'confirm');
+  modalController.dismiss(
+    {
+      track: props.track,
+      message: message.value,
+      expiryDays: selectedExpiry.value,
+    },
+    'confirm',
+  );
 };
 </script>
 

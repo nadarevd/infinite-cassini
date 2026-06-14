@@ -2,9 +2,10 @@ import { createRouter, createWebHistory } from '@ionic/vue-router';
 import { RouteRecordRaw } from 'vue-router';
 import TabsPage from '../views/TabsPage.vue'
 import { useAuthStore } from '@/stores/auth';
+import { usePremiumStore } from '@/stores/premium';
 import { buildGardenPath, TAB_PATHS } from '@/router/paths';
 
-const authPages = ['/auth', '/auth/login', '/auth/signup', '/auth/signup/email', '/login'];
+const authPages = ['/auth', '/auth/login', '/auth/signup', '/auth/signup/email', '/login', '/auth/reset-password'];
 const setupPages = ['/setup', '/setup/onboarding', '/setup/profile', '/setup/taste', '/setup/complete'];
 const resolveLegacyGardenPath = (params: Record<string, unknown>) => {
   return buildGardenPath(
@@ -33,6 +34,10 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/auth/signup/email',
     redirect: '/auth/signup'
+  },
+  {
+    path: '/auth/reset-password',
+    component: () => import('@/views/AuthResetPasswordPage.vue')
   },
   {
     path: '/login',
@@ -136,6 +141,10 @@ router.beforeEach(async (to, from, next) => {
 
   if (!authStore.initialized) {
     await authStore.initialize();
+    // Load premium status once after auth — best-effort, silent if column not migrated yet
+    if (authStore.user) {
+      usePremiumStore().loadPremiumStatus().catch(() => {});
+    }
   }
 
   const authRequired = !authPages.includes(to.path) && !isPublicProfileRoute;

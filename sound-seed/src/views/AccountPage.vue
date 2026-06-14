@@ -91,6 +91,25 @@
                     <span>Open editor</span>
                   </button>
                 </div>
+
+                <!-- Dev-only: Meadow Plus toggle -->
+                <div class="flex flex-col gap-3 border border-meadow-lushBright/20 bg-meadow-lushBright/5 p-[14px] sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <p class="text-[0.9rem] text-white">Meadow Plus</p>
+                      <span class="border border-meadow-lushBright px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.2em] text-meadow-lushBright">Dev toggle</span>
+                    </div>
+                    <p class="mt-1.5 text-[0.85rem] leading-[1.6] text-ss-text2">
+                      {{ premiumStore.isPremium ? 'Premium features active.' : 'Enable to preview premium features.' }}
+                      Remove this toggle before shipping.
+                    </p>
+                  </div>
+                  <BaseToggle
+                    :model-value="premiumStore.isPremium"
+                    aria-label="Toggle Meadow Plus (dev)"
+                    @update:model-value="premiumStore.devTogglePremium($event)"
+                  />
+                </div>
               </div>
             </BaseModule>
           </section>
@@ -135,9 +154,11 @@ import BaseModule from '@/components/base/BaseModule.vue';
 import BaseToggle from '@/components/base/BaseToggle.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useSeedStore } from '@/stores/seeds';
+import { usePremiumStore } from '@/stores/premium';
 
 const authStore = useAuthStore();
 const seedStore = useSeedStore();
+const premiumStore = usePremiumStore();
 const router = useRouter();
 
 const { user, profile, displayName } = storeToRefs(authStore);

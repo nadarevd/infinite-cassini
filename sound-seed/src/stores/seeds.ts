@@ -183,9 +183,27 @@ export const useSeedStore = defineStore('seeds', () => {
      * Drop a new seed at the user's current location.
      * Inserts into DB and updates the map store.
      */
-    const dropSeed = async (track: MusicCatalogTrack, message?: string) => {
+    const dropSeed = async (track: MusicCatalogTrack, message?: string, expiryDays?: number) => {
         const location = await getFastLocation();
-        if (!location) return;
+        if (!location) return null;
+
+        // ── Premium: enforce active seed limit ─────────────────────────────────
+        const { usePremiumStore, FREE_EXPIRY_DAYS, PREMIUM_EXPIRY_OPTIONS } = await import('@/stores/premium');
+        const premiumStore = usePremiumStore();
+        const { allowed, current, limit } = await premiumStore.checkSeedLimit();
+        if (!allowed) {
+            throw new Error(`You have ${current} of ${limit} active seeds. Upgrade to Meadow Plus to plant more.`);
+        }
+
+        // ── Resolve expiry ─────────────────────────────────────────────────────
+        const resolvedExpiry: number = (() => {
+            if (!expiryDays) return FREE_EXPIRY_DAYS;
+            if (premiumStore.isPremium && (PREMIUM_EXPIRY_OPTIONS as readonly number[]).includes(expiryDays)) {
+                return expiryDays;
+            }
+            return FREE_EXPIRY_DAYS;
+        })();
+        const expiresAt = new Date(Date.now() + resolvedExpiry * 86_400_000).toISOString();
 
         // Add a random offset of up to ~5 meters to prevent exact stacking
         // 1 degree lat/lng is ~111km, so 5 meters is roughly 0.000045 degrees
@@ -210,6 +228,7 @@ export const useSeedStore = defineStore('seeds', () => {
                 preview_url: track.previewUrl ?? null,
                 location: locationWKT,
                 message: message || 'Check this out!',
+                expires_at: expiresAt,
             })
             .select()
             .single();
