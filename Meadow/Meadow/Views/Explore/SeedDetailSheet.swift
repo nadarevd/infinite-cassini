@@ -1,0 +1,300 @@
+import SwiftUI
+import CoreLocation
+
+/// Full seed view: track, planter, message, social actions, comments.
+struct SeedDetailSheet: View {
+    var seed: Seed
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var liveSeed: Seed
+    @State private var planter: UserProfile?
+    @State private var comments: [SeedComment] = []
+    @State private var newComment = ""
+    @State private var isCollecting = false
+
+    init(seed: Seed) {
+        self.seed = seed
+        _liveSeed = State(initialValue: seed)
+    }
+
+    private var distance: CLLocationDistance? {
+        model.location.currentCoordinate.map { liveSeed.distance(from: $0) }
+    }
+
+    private var canCollect: Bool {
+        guard let distance else { return false }
+        return !liveSeed.isCollectedByMe
+            && liveSeed.planterID != model.backend.currentUserID
+            && !liveSeed.isExpired
+            && distance <= GameRules.collectRadius
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    header
+                    statsRow
+                    if let message = liveSeed.message {
+                        messageBubble(message)
+                    }
+                    actionRow
+                    if let planter {
+                        planterRow(planter)
+                    }
+                    commentsSection
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
+            .task {
+                planter = try? await model.backend.profile(liveSeed.planterID)
+                comments = (try? await model.backend.comments(for: liveSeed.id)) ?? []
+            }
+        }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        VStack(spacing: 10) {
+            ZStack(alignment: .bottomTrailing) {
+                ArtworkView(url: liveSeed.track.artworkURL, size: 150, cornerRadius: 22)
+                    .shadow(color: .black.opacity(0.3), radius: 14, y: 8)
+
+                if liveSeed.track.previewURL != nil {
+                    Button {
+                        model.player.toggle(liveSeed.track)
+                    } label: {
+                        Image(systemName: model.player.isCurrent(liveSeed.track) && model.player.isPlaying
+                              ? "pause.fill" : "play.fill")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .buttonBorderShape(.circle)
+                    .clipShape(Circle())
+                    .offset(x: 10, y: 10)
+                }
+            }
+            .padding(.top, 8)
+
+            VStack(spacing: 3) {
+                Text(liveSeed.track.title)
+                    .font(.title3.bold())
+                    .multilineTextAlignment(.center)
+                Text(liveSeed.track.artistName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    if let genre = liveSeed.track.genre {
+                        Text(genre)
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Color.accentColor.opacity(0.15), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Label(liveSeed.growthStage.label, systemImage: liveSeed.growthStage.symbolName)
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color(.secondarySystemBackground), in: Capsule())
+                }
+            }
+        }
+    }
+
+    private var statsRow: some View {
+        HStack(spacing: 10) {
+            StatChip(symbol: "basket.fill", value: "\(liveSeed.pickUpCount)", label: "pickups")
+            StatChip(symbol: "heart.fill", value: "\(liveSeed.likeCount)", label: "likes")
+            StatChip(symbol: "hourglass", value: liveSeed.timeRemaining.expiryLabel, label: "remaining")
+            if let distance {
+                StatChip(symbol: "figure.walk", value: distance.walkLabel, label: "away")
+            }
+        }
+    }
+
+    private func messageBubble(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "quote.opening")
+                .font(.caption)
+                .foregroundStyle(Color.accentColor)
+            Text(message)
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .background(Color(.secondarySystemBackground),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Actions
+
+    private var actionRow: some View {
+        HStack(spacing: 12) {
+            Button {
+                Task {
+                    await model.toggleLike(liveSeed)
+                    liveSeed.isLikedByMe.toggle()
+                    liveSeed.likeCount += liveSeed.isLikedByMe ? 1 : -1
+                }
+            } label: {
+                Label("\(liveSeed.likeCount)",
+                      systemImage: liveSeed.isLikedByMe ? "heart.fill" : "heart")
+                    .frame(minWidth: 44)
+            }
+            .buttonStyle(.glass)
+            .tint(liveSeed.isLikedByMe ? .pink : nil)
+            .contentTransition(.symbolEffect(.replace))
+
+            collectButton
+
+            if let external = liveSeed.track.externalURL {
+                Link(destination: external) {
+                    Image(systemName: "arrow.up.right.square")
+                        .frame(width: 44)
+                }
+                .buttonStyle(.glass)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var collectButton: some View {
+        if liveSeed.isCollectedByMe {
+            Label("Collected", systemImage: "checkmark.seal.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .foregroundStyle(.green)
+        } else if liveSeed.planterID == model.backend.currentUserID {
+            Label("Your seed", systemImage: "leaf.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .foregroundStyle(.secondary)
+        } else {
+            Button {
+                Task {
+                    isCollecting = true
+                    let result = await model.collect(liveSeed)
+                    isCollecting = false
+                    if result == .collected {
+                        liveSeed.isCollectedByMe = true
+                        liveSeed.pickUpCount += 1
+                    }
+                }
+            } label: {
+                Label(canCollect ? "Collect Seed" : "Too far away",
+                      systemImage: canCollect ? "basket.fill" : "figure.walk")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(!canCollect || isCollecting)
+        }
+    }
+
+    // MARK: - Planter
+
+    private func planterRow(_ planter: UserProfile) -> some View {
+        NavigationLink {
+            PublicProfileView(userID: planter.id)
+        } label: {
+            HStack(spacing: 12) {
+                AvatarView(profile: planter, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(planter.displayName)
+                        .font(.subheadline.weight(.semibold))
+                    Text("\(planter.handleFormatted) · planted \(liveSeed.createdAt.relativeShort)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(12)
+            .background(Color(.secondarySystemBackground),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Comments
+
+    private var commentsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Comments")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if comments.isEmpty {
+                Text("No comments yet — say something nice.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(comments) { comment in
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: comment.authorAvatarSymbol)
+                        .font(.caption)
+                        .frame(width: 28, height: 28)
+                        .background(Color.accentColor.opacity(0.2), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(comment.authorDisplayName)
+                                .font(.caption.weight(.semibold))
+                            Text("@\(comment.authorHandle) · \(comment.createdAt.relativeShort)")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        Text(comment.text)
+                            .font(.callout)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("Add a comment", text: $newComment)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(Color(.secondarySystemBackground), in: Capsule())
+                Button {
+                    Task { await submitComment() }
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.headline)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
+                .clipShape(Circle())
+                .disabled(newComment.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    private func submitComment() async {
+        let text = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        do {
+            let comment = try await model.backend.addComment(text, to: liveSeed.id)
+            comments.append(comment)
+            liveSeed.commentCount += 1
+            newComment = ""
+        } catch {
+            model.toasts.error(error.localizedDescription)
+        }
+    }
+}

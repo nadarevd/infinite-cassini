@@ -1,0 +1,140 @@
+import Foundation
+import CoreLocation
+
+/// The demo world: a handful of believable planters and seed blueprints.
+/// Blueprints hold a search query instead of hardcoded track data — at first
+/// launch the mock backend resolves each against the free preview catalog so
+/// every demo seed has live artwork and a playable 30s preview. If offline,
+/// fallback metadata is used and previews are simply unavailable.
+enum MockFixtures {
+
+    // MARK: - Personas
+
+    static let personas: [UserProfile] = [
+        UserProfile(
+            id: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
+            handle: "torontomusiclover", displayName: "Riya",
+            bio: "Leaving songs around College Park like breadcrumbs. Indie + K-pop.",
+            avatarSymbol: "headphones", avatarURL: nil,
+            bannerStyle: .dusk, markerSkin: .classic,
+            joinedAt: .now.addingTimeInterval(-90 * 24 * 3600),
+            followerCount: 214, followingCount: 180, seedsPlanted: 42, seedsCollected: 130),
+        UserProfile(
+            id: UUID(uuidString: "22222222-2222-2222-2222-222222222222")!,
+            handle: "northyorkbeats", displayName: "Marcus",
+            bio: "House sets and boom bap. If you found my seed at a bus stop, hi.",
+            avatarSymbol: "music.quarternote.3", avatarURL: nil,
+            bannerStyle: .vinylNight, markerSkin: .vinyl,
+            joinedAt: .now.addingTimeInterval(-200 * 24 * 3600),
+            isPremium: true,
+            followerCount: 1023, followingCount: 340, seedsPlanted: 188, seedsCollected: 402),
+        UserProfile(
+            id: UUID(uuidString: "33333333-3333-3333-3333-333333333333")!,
+            handle: "scarboroughsounds", displayName: "Dee",
+            bio: "Golden-era R&B only. Respect the classics.",
+            avatarSymbol: "opticaldisc", avatarURL: nil,
+            bannerStyle: .ocean, markerSkin: .classic,
+            joinedAt: .now.addingTimeInterval(-45 * 24 * 3600),
+            followerCount: 88, followingCount: 61, seedsPlanted: 17, seedsCollected: 54),
+        UserProfile(
+            id: UUID(uuidString: "44444444-4444-4444-4444-444444444444")!,
+            handle: "patiowave", displayName: "Jules",
+            bio: "Songs for patios, streetcars and long walks west.",
+            avatarSymbol: "sun.max.fill", avatarURL: nil,
+            bannerStyle: .sunrise, markerSkin: .classic,
+            joinedAt: .now.addingTimeInterval(-30 * 24 * 3600),
+            followerCount: 45, followingCount: 132, seedsPlanted: 9, seedsCollected: 77),
+    ]
+
+    // MARK: - Seed blueprints
+
+    struct SeedBlueprint {
+        var query: String
+        var fallbackTitle: String
+        var fallbackArtist: String
+        var fallbackGenre: String
+        var message: String?
+        var personaIndex: Int
+        /// Offset from the anchor coordinate, in meters (east, north).
+        var offsetMeters: (east: Double, north: Double)
+        var ageHours: Double
+        var pickUps: Int
+        var likes: Int
+    }
+
+    /// Scattered within walking distance of wherever the app first launches,
+    /// so testing works in Toronto or anywhere else.
+    static let nearbyBlueprints: [SeedBlueprint] = [
+        SeedBlueprint(query: "Mr. Brightside The Killers", fallbackTitle: "Mr. Brightside", fallbackArtist: "The Killers", fallbackGenre: "Alternative",
+                      message: "Everyone knows the words. Everyone. 🎸", personaIndex: 0,
+                      offsetMeters: (60, 45), ageHours: 2, pickUps: 4, likes: 6),
+        SeedBlueprint(query: "Passionfruit Drake", fallbackTitle: "Passionfruit", fallbackArtist: "Drake", fallbackGenre: "Hip-Hop/Rap",
+                      message: "A hometown one. Play it walking south.", personaIndex: 1,
+                      offsetMeters: (-90, 20), ageHours: 26, pickUps: 11, likes: 14),
+        SeedBlueprint(query: "Dreams Fleetwood Mac", fallbackTitle: "Dreams", fallbackArtist: "Fleetwood Mac", fallbackGenre: "Rock",
+                      message: "Thunder only happens when it's raining ⛈️", personaIndex: 3,
+                      offsetMeters: (140, -60), ageHours: 50, pickUps: 8, likes: 9),
+        SeedBlueprint(query: "Nights Frank Ocean", fallbackTitle: "Nights", fallbackArtist: "Frank Ocean", fallbackGenre: "R&B/Soul",
+                      message: "Wait for the beat switch. Trust.", personaIndex: 2,
+                      offsetMeters: (-40, -120), ageHours: 12, pickUps: 15, likes: 22),
+        SeedBlueprint(query: "Kill Bill SZA", fallbackTitle: "Kill Bill", fallbackArtist: "SZA", fallbackGenre: "R&B/Soul",
+                      message: nil, personaIndex: 0,
+                      offsetMeters: (110, 130), ageHours: 5, pickUps: 2, likes: 3),
+        SeedBlueprint(query: "Midnight City M83", fallbackTitle: "Midnight City", fallbackArtist: "M83", fallbackGenre: "Electronic",
+                      message: "For the walk home after dark 🌃", personaIndex: 1,
+                      offsetMeters: (-150, -30), ageHours: 70, pickUps: 19, likes: 25),
+        SeedBlueprint(query: "Feels Like We Only Go Backwards Tame Impala", fallbackTitle: "Feels Like We Only Go Backwards", fallbackArtist: "Tame Impala", fallbackGenre: "Alternative",
+                      message: "Left this by the coffee shop with the good muffins.", personaIndex: 3,
+                      offsetMeters: (30, 170), ageHours: 8, pickUps: 6, likes: 5),
+        SeedBlueprint(query: "Redbone Childish Gambino", fallbackTitle: "Redbone", fallbackArtist: "Childish Gambino", fallbackGenre: "R&B/Soul",
+                      message: "Stay woke 👁️", personaIndex: 2,
+                      offsetMeters: (-70, 90), ageHours: 33, pickUps: 9, likes: 11),
+        SeedBlueprint(query: "Super Shy NewJeans", fallbackTitle: "Super Shy", fallbackArtist: "NewJeans", fallbackGenre: "K-Pop",
+                      message: "This one is a mood-lifter, promise.", personaIndex: 0,
+                      offsetMeters: (180, 10), ageHours: 15, pickUps: 7, likes: 13),
+        SeedBlueprint(query: "The Less I Know The Better Tame Impala", fallbackTitle: "The Less I Know The Better", fallbackArtist: "Tame Impala", fallbackGenre: "Alternative",
+                      message: nil, personaIndex: 1,
+                      offsetMeters: (-20, 220), ageHours: 90, pickUps: 27, likes: 31),
+        SeedBlueprint(query: "About You The 1975", fallbackTitle: "About You", fallbackArtist: "The 1975", fallbackGenre: "Alternative",
+                      message: "If you get it, you get it.", personaIndex: 3,
+                      offsetMeters: (220, -110), ageHours: 40, pickUps: 12, likes: 18),
+        SeedBlueprint(query: "Essence Wizkid Tems", fallbackTitle: "Essence", fallbackArtist: "Wizkid feat. Tems", fallbackGenre: "Afrobeats",
+                      message: "Summer in a song ☀️", personaIndex: 2,
+                      offsetMeters: (-190, 150), ageHours: 20, pickUps: 10, likes: 16),
+    ]
+
+    /// Sample comments sprinkled on the busier demo seeds.
+    static let commentTemplates: [(personaIndex: Int, text: String)] = [
+        (1, "Picked this up on my lunch walk — instant add."),
+        (0, "Whoever planted this has taste 🌱"),
+        (3, "This block just got 10x better."),
+        (2, "Been sleeping on this artist, thanks for the wake-up."),
+    ]
+
+    static func fallbackTrack(for blueprint: SeedBlueprint) -> MusicTrack {
+        MusicTrack(
+            provider: .previewCatalog,
+            providerTrackID: "fixture-\(blueprint.fallbackTitle.hashValue)",
+            title: blueprint.fallbackTitle,
+            artistName: blueprint.fallbackArtist,
+            albumName: nil,
+            artworkURL: nil,
+            previewURL: nil,
+            genre: blueprint.fallbackGenre,
+            durationMillis: nil,
+            externalURL: nil
+        )
+    }
+
+    /// Offsets a coordinate by meters. Good enough at city scale.
+    static func offset(_ coordinate: CLLocationCoordinate2D, east: Double, north: Double) -> CLLocationCoordinate2D {
+        let latDelta = north / 111_111.0
+        let lonDelta = east / (111_111.0 * cos(coordinate.latitude * .pi / 180))
+        return CLLocationCoordinate2D(latitude: coordinate.latitude + latDelta,
+                                      longitude: coordinate.longitude + lonDelta)
+    }
+
+    /// Downtown Toronto (College Park) — the anchor when no GPS fix exists yet,
+    /// matching the sound-seed test data.
+    static let torontoAnchor = CLLocationCoordinate2D(latitude: 43.6626, longitude: -79.3874)
+}

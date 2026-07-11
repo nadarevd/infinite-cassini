@@ -1,0 +1,103 @@
+import Foundation
+import CoreLocation
+
+/// A geolocated song dropped by a user. The heart of Meadow.
+struct Seed: Identifiable, Codable, Hashable {
+    let id: UUID
+    var planterID: UUID
+    var track: MusicTrack
+    var message: String?
+    var latitude: Double
+    var longitude: Double
+    var createdAt: Date
+    var expiresAt: Date
+
+    // Social counters (server-maintained; mirrored locally in mock mode).
+    var pickUpCount: Int = 0
+    var likeCount: Int = 0
+    var commentCount: Int = 0
+
+    // Client-side flags, filled in by the backend for the current user.
+    var isCollectedByMe: Bool = false
+    var isLikedByMe: Bool = false
+    /// Set when this seed appears in the garden's "collected" list.
+    var collectedAt: Date?
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    var isExpired: Bool { expiresAt < .now }
+
+    var timeRemaining: TimeInterval { expiresAt.timeIntervalSinceNow }
+
+    /// Seeds visually "grow" with pickups — Pokemon-Go-style evolution.
+    var growthStage: GrowthStage {
+        switch pickUpCount {
+        case ..<3:   return .sprout
+        case ..<10:  return .bloom
+        default:     return .tree
+        }
+    }
+
+    enum GrowthStage: String, Codable {
+        case sprout, bloom, tree
+
+        var symbolName: String {
+            switch self {
+            case .sprout: return "leaf.fill"
+            case .bloom:  return "camera.macro"
+            case .tree:   return "tree.fill"
+            }
+        }
+
+        var label: String {
+            switch self {
+            case .sprout: return "Sprout"
+            case .bloom:  return "Bloom"
+            case .tree:   return "Tree"
+            }
+        }
+    }
+
+    func distance(from coordinate: CLLocationCoordinate2D) -> CLLocationDistance {
+        CLLocation(latitude: latitude, longitude: longitude)
+            .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+    }
+}
+
+/// Outcome of a collect attempt.
+enum CollectResult: String {
+    case collected
+    case alreadyCollected
+    case tooFar
+    case ownSeed
+    case expired
+}
+
+/// A comment left on a seed (mini-thread, X-style).
+struct SeedComment: Identifiable, Codable, Hashable {
+    let id: UUID
+    var seedID: UUID
+    var authorID: UUID
+    var authorHandle: String
+    var authorDisplayName: String
+    var authorAvatarSymbol: String
+    var text: String
+    var createdAt: Date
+}
+
+/// Discovery + gameplay tuning knobs, in one place.
+enum GameRules {
+    /// Seeds within this many meters of the user are visible on the map.
+    static let discoveryRadius: CLLocationDistance = 200
+    /// Seeds within this many meters can be collected (auto or manual).
+    static let collectRadius: CLLocationDistance = 25
+    /// Re-fetch nearby seeds after moving this far from the last fetch.
+    static let refetchDistance: CLLocationDistance = 60
+    /// Free-tier weekly seed drop allowance. Meadow+ is unlimited.
+    static let freeWeeklyDropLimit = 5
+    /// Seed lifetime.
+    static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
+    static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600
+}

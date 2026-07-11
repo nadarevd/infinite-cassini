@@ -1,0 +1,45 @@
+import SwiftUI
+import CoreLocation
+
+/// Design tokens. Liquid Glass handles the navigation layer; these keep the
+/// content layer consistent.
+enum Theme {
+    static let meadowGreen = Color(red: 0.26, green: 0.78, blue: 0.48)
+    static let deepGreen = Color(red: 0.10, green: 0.35, blue: 0.22)
+    static let artworkFallback = LinearGradient(
+        colors: [Color(red: 0.16, green: 0.45, blue: 0.30), Color(red: 0.08, green: 0.22, blue: 0.16)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+}
+
+extension Date {
+    /// "2h ago", "3d ago"
+    var relativeShort: String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return formatter.localizedString(for: self, relativeTo: .now)
+    }
+}
+
+extension TimeInterval {
+    /// "5d 3h left", "42m left", "expired"
+    var expiryLabel: String {
+        guard self > 0 else { return "expired" }
+        let hours = Int(self) / 3600
+        let days = hours / 24
+        if days > 0 { return "\(days)d \(hours % 24)h left" }
+        if hours > 0 { return "\(hours)h \((Int(self) % 3600) / 60)m left" }
+        return "\(Int(self) / 60)m left"
+    }
+}
+
+extension CLLocationDistance {
+    var walkLabel: String {
+        self < 1000 ? "\(Int(self)) m" : String(format: "%.1f km", self / 1000)
+    }
+}
+
+extension CLLocationCoordinate2D: @retroactive Equatable {
+    public static func == (lhs: CLLocationCoordinate2D, rhs: CLLocationCoordinate2D) -> Bool {
+        lhs.latitude == rhs.latitude && lhs.longitude == rhs.longitude
+    }
+}

@@ -1,0 +1,61 @@
+import Foundation
+import CoreLocation
+
+/// Everything the app needs from a data source, in one protocol.
+/// `MockBackend` implements it fully (local JSON persistence, fixture world);
+/// `SupabaseBackend` maps it onto your existing Supabase project via PostgREST.
+/// The UI never knows which one it's talking to.
+@MainActor
+protocol MeadowBackend: AnyObject {
+    var currentUserID: UUID { get }
+
+    /// Called once at startup (and when a first location fix arrives) so the
+    /// backend can prepare — the mock uses it to plant a demo world near you.
+    func bootstrap(around coordinate: CLLocationCoordinate2D?) async
+
+    // Seeds
+    func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed]
+    func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
+    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D, lifetime: TimeInterval) async throws -> Seed
+    func collect(_ seedID: UUID) async throws -> CollectResult
+    func plantsThisWeek() async throws -> Int
+
+    // Social
+    func setLiked(_ liked: Bool, seedID: UUID) async throws
+    func comments(for seedID: UUID) async throws -> [SeedComment]
+    func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment
+    func likesGivenThisWeek() async throws -> Int
+
+    // Profiles
+    func currentProfile() async throws -> UserProfile
+    func profile(_ id: UUID) async throws -> UserProfile
+    func updateProfile(_ profile: UserProfile) async throws
+    func setFollowing(_ following: Bool, userID: UUID) async throws
+    func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed]
+
+    // Stats
+    func activity(days: Int) async throws -> [DailyActivity]
+}
+
+/// One bar in the stats chart.
+struct DailyActivity: Identifiable, Hashable {
+    var date: Date
+    var planted: Int
+    var collected: Int
+
+    var id: Date { date }
+}
+
+enum BackendError: LocalizedError {
+    case notFound
+    case notConfigured(String)
+    case network(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notFound:                 return "That item no longer exists."
+        case .notConfigured(let what):  return what
+        case .network(let detail):      return detail
+        }
+    }
+}

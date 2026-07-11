@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// Confirm planting a seed: track summary, optional message, weekly allowance.
+struct DropSeedSheet: View {
+    var track: MusicTrack
+    var onPlanted: () -> Void
+
+    @Environment(AppModel.self) private var model
+    @State private var message = ""
+    @State private var isPlanting = false
+
+    private let messageLimit = 140
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                ArtworkView(url: track.artworkURL, size: 140, cornerRadius: 20)
+                    .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                    .padding(.top, 12)
+
+                VStack(spacing: 4) {
+                    Text(track.title)
+                        .font(.title3.bold())
+                        .multilineTextAlignment(.center)
+                    Text(track.artistName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    if let genre = track.genre {
+                        Text(genre)
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.accentColor.opacity(0.15), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Leave a note (optional)")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    TextField("Why this song, why here?", text: $message, axis: .vertical)
+                        .lineLimit(3...5)
+                        .padding(12)
+                        .background(Color(.secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .onChange(of: message) { _, newValue in
+                            if newValue.count > messageLimit {
+                                message = String(newValue.prefix(messageLimit))
+                            }
+                        }
+                    Text("\(message.count)/\(messageLimit)")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .padding(.horizontal, 20)
+
+                if let remaining = model.remainingDropsThisWeek {
+                    Label(remaining > 0
+                          ? "\(remaining) of \(GameRules.freeWeeklyDropLimit) weekly drops remaining"
+                          : "Weekly drop limit reached — upgrade for unlimited",
+                          systemImage: remaining > 0 ? "leaf.circle" : "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(remaining > 0 ? .secondary : Color.orange)
+                } else {
+                    Label("Meadow+ · unlimited drops", systemImage: "infinity")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    Task {
+                        isPlanting = true
+                        let planted = await model.plantSeed(
+                            track: track,
+                            message: message.trimmingCharacters(in: .whitespacesAndNewlines))
+                        isPlanting = false
+                        if planted { onPlanted() }
+                    }
+                } label: {
+                    Label(isPlanting ? "Planting…" : "Plant Seed Here",
+                          systemImage: "leaf.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .disabled(isPlanting || (model.remainingDropsThisWeek ?? 1) <= 0)
+                .padding(.horizontal, 20)
+
+                Text("Planted at your current location · visible to anyone within \(Int(GameRules.discoveryRadius))m · lives for \(model.settings.isPremium ? 30 : 7) days")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+            .padding(.bottom, 24)
+        }
+        .navigationTitle("Confirm")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

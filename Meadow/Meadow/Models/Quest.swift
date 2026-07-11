@@ -1,0 +1,57 @@
+import Foundation
+
+/// Pokemon-Go-style weekly quest. Progress is evaluated against live app
+/// state; quests reset every week (Monday 00:00 local).
+struct Quest: Identifiable, Codable, Hashable {
+    let id: String
+    var title: String
+    var detail: String
+    var symbolName: String
+    var target: Int
+    var progress: Int = 0
+    var reward: String
+
+    var isComplete: Bool { progress >= target }
+    var fraction: Double { target == 0 ? 0 : min(1, Double(progress) / Double(target)) }
+}
+
+enum QuestFactory {
+    /// The current quest week's start (Monday 00:00 local time).
+    static var currentWeekStart: Date {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2 // Monday
+        let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: .now)
+        return calendar.date(from: components) ?? .now
+    }
+
+    static var nextResetDate: Date {
+        currentWeekStart.addingTimeInterval(7 * 24 * 3600)
+    }
+
+    /// This week's quest board. Deterministic per week so everyone sees the
+    /// same board — server-driven quests can replace this later.
+    static func weeklyQuests() -> [Quest] {
+        [
+            Quest(id: "collect-5", title: "Forager",
+                  detail: "Collect 5 seeds this week",
+                  symbolName: "basket.fill", target: 5,
+                  reward: "Neon marker skin (7 days)"),
+            Quest(id: "plant-3", title: "Green Thumb",
+                  detail: "Plant 3 seeds this week",
+                  symbolName: "leaf.circle.fill", target: 3,
+                  reward: "+1 bonus drop this week"),
+            Quest(id: "walk-2000", title: "Wanderer",
+                  detail: "Walk 2 km with Meadow open",
+                  symbolName: "figure.walk", target: 2000,
+                  reward: "Sunrise banner"),
+            Quest(id: "genres-3", title: "Eclectic Ears",
+                  detail: "Collect seeds from 3 different genres",
+                  symbolName: "music.note.list", target: 3,
+                  reward: "Profile badge"),
+            Quest(id: "like-5", title: "Good Neighbour",
+                  detail: "Like 5 seeds from other planters",
+                  symbolName: "heart.fill", target: 5,
+                  reward: "Profile badge"),
+        ]
+    }
+}

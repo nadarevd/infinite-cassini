@@ -1,0 +1,357 @@
+import Foundation
+import CoreLocation
+
+/// Fully working local backend: persists to a JSON file, seeds a believable
+/// demo world around your first GPS fix, and mirrors every behaviour the real
+/// backend will have. Lets you play the whole core loop on a phone with zero
+/// accounts, keys, or servers.
+@MainActor
+final class MockBackend: MeadowBackend {
+
+    // MARK: - Storage
+
+    private struct Database: Codable {
+        var me: UserProfile
+        var profiles: [UserProfile]
+        var seeds: [Seed]
+        var comments: [SeedComment]
+        var myCollections: [UUID: Date] = [:]
+        var myLikes: Set<UUID> = []
+        var likeEvents: [Date] = []
+        var myFollows: Set<UUID> = []
+        var worldSeeded = false
+    }
+
+    private var db: Database
+    private let fileURL: URL
+
+    var currentUserID: UUID { db.me.id }
+
+    init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        fileURL = support.appendingPathComponent("meadow-mock.json")
+
+        if let data = try? Data(contentsOf: fileURL),
+           let loaded = try? JSONDecoder().decode(Database.self, from: data) {
+            db = loaded
+        } else {
+            db = Database(
+                me: UserProfile(
+                    id: UUID(),
+                    handle: "wanderer",
+                    displayName: "Wanderer",
+                    bio: "Just planted my first seed 🌱",
+                    avatarSymbol: "person.fill",
+                    avatarURL: nil,
+                    bannerStyle: .meadow,
+                    markerSkin: .classic,
+                    joinedAt: .now),
+                profiles: MockFixtures.personas,
+                seeds: [],
+                comments: [])
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(db) {
+            try? data.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    // MARK: - Bootstrap / demo world
+
+    func bootstrap(around coordinate: CLLocationCoordinate2D?) async {
+        guard !db.worldSeeded else { return }
+        let anchor = coordinate ?? MockFixtures.torontoAnchor
+        await scatterWorld(around: anchor)
+        db.worldSeeded = true
+        save()
+    }
+
+    /// Dev tool: re-plant the demo seeds around a coordinate (e.g. after
+    /// moving cities, or to refresh expired demo seeds).
+    func rescatter(around coordinate: CLLocationCoordinate2D) async {
+        db.seeds.removeAll { $0.planterID != db.me.id }
+        db.comments.removeAll { comment in
+            !db.seeds.contains(where: { $0.id == comment.seedID })
+        }
+        await scatterWorld(around: coordinate)
+        save()
+    }
+
+    private func scatterWorld(around anchor: CLLocationCoordinate2D) async {
+        let catalog = ITunesCatalog()
+
+        // Resolve blueprint queries against the live preview catalog so demo
+        // seeds have real artwork + playable previews. Fall back gracefully.
+        var resolved: [Int: MusicTrack] = [:]
+        await withTaskGroup(of: (Int, MusicTrack?).self) { group in
+            for (index, blueprint) in MockFixtures.nearbyBlueprints.enumerated() {
+                group.addTask {
+                    let track = try? await catalog.search(blueprint.query, limit: 1).first
+                    return (index, track)
+                }
+            }
+            for await (index, track) in group {
+                resolved[index] = track
+            }
+        }
+
+        var newSeeds: [Seed] = []
+        for (index, blueprint) in MockFixtures.nearbyBlueprints.enumerated() {
+            let persona = MockFixtures.personas[blueprint.personaIndex]
+            let coordinate = MockFixtures.offset(anchor, east: blueprint.offsetMeters.east, north: blueprint.offsetMeters.north)
+            let created = Date.now.addingTimeInterval(-blueprint.ageHours * 3600)
+            let seed = Seed(
+                id: UUID(),
+                planterID: persona.id,
+                track: resolved[index] ?? MockFixtures.fallbackTrack(for: blueprint),
+                message: blueprint.message,
+                latitude: coordinate.latitude,
+                longitude: coordinate.longitude,
+                createdAt: created,
+                expiresAt: created.addingTimeInterval(GameRules.freeSeedLifetime * 2),
+                pickUpCount: blueprint.pickUps,
+                likeCount: blueprint.likes)
+            newSeeds.append(seed)
+        }
+        db.seeds.append(contentsOf: newSeeds)
+
+        // Sprinkle comments on the three busiest demo seeds.
+        for seed in newSeeds.sorted(by: { $0.pickUpCount > $1.pickUpCount }).prefix(3) {
+            for (offset, template) in MockFixtures.commentTemplates.shuffled().prefix(2).enumerated() {
+                let persona = MockFixtures.personas[template.personaIndex]
+                db.comments.append(SeedComment(
+                    id: UUID(),
+                    seedID: seed.id,
+                    authorID: persona.id,
+                    authorHandle: persona.handle,
+                    authorDisplayName: persona.displayName,
+                    authorAvatarSymbol: persona.avatarSymbol,
+                    text: template.text,
+                    createdAt: seed.createdAt.addingTimeInterval(Double(offset + 1) * 1800)))
+            }
+        }
+        recountComments()
+    }
+
+    private func recountComments() {
+        for index in db.seeds.indices {
+            let id = db.seeds[index].id
+            db.seeds[index].commentCount = db.comments.filter { $0.seedID == id }.count
+        }
+    }
+
+    /// Adds the current user's relationship flags before handing a seed to the UI.
+    private func decorated(_ seed: Seed) -> Seed {
+        var seed = seed
+        seed.isCollectedByMe = db.myCollections[seed.id] != nil
+        seed.isLikedByMe = db.myLikes.contains(seed.id)
+        seed.collectedAt = db.myCollections[seed.id]
+        return seed
+    }
+
+    // MARK: - Seeds
+
+    func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
+        db.seeds
+            .filter { !$0.isExpired && $0.distance(from: coordinate) <= radius }
+            .map(decorated)
+    }
+
+    func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed]) {
+        let planted = db.seeds
+            .filter { $0.planterID == db.me.id }
+            .map(decorated)
+            .sorted { $0.createdAt > $1.createdAt }
+        let collected = db.seeds
+            .filter { db.myCollections[$0.id] != nil }
+            .map(decorated)
+            .sorted { ($0.collectedAt ?? .distantPast) > ($1.collectedAt ?? .distantPast) }
+        return (planted, collected)
+    }
+
+    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D, lifetime: TimeInterval) async throws -> Seed {
+        // Small random offset (~5m) so stacked seeds don't overlap exactly.
+        let jittered = MockFixtures.offset(coordinate,
+                                           east: Double.random(in: -5...5),
+                                           north: Double.random(in: -5...5))
+        let seed = Seed(
+            id: UUID(),
+            planterID: db.me.id,
+            track: track,
+            message: message?.isEmpty == true ? nil : message,
+            latitude: jittered.latitude,
+            longitude: jittered.longitude,
+            createdAt: .now,
+            expiresAt: Date.now.addingTimeInterval(lifetime))
+        db.seeds.append(seed)
+        save()
+        return decorated(seed)
+    }
+
+    func collect(_ seedID: UUID) async throws -> CollectResult {
+        guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
+            throw BackendError.notFound
+        }
+        let seed = db.seeds[index]
+        if seed.planterID == db.me.id { return .ownSeed }
+        if seed.isExpired { return .expired }
+        if db.myCollections[seedID] != nil { return .alreadyCollected }
+
+        db.myCollections[seedID] = .now
+        db.seeds[index].pickUpCount += 1
+        save()
+        return .collected
+    }
+
+    func plantsThisWeek() async throws -> Int {
+        let weekStart = QuestFactory.currentWeekStart
+        return db.seeds.filter { $0.planterID == db.me.id && $0.createdAt >= weekStart }.count
+    }
+
+    // MARK: - Social
+
+    func setLiked(_ liked: Bool, seedID: UUID) async throws {
+        guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
+            throw BackendError.notFound
+        }
+        if liked, !db.myLikes.contains(seedID) {
+            db.myLikes.insert(seedID)
+            db.likeEvents.append(.now)
+            db.seeds[index].likeCount += 1
+        } else if !liked, db.myLikes.contains(seedID) {
+            db.myLikes.remove(seedID)
+            db.seeds[index].likeCount = max(0, db.seeds[index].likeCount - 1)
+        }
+        save()
+    }
+
+    func comments(for seedID: UUID) async throws -> [SeedComment] {
+        db.comments.filter { $0.seedID == seedID }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment {
+        let comment = SeedComment(
+            id: UUID(),
+            seedID: seedID,
+            authorID: db.me.id,
+            authorHandle: db.me.handle,
+            authorDisplayName: db.me.displayName,
+            authorAvatarSymbol: db.me.avatarSymbol,
+            text: text,
+            createdAt: .now)
+        db.comments.append(comment)
+        recountComments()
+        save()
+        return comment
+    }
+
+    func likesGivenThisWeek() async throws -> Int {
+        let weekStart = QuestFactory.currentWeekStart
+        return db.likeEvents.filter { $0 >= weekStart }.count
+    }
+
+    // MARK: - Profiles
+
+    func currentProfile() async throws -> UserProfile {
+        var me = db.me
+        me.seedsPlanted = db.seeds.filter { $0.planterID == me.id }.count
+        me.seedsCollected = db.myCollections.count
+        me.followingCount = db.myFollows.count
+        return me
+    }
+
+    func profile(_ id: UUID) async throws -> UserProfile {
+        if id == db.me.id { return try await currentProfile() }
+        guard var profile = db.profiles.first(where: { $0.id == id }) else {
+            throw BackendError.notFound
+        }
+        profile.isFollowedByMe = db.myFollows.contains(id)
+        profile.seedsPlanted = max(profile.seedsPlanted, db.seeds.filter { $0.planterID == id }.count)
+        return profile
+    }
+
+    func updateProfile(_ profile: UserProfile) async throws {
+        guard profile.id == db.me.id else { return }
+        db.me = profile
+        save()
+    }
+
+    func setFollowing(_ following: Bool, userID: UUID) async throws {
+        if following { db.myFollows.insert(userID) } else { db.myFollows.remove(userID) }
+        if let index = db.profiles.firstIndex(where: { $0.id == userID }) {
+            db.profiles[index].followerCount += following ? 1 : -1
+        }
+        save()
+    }
+
+    func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed] {
+        Array(db.seeds
+            .filter { $0.planterID == userID }
+            .map(decorated)
+            .sorted { $0.createdAt > $1.createdAt }
+            .prefix(limit))
+    }
+
+    // MARK: - Stats
+
+    func activity(days: Int) async throws -> [DailyActivity] {
+        let calendar = Calendar.current
+        return (0..<days).reversed().map { offset in
+            let day = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -offset, to: .now)!)
+            let planted = db.seeds.filter {
+                $0.planterID == db.me.id && calendar.isDate($0.createdAt, inSameDayAs: day)
+            }.count
+            let collected = db.myCollections.values.filter {
+                calendar.isDate($0, inSameDayAs: day)
+            }.count
+            return DailyActivity(date: day, planted: planted, collected: collected)
+        }
+    }
+
+    // MARK: - Community simulation
+
+    /// Occasionally another "user" interacts with one of your seeds, so
+    /// notifications and pickup milestones can be experienced in mock mode.
+    /// Returns a human-readable event when something happened.
+    func simulateCommunityActivity() -> (message: String, seed: Seed)? {
+        let mySeeds = db.seeds.enumerated().filter { $0.element.planterID == db.me.id && !$0.element.isExpired }
+        guard let (index, _) = mySeeds.randomElement(), Bool.random() else { return nil }
+
+        let persona = MockFixtures.personas.randomElement()!
+        if Bool.random() {
+            db.seeds[index].pickUpCount += 1
+            save()
+            let seed = decorated(db.seeds[index])
+            let milestone = [5, 10, 25, 50].contains(seed.pickUpCount)
+                ? " — that's \(seed.pickUpCount) pickups! 🎉" : ""
+            return ("\(persona.displayName) picked up “\(seed.track.title)”\(milestone)", seed)
+        } else {
+            db.seeds[index].likeCount += 1
+            save()
+            let seed = decorated(db.seeds[index])
+            return ("\(persona.displayName) liked “\(seed.track.title)”", seed)
+        }
+    }
+
+    /// Dev tool: wipe everything and start fresh.
+    func resetAllData() {
+        try? FileManager.default.removeItem(at: fileURL)
+        db = Database(
+            me: UserProfile(
+                id: UUID(),
+                handle: "wanderer",
+                displayName: "Wanderer",
+                bio: "Just planted my first seed 🌱",
+                avatarSymbol: "person.fill",
+                avatarURL: nil,
+                bannerStyle: .meadow,
+                markerSkin: .classic,
+                joinedAt: .now),
+            profiles: MockFixtures.personas,
+            seeds: [],
+            comments: [])
+    }
+}

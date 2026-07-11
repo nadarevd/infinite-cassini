@@ -1,0 +1,445 @@
+import Foundation
+import CoreLocation
+import Observation
+import SwiftUI
+
+/// The brain of Meadow: owns services, backend, settings and all shared state.
+/// Injected once via `.environment(...)` in MeadowApp.
+@MainActor
+@Observable
+final class AppModel {
+
+    // MARK: - Services
+
+    let location = LocationService()
+    let player = PreviewPlayer()
+    let toasts = ToastCenter()
+
+    private(set) var backend: MeadowBackend
+    private(set) var catalog: MusicCatalog
+
+    // MARK: - Settings
+
+    struct Settings: Codable {
+        var hasOnboarded = false
+        var provider: MusicProviderKind = .previewCatalog
+        var autoCollectEnabled = true
+        var notificationsEnabled = false
+        /// Mock entitlement until StoreKit lands. Toggled from the paywall.
+        var isPremium = false
+        /// Ordered genre preferences — first is highest priority. Used to sort
+        /// search results and seed lists toward your taste.
+        var genrePriorities: [String] = []
+        var usesSupabase = false
+    }
+
+    var settings: Settings {
+        didSet { persistSettings() }
+    }
+
+    /// Session-only genre filter for the Explore map (nil = show everything).
+    var activeGenreFilter: String?
+
+    // MARK: - State
+
+    private(set) var me: UserProfile?
+    private(set) var nearbySeeds: [Seed] = []
+    private(set) var plantedSeeds: [Seed] = []
+    private(set) var collectedSeeds: [Seed] = []
+    private(set) var plantsThisWeek = 0
+    private(set) var quests: [Quest] = QuestFactory.weeklyQuests()
+    private(set) var activity: [DailyActivity] = []
+
+    private var lastFetchCoordinate: CLLocationCoordinate2D?
+    private var bootstrapped = false
+    private var completedQuestIDs: Set<String> = []
+    private var communityTimer: Timer?
+
+    // MARK: - Init
+
+    init() {
+        let loadedSettings: Settings
+        if let data = UserDefaults.standard.data(forKey: "meadow.settings"),
+           let loaded = try? JSONDecoder().decode(Settings.self, from: data) {
+            loadedSettings = loaded
+        } else {
+            loadedSettings = Settings()
+        }
+        settings = loadedSettings
+
+        if loadedSettings.usesSupabase, let supabase = try? SupabaseBackend() {
+            backend = supabase
+        } else {
+            backend = MockBackend()
+        }
+        catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
+
+        completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
+        startCommunitySimulation()
+    }
+
+    private func persistSettings() {
+        if let data = try? JSONEncoder().encode(settings) {
+            UserDefaults.standard.set(data, forKey: "meadow.settings")
+        }
+    }
+
+    // MARK: - Lifecycle
+
+    /// Kick everything off once the UI appears.
+    func start() async {
+        location.requestPermission()
+        location.startTracking()
+        await reloadProfile()
+        await loadGarden()
+        await refreshWeeklyCounters()
+        refreshQuests()
+
+        // The demo world is planted around the *first GPS fix* (see
+        // handleLocationChange). If no fix arrives — permission denied,
+        // simulator with no location — fall back to the Toronto anchor.
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            if !bootstrapped {
+                bootstrapped = true
+                await backend.bootstrap(around: nil)
+                await refreshNearby(force: true)
+            }
+        }
+    }
+
+    /// Called whenever the user's position changes (GPS or simulator).
+    func handleLocationChange(_ coordinate: CLLocationCoordinate2D) async {
+        if !bootstrapped {
+            bootstrapped = true
+            await backend.bootstrap(around: coordinate)
+            await refreshNearby(force: true)
+            return
+        }
+
+        if let last = lastFetchCoordinate {
+            let moved = CLLocation(latitude: last.latitude, longitude: last.longitude)
+                .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+            if moved >= GameRules.refetchDistance {
+                await refreshNearby(force: true)
+            }
+        } else {
+            await refreshNearby(force: true)
+        }
+
+        if settings.autoCollectEnabled {
+            await autoCollectNearby(around: coordinate)
+        }
+    }
+
+    // MARK: - Seeds
+
+    func refreshNearby(force: Bool = false) async {
+        guard let coordinate = location.currentCoordinate else { return }
+        if !force, lastFetchCoordinate != nil { return }
+        do {
+            nearbySeeds = try await backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius)
+            lastFetchCoordinate = coordinate
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    /// Seeds to draw on the map, honoring the genre filter.
+    var visibleSeeds: [Seed] {
+        guard let filter = activeGenreFilter else { return nearbySeeds }
+        return nearbySeeds.filter { $0.track.genre == filter }
+    }
+
+    /// Genres present around the player right now (for the filter menu),
+    /// ordered by the user's priorities first.
+    var nearbyGenres: [String] {
+        let genres = Set(nearbySeeds.compactMap { $0.track.genre })
+        return genres.sorted { a, b in
+            let pa = settings.genrePriorities.firstIndex(of: a) ?? .max
+            let pb = settings.genrePriorities.firstIndex(of: b) ?? .max
+            return pa == pb ? a < b : pa < pb
+        }
+    }
+
+    var remainingDropsThisWeek: Int? {
+        settings.isPremium ? nil : max(0, GameRules.freeWeeklyDropLimit - plantsThisWeek)
+    }
+
+    func plantSeed(track: MusicTrack, message: String?) async -> Bool {
+        guard let coordinate = location.currentCoordinate else {
+            toasts.error("Waiting for a location fix — try again in a moment.")
+            return false
+        }
+        if let remaining = remainingDropsThisWeek, remaining <= 0 {
+            toasts.error("Weekly drop limit reached. Meadow+ plants unlimited seeds.")
+            return false
+        }
+        do {
+            let lifetime = settings.isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
+            let seed = try await backend.plantSeed(track: track, message: message, at: coordinate, lifetime: lifetime)
+            nearbySeeds.append(seed)
+            plantedSeeds.insert(seed, at: 0)
+            plantsThisWeek += 1
+            toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill")
+            refreshQuests()
+            return true
+        } catch {
+            toasts.error(error.localizedDescription)
+            return false
+        }
+    }
+
+    /// Manual collect from the seed detail sheet. Distance-validated.
+    func collect(_ seed: Seed) async -> CollectResult {
+        guard let coordinate = location.currentCoordinate else { return .tooFar }
+        guard seed.distance(from: coordinate) <= GameRules.collectRadius else {
+            toasts.show("Walk closer to collect — within \(Int(GameRules.collectRadius))m.", symbol: "figure.walk")
+            return .tooFar
+        }
+        return await performCollect(seed)
+    }
+
+    private func performCollect(_ seed: Seed) async -> CollectResult {
+        do {
+            let result = try await backend.collect(seed.id)
+            if result == .collected {
+                markCollected(seed.id)
+                toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
+                await loadGarden()
+                refreshQuests()
+            }
+            return result
+        } catch {
+            toasts.error(error.localizedDescription)
+            return .tooFar
+        }
+    }
+
+    private func markCollected(_ seedID: UUID) {
+        if let index = nearbySeeds.firstIndex(where: { $0.id == seedID }) {
+            nearbySeeds[index].isCollectedByMe = true
+            nearbySeeds[index].pickUpCount += 1
+            nearbySeeds[index].collectedAt = .now
+        }
+    }
+
+    private func autoCollectNearby(around coordinate: CLLocationCoordinate2D) async {
+        let candidates = nearbySeeds.filter {
+            !$0.isCollectedByMe
+                && $0.planterID != backend.currentUserID
+                && !$0.isExpired
+                && $0.distance(from: coordinate) <= GameRules.collectRadius
+        }
+        for seed in candidates {
+            _ = await performCollect(seed)
+        }
+    }
+
+    // MARK: - Garden
+
+    func loadGarden() async {
+        do {
+            let (planted, collected) = try await backend.gardenSeeds()
+            plantedSeeds = planted
+            collectedSeeds = collected
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Social
+
+    func toggleLike(_ seed: Seed) async {
+        let newValue = !seed.isLikedByMe
+        do {
+            try await backend.setLiked(newValue, seedID: seed.id)
+            applyToSeed(seed.id) {
+                $0.isLikedByMe = newValue
+                $0.likeCount += newValue ? 1 : -1
+            }
+            refreshQuests()
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    private func applyToSeed(_ id: UUID, _ transform: (inout Seed) -> Void) {
+        if let index = nearbySeeds.firstIndex(where: { $0.id == id }) {
+            transform(&nearbySeeds[index])
+        }
+        if let index = plantedSeeds.firstIndex(where: { $0.id == id }) {
+            transform(&plantedSeeds[index])
+        }
+        if let index = collectedSeeds.firstIndex(where: { $0.id == id }) {
+            transform(&collectedSeeds[index])
+        }
+    }
+
+    func setFollowing(_ following: Bool, userID: UUID) async {
+        do {
+            try await backend.setFollowing(following, userID: userID)
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Profile
+
+    func reloadProfile() async {
+        me = try? await backend.currentProfile()
+    }
+
+    func updateProfile(_ profile: UserProfile) async {
+        do {
+            try await backend.updateProfile(profile)
+            me = profile
+            toasts.show("Profile updated", symbol: "person.crop.circle.badge.checkmark")
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Music provider
+
+    func setProvider(_ kind: MusicProviderKind) {
+        guard kind.isAvailable else {
+            toasts.show("\(kind.displayName) support is on the roadmap — payloads are already compatible.", symbol: "hourglass")
+            return
+        }
+        settings.provider = kind
+        catalog = MusicCatalogFactory.catalog(for: kind)
+        toasts.show("Music provider: \(kind.displayName)", symbol: kind.symbolName)
+    }
+
+    /// Export collected seeds to an Apple Music playlist.
+    func exportCollectedToPlaylist() async {
+        let tracks = collectedSeeds.map(\.track)
+        guard !tracks.isEmpty else {
+            toasts.show("Collect some seeds first 🌱", symbol: "basket")
+            return
+        }
+        let name = "Meadow — Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
+        do {
+            let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, playlistName: name)
+            toasts.show("Added \(summary.added) songs to “\(summary.playlistName)” in Apple Music", symbol: "music.note.list")
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Quests
+
+    private var walkedThisWeekMeters: Double {
+        let weekKey = "meadow.odometerBaseline.\(Int(QuestFactory.currentWeekStart.timeIntervalSince1970))"
+        if UserDefaults.standard.object(forKey: weekKey) == nil {
+            UserDefaults.standard.set(location.odometerMeters, forKey: weekKey)
+        }
+        return max(0, location.odometerMeters - UserDefaults.standard.double(forKey: weekKey))
+    }
+
+    private func refreshWeeklyCounters() async {
+        plantsThisWeek = (try? await backend.plantsThisWeek()) ?? 0
+    }
+
+    func refreshQuests() {
+        let weekStart = QuestFactory.currentWeekStart
+        let collectedThisWeek = collectedSeeds.filter { ($0.collectedAt ?? .distantPast) >= weekStart }
+        let genresThisWeek = Set(collectedThisWeek.compactMap { $0.track.genre })
+
+        Task {
+            let likes = (try? await backend.likesGivenThisWeek()) ?? 0
+            var updated = QuestFactory.weeklyQuests()
+            for index in updated.indices {
+                switch updated[index].id {
+                case "collect-5":  updated[index].progress = collectedThisWeek.count
+                case "plant-3":    updated[index].progress = plantsThisWeek
+                case "walk-2000":  updated[index].progress = Int(walkedThisWeekMeters)
+                case "genres-3":   updated[index].progress = genresThisWeek.count
+                case "like-5":     updated[index].progress = likes
+                default: break
+                }
+            }
+            for quest in updated where quest.isComplete && !completedQuestIDs.contains(quest.id) {
+                completedQuestIDs.insert(quest.id)
+                UserDefaults.standard.set(Array(completedQuestIDs), forKey: "meadow.completedQuests")
+                toasts.show("Quest complete: \(quest.title) 🏆", symbol: "trophy.fill")
+                if settings.notificationsEnabled {
+                    NotificationService.notifyQuestComplete(quest)
+                }
+            }
+            quests = updated
+        }
+    }
+
+    // MARK: - Stats
+
+    struct StatsSummary {
+        var planted = 0
+        var collected = 0
+        var pickupsReceived = 0
+        var likesReceived = 0
+        var uniqueArtists = 0
+        var uniqueGenres = 0
+        var distanceKm = 0.0
+        var topSeed: Seed?
+    }
+
+    var statsSummary: StatsSummary {
+        var summary = StatsSummary()
+        summary.planted = plantedSeeds.count
+        summary.collected = collectedSeeds.count
+        summary.pickupsReceived = plantedSeeds.reduce(0) { $0 + $1.pickUpCount }
+        summary.likesReceived = plantedSeeds.reduce(0) { $0 + $1.likeCount }
+        summary.uniqueArtists = Set(collectedSeeds.map { $0.track.artistName }).count
+        summary.uniqueGenres = Set(collectedSeeds.compactMap { $0.track.genre }).count
+        summary.distanceKm = location.odometerMeters / 1000
+        summary.topSeed = plantedSeeds.max { $0.pickUpCount < $1.pickUpCount }
+        return summary
+    }
+
+    func loadActivity() async {
+        activity = (try? await backend.activity(days: 7)) ?? []
+    }
+
+    // MARK: - Community simulation (mock mode)
+
+    private func startCommunitySimulation() {
+        guard backend is MockBackend else { return }
+        communityTimer = Timer.scheduledTimer(withTimeInterval: 40, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let mock = self.backend as? MockBackend else { return }
+                if let event = mock.simulateCommunityActivity() {
+                    self.toasts.show(event.message, symbol: "bell.fill", tint: .pink)
+                    if self.settings.notificationsEnabled {
+                        NotificationService.notifySeedPickedUp(event.message)
+                    }
+                    await self.loadGarden()
+                }
+            }
+        }
+    }
+
+    // MARK: - Developer tools
+
+    func rescatterDemoSeeds() async {
+        guard let mock = backend as? MockBackend, let coordinate = location.currentCoordinate else { return }
+        await mock.rescatter(around: coordinate)
+        await refreshNearby(force: true)
+        toasts.show("Demo seeds re-planted around you", symbol: "sparkles")
+    }
+
+    func resetAllData() async {
+        (backend as? MockBackend)?.resetAllData()
+        settings = Settings()
+        nearbySeeds = []
+        plantedSeeds = []
+        collectedSeeds = []
+        me = nil
+        bootstrapped = false
+        lastFetchCoordinate = nil
+        UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
+        completedQuestIDs = []
+        await start()
+    }
+}
