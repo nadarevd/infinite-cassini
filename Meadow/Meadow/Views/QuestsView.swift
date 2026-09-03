@@ -17,6 +17,10 @@ struct QuestsView: View {
                 .padding(16)
             }
             .navigationTitle("Quests")
+            .refreshable {
+                await model.loadGarden()
+                model.refreshQuests()
+            }
             .task {
                 model.refreshQuests()
             }

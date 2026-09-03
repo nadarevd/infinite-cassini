@@ -1,0 +1,11 @@
+# macOS
+.DS_Store
+
+# Xcode per-user state — never useful to share, churns on every window move
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+
+# Node (the web workspaces carry their own, this catches stray installs)
+node_modules/

@@ -27,6 +27,10 @@ final class MockBackend: MeadowBackend {
 
     var currentUserID: UUID { db.me.id }
 
+    /// Seeded personas plus the wider crowd. The crowd is generated, not
+    /// persisted, so it stays out of the on-disk database.
+    private var allProfiles: [UserProfile] { db.profiles + MockFixtures.crowd }
+
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
@@ -42,9 +46,7 @@ final class MockBackend: MeadowBackend {
                     handle: "wanderer",
                     displayName: "Wanderer",
                     bio: "Just planted my first seed 🌱",
-                    avatarSymbol: "person.fill",
                     avatarURL: nil,
-                    bannerStyle: .meadow,
                     markerSkin: .classic,
                     joinedAt: .now),
                 profiles: MockFixtures.personas,
@@ -128,7 +130,7 @@ final class MockBackend: MeadowBackend {
                     authorID: persona.id,
                     authorHandle: persona.handle,
                     authorDisplayName: persona.displayName,
-                    authorAvatarSymbol: persona.avatarSymbol,
+                    authorAvatarURL: persona.avatarURL,
                     text: template.text,
                     createdAt: seed.createdAt.addingTimeInterval(Double(offset + 1) * 1800)))
             }
@@ -239,7 +241,7 @@ final class MockBackend: MeadowBackend {
             authorID: db.me.id,
             authorHandle: db.me.handle,
             authorDisplayName: db.me.displayName,
-            authorAvatarSymbol: db.me.avatarSymbol,
+            authorAvatarURL: db.me.avatarURL,
             text: text,
             createdAt: .now)
         db.comments.append(comment)
@@ -265,7 +267,7 @@ final class MockBackend: MeadowBackend {
 
     func profile(_ id: UUID) async throws -> UserProfile {
         if id == db.me.id { return try await currentProfile() }
-        guard var profile = db.profiles.first(where: { $0.id == id }) else {
+        guard var profile = allProfiles.first(where: { $0.id == id }) else {
             throw BackendError.notFound
         }
         profile.isFollowedByMe = db.myFollows.contains(id)
@@ -277,6 +279,27 @@ final class MockBackend: MeadowBackend {
         guard profile.id == db.me.id else { return }
         db.me = profile
         save()
+    }
+
+    func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile] {
+        // A little latency so the infinite-scroll spinner is actually visible
+        // while developing against the mock.
+        try? await Task.sleep(for: .milliseconds(350))
+
+        let pool: [UserProfile]
+        if direction == .following, userID == db.me.id {
+            // Your own following list is the real one you've built up.
+            pool = allProfiles.filter { db.myFollows.contains($0.id) }
+        } else {
+            pool = allProfiles.filter { $0.id != userID }
+        }
+
+        guard offset < pool.count else { return [] }
+        return pool[offset..<min(offset + limit, pool.count)].map { profile in
+            var profile = profile
+            profile.isFollowedByMe = db.myFollows.contains(profile.id)
+            return profile
+        }
     }
 
     func setFollowing(_ following: Bool, userID: UUID) async throws {
@@ -345,9 +368,7 @@ final class MockBackend: MeadowBackend {
                 handle: "wanderer",
                 displayName: "Wanderer",
                 bio: "Just planted my first seed 🌱",
-                avatarSymbol: "person.fill",
                 avatarURL: nil,
-                bannerStyle: .meadow,
                 markerSkin: .classic,
                 joinedAt: .now),
             profiles: MockFixtures.personas,

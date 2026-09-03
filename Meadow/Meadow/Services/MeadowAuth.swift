@@ -1,0 +1,239 @@
+import Foundation
+import Observation
+
+/// Where the backend lives. Empty `apiURL` keeps the app on the mock.
+///
+/// Phase 1 is LAN-only: point these at the Mac mini's LAN address while
+/// developing, then at the Cloudflare hostnames once the tunnel route exists.
+enum APIConfig {
+    /// PostgREST, e.g. "http://192.168.1.50:3310"
+    static let apiURL = ""
+    /// Better Auth + profile media, e.g. "http://192.168.1.50:3311"
+    static let authURL = ""
+
+    static var isConfigured: Bool { !apiURL.isEmpty && !authURL.isEmpty }
+}
+
+/// Identity, independent of whichever backend stores the data.
+@MainActor
+protocol MeadowAuth: AnyObject {
+    var userID: UUID? { get }
+    var isSignedIn: Bool { get }
+
+    func restore() async
+    func signUp(email: String, password: String, displayName: String) async throws
+    func signIn(email: String, password: String) async throws
+    /// Native Sign in with Apple: the identity token from `ASAuthorizationController`.
+    func signInWithApple(identityToken: String, fullName: String?) async throws
+    func signOut() async
+
+    /// A short-lived PostgREST bearer token, refreshed as needed.
+    func postgrestToken() async throws -> String
+    /// Uploads profile media and returns the URL other devices can resolve.
+    func uploadMedia(_ data: Data, kind: ProfileMediaKind, mimeType: String) async throws -> URL
+}
+
+enum AuthError: LocalizedError {
+    case notConfigured
+    case notSignedIn
+    case server(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured: return "No backend configured. Fill in APIConfig."
+        case .notSignedIn:   return "You need to sign in first."
+        case .server(let m): return m
+        }
+    }
+}
+
+/// Talks to the self-hosted Better Auth service.
+///
+/// Two tokens are in play and they are not interchangeable: a long-lived
+/// *session* token (Keychain, proves who you are to the auth service) and a
+/// short-lived *PostgREST* JWT minted from it (sent to the data API, carries
+/// the claims RLS reads). Only the session token is persisted.
+@MainActor
+@Observable
+final class BetterAuthClient: MeadowAuth {
+
+    private(set) var userID: UUID?
+    var isSignedIn: Bool { session != nil && userID != nil }
+
+    private var session: String? {
+        didSet {
+            if let session { Keychain.set(session, for: Self.sessionKey) }
+            else { Keychain.remove(Self.sessionKey) }
+        }
+    }
+
+    private var cachedToken: String?
+    private var cachedTokenExpiry: Date = .distantPast
+
+    private let authURL: URL
+    private static let sessionKey = "meadow.session"
+
+    init() throws {
+        guard APIConfig.isConfigured, let url = URL(string: APIConfig.authURL) else {
+            throw AuthError.notConfigured
+        }
+        authURL = url
+        session = Keychain.get(Self.sessionKey)
+    }
+
+    // MARK: - Session lifecycle
+
+    func restore() async {
+        guard session != nil else { return }
+        // Trust the stored token only as far as the server confirms it.
+        do { _ = try await postgrestToken() } catch { await signOut() }
+    }
+
+    func signUp(email: String, password: String, displayName: String) async throws {
+        try await authenticate(path: "sign-up/email", payload: [
+            "email": email, "password": password, "name": displayName,
+        ])
+    }
+
+    func signIn(email: String, password: String) async throws {
+        try await authenticate(path: "sign-in/email", payload: [
+            "email": email, "password": password,
+        ])
+    }
+
+    func signInWithApple(identityToken: String, fullName: String?) async throws {
+        var payload: [String: Any] = ["idToken": ["token": identityToken]]
+        if let fullName { payload["name"] = fullName }
+        try await authenticate(path: "sign-in/social/apple", payload: payload)
+    }
+
+    func signOut() async {
+        if let session {
+            var request = URLRequest(url: authURL.appending(path: "api/auth/sign-out"))
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+            _ = try? await URLSession.shared.data(for: request)
+        }
+        session = nil
+        userID = nil
+        cachedToken = nil
+        cachedTokenExpiry = .distantPast
+    }
+
+    private func authenticate(path: String, payload: [String: Any]) async throws {
+        var request = URLRequest(url: authURL.appending(path: "api/auth/\(path)"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.check(response, data)
+
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let token = json["token"] as? String else {
+            throw AuthError.server("The server didn't return a session token.")
+        }
+        session = token
+        cachedToken = nil
+        cachedTokenExpiry = .distantPast
+        _ = try await postgrestToken()   // also resolves userID
+    }
+
+    // MARK: - PostgREST token
+
+    func postgrestToken() async throws -> String {
+        guard let session else { throw AuthError.notSignedIn }
+        // Refresh a minute early so a request can't die mid-flight.
+        if let cachedToken, cachedTokenExpiry > Date.now.addingTimeInterval(60) {
+            return cachedToken
+        }
+
+        var request = URLRequest(url: authURL.appending(path: "token"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.check(response, data)
+
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let token = json["token"] as? String,
+              let idString = json["userId"] as? String,
+              let id = UUID(uuidString: idString) else {
+            throw AuthError.server("The server didn't return a usable token.")
+        }
+        let ttl = json["expiresIn"] as? Double ?? 3600
+        cachedToken = token
+        cachedTokenExpiry = .now.addingTimeInterval(ttl)
+        userID = id
+        return token
+    }
+
+    // MARK: - Media
+
+    func uploadMedia(_ data: Data, kind: ProfileMediaKind, mimeType: String) async throws -> URL {
+        guard let session else { throw AuthError.notSignedIn }
+
+        let boundary = "meadow-\(UUID().uuidString)"
+        var body = Data()
+        func append(_ string: String) { body.append(Data(string.utf8)) }
+
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"kind\"\r\n\r\n\(kind.rawValue)\r\n")
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(kind.rawValue).jpg\"\r\n")
+        append("Content-Type: \(mimeType)\r\n\r\n")
+        body.append(data)
+        append("\r\n--\(boundary)--\r\n")
+
+        var request = URLRequest(url: authURL.appending(path: "media"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+
+        let (responseData, response) = try await URLSession.shared.data(for: request)
+        try Self.check(response, responseData)
+
+        guard let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
+              let urlString = json["url"] as? String,
+              let url = URL(string: urlString) else {
+            throw AuthError.server("Upload succeeded but returned no URL.")
+        }
+        return url
+    }
+
+    private static func check(_ response: URLResponse, _ data: Data) throws {
+        guard let http = response as? HTTPURLResponse else { return }
+        guard (200..<300).contains(http.statusCode) else {
+            // Better Auth returns { message } / { error }; fall back to raw text.
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let detail = (json?["message"] as? String)
+                ?? (json?["error"] as? String)
+                ?? String(data: data, encoding: .utf8)
+                ?? "HTTP \(http.statusCode)"
+            throw AuthError.server(detail)
+        }
+    }
+}
+
+/// Uploads profile photos to the server so they resolve on every device.
+/// Swap `AppModel.media` to this once `APIConfig` is filled in.
+struct RemoteProfileMediaStore: ProfileMediaStore {
+    /// Not Sendable-captured: the client is main-actor bound, so it's fetched
+    /// through a main-actor accessor at call time.
+    let upload: @MainActor (Data, ProfileMediaKind) async throws -> URL
+
+    func store(_ imageData: Data, kind: ProfileMediaKind, for userID: UUID) async throws -> URL {
+        let maxDimension = kind.maxDimension
+        let jpeg = try await Task.detached(priority: .userInitiated) {
+            try ProfileMediaFiles.downscaledJPEG(imageData, maxDimension: maxDimension)
+        }.value
+        return try await upload(jpeg, kind)
+    }
+
+    func remove(_ url: URL) async {
+        // Server-side deletion is a later phase; local files still get swept.
+        guard url.isFileURL else { return }
+        await LocalProfileMediaStore().remove(url)
+    }
+}

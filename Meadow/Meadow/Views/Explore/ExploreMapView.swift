@@ -8,14 +8,34 @@ struct ExploreMapView: View {
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var cameraDistance: Double = 900
+    /// Tilt/heading/centre are mirrored out of the live camera so that
+    /// follow-the-user and recenter can rebuild a camera without flattening
+    /// whatever 3D view the user set up.
+    @State private var cameraPitch: Double = 0
+    @State private var cameraHeading: Double = 0
+    @State private var cameraCenter: CLLocationCoordinate2D?
     @State private var isFollowing = true
-    @State private var controlsExpanded = false
     @State private var selectedSeed: Seed?
-    @State private var showSearch = false
-    @Namespace private var glassNamespace
+    @State private var selectedCluster: SeedCluster?
+    /// Set while a stack sheet is closing, then opened once it's gone —
+    /// presenting a second sheet during dismissal drops it.
+    @State private var pendingSeed: Seed?
+    @State private var showQuests = false
+    @State private var showAppleMusic = false
+    /// Ground metres per screen point, for sizing the cluster radius.
+    @State private var metersPerPoint: Double = 1
+    @State private var mapHeight: Double = 1
+
+    /// Marker size in points; seeds closer together than this on screen merge.
+    private static let clusterRadiusPoints: Double = 46
+
+    private var clusters: [SeedCluster] {
+        SeedClustering.cluster(model.visibleSeeds,
+                               thresholdMeters: Self.clusterRadiusPoints * metersPerPoint)
+    }
 
     var body: some View {
-        Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
+        Map(position: $camera, interactionModes: [.pan, .zoom, .rotate, .pitch]) {
             if let user = model.location.currentCoordinate {
                 MapCircle(center: user, radius: GameRules.discoveryRadius)
                     .foregroundStyle(Color.accentColor.opacity(0.06))
@@ -27,10 +47,22 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
-            ForEach(model.visibleSeeds) { seed in
-                Annotation("", coordinate: seed.coordinate, anchor: .bottom) {
-                    SeedMarkerView(seed: seed)
-                        .onTapGesture { selectedSeed = seed }
+            ForEach(clusters) { cluster in
+                Annotation("", coordinate: cluster.coordinate, anchor: .bottom) {
+                    Group {
+                        if cluster.isSingle {
+                            SeedMarkerView(seed: cluster.representative)
+                        } else {
+                            ClusterMarkerView(cluster: cluster)
+                        }
+                    }
+                    .onTapGesture {
+                        if cluster.isSingle {
+                            selectedSeed = cluster.representative
+                        } else {
+                            selectedCluster = cluster
+                        }
+                    }
                 }
                 .annotationTitles(.hidden)
             }
@@ -38,8 +70,16 @@ struct ExploreMapView: View {
         .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll, showsTraffic: false))
         .mapControlVisibility(.hidden)
         .ignoresSafeArea(edges: .bottom)
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
         .onMapCameraChange(frequency: .onEnd) { context in
             cameraDistance = context.camera.distance
+            cameraPitch = context.camera.pitch
+            cameraHeading = context.camera.heading
+            cameraCenter = context.camera.centerCoordinate
+            // One degree of latitude is ~111 km anywhere on Earth, which is
+            // accurate enough to decide whether two markers would collide.
+            let metresTall = context.region.span.latitudeDelta * 111_000
+            metersPerPoint = mapHeight > 0 ? metresTall / mapHeight : 1
             if isFollowing, let user = model.location.currentCoordinate {
                 let center = context.camera.centerCoordinate
                 let drift = CLLocation(latitude: center.latitude, longitude: center.longitude)
@@ -51,133 +91,199 @@ struct ExploreMapView: View {
             guard let coordinate = newValue else { return }
             if isFollowing {
                 withAnimation(.easeInOut(duration: 0.4)) {
-                    camera = .camera(MapCamera(centerCoordinate: coordinate, distance: cameraDistance))
+                    camera = .camera(MapCamera(centerCoordinate: coordinate,
+                                               distance: cameraDistance,
+                                               heading: cameraHeading,
+                                               pitch: cameraPitch))
                 }
             }
             Task { await model.handleLocationChange(coordinate) }
         }
         .overlay(alignment: .top) { topBar }
-        .overlay(alignment: .bottomTrailing) { controlCluster }
+        .overlay(alignment: .bottomTrailing) { locateButton }
         .overlay(alignment: .bottomLeading) { dropsRemainingPill }
         .sheet(item: $selectedSeed) { seed in
             SeedDetailSheet(seed: seed)
                 .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showSearch) {
-            MusicSearchSheet()
+        .sheet(item: $selectedCluster, onDismiss: {
+            if let pendingSeed {
+                selectedSeed = pendingSeed
+                self.pendingSeed = nil
+            }
+        }) { cluster in
+            SeedStackSheet(seeds: cluster.seeds) { seed in
+                pendingSeed = seed
+                selectedCluster = nil
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showAppleMusic) {
+            AppleMusicImportSheet()
+        }
+        .sheet(isPresented: $showQuests) {
+            QuestsView()
+                .presentationDetents([.medium, .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationDragIndicator(.visible)
         }
     }
 
     // MARK: - Top bar
 
     private var topBar: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    AvatarView(profile: model.me, size: 28)
-                    Text("Meadow")
-                        .font(.headline)
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                // Avatar only: five controls now share this row, and the
+                // wordmark was squeezing itself onto three lines.
+                AvatarView(profile: model.me, size: 32)
+                    .padding(4)
+                    .glassEffect(.regular, in: .circle)
+
+                Spacer(minLength: 0)
+
+                if !model.nearbyGenres.isEmpty { genreFilter }
+
+                if is3D {
+                    mapButton("view.2d", label: "Flatten map") { setPitch(0) }
+                } else {
+                    mapButton("view.3d", label: "Tilt to 3D") { setPitch(Self.tiltedPitch) }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .glassEffect()
 
-                Spacer()
-
-                if !model.nearbyGenres.isEmpty {
-                    Menu {
-                        Button("All genres") { model.activeGenreFilter = nil }
-                        Divider()
-                        ForEach(model.nearbyGenres, id: \.self) { genre in
-                            Button {
-                                model.activeGenreFilter = genre
-                            } label: {
-                                if model.activeGenreFilter == genre {
-                                    Label(genre, systemImage: "checkmark")
-                                } else {
-                                    Text(genre)
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: model.activeGenreFilter == nil
-                              ? "line.3.horizontal.decrease.circle"
-                              : "line.3.horizontal.decrease.circle.fill")
-                            .font(.title3)
-                            .frame(width: 40, height: 40)
+                #if DEBUG
+                mapButton(model.location.isSimulating ? "figure.walk.motion" : "testtube.2",
+                          label: model.location.isSimulating ? "Stop simulated walk" : "Simulate walk",
+                          isActive: model.location.isSimulating) {
+                    if model.location.isSimulating {
+                        model.location.stopSimulation()
+                    } else {
+                        model.location.startSimulation()
+                        isFollowing = true
                     }
-                    .glassEffect(model.activeGenreFilter == nil ? .regular : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
                 }
+                #endif
+
+                mapButton("music.note.list", label: "Import to Apple Music") {
+                    showAppleMusic = true
+                }
+
+                questsButton
             }
         }
         .padding(.horizontal, 16)
     }
 
-    // MARK: - Floating control cluster (morphing Liquid Glass)
-
-    private var controlCluster: some View {
-        GlassEffectContainer(spacing: 18) {
-            VStack(spacing: 14) {
-                if controlsExpanded {
-                    clusterButton("magnifyingglass", label: "Plant a seed") {
-                        showSearch = true
-                        withAnimation(.bouncy) { controlsExpanded = false }
-                    }
-                    .glassEffectID("plant", in: glassNamespace)
-
-                    clusterButton("location.fill", label: "Recenter") {
-                        model.location.stopSimulation()
-                        isFollowing = true
-                        if let user = model.location.currentCoordinate {
-                            withAnimation(.easeInOut) {
-                                camera = .camera(MapCamera(centerCoordinate: user, distance: 900))
-                            }
-                        }
-                        withAnimation(.bouncy) { controlsExpanded = false }
-                    }
-                    .glassEffectID("locate", in: glassNamespace)
-
-                    #if DEBUG
-                    clusterButton(model.location.isSimulating ? "figure.walk.motion" : "testtube.2",
-                                  label: model.location.isSimulating ? "Stop walking" : "Simulate walk") {
-                        if model.location.isSimulating {
-                            model.location.stopSimulation()
-                        } else {
-                            model.location.startSimulation()
-                            isFollowing = true
-                        }
-                        withAnimation(.bouncy) { controlsExpanded = false }
-                    }
-                    .glassEffectID("simulate", in: glassNamespace)
-                    #endif
-                }
-
+    private var genreFilter: some View {
+        Menu {
+            Button("All genres") { model.activeGenreFilter = nil }
+            Divider()
+            ForEach(model.nearbyGenres, id: \.self) { genre in
                 Button {
-                    withAnimation(.bouncy(duration: 0.35)) { controlsExpanded.toggle() }
+                    model.activeGenreFilter = genre
                 } label: {
-                    Image(systemName: controlsExpanded ? "xmark" : "leaf.fill")
-                        .font(.title2.bold())
-                        .frame(width: 56, height: 56)
+                    if model.activeGenreFilter == genre {
+                        Label(genre, systemImage: "checkmark")
+                    } else {
+                        Text(genre)
+                    }
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
-                .clipShape(Circle())
-                .glassEffectID("toggle", in: glassNamespace)
             }
+        } label: {
+            Image(systemName: model.activeGenreFilter == nil
+                  ? "line.3.horizontal.decrease.circle"
+                  : "line.3.horizontal.decrease.circle.fill")
+                .font(.title3)
+                .frame(width: 40, height: 40)
         }
+        .glassEffect(model.activeGenreFilter == nil ? .regular : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
+        .accessibilityLabel("Filter by genre")
+    }
+
+    /// Quests live here rather than in the tab bar — they're a thing you do
+    /// while you're out walking, not a destination.
+    private var questsButton: some View {
+        let completed = model.quests.filter(\.isComplete).count
+
+        return Button {
+            showQuests = true
+        } label: {
+            Image(systemName: "trophy.fill")
+                .font(.title3)
+                .frame(width: 40, height: 40)
+                .overlay(alignment: .topTrailing) {
+                    if completed > 0 {
+                        Text("\(completed)")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor, in: Capsule())
+                            .offset(x: 6, y: -4)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+        }
+        .glassEffect(.regular, in: .circle)
+        .accessibilityLabel(completed > 0 ? "Quests, \(completed) complete" : "Quests")
+        .animation(.bouncy, value: completed)
+    }
+
+    // MARK: - Locate button
+
+    /// The leaf button used to expand a cluster of map controls; those now live
+    /// in the top bar, so the primary action here is simply "take me back".
+    private var locateButton: some View {
+        Button {
+            model.location.stopSimulation()
+            isFollowing = true
+            if let user = model.location.currentCoordinate {
+                withAnimation(.easeInOut) {
+                    camera = .camera(MapCamera(centerCoordinate: user,
+                                               distance: 900,
+                                               heading: cameraHeading,
+                                               pitch: cameraPitch))
+                }
+            }
+        } label: {
+            Image(systemName: isFollowing ? "location.fill" : "location")
+                .font(.title2.bold())
+                .frame(width: 56, height: 56)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.circle)
+        .clipShape(Circle())
+        .accessibilityLabel("Recenter on me")
         .padding(.trailing, 16)
         .padding(.bottom, 24)
     }
 
-    private func clusterButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    /// Small glass circle used by every top-bar map control.
+    private func mapButton(_ symbol: String, label: String, isActive: Bool = false,
+                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.title3)
-                .frame(width: 48, height: 48)
+                .frame(width: 40, height: 40)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .glassEffect(isActive ? .regular.tint(Color.accentColor.opacity(0.5)) : .regular, in: .circle)
         .accessibilityLabel(label)
+    }
+
+    /// Pitch the two-finger gesture settles on when tilting via the button.
+    private static let tiltedPitch: Double = 60
+
+    private var is3D: Bool { cameraPitch > 1 }
+
+    private func setPitch(_ pitch: Double) {
+        guard let center = cameraCenter ?? model.location.currentCoordinate else { return }
+        cameraPitch = pitch
+        withAnimation(.easeInOut(duration: 0.45)) {
+            camera = .camera(MapCamera(centerCoordinate: center,
+                                       distance: cameraDistance,
+                                       heading: cameraHeading,
+                                       pitch: pitch))
+        }
     }
 
     // MARK: - Weekly drops pill

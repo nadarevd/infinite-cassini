@@ -8,23 +8,20 @@ struct PublicProfileView: View {
     @State private var profile: UserProfile?
     @State private var recentSeeds: [Seed] = []
     @State private var selectedSeed: Seed?
+    @State private var followList: FollowListRoute?
 
     var body: some View {
         ScrollView {
             if let profile {
                 VStack(spacing: 0) {
-                    ProfileHeaderView(profile: profile) {
+                    ProfileHeaderView(
+                        profile: profile,
+                        onFollowers: { followList = .init(direction: .followers, userID: profile.id) },
+                        onFollowing: { followList = .init(direction: .following, userID: profile.id) }) {
                         followButton(profile)
                     }
 
                     VStack(spacing: 16) {
-                        HStack(spacing: 10) {
-                            StatChip(symbol: "leaf.fill", value: "\(profile.seedsPlanted)", label: "planted")
-                            StatChip(symbol: "basket.fill", value: "\(profile.seedsCollected)", label: "collected")
-                            StatChip(symbol: "person.2.fill", value: "\(profile.followerCount)", label: "followers")
-                            StatChip(symbol: "person.badge.plus", value: "\(profile.followingCount)", label: "following")
-                        }
-
                         if !recentSeeds.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Recent seeds")
@@ -49,6 +46,14 @@ struct PublicProfileView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .scrollEdgeEffectHidden(true, for: .top)
+        .navigationDestination(item: $followList) { route in
+            FollowListView(direction: route.direction, userID: route.userID)
+        }
+        .refreshable {
+            profile = try? await model.backend.profile(userID)
+            recentSeeds = (try? await model.backend.recentSeeds(by: userID, limit: 5)) ?? []
+        }
         .task {
             profile = try? await model.backend.profile(userID)
             recentSeeds = (try? await model.backend.recentSeeds(by: userID, limit: 5)) ?? []
@@ -82,16 +87,42 @@ struct PublicProfileView: View {
     }
 }
 
+/// Identifies which follow list a profile screen is pushing to.
+struct FollowListRoute: Identifiable, Hashable {
+    var direction: FollowDirection
+    var userID: UUID
+    var id: String { "\(direction)-\(userID)" }
+}
+
 /// Shared banner + avatar + identity block, used by both profile screens.
 struct ProfileHeaderView<Accessory: View>: View {
     var profile: UserProfile
+    var onFollowers: () -> Void = {}
+    var onFollowing: () -> Void = {}
     @ViewBuilder var accessory: () -> Accessory
+
+    @ViewBuilder
+    private var banner: some View {
+        if let photo = ProfileMediaFiles.resolve(profile.bannerURL) {
+            AsyncImage(url: photo) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                Theme.profilePlaceholder
+            }
+        } else {
+            Theme.profilePlaceholder
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                profile.bannerStyle.gradient
-                    .frame(height: 160)
+                // Height derives from width at a fixed 2:1, matching the crop
+                // window, so an uploaded banner lands exactly as it was framed.
+                Color.clear
+                    .aspectRatio(Theme.bannerAspectRatio, contentMode: .fit)
+                    .overlay { banner }
+                    .clipped()
 
                 HStack(alignment: .bottom) {
                     AvatarView(profile: profile, size: 84)
@@ -126,10 +157,51 @@ struct ProfileHeaderView<Accessory: View>: View {
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .padding(.top, 2)
+
+                ProfileStatsRow(profile: profile,
+                                onFollowers: onFollowers,
+                                onFollowing: onFollowing)
+                    .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 48)
         }
+    }
+}
+
+
+/// Inline counts in the style X uses on profiles: bold number, muted label,
+/// followers/following tappable through to the full list.
+struct ProfileStatsRow: View {
+    var profile: UserProfile
+    var onFollowers: () -> Void
+    var onFollowing: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            stat(profile.seedsPlanted, "Planted")
+            stat(profile.seedsCollected, "Collected")
+            Button(action: onFollowers) { stat(profile.followerCount, "Followers") }
+                .buttonStyle(.plain)
+            Button(action: onFollowing) { stat(profile.followingCount, "Following") }
+                .buttonStyle(.plain)
+            Spacer(minLength: 0)
+        }
+        .font(.subheadline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+
+    private func stat(_ value: Int, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(value.compactCount)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+            Text(label)
+                .foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
     }
 }

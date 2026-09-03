@@ -9,6 +9,33 @@ enum Theme {
     static let artworkFallback = LinearGradient(
         colors: [Color(red: 0.16, green: 0.45, blue: 0.30), Color(red: 0.08, green: 0.22, blue: 0.16)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// Shown behind avatars and banners when the user hasn't uploaded a photo.
+    static let profilePlaceholder = LinearGradient(
+        colors: [Color(red: 0.10, green: 0.35, blue: 0.22), Color(red: 0.26, green: 0.78, blue: 0.48)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// Profile banners are a fixed 2:1 so the crop window matches exactly what
+    /// the header renders — what you frame is what you get.
+    static let bannerAspectRatio: CGFloat = 2
+}
+
+extension Int {
+    /// "947", "1.2K", "3.4M" — the compact counts X uses on profiles.
+    var compactCount: String {
+        switch abs(self) {
+        case 1_000_000...:
+            return String(format: "%.1fM", Double(self) / 1_000_000)
+                .replacingOccurrences(of: ".0M", with: "M")
+        case 10_000...:
+            return "\(self / 1000)K"
+        case 1_000...:
+            return String(format: "%.1fK", Double(self) / 1000)
+                .replacingOccurrences(of: ".0K", with: "K")
+        default:
+            return "\(self)"
+        }
+    }
 }
 
 extension Date {

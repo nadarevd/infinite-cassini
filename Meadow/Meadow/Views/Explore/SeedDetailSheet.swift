@@ -72,16 +72,24 @@ struct SeedDetailSheet: View {
 
                 if liveSeed.track.previewURL != nil {
                     Button {
-                        model.player.toggle(liveSeed.track)
+                        model.player.toggle(liveSeed.track, from: liveSeed)
                     } label: {
-                        Image(systemName: model.player.isCurrent(liveSeed.track) && model.player.isPlaying
-                              ? "pause.fill" : "play.fill")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
+                        ZStack {
+                            if model.player.isLoading(liveSeed.track) {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: model.player.isCurrent(liveSeed.track) && model.player.isPlaying
+                                      ? "pause.fill" : "play.fill")
+                                    .font(.title3)
+                                    .contentTransition(.symbolEffect(.replace))
+                            }
+                        }
+                        .frame(width: 44, height: 44)
                     }
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.circle)
                     .clipShape(Circle())
+                    .disabled(model.player.isLoading(liveSeed.track))
                     .offset(x: 10, y: 10)
                 }
             }
@@ -246,10 +254,7 @@ struct SeedDetailSheet: View {
 
             ForEach(comments) { comment in
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: comment.authorAvatarSymbol)
-                        .font(.caption)
-                        .frame(width: 28, height: 28)
-                        .background(Color.accentColor.opacity(0.2), in: Circle())
+                    CommentAvatarView(comment: comment, size: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(comment.authorDisplayName)

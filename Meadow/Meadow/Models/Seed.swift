@@ -82,7 +82,7 @@ struct SeedComment: Identifiable, Codable, Hashable {
     var authorID: UUID
     var authorHandle: String
     var authorDisplayName: String
-    var authorAvatarSymbol: String
+    var authorAvatarURL: URL?
     var text: String
     var createdAt: Date
 }

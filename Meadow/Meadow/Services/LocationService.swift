@@ -19,6 +19,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// Meters walked while the app is open (persists across launches).
     private(set) var odometerMeters: Double
     private var lastOdometerLocation: CLLocation?
+    /// Where distance goes for charting. Set by AppModel at startup.
+    weak var distanceLog: DistanceLog?
 
     // Simulation
     private(set) var isSimulating = false
@@ -75,6 +77,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
                     if delta > 2 && delta < 120 {
                         self.odometerMeters += delta
                         UserDefaults.standard.set(self.odometerMeters, forKey: "meadow.odometer")
+                        self.distanceLog?.record(delta)
                     }
                 }
                 self.lastOdometerLocation = location
@@ -133,6 +136,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             latitude: current.latitude + (target.latitude - current.latitude) * fraction,
             longitude: current.longitude + (target.longitude - current.longitude) * fraction)
         odometerMeters += step
+        distanceLog?.record(step)
     }
 
     private func pickNewSimulationTarget() {

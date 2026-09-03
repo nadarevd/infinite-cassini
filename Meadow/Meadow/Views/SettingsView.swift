@@ -91,14 +91,16 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Active backend",
-                               value: model.backend is MockBackend ? "Local demo world" : "Supabase")
-                if SupabaseConfig.isConfigured {
-                    Toggle("Use Supabase", isOn: $model.settings.usesSupabase)
+                               value: model.backend is MockBackend ? "Local demo world" : "Meadow server")
+                if APIConfig.isConfigured {
+                    Toggle("Use Meadow server", isOn: $model.settings.usesSupabase)
+                    LabeledContent("Signed in",
+                                   value: model.auth?.isSignedIn == true ? "Yes" : "No")
                     Text("Restart the app to apply.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("To go live: run supabase/migration.sql in your Supabase project, then fill in SupabaseConfig (SupabaseBackend.swift).")
+                    Text("To go live: deploy services/meadow on the server, then fill in APIConfig (MeadowAuth.swift). See docs/meadow-backend.md.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

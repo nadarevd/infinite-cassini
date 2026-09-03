@@ -61,11 +61,55 @@ enum AppleMusicPlaylistExporter {
         var skipped: Int
     }
 
-    static func export(tracks: [MusicTrack], playlistName: String) async throws -> ExportSummary {
+    /// A library playlist the user can append to.
+    struct PlaylistSummary: Identifiable, Hashable {
+        var id: String
+        var name: String
+        var trackCount: Int?
+    }
+
+    /// Where the import lands.
+    enum Destination: Hashable {
+        case newPlaylist(name: String)
+        case existing(PlaylistSummary)
+
+        var displayName: String {
+            switch self {
+            case .newPlaylist(let name):  return name
+            case .existing(let playlist): return playlist.name
+            }
+        }
+    }
+
+    private static func authorize() async throws {
         let status = await MusicAuthorization.request()
         guard status == .authorized else {
-            throw MusicCatalogError.notAuthorized("Apple Music access was not granted.")
+            throw MusicCatalogError.notAuthorized(
+                "Apple Music access was not granted. Check Settings → Privacy → Media & Apple Music.")
         }
+    }
+
+    /// The user's editable library playlists, for the destination picker.
+    static func libraryPlaylists() async throws -> [PlaylistSummary] {
+        try await authorize()
+        do {
+            var request = MusicLibraryRequest<Playlist>()
+            // `libraryAddedDate` is the only date MusicLibraryRequest can sort
+            // playlists by; there is no editability flag to filter on, but a
+            // library request only ever returns the user's own playlists.
+            request.sort(by: \.libraryAddedDate, ascending: false)
+            let response = try await request.response()
+            return response.items
+                .map { PlaylistSummary(id: $0.id.rawValue, name: $0.name, trackCount: $0.tracks?.count) }
+        } catch {
+            throw MusicCatalogError.unavailable(
+                "Couldn't read your Apple Music playlists — MusicKit needs a paid developer membership with the MusicKit service enabled for this bundle ID. (\(error.localizedDescription))")
+        }
+    }
+
+    /// Resolves tracks in the Apple Music catalog and files them at `destination`.
+    static func export(tracks: [MusicTrack], to destination: Destination) async throws -> ExportSummary {
+        try await authorize()
 
         var songs: [Song] = []
         var skipped = 0
@@ -83,11 +127,31 @@ enum AppleMusicPlaylistExporter {
             throw MusicCatalogError.unavailable("None of the selected seeds could be matched in the Apple Music catalog.")
         }
 
-        _ = try await MusicLibrary.shared.createPlaylist(
-            name: playlistName,
-            description: "Songs you collected while wandering, planted by real people. — Meadow",
-            items: songs
-        )
-        return ExportSummary(playlistName: playlistName, added: songs.count, skipped: skipped)
+        do {
+            switch destination {
+            case .newPlaylist(let name):
+                _ = try await MusicLibrary.shared.createPlaylist(
+                    name: name,
+                    description: "Songs you collected while wandering, planted by real people. — Meadow",
+                    items: songs)
+
+            case .existing(let summary):
+                var request = MusicLibraryRequest<Playlist>()
+                request.filter(matching: \.id, equalTo: MusicItemID(summary.id))
+                guard let playlist = try await request.response().items.first else {
+                    throw MusicCatalogError.unavailable("That playlist no longer exists.")
+                }
+                for song in songs {
+                    try await MusicLibrary.shared.add(song, to: playlist)
+                }
+            }
+        } catch let error as MusicCatalogError {
+            throw error
+        } catch {
+            throw MusicCatalogError.unavailable(
+                "Apple Music rejected the write — MusicKit needs a paid developer membership with the MusicKit service enabled. (\(error.localizedDescription))")
+        }
+
+        return ExportSummary(playlistName: destination.displayName, added: songs.count, skipped: skipped)
     }
 }

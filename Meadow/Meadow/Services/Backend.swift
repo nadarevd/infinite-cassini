@@ -32,9 +32,26 @@ protocol MeadowBackend: AnyObject {
     func updateProfile(_ profile: UserProfile) async throws
     func setFollowing(_ following: Bool, userID: UUID) async throws
     func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed]
+    /// One page of a follow list. Returning fewer than `limit` means the end.
+    func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile]
 
     // Stats
     func activity(days: Int) async throws -> [DailyActivity]
+}
+
+/// Which side of the follow graph a list is showing.
+enum FollowDirection {
+    /// People who follow this user.
+    case followers
+    /// People this user follows.
+    case following
+
+    var title: String {
+        switch self {
+        case .followers: return "Followers"
+        case .following: return "Following"
+        }
+    }
 }
 
 /// One bar in the stats chart.

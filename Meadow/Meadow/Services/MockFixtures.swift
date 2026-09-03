@@ -15,16 +15,16 @@ enum MockFixtures {
             id: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
             handle: "torontomusiclover", displayName: "Riya",
             bio: "Leaving songs around College Park like breadcrumbs. Indie + K-pop.",
-            avatarSymbol: "headphones", avatarURL: nil,
-            bannerStyle: .dusk, markerSkin: .classic,
+            avatarURL: nil,
+            markerSkin: .classic,
             joinedAt: .now.addingTimeInterval(-90 * 24 * 3600),
             followerCount: 214, followingCount: 180, seedsPlanted: 42, seedsCollected: 130),
         UserProfile(
             id: UUID(uuidString: "22222222-2222-2222-2222-222222222222")!,
             handle: "northyorkbeats", displayName: "Marcus",
             bio: "House sets and boom bap. If you found my seed at a bus stop, hi.",
-            avatarSymbol: "music.quarternote.3", avatarURL: nil,
-            bannerStyle: .vinylNight, markerSkin: .vinyl,
+            avatarURL: nil,
+            markerSkin: .vinyl,
             joinedAt: .now.addingTimeInterval(-200 * 24 * 3600),
             isPremium: true,
             followerCount: 1023, followingCount: 340, seedsPlanted: 188, seedsCollected: 402),
@@ -32,19 +32,57 @@ enum MockFixtures {
             id: UUID(uuidString: "33333333-3333-3333-3333-333333333333")!,
             handle: "scarboroughsounds", displayName: "Dee",
             bio: "Golden-era R&B only. Respect the classics.",
-            avatarSymbol: "opticaldisc", avatarURL: nil,
-            bannerStyle: .ocean, markerSkin: .classic,
+            avatarURL: nil,
+            markerSkin: .classic,
             joinedAt: .now.addingTimeInterval(-45 * 24 * 3600),
             followerCount: 88, followingCount: 61, seedsPlanted: 17, seedsCollected: 54),
         UserProfile(
             id: UUID(uuidString: "44444444-4444-4444-4444-444444444444")!,
             handle: "patiowave", displayName: "Jules",
             bio: "Songs for patios, streetcars and long walks west.",
-            avatarSymbol: "sun.max.fill", avatarURL: nil,
-            bannerStyle: .sunrise, markerSkin: .classic,
+            avatarURL: nil,
+            markerSkin: .classic,
             joinedAt: .now.addingTimeInterval(-30 * 24 * 3600),
             followerCount: 45, followingCount: 132, seedsPlanted: 9, seedsCollected: 77),
     ]
+
+    // MARK: - Crowd
+
+    /// A larger, deterministic cast used to populate follower/following lists
+    /// so paging is exercisable against the mock. IDs are derived from the
+    /// index so a profile tapped in a list still resolves on the next launch.
+    static let crowd: [UserProfile] = {
+        let names = ["Ana", "Bilal", "Cass", "Devon", "Emiko", "Farid", "Gia", "Hugo",
+                     "Imani", "Jonas", "Kira", "Leo", "Mina", "Noor", "Oskar", "Priya",
+                     "Quinn", "Rosa", "Sami", "Tariq", "Uma", "Vik", "Wren", "Xiu",
+                     "Yara", "Zane", "Adaeze", "Bo", "Colm", "Dara"]
+        let handleParts = ["vinyl", "dusk", "transit", "rooftop", "cassette", "harbour",
+                           "lowfi", "midnight", "ravine", "streetcar", "corner", "静"]
+        let bios = [
+            "Leaving songs where I find good coffee.",
+            "Mostly basslines and long walks.",
+            "Ask me about the B-side.",
+            "Planting one song a day until I run out.",
+            "",
+        ]
+
+        return (0..<names.count).map { index in
+            let id = UUID(uuidString: String(format: "a0000000-0000-4000-8000-%012d", index))!
+            return UserProfile(
+                id: id,
+                handle: "\(handleParts[index % handleParts.count])\(names[index].lowercased())",
+                displayName: names[index],
+                bio: bios[index % bios.count],
+                avatarURL: nil,
+                bannerURL: nil,
+                markerSkin: .classic,
+                joinedAt: .now.addingTimeInterval(-Double(20 + index * 9) * 24 * 3600),
+                followerCount: 12 + index * 37,
+                followingCount: 8 + index * 13,
+                seedsPlanted: index * 3,
+                seedsCollected: 5 + index * 7)
+        }
+    }()
 
     // MARK: - Seed blueprints
 

@@ -14,9 +14,13 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
+    let media: ProfileMediaStore = LocalProfileMediaStore()
+    let distance = DistanceLog()
 
     private(set) var backend: MeadowBackend
     private(set) var catalog: MusicCatalog
+    /// Nil while running on the mock — there's nobody to authenticate as.
+    private(set) var auth: (any MeadowAuth)?
 
     // MARK: - Settings
 
@@ -67,14 +71,22 @@ final class AppModel {
         }
         settings = loadedSettings
 
-        if loadedSettings.usesSupabase, let supabase = try? SupabaseBackend() {
-            backend = supabase
+        // `usesSupabase` is the historical flag name for "use the real server".
+        if loadedSettings.usesSupabase,
+           let client = try? BetterAuthClient(),
+           let remote = try? PostgRESTBackend(auth: client) {
+            auth = client
+            backend = remote
         } else {
             backend = MockBackend()
         }
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
+        location.distanceLog = distance
+        // Charts need history to be worth looking at; only the mock world is
+        // allowed to invent it.
+        if backend is MockBackend { distance.seedDemoHistoryIfEmpty() }
         startCommunitySimulation()
     }
 
@@ -88,6 +100,8 @@ final class AppModel {
 
     /// Kick everything off once the UI appears.
     func start() async {
+        // A stored session has to be revalidated before anything reads data.
+        await auth?.restore()
         location.requestPermission()
         location.startTracking()
         await reloadProfile()
@@ -321,7 +335,7 @@ final class AppModel {
         }
         let name = "Meadow — Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
         do {
-            let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, playlistName: name)
+            let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, to: .newPlaylist(name: name))
             toasts.show("Added \(summary.added) songs to “\(summary.playlistName)” in Apple Music", symbol: "music.note.list")
         } catch {
             toasts.error(error.localizedDescription)
@@ -331,11 +345,7 @@ final class AppModel {
     // MARK: - Quests
 
     private var walkedThisWeekMeters: Double {
-        let weekKey = "meadow.odometerBaseline.\(Int(QuestFactory.currentWeekStart.timeIntervalSince1970))"
-        if UserDefaults.standard.object(forKey: weekKey) == nil {
-            UserDefaults.standard.set(location.odometerMeters, forKey: weekKey)
-        }
-        return max(0, location.odometerMeters - UserDefaults.standard.double(forKey: weekKey))
+        distance.total(in: DateInterval(start: QuestFactory.currentWeekStart, end: .now))
     }
 
     private func refreshWeeklyCounters() async {
@@ -393,7 +403,7 @@ final class AppModel {
         summary.likesReceived = plantedSeeds.reduce(0) { $0 + $1.likeCount }
         summary.uniqueArtists = Set(collectedSeeds.map { $0.track.artistName }).count
         summary.uniqueGenres = Set(collectedSeeds.compactMap { $0.track.genre }).count
-        summary.distanceKm = location.odometerMeters / 1000
+        summary.distanceKm = distance.totalMeters / 1000
         summary.topSeed = plantedSeeds.max { $0.pickUpCount < $1.pickUpCount }
         return summary
     }

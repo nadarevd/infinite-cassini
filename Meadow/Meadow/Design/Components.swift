@@ -35,14 +35,62 @@ struct AvatarView: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(profile?.bannerStyle.gradient
-                          ?? BannerStyle.meadow.gradient)
-            Image(systemName: profile?.avatarSymbol ?? "person.fill")
-                .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(.white)
+            Theme.profilePlaceholder
+            if let photo = ProfileMediaFiles.resolve(profile?.avatarURL) {
+                AsyncImage(url: photo) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    initials
+                }
+            } else {
+                initials
+            }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+    }
+
+    private var initials: some View {
+        Text(profile?.initials ?? "?")
+            .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
+            .minimumScaleFactor(0.5)
+    }
+}
+
+/// Comment authors carry their own denormalized avatar, so they render from
+/// the comment rather than needing a profile fetch per row.
+struct CommentAvatarView: View {
+    var comment: SeedComment
+    var size: CGFloat
+
+    private var initials: String {
+        let words = comment.authorDisplayName.split(separator: " ").prefix(2)
+        let letters = words.compactMap { $0.first }.map(String.init).joined()
+        return letters.isEmpty ? "?" : letters.uppercased()
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.profilePlaceholder
+            if let photo = ProfileMediaFiles.resolve(comment.authorAvatarURL) {
+                AsyncImage(url: photo) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    label
+                }
+            } else {
+                label
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    private var label: some View {
+        Text(initials)
+            .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
     }
 }
 
@@ -107,18 +155,52 @@ struct SeedRowView: View {
             Spacer()
 
             if seed.track.previewURL != nil {
-                Button {
-                    model.player.toggle(seed.track)
-                } label: {
-                    Image(systemName: model.player.isCurrent(seed.track) && model.player.isPlaying
-                          ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
+                TrackPlayButton(track: seed.track, seed: seed)
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+// MARK: - Transport
+
+/// Play / pause / loading for one track. Fetching a preview always costs a
+/// round trip, so the spinner belongs inside the control rather than being
+/// left to each caller to remember.
+struct TrackPlayButton: View {
+    var track: MusicTrack
+    var seed: Seed?
+    var size: CGFloat = 26
+
+    @Environment(AppModel.self) private var model
+
+    private var isPlayingThis: Bool {
+        model.player.isCurrent(track) && model.player.isPlaying
+    }
+
+    var body: some View {
+        Button {
+            model.player.toggle(track, from: seed)
+        } label: {
+            ZStack {
+                if model.player.isLoading(track) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(Color.accentColor)
+                } else {
+                    Image(systemName: isPlayingThis ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: size))
+                        .foregroundStyle(Color.accentColor)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.player.isLoading(track))
+        .accessibilityLabel(model.player.isLoading(track) ? "Loading"
+                            : isPlayingThis ? "Pause" : "Play")
     }
 }
 
@@ -126,37 +208,68 @@ struct SeedRowView: View {
 
 struct NowPlayingBar: View {
     @Environment(AppModel.self) private var model
+    @State private var showSeed = false
 
     var body: some View {
         if let track = model.player.nowPlaying {
-            HStack(spacing: 10) {
-                ArtworkView(url: track.artworkURL, size: 34, cornerRadius: 6)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    Text("\(track.artistName) · preview")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
+            let seed = model.player.nowPlayingSeed
+
+            HStack(spacing: 0) {
                 Button {
-                    model.player.toggle(track)
+                    if seed != nil { showSeed = true }
                 } label: {
-                    Image(systemName: model.player.isPlaying ? "pause.fill" : "play.fill")
+                    HStack(spacing: 10) {
+                        ArtworkView(url: track.artworkURL, size: 34, cornerRadius: 6)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(track.title)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            HStack(spacing: 3) {
+                                Text("\(track.artistName) · preview")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                // Only hint at a destination when there is one.
+                                if seed != nil {
+                                    Image(systemName: "chevron.up")
+                                        .font(.system(size: 8, weight: .bold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(seed == nil)
+                .accessibilityLabel(seed == nil ? "Now playing" : "Open seed for \(track.title)")
+
+                TrackPlayButton(track: track, seed: seed, size: 22)
+
+                // Deliberate gap: play and dismiss sat adjacent and got
+                // fat-fingered into each other.
+                Spacer().frame(width: 14)
+
                 Button {
                     model.player.stop()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.caption)
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Stop playback")
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 12)
+            .sheet(isPresented: $showSeed) {
+                if let seed {
+                    SeedDetailSheet(seed: seed)
+                        .presentationDetents([.medium, .large])
+                }
+            }
         }
     }
 }

@@ -1,8 +1,10 @@
 import SwiftUI
+import PhotosUI
 
-/// Edit identity + cosmetics. Premium cosmetics show a lock for free users
-/// (the storefront/earning system is a stub for now — tapping a locked item
-/// points at Meadow+).
+/// Edit identity, photos and the seed marker skin.
+///
+/// Avatar icons and banner gradients are gone — uploads cover both, so the only
+/// cosmetic left is the marker skin (premium ones show a lock).
 struct EditProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,17 +12,26 @@ struct EditProfileSheet: View {
     @State private var displayName = ""
     @State private var handle = ""
     @State private var bio = ""
-    @State private var avatarSymbol = "person.fill"
-    @State private var bannerStyle: BannerStyle = .meadow
     @State private var markerSkin: MarkerSkin = .classic
     @State private var showPaywall = false
 
-    private let avatarChoices = [
-        "person.fill", "headphones", "music.quarternote.3", "opticaldisc",
-        "guitars.fill", "pianokeys", "music.mic", "sun.max.fill",
-        "moon.stars.fill", "bolt.fill", "flame.fill", "bird.fill",
-        "tortoise.fill", "hare.fill", "pawprint.fill", "leaf.fill",
-    ]
+    // Photo uploads. `pendingUploads` tracks files written during this editing
+    // session so the ones that don't make it into the saved profile get swept
+    // up instead of lingering in the container.
+    @State private var avatarURL: URL?
+    @State private var bannerURL: URL?
+    @State private var avatarItem: PhotosPickerItem?
+    @State private var bannerItem: PhotosPickerItem?
+    @State private var pendingUploads: [URL] = []
+    @State private var isImporting = false
+    @State private var cropCandidate: CropCandidate?
+
+    /// A picked photo waiting to be framed.
+    private struct CropCandidate: Identifiable {
+        let id = UUID()
+        let image: UIImage
+        let kind: ProfileMediaKind
+    }
 
     var body: some View {
         NavigationStack {
@@ -42,49 +53,23 @@ struct EditProfileSheet: View {
                         .lineLimit(2...4)
                 }
 
-                Section("Avatar") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-                        ForEach(avatarChoices, id: \.self) { symbol in
-                            Button {
-                                avatarSymbol = symbol
-                            } label: {
-                                Image(systemName: symbol)
-                                    .font(.title3)
-                                    .frame(width: 44, height: 44)
-                                    .background(
-                                        avatarSymbol == symbol
-                                            ? Color.accentColor.opacity(0.25)
-                                            : Color(.secondarySystemBackground),
-                                        in: Circle())
-                                    .overlay(Circle().stroke(
-                                        avatarSymbol == symbol ? Color.accentColor : .clear, lineWidth: 2))
-                            }
-                            .buttonStyle(.plain)
-                        }
+                Section {
+                    photoRow(hasPhoto: avatarURL != nil,
+                             selection: $avatarItem,
+                             onRemove: { avatarURL = nil }) {
+                        AvatarView(profile: previewProfile, size: 60)
                     }
-                    .padding(.vertical, 4)
+                } header: {
+                    Text("Profile photo")
+                } footer: {
+                    Text("Without a photo your initials are shown.")
                 }
 
                 Section("Banner") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(BannerStyle.allCases) { style in
-                                cosmeticSwatch(
-                                    isSelected: bannerStyle == style,
-                                    isLocked: style.requiresPremium && !model.settings.isPremium,
-                                    label: style.displayName) {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .fill(style.gradient)
-                                    } onTap: {
-                                        if style.requiresPremium && !model.settings.isPremium {
-                                            showPaywall = true
-                                        } else {
-                                            bannerStyle = style
-                                        }
-                                    }
-                            }
-                        }
-                        .padding(.vertical, 4)
+                    photoRow(hasPhoto: bannerURL != nil,
+                             selection: $bannerItem,
+                             onRemove: { bannerURL = nil }) {
+                        bannerPreview
                     }
                 }
 
@@ -113,14 +98,18 @@ struct EditProfileSheet: View {
                 } header: {
                     Text("Seed marker skin")
                 } footer: {
-                    Text("How your planted seeds look on everyone's map. More cosmetics to earn and buy soon.")
+                    Text("How your planted seeds look on everyone's map.")
                 }
             }
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") {
+                        let orphans = pendingUploads
+                        dismiss()
+                        Task { await discard(orphans) }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") {
@@ -137,14 +126,131 @@ struct EditProfileSheet: View {
                 displayName = me.displayName
                 handle = me.handle
                 bio = me.bio
-                avatarSymbol = me.avatarSymbol
-                bannerStyle = me.bannerStyle
+                avatarURL = me.avatarURL
+                bannerURL = me.bannerURL
                 markerSkin = me.markerSkin
+            }
+            .onChange(of: avatarItem) { _, item in
+                guard let item else { return }
+                avatarItem = nil
+                Task { await importPhoto(item, kind: .avatar) }
+            }
+            .onChange(of: bannerItem) { _, item in
+                guard let item else { return }
+                bannerItem = nil
+                Task { await importPhoto(item, kind: .banner) }
             }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
+            .fullScreenCover(item: $cropCandidate) { candidate in
+                ImageCropperView(
+                    image: candidate.image,
+                    aspectRatio: candidate.kind == .avatar ? 1 : Theme.bannerAspectRatio,
+                    title: candidate.kind == .avatar ? "Move and Scale" : "Position Banner",
+                    isCircular: candidate.kind == .avatar,
+                    onCancel: { cropCandidate = nil },
+                    onConfirm: { cropped in
+                        let kind = candidate.kind
+                        cropCandidate = nil
+                        Task { await store(cropped, kind: kind) }
+                    })
+            }
         }
+    }
+
+    // MARK: - Photo picking
+
+    /// The profile as it would look with the unsaved edits applied, so the
+    /// pickers preview what you are actually choosing.
+    private var previewProfile: UserProfile? {
+        guard var me = model.me else { return nil }
+        me.displayName = displayName
+        me.avatarURL = avatarURL
+        me.bannerURL = bannerURL
+        return me
+    }
+
+    private var bannerPreview: some View {
+        Group {
+            if let photo = ProfileMediaFiles.resolve(bannerURL) {
+                AsyncImage(url: photo) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Theme.profilePlaceholder
+                }
+            } else {
+                Theme.profilePlaceholder
+            }
+        }
+        .frame(width: 96, height: 48)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func photoRow<Preview: View>(
+        hasPhoto: Bool,
+        selection: Binding<PhotosPickerItem?>,
+        onRemove: @escaping () -> Void,
+        @ViewBuilder preview: () -> Preview
+    ) -> some View {
+        HStack(spacing: 14) {
+            preview()
+
+            VStack(alignment: .leading, spacing: 8) {
+                PhotosPicker(selection: selection, matching: .images, photoLibrary: .shared()) {
+                    Label(hasPhoto ? "Change photo" : "Choose photo",
+                          systemImage: "photo.on.rectangle.angled")
+                        .font(.subheadline.weight(.semibold))
+                }
+                if hasPhoto {
+                    Button("Remove photo", role: .destructive, action: onRemove)
+                        .font(.caption)
+                }
+            }
+
+            Spacer()
+
+            if isImporting { ProgressView() }
+        }
+        .disabled(isImporting)
+        .padding(.vertical, 4)
+    }
+
+    private func importPhoto(_ item: PhotosPickerItem, kind: ProfileMediaKind) async {
+        isImporting = true
+        defer { isImporting = false }
+
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data) else {
+                throw ProfileMediaError.unreadableImage
+            }
+            cropCandidate = CropCandidate(image: image.normalizedUpright(), kind: kind)
+        } catch {
+            model.toasts.error(error.localizedDescription)
+        }
+    }
+
+    private func store(_ cropped: UIImage, kind: ProfileMediaKind) async {
+        guard let userID = model.me?.id,
+              let data = cropped.jpegData(compressionQuality: 0.95) else {
+            model.toasts.error(ProfileMediaError.unreadableImage.localizedDescription)
+            return
+        }
+        do {
+            let url = try await model.media.store(data, kind: kind, for: userID)
+            pendingUploads.append(url)
+            switch kind {
+            case .avatar: avatarURL = url
+            case .banner: bannerURL = url
+            }
+        } catch {
+            model.toasts.error(error.localizedDescription)
+        }
+    }
+
+    private func discard(_ urls: [URL]) async {
+        for url in urls { await model.media.remove(url) }
     }
 
     private func cosmeticSwatch<Content: View>(
@@ -178,12 +284,18 @@ struct EditProfileSheet: View {
 
     private func save() async {
         guard var me = model.me else { return }
+        let replaced = [me.avatarURL, me.bannerURL].compactMap { $0 }
+
         me.displayName = displayName
         me.handle = handle
         me.bio = bio
-        me.avatarSymbol = avatarSymbol
-        me.bannerStyle = bannerStyle
+        me.avatarURL = avatarURL
+        me.bannerURL = bannerURL
         me.markerSkin = markerSkin
         await model.updateProfile(me)
+
+        // Sweep up session uploads that lost out, plus photos this save replaced.
+        let kept = Set([avatarURL, bannerURL].compactMap { $0?.lastPathComponent })
+        await discard((pendingUploads + replaced).filter { !kept.contains($0.lastPathComponent) })
     }
 }

@@ -8,13 +8,17 @@ struct MyProfileView: View {
     @State private var showEdit = false
     @State private var showPaywall = false
     @State private var selectedSeed: Seed?
+    @State private var followList: FollowListRoute?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 if let me = model.me {
                     VStack(spacing: 0) {
-                        ProfileHeaderView(profile: me) {
+                        ProfileHeaderView(
+                            profile: me,
+                            onFollowers: { followList = .init(direction: .followers, userID: me.id) },
+                            onFollowing: { followList = .init(direction: .following, userID: me.id) }) {
                             Button {
                                 showEdit = true
                             } label: {
@@ -25,13 +29,6 @@ struct MyProfileView: View {
                         }
 
                         VStack(spacing: 16) {
-                            HStack(spacing: 10) {
-                                StatChip(symbol: "leaf.fill", value: "\(me.seedsPlanted)", label: "planted")
-                                StatChip(symbol: "basket.fill", value: "\(me.seedsCollected)", label: "collected")
-                                StatChip(symbol: "person.2.fill", value: "\(me.followerCount)", label: "followers")
-                                StatChip(symbol: "person.badge.plus", value: "\(me.followingCount)", label: "following")
-                            }
-
                             if !model.settings.isPremium {
                                 premiumCard
                             }
@@ -60,6 +57,11 @@ struct MyProfileView: View {
                 }
             }
             .ignoresSafeArea(edges: .top)
+            // Without this the toolbar dims the top of the banner photo.
+            .scrollEdgeEffectHidden(true, for: .top)
+            .navigationDestination(item: $followList) { route in
+                FollowListView(direction: route.direction, userID: route.userID)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -68,6 +70,10 @@ struct MyProfileView: View {
                         Image(systemName: "gearshape")
                     }
                 }
+            }
+            .refreshable {
+                await model.reloadProfile()
+                await model.loadGarden()
             }
             .task {
                 await model.reloadProfile()

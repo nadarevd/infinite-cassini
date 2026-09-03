@@ -43,7 +43,7 @@ enum QuestFactory {
             Quest(id: "walk-2000", title: "Wanderer",
                   detail: "Walk 2 km with Meadow open",
                   symbolName: "figure.walk", target: 2000,
-                  reward: "Sunrise banner"),
+                  reward: "Gold marker skin (7 days)"),
             Quest(id: "genres-3", title: "Eclectic Ears",
                   detail: "Collect seeds from 3 different genres",
                   symbolName: "music.note.list", target: 3,

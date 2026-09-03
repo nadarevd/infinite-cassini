@@ -1,51 +1,33 @@
 import Foundation
 import CoreLocation
 
-/// Configuration for the real backend. Leave `url` empty to run on the mock.
-/// When you're ready: run `supabase/migration.sql` in your Supabase SQL editor,
-/// fill these two values in, and flip "Backend" in Settings → Developer.
-enum SupabaseConfig {
-    static let url = ""      // e.g. "https://abcdefg.supabase.co"
-    static let anonKey = ""
-
-    static var isConfigured: Bool { !url.isEmpty && !anonKey.isEmpty }
-}
-
-/// PostgREST adapter for the schema in `supabase/migration.sql` — the same
-/// Supabase project sound-seed uses, extended with profiles, likes, comments
-/// and follows. Zero third-party dependencies: plain URLSession.
+/// PostgREST adapter for the self-hosted Meadow stack (Postgres + PostGIS +
+/// PostgREST + Better Auth). No third-party SDK — plain URLSession.
 ///
-/// TODO(auth): Spotify OAuth is gone with the provider switch; the natural
-/// replacement is Supabase Auth with Sign in with Apple. Until that lands this
-/// adapter authenticates as the anon role and relies on the permissive
-/// development policies created by the migration (clearly marked DEV ONLY).
+/// Rows are filtered server-side by row-level security reading the JWT claims,
+/// so this client never has to be trusted: a tampered request is refused by
+/// Postgres, not by politeness here.
 @MainActor
-final class SupabaseBackend: MeadowBackend {
+final class PostgRESTBackend: MeadowBackend {
 
-    let currentUserID: UUID
+    var currentUserID: UUID { auth.userID ?? Self.anonymousID }
 
     private let baseURL: URL
-    private let anonKey: String
+    private let auth: any MeadowAuth
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
 
-    init() throws {
-        guard SupabaseConfig.isConfigured, let url = URL(string: SupabaseConfig.url) else {
+    /// Stand-in id while signed out. Nothing writable accepts it — RLS compares
+    /// the JWT's `sub` claim, and an anonymous request carries none.
+    private static let anonymousID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+
+    init(auth: any MeadowAuth) throws {
+        guard APIConfig.isConfigured, let url = URL(string: APIConfig.apiURL) else {
             throw BackendError.notConfigured(
-                "Supabase isn't configured. Fill in SupabaseConfig in SupabaseBackend.swift and run supabase/migration.sql first.")
+                "No backend configured. Fill in APIConfig in MeadowAuth.swift, then deploy services/meadow on the server.")
         }
         baseURL = url
-        anonKey = SupabaseConfig.anonKey
-
-        // Stable per-install identity until real auth lands.
-        if let stored = UserDefaults.standard.string(forKey: "meadow.devUserID"),
-           let id = UUID(uuidString: stored) {
-            currentUserID = id
-        } else {
-            let id = UUID()
-            UserDefaults.standard.set(id.uuidString, forKey: "meadow.devUserID")
-            currentUserID = id
-        }
+        self.auth = auth
 
         decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { d in
@@ -63,21 +45,30 @@ final class SupabaseBackend: MeadowBackend {
     // MARK: - HTTP plumbing
 
     private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
-        var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/\(path)"), resolvingAgainstBaseURL: false)!
+        // Standalone PostgREST serves tables at the root — there is no
+        // `/rest/v1` prefix outside Supabase's gateway.
+        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query }
 
         var request = URLRequest(url: components.url!)
         request.httpMethod = method
         request.httpBody = body
-        request.setValue(anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(anonKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
 
+        // Signed-out reads still work: PostgREST falls back to the `anon` role,
+        // which RLS limits to public content.
+        if let token = try? await auth.postgrestToken() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            let detail = String(data: data, encoding: .utf8) ?? "unknown"
-            throw BackendError.network("Supabase error: \(detail)")
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let detail = (json?["message"] as? String)
+                ?? String(data: data, encoding: .utf8)
+                ?? "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"
+            throw BackendError.network(detail)
         }
         return data
     }
@@ -146,8 +137,8 @@ final class SupabaseBackend: MeadowBackend {
         var handle: String
         var display_name: String
         var bio: String?
-        var avatar_symbol: String?
-        var banner_style: String?
+        var avatar_url: String?
+        var banner_url: String?
         var marker_skin: String?
         var created_at: Date
         var follower_count: Int?
@@ -161,9 +152,8 @@ final class SupabaseBackend: MeadowBackend {
                 handle: handle,
                 displayName: display_name,
                 bio: bio ?? "",
-                avatarSymbol: avatar_symbol ?? "person.fill",
-                avatarURL: nil,
-                bannerStyle: BannerStyle(rawValue: banner_style ?? "") ?? .meadow,
+                avatarURL: avatar_url.flatMap(URL.init(string:)),
+                bannerURL: banner_url.flatMap(URL.init(string:)),
                 markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
                 joinedAt: created_at,
                 followerCount: follower_count ?? 0,
@@ -187,7 +177,7 @@ final class SupabaseBackend: MeadowBackend {
                 id: id, seedID: seed_id, authorID: user_id,
                 authorHandle: author_handle ?? "someone",
                 authorDisplayName: author_display_name ?? "Someone",
-                authorAvatarSymbol: "person.fill",
+                authorAvatarURL: nil,
                 text: text, createdAt: created_at)
         }
     }
@@ -337,18 +327,56 @@ final class SupabaseBackend: MeadowBackend {
     }
 
     func updateProfile(_ profile: UserProfile) async throws {
+        // TODO(media): profile photos currently live in the app container, so
+        // their file URLs mean nothing to another device. Only remote URLs are
+        // written here; a Supabase Storage `ProfileMediaStore` adapter is the
+        // missing half — it uploads the JPEG and hands back an https URL.
         let payload: [String: Any] = [
             "handle": profile.handle,
             "display_name": profile.displayName,
             "bio": profile.bio,
-            "avatar_symbol": profile.avatarSymbol,
-            "banner_style": profile.bannerStyle.rawValue,
+            "avatar_url": Self.remoteURLString(profile.avatarURL),
+            "banner_url": Self.remoteURLString(profile.bannerURL),
             "marker_skin": profile.markerSkin.rawValue,
         ]
         let body = try JSONSerialization.data(withJSONObject: payload)
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],
                               body: body)
+    }
+
+    private static func remoteURLString(_ url: URL?) -> Any {
+        guard let url, !url.isFileURL else { return NSNull() }
+        return url.absoluteString
+    }
+
+    func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile] {
+        // Page the join table first, then hydrate — the schema has no FK for
+        // PostgREST to embed across, so this stays two explicit queries.
+        let (matchColumn, wantedColumn) = direction == .followers
+            ? ("followee_id", "follower_id")
+            : ("follower_id", "followee_id")
+
+        let pageData = try await request("follows", query: [
+            URLQueryItem(name: "select", value: wantedColumn),
+            URLQueryItem(name: matchColumn, value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+            URLQueryItem(name: "offset", value: "\(offset)"),
+        ])
+        let rows = (try? decoder.decode([[String: UUID]].self, from: pageData)) ?? []
+        let ids = rows.compactMap { $0[wantedColumn] }
+        guard !ids.isEmpty else { return [] }
+
+        let list = ids.map(\.uuidString).joined(separator: ",")
+        let profileData = try await request("profiles_with_stats", query: [
+            URLQueryItem(name: "id", value: "in.(\(list))"),
+        ])
+        let profiles = try decoder.decode([ProfileRow].self, from: profileData).map { $0.asProfile() }
+
+        // Preserve the follow table's ordering, which the `in.()` filter loses.
+        let byID = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0) })
+        return ids.compactMap { byID[$0] }
     }
 
     func setFollowing(_ following: Bool, userID: UUID) async throws {

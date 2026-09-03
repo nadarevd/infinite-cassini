@@ -10,7 +10,7 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            BannerStyle.meadow.gradient
+            Theme.profilePlaceholder
                 .opacity(0.25)
                 .ignoresSafeArea()
 
