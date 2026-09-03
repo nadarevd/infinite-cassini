@@ -29,7 +29,7 @@ struct MyProfileView: View {
                         }
 
                         VStack(spacing: 16) {
-                            if !model.settings.isPremium {
+                            if !model.isPremium {
                                 premiumCard
                             }
 

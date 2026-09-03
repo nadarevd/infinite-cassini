@@ -79,14 +79,14 @@ struct EditProfileSheet: View {
                             ForEach(MarkerSkin.allCases) { skin in
                                 cosmeticSwatch(
                                     isSelected: markerSkin == skin,
-                                    isLocked: skin.requiresPremium && !model.settings.isPremium,
+                                    isLocked: skin.requiresPremium && !model.isPremium,
                                     label: skin.displayName) {
                                         Circle()
                                             .stroke(skin.ringColor, lineWidth: 4)
                                             .padding(10)
                                     } onTap: {
-                                        if skin.requiresPremium && !model.settings.isPremium {
-                                            showPaywall = true
+                                        if skin.requiresPremium && !model.isPremium {
+                                            model.presentPaywall(.cosmetic(skin.displayName))
                                         } else {
                                             markerSkin = skin
                                         }

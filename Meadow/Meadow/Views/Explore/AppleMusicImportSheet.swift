@@ -60,7 +60,7 @@ struct AppleMusicImportSheet: View {
             }
     }
 
-    private var isEntitled: Bool { model.settings.isPremium }
+    private var isEntitled: Bool { model.isPremium }
 
     var body: some View {
         NavigationStack {
@@ -139,7 +139,7 @@ struct AppleMusicImportSheet: View {
 
     private var premiumGate: some View {
         Button {
-            showPaywall = true
+            model.presentPaywall(.playlistImport)
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "sparkles")
@@ -198,7 +198,7 @@ struct AppleMusicImportSheet: View {
     }
 
     private func runImport() async {
-        guard isEntitled else { showPaywall = true; return }
+        guard model.requirePremium(.playlistImport) else { return }
         isImporting = true
         defer { isImporting = false }
 

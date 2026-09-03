@@ -11,6 +11,8 @@ struct DropSeedSheet: View {
 
     private let messageLimit = 140
 
+    private var outOfDrops: Bool { (model.remainingDropsThisWeek ?? 1) <= 0 }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
@@ -70,6 +72,12 @@ struct DropSeedSheet: View {
                 }
 
                 Button {
+                    // Out of free drops: offer the upgrade rather than leaving
+                    // a dead, disabled button the user can't act on.
+                    guard !outOfDrops else {
+                        model.presentPaywall(.dropLimit)
+                        return
+                    }
                     Task {
                         isPlanting = true
                         let planted = await model.plantSeed(
@@ -79,18 +87,20 @@ struct DropSeedSheet: View {
                         if planted { onPlanted() }
                     }
                 } label: {
-                    Label(isPlanting ? "Planting…" : "Plant Seed Here",
-                          systemImage: "leaf.fill")
+                    Label(isPlanting ? "Planting…"
+                          : outOfDrops ? "Weekly limit reached"
+                          : "Plant Seed Here",
+                          systemImage: outOfDrops ? "sparkles" : "leaf.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
-                .disabled(isPlanting || (model.remainingDropsThisWeek ?? 1) <= 0)
+                .disabled(isPlanting)
                 .padding(.horizontal, 20)
 
-                Text("Planted at your current location · visible to anyone within \(Int(GameRules.discoveryRadius))m · lives for \(model.settings.isPremium ? 30 : 7) days")
+                Text("Planted at your current location · visible to anyone within \(Int(GameRules.discoveryRadius))m · lives for \(model.isPremium ? 30 : 7) days")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)

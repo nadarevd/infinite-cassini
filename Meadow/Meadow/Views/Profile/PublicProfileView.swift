@@ -139,11 +139,7 @@ struct ProfileHeaderView<Accessory: View>: View {
                 HStack(spacing: 8) {
                     Text(profile.displayName)
                         .font(.title3.bold())
-                    if profile.isPremium {
-                        Image(systemName: "sparkles")
-                            .font(.caption)
-                            .foregroundStyle(Color(red: 0.95, green: 0.78, blue: 0.30))
-                    }
+                    if profile.isPremium { MemberBadge() }
                 }
                 Text(profile.handleFormatted)
                     .font(.subheadline)
@@ -203,5 +199,21 @@ struct ProfileStatsRow: View {
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
+    }
+}
+
+
+/// The "+" that marks a Meadow+ member, sitting next to their display name the
+/// way a verification badge would.
+struct MemberBadge: View {
+    var size: CGFloat = 18
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: size * 0.6, weight: .black))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Theme.meadowGreen, in: Circle())
+            .accessibilityLabel("Meadow Plus member")
     }
 }

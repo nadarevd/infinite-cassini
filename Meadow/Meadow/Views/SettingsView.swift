@@ -90,6 +90,21 @@ struct SettingsView: View {
             }
 
             Section {
+                NavigationLink {
+                    SubscriptionSettingsView()
+                } label: {
+                    HStack {
+                        Label("Subscription", systemImage: "sparkles")
+                        Spacer()
+                        Text(model.isPremium ? "Meadow+" : "Free")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Membership")
+            }
+
+            Section {
                 LabeledContent("Active backend",
                                value: model.backend is MockBackend ? "Local demo world" : "Meadow server")
                 if APIConfig.isConfigured {

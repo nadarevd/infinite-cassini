@@ -4,7 +4,9 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Group {
+        @Bindable var model = model
+
+        return Group {
             if model.settings.hasOnboarded {
                 MainTabView()
             } else {
@@ -13,6 +15,11 @@ struct RootView: View {
         }
         .overlay(alignment: .top) {
             ToastOverlay()
+        }
+        // One presentation point for the whole app: any blocked action just
+        // sets `model.paywall` and this picks it up.
+        .sheet(item: $model.paywall) { reason in
+            PaywallView(reason: reason)
         }
         .task {
             await model.start()
@@ -73,7 +80,13 @@ struct MainTabView: View {
             selection
         } set: { newValue in
             if newValue == .plant {
-                showPlant = true
+                // Check the allowance before the search sheet, so nobody picks
+                // a song only to be blocked at the final step.
+                if model.remainingDropsThisWeek.map({ $0 <= 0 }) == true {
+                    model.presentPaywall(.dropLimit)
+                } else {
+                    showPlant = true
+                }
             } else {
                 selection = newValue
             }

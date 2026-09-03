@@ -16,6 +16,7 @@ final class AppModel {
     let toasts = ToastCenter()
     let media: ProfileMediaStore = LocalProfileMediaStore()
     let distance = DistanceLog()
+    let subscriptions = SubscriptionStore()
 
     private(set) var backend: MeadowBackend
     private(set) var catalog: MusicCatalog
@@ -29,8 +30,9 @@ final class AppModel {
         var provider: MusicProviderKind = .previewCatalog
         var autoCollectEnabled = true
         var notificationsEnabled = false
-        /// Mock entitlement until StoreKit lands. Toggled from the paywall.
-        var isPremium = false
+        /// Debug-only entitlement override, so premium paths can be exercised
+        /// without a sandbox purchase. Never consulted in release builds.
+        var devPremiumOverride = false
         /// Ordered genre preferences — first is highest priority. Used to sort
         /// search results and seed lists toward your taste.
         var genrePriorities: [String] = []
@@ -43,6 +45,36 @@ final class AppModel {
 
     /// Session-only genre filter for the Explore map (nil = show everything).
     var activeGenreFilter: String?
+
+    /// Non-nil while the paywall is showing. Anything in the app can set this,
+    /// and RootView presents it — so a blocked action never has to know how
+    /// the paywall is wired up.
+    var paywall: PaywallReason?
+
+    /// The single entitlement check. Reads the live StoreKit entitlement, with
+    /// a debug override so premium paths stay testable before enrolment.
+    var isPremium: Bool {
+        #if DEBUG
+        subscriptions.isSubscribed || settings.devPremiumOverride
+        #else
+        subscriptions.isSubscribed
+        #endif
+    }
+
+    func presentPaywall(_ reason: PaywallReason) {
+        paywall = reason
+    }
+
+    /// Gate for a premium action: returns false and shows the paywall when the
+    /// user isn't entitled.
+    @discardableResult
+    func requirePremium(_ reason: PaywallReason) -> Bool {
+        guard isPremium else {
+            presentPaywall(reason)
+            return false
+        }
+        return true
+    }
 
     // MARK: - State
 
@@ -102,6 +134,7 @@ final class AppModel {
     func start() async {
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
+        await subscriptions.load()
         location.requestPermission()
         location.startTracking()
         await reloadProfile()
@@ -177,7 +210,7 @@ final class AppModel {
     }
 
     var remainingDropsThisWeek: Int? {
-        settings.isPremium ? nil : max(0, GameRules.freeWeeklyDropLimit - plantsThisWeek)
+        isPremium ? nil : max(0, GameRules.freeWeeklyDropLimit - plantsThisWeek)
     }
 
     func plantSeed(track: MusicTrack, message: String?) async -> Bool {
@@ -190,7 +223,7 @@ final class AppModel {
             return false
         }
         do {
-            let lifetime = settings.isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
+            let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
             let seed = try await backend.plantSeed(track: track, message: message, at: coordinate, lifetime: lifetime)
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)

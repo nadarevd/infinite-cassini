@@ -45,11 +45,11 @@ struct DistanceSection: View {
     private var timeframeStrip: some View {
         HStack(spacing: 4) {
             ForEach(StatsTimeframe.allCases) { option in
-                let locked = option.requiresPremium && !model.settings.isPremium
+                let locked = option.requiresPremium && !model.isPremium
 
                 Button {
                     if locked {
-                        showPaywall = true
+                        model.presentPaywall(.statsHistory(option.shortLabel))
                     } else {
                         withAnimation(motion) { timeframe = option }
                     }
