@@ -3,13 +3,15 @@ import StoreKit
 
 /// Meadow+ paywall. Real StoreKit purchases; Apple owns the payment sheet.
 ///
-/// The headline is driven by whatever the user just tried to do, so this reads
-/// as an answer to their action rather than an ad.
+/// Full-bleed photography with the offer stacked over it, and the headline
+/// driven by whatever the user just tried to do — so it reads as an answer to
+/// their action rather than an ad.
 struct PaywallView: View {
     var reason: PaywallReason = .browsing
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @State private var selected: SubscriptionStore.Plan = .yearly
     @State private var isPurchasing = false
@@ -18,29 +20,51 @@ struct PaywallView: View {
 
     /// What Meadow+ actually changes. Ordered by how much people care.
     private let perks = [
-        "Plant as many seeds as you like — no weekly limit",
+        "Plant as many seeds as you like",
         "Your seeds live 30 days instead of 7",
         "Export collected seeds to an Apple Music playlist",
         "Full stats history — month, 6 months, a year",
         "Every marker skin for the seeds you leave behind",
     ]
 
+    private var store: SubscriptionStore { model.subscriptions }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 0) {
-                    header
-                    Spacer(minLength: 28)
-                    perkList
-                    Spacer(minLength: 24)
-                    plans
-                    purchaseButton
-                    legal
+            // GeometryReader reports the safe-area-inset size, and the backdrop
+            // is attached as a `.background` so ignoring the safe area can't
+            // drag content up under the status bar.
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        logoLockup
+
+                        Text(reason.headline)
+                            .font(.title3.weight(.medium))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.7), radius: 8, y: 1)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 10)
+                            .padding(.horizontal, 12)
+
+                        // Lets the photograph carry the middle of the screen.
+                        // It expands because the frame below is bounded.
+                        Spacer(minLength: 24)
+
+                        perkList.padding(.bottom, 20)
+                        plans.padding(.bottom, 16)
+                        callToAction
+                        legal
+                    }
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: geo.size.height, alignment: .top)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                // Only scrolls on phones where the offer genuinely overflows.
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .background(backdrop)
+            .background { backdrop }
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
@@ -52,56 +76,99 @@ struct PaywallView: View {
                     .disabled(isRestoring)
                 }
             }
-            .task { if model.subscriptions.products.isEmpty { await model.subscriptions.load() } }
-            .onChange(of: model.isPremium) { _, entitled in
-                if entitled { dismiss() }
-            }
-            .alert("Couldn't complete that", isPresented: .init(
-                get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK") { failure = nil }
-            } message: {
-                Text(failure ?? "")
-            }
+        }
+        .preferredColorScheme(.dark)
+        // Past this size the offer stops fitting anywhere sensible; the copy
+        // stays legible and the layout stays intact.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .task { await store.load() }
+        .onChange(of: model.isPremium) { _, entitled in
+            if entitled { dismiss() }
+        }
+        .alert("Couldn't complete that", isPresented: .init(
+            get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") { failure = nil }
+        } message: {
+            Text(failure ?? "")
         }
     }
 
-    // MARK: - Header
+    // MARK: - Background
 
     private var backdrop: some View {
-        LinearGradient(
-            colors: [Theme.meadowGreen.opacity(0.45), Color(.systemBackground)],
-            startPoint: .top, endPoint: .center)
+        ZStack {
+            if let photo = UIImage(named: "PaywallBackground") {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                // Brand gradient stands in, so a missing asset is never a
+                // broken screen.
+                LinearGradient(colors: [Theme.deepGreen, .black],
+                               startPoint: .top, endPoint: .bottom)
+            }
+
+            // The copy has to stay legible over the photograph, and the plan
+            // rows need a solid-feeling base. Heavier when the system asks for
+            // reduced transparency.
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(reduceTransparency ? 0.88 : 0.72), location: 0.00),
+                    .init(color: .black.opacity(reduceTransparency ? 0.62 : 0.28), location: 0.30),
+                    .init(color: .black.opacity(reduceTransparency ? 0.92 : 0.80), location: 0.62),
+                    .init(color: .black.opacity(0.97), location: 0.82),
+                ],
+                startPoint: .top, endPoint: .bottom)
+        }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 
-    private var header: some View {
-        VStack(spacing: 8) {
-            Text("Meadow+")
-                .font(.system(size: 40, weight: .bold, design: .rounded))
-                .tracking(-1)
-            Text(reason.headline)
-                .font(.headline)
-                .multilineTextAlignment(.center)
-            Text(reason.subheadline)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 8)
+    private var logoLockup: some View {
+        Group {
+            if let logo = UIImage(named: "MeadowLogoPlus") {
+                Image(uiImage: logo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 240, maxHeight: 46)
+                .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
+            } else {
+                // Icon + text fallback keeps the screen shippable if the
+                // vector ever fails to load.
+                HStack(spacing: 10) {
+                    if let icon = UIImage(named: "MeadowLogoIcon") {
+                        Image(uiImage: icon)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 34)
+                    } else {
+                        Image(systemName: "music.note").font(.system(size: 28, weight: .bold))
+                    }
+                    Text("meadow +")
+                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(Theme.meadowGreen)
+            }
         }
-        .padding(.top, 8)
+        .accessibilityLabel("Meadow Plus")
     }
 
     private var perkList: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(perks, id: \.self) { perk in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: "checkmark")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.meadowGreen)
+                        .shadow(color: .black.opacity(0.7), radius: 6, y: 1)
                     Text(perk)
                         .font(.subheadline)
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.7), radius: 6, y: 1)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,83 +178,100 @@ struct PaywallView: View {
 
     @ViewBuilder
     private var plans: some View {
-        if let reasonText = model.subscriptions.unavailableReason, model.subscriptions.products.isEmpty {
-            Text(reasonText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.vertical, 12)
+        if store.isLoading, store.products.isEmpty {
+            ProgressView()
+                .tint(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+        } else if store.products.isEmpty {
+            VStack(spacing: 10) {
+                Text(store.unavailableReason ?? "Plans couldn't be loaded right now.")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                Button("Try again") { Task { await store.load() } }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.meadowGreen)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
         } else {
-            HStack(spacing: 12) {
+            VStack(spacing: 14) {
                 ForEach(SubscriptionStore.Plan.allCases) { plan in
-                    if let product = model.subscriptions.product(for: plan) {
-                        planCard(plan, product)
+                    if let product = store.product(for: plan) {
+                        planRow(plan, product)
                     }
                 }
             }
-            .padding(.bottom, 16)
         }
     }
 
-    private func planCard(_ plan: SubscriptionStore.Plan, _ product: Product) -> some View {
+    private func planRow(_ plan: SubscriptionStore.Plan, _ product: Product) -> some View {
         let isSelected = selected == plan
+        let detail = detailLine(for: plan, product)
 
         return Button {
-            withAnimation(.snappy(duration: 0.2)) { selected = plan }
+            withAnimation(.snappy(duration: 0.18)) { selected = plan }
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(plan.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isSelected ? Theme.meadowGreen : .secondary)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(plan.title).font(.title3.weight(.bold))
+                        Text(product.pricePerPeriodLabel).font(.title3.weight(.semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                Text(product.displayPrice)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .tracking(-0.5)
-                    .foregroundStyle(isSelected ? Color.primary : .secondary)
-
-                if let saving = savingLabel(for: plan) {
-                    Text(saving)
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Theme.meadowGreen.opacity(0.2), in: Capsule())
+                    if let detail {
+                        Text(detail.text)
+                            .font(.subheadline)
+                            .foregroundStyle(detail.highlighted
+                                             ? Theme.meadowGreen : .white.opacity(0.55))
+                    }
                 }
 
                 Spacer(minLength: 0)
 
-                Text(product.introOfferLabel ?? billingLabel(for: plan))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-            .padding(14)
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(isSelected ? Theme.meadowGreen : Color.secondary.opacity(0.3),
-                            lineWidth: isSelected ? 2 : 1)
-            }
-            .overlay(alignment: .topTrailing) {
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, Theme.meadowGreen)
-                        .offset(x: 6, y: -6)
+                ZStack {
+                    Circle()
+                        .strokeBorder(.white.opacity(isSelected ? 0 : 0.55), lineWidth: 1.5)
+                        .background(Circle().fill(isSelected ? .white : .clear))
+                        .frame(width: 28, height: 28)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.footnote.weight(.black))
+                            .foregroundStyle(.black)
+                    }
                 }
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isPurchasing)
+        // Reads as a radio button rather than five separate labels.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(plan.title), \(product.pricePerPeriodLabel)\(detail.map { ", \($0.text)" } ?? "")")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private func billingLabel(for plan: SubscriptionStore.Plan) -> String {
-        plan == .monthly ? "Billed monthly" : "Billed yearly"
+    /// Second line of a plan row: the offer if there is one, otherwise how it
+    /// bills. Savings are computed from live prices, never hardcoded — so a
+    /// price change can't turn the claim into a lie.
+    private func detailLine(for plan: SubscriptionStore.Plan,
+                            _ product: Product) -> (text: String, highlighted: Bool)? {
+        let intro = product.introOfferLabel
+        guard plan == .yearly else {
+            return (intro ?? "Billed monthly", false)
+        }
+        var parts: [String] = []
+        if let saving = savingLabel() { parts.append(saving) }
+        parts.append(intro ?? "Billed yearly")
+        return (parts.joined(separator: " · "), true)
     }
 
-    /// Real arithmetic from the loaded prices — never a hardcoded claim.
-    private func savingLabel(for plan: SubscriptionStore.Plan) -> String? {
-        guard plan == .yearly,
-              let monthly = model.subscriptions.product(for: .monthly),
-              let yearly = model.subscriptions.product(for: .yearly) else { return nil }
+    private func savingLabel() -> String? {
+        guard let monthly = store.product(for: .monthly),
+              let yearly = store.product(for: .yearly) else { return nil }
         let twelveMonths = monthly.price * 12
         guard twelveMonths > yearly.price else { return nil }
         let percent = ((twelveMonths - yearly.price) / twelveMonths) * 100
@@ -196,73 +280,86 @@ struct PaywallView: View {
 
     // MARK: - Purchase
 
-    private var purchaseButton: some View {
-        let product = model.subscriptions.product(for: selected)
-        let hasTrial = product?.introOfferLabel != nil
-
-        return VStack(spacing: 10) {
-            Button {
-                Task { await purchase() }
-            } label: {
-                HStack(spacing: 6) {
-                    if isPurchasing {
-                        ProgressView().controlSize(.small).tint(.white)
-                    }
-                    Text(isPurchasing ? "Confirming…"
-                         : hasTrial ? "Start free trial" : "Subscribe")
-                        .font(.headline)
-                }
+    @ViewBuilder
+    private var callToAction: some View {
+        if model.isPremium {
+            Label("You're a Meadow+ member", systemImage: "checkmark.seal.fill")
+                .font(.headline)
+                .foregroundStyle(Theme.meadowGreen)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.meadowGreen)
-            .controlSize(.large)
-            .disabled(product == nil || isPurchasing)
+                .padding(.vertical, 17)
+        } else {
+            let product = store.product(for: selected)
+            let hasTrial = product?.introOfferLabel != nil
 
-            // Say the recurring price plainly, right next to the button.
-            if let product {
-                Text(renewalNote(product))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            VStack(spacing: 10) {
+                Button {
+                    Task { await purchase() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if isPurchasing {
+                            ProgressView().controlSize(.small).tint(.white)
+                        }
+                        Text(isPurchasing ? "Confirming…"
+                             : hasTrial ? "Start free trial" : "Subscribe")
+                            .font(.title3.weight(.semibold))
+                        if !isPurchasing {
+                            Image(systemName: "chevron.right").font(.subheadline.weight(.bold))
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 17)
+                    .background(Theme.meadowGreen, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(product == nil || isPurchasing)
+                .opacity(product == nil ? 0.5 : 1)
+
+                // The recurring price, stated plainly, next to the button.
+                if let product {
+                    Text(renewalNote(product))
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .multilineTextAlignment(.center)
+                }
             }
         }
     }
 
     private func renewalNote(_ product: Product) -> String {
-        let base = "Renews at \(product.pricePerPeriodLabel) until cancelled. Cancel anytime in Settings."
         if let intro = product.introOfferLabel {
-            return "\(intro), then \(base.lowercased())"
+            return "\(intro), then \(product.pricePerPeriodLabel). Cancel anytime in Settings."
         }
-        return base
+        return "Renews at \(product.pricePerPeriodLabel) until cancelled. Cancel anytime in Settings."
     }
 
     private var legal: some View {
-        // App Review requires both links on any screen that sells a
-        // subscription (Guideline 3.1.2).
-        HStack(spacing: 14) {
+        // App Review requires both links on any screen selling a subscription
+        // (Guideline 3.1.2).
+        HStack(spacing: 12) {
             Link("Terms of Use", destination: URL(string: "https://sheepjet.net/meadow/terms")!)
-            Text("·").foregroundStyle(.tertiary)
+            Text("·").foregroundStyle(.white.opacity(0.3))
             Link("Privacy Policy", destination: URL(string: "https://sheepjet.net/meadow/privacy")!)
         }
         .font(.caption2)
-        .foregroundStyle(.secondary)
-        .padding(.top, 18)
+        .foregroundStyle(.white.opacity(0.5))
+        .padding(.top, 12)
+        .padding(.bottom, 4)
     }
 
     private func purchase() async {
         isPurchasing = true
         defer { isPurchasing = false }
         do {
-            switch try await model.subscriptions.purchase(selected) {
+            switch try await store.purchase(selected) {
             case .subscribed:
                 model.toasts.show("Welcome to Meadow+", symbol: "checkmark.seal.fill")
                 dismiss()
             case .pending:
-                model.toasts.show("Waiting on approval from your Apple account", symbol: "clock")
+                model.toasts.show("Waiting on approval from your Apple Account", symbol: "clock")
             case .cancelled:
-                break
+                break   // The user said no; don't nag.
             }
         } catch {
             failure = error.localizedDescription
@@ -273,7 +370,7 @@ struct PaywallView: View {
         isRestoring = true
         defer { isRestoring = false }
         do {
-            try await model.subscriptions.restore()
+            try await store.restore()
             if model.isPremium {
                 model.toasts.show("Meadow+ restored", symbol: "checkmark.seal.fill")
                 dismiss()

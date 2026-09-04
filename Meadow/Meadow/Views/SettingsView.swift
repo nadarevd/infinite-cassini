@@ -89,6 +89,23 @@ struct SettingsView: View {
                 Text("Drag to reorder. Search results and nearby filters lean toward your top genres.")
             }
 
+            if model.auth != nil {
+                Section {
+                    NavigationLink {
+                        AccountSettingsView()
+                    } label: {
+                        HStack {
+                            Label("Account", systemImage: "person.crop.circle")
+                            Spacer()
+                            Text(model.me?.handleFormatted ?? "")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Account")
+                }
+            }
+
             Section {
                 NavigationLink {
                     SubscriptionSettingsView()

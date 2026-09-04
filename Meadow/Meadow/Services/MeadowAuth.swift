@@ -6,10 +6,12 @@ import Observation
 /// Phase 1 is LAN-only: point these at the Mac mini's LAN address while
 /// developing, then at the Cloudflare hostnames once the tunnel route exists.
 enum APIConfig {
-    /// PostgREST, e.g. "http://192.168.1.50:3310"
-    static let apiURL = ""
-    /// Better Auth + profile media, e.g. "http://192.168.1.50:3311"
-    static let authURL = ""
+    /// PostgREST on the Mac mini. Plain HTTP over the LAN is allowed by the
+    /// NSAllowsLocalNetworking exception in Info.plist; this moves to
+    /// https://meadow-api.sheepjet.net once the tunnel route exists.
+    static let apiURL = "http://10.88.111.137:3310"
+    /// Better Auth + profile media.
+    static let authURL = "http://10.88.111.137:3311"
 
     static var isConfigured: Bool { !apiURL.isEmpty && !authURL.isEmpty }
 }
@@ -26,6 +28,8 @@ protocol MeadowAuth: AnyObject {
     /// Native Sign in with Apple: the identity token from `ASAuthorizationController`.
     func signInWithApple(identityToken: String, fullName: String?) async throws
     func signOut() async
+    /// Irreversibly deletes the account and everything attached to it.
+    func deleteAccount() async throws
 
     /// A short-lived PostgREST bearer token, refreshed as needed.
     func postgrestToken() async throws -> String
@@ -115,6 +119,26 @@ final class BetterAuthClient: MeadowAuth {
             _ = try? await URLSession.shared.data(for: request)
         }
         session = nil
+        userID = nil
+        cachedToken = nil
+        cachedTokenExpiry = .distantPast
+    }
+
+    /// App Store Guideline 5.1.1(v): an app that creates accounts must let the
+    /// user destroy one. The server cascades every seed, like and comment.
+    func deleteAccount() async throws {
+        guard let session else { throw AuthError.notSignedIn }
+
+        var request = URLRequest(url: authURL.appending(path: "account"))
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.check(response, data)
+
+        // Only clear locally once the server confirms, so a failed delete
+        // doesn't strand someone signed out of an account that still exists.
+        self.session = nil
         userID = nil
         cachedToken = nil
         cachedTokenExpiry = .distantPast

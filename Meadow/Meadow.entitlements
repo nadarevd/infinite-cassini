@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Sign in with Apple.
+
+	     NOT referenced by the target yet, on purpose: a Personal Team cannot
+	     sign this entitlement, so wiring it in would break every free-account
+	     device build with "Personal development teams do not support the Sign
+	     in with Apple capability".
+
+	     To enable, once enrolled in the paid Apple Developer Program:
+	       1. developer.apple.com → Identifiers → com.dnadarevic.Meadow →
+	          tick "Sign In with Apple".
+	       2. Set CODE_SIGN_ENTITLEMENTS = Meadow.entitlements on the target.
+	       3. Set AppConfig.appleSignInEnabled = true.
+	       4. Server: set APPLE_CLIENT_ID (the bundle id) and APPLE_BUNDLE_ID in
+	          services/meadow/.env, then redeploy meadow-auth. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+</dict>
+</plist>

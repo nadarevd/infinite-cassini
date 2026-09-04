@@ -5,16 +5,22 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
+        let isOnboarding = model.needsAuthentication || !model.settings.hasOnboarded
 
         return Group {
-            if model.settings.hasOnboarded {
-                MainTabView()
+            if model.needsAuthentication || !model.settings.hasOnboarded {
+                // One flow covers both cases: a first run and a signed-out
+                // return land in the same place, at different stages.
+                OnboardingFlow()
             } else {
-                WelcomeView()
+                MainTabView()
             }
         }
         .overlay(alignment: .top) {
-            ToastOverlay()
+            // Onboarding is a closed conversation: quest completions and
+            // community chatter interrupting a sign-up form is noise from an
+            // account that doesn't exist yet.
+            if !isOnboarding { ToastOverlay() }
         }
         // One presentation point for the whole app: any blocked action just
         // sets `model.paywall` and this picks it up.

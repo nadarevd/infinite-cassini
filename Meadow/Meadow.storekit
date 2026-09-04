@@ -21,7 +21,11 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "C32CE7FE-387D-49CF-85C4-7EE5EA313C00",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "internalID": "5E3DF336-3F08-44D5-BF95-7CBBCCFC401C",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P3D"
+          },
           "localizations": [
             {
               "description": "Unlimited planting, 30-day seeds, full history and playlist export.",

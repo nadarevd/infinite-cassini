@@ -33,9 +33,17 @@ final class SubscriptionStore {
     private(set) var activePlan: Plan?
     private(set) var willAutoRenew = true
     private(set) var isLoading = false
-    /// Set when StoreKit has no products — usually a missing StoreKit
-    /// configuration file, or an App Store Connect entry that isn't live yet.
+    /// User-facing explanation when plans can't be shown. Deliberately not the
+    /// developer's diagnosis — an end user must never be told to open Xcode.
     private(set) var unavailableReason: String?
+
+    private static var noProductsMessage: String {
+        #if DEBUG
+        "No products returned. Run from Xcode with the StoreKit configuration selected (Scheme → Run → Options), or publish them in App Store Connect."
+        #else
+        "Plans couldn't be loaded right now. Check your connection and try again."
+        #endif
+    }
 
     /// Taken from whichever product loaded: a local StoreKit configuration file
     /// uses a UUID here while App Store Connect uses a numeric id, so this is
@@ -75,9 +83,7 @@ final class SubscriptionStore {
             // Yearly first: it's the better value, so it leads.
             products = fetched.sorted { ($0.price / priceDivisor($0)) < ($1.price / priceDivisor($1)) }
             groupID = products.first?.subscription?.subscriptionGroupID
-            unavailableReason = fetched.isEmpty
-                ? "Subscriptions aren't available in this build yet. Add the StoreKit configuration file in Xcode (Scheme → Run → Options), or publish the products in App Store Connect."
-                : nil
+            unavailableReason = fetched.isEmpty ? Self.noProductsMessage : nil
         } catch {
             products = []
             unavailableReason = error.localizedDescription

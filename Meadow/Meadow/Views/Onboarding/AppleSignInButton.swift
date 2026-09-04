@@ -1,0 +1,88 @@
+import SwiftUI
+import AuthenticationServices
+
+/// Sign in with Apple.
+///
+/// ⚠️ Requires the **paid** Apple Developer Program: the capability has to be
+/// enabled on the App ID, and the `com.apple.developer.applesignin` entitlement
+/// signed into the build. A Personal Team cannot sign that entitlement — adding
+/// it to the target breaks device builds outright — so the button is hidden
+/// behind `AppConfig.appleSignInEnabled` until enrolment. See
+/// `Meadow.entitlements` for the two steps to switch it on.
+struct AppleSignInButton: View {
+    var onFinished: () -> Void
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            SignInWithAppleButton(.continue) { request in
+                // Apple only ever returns the name on the *first* authorisation
+                // for an App ID, so it has to be captured then or never.
+                request.requestedScopes = [.fullName, .email]
+            } onCompletion: { result in
+                handle(result)
+            }
+            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+            .frame(height: 54)
+            .clipShape(Capsule())
+
+            if let failure {
+                Text(failure)
+                    .font(Meadow.helper)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func handle(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .failure(let error):
+            // Cancelling isn't an error worth shouting about.
+            if (error as? ASAuthorizationError)?.code == .canceled { return }
+            failure = error.localizedDescription
+
+        case .success(let authorization):
+            guard
+                let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                let tokenData = credential.identityToken,
+                let token = String(data: tokenData, encoding: .utf8)
+            else {
+                failure = "Apple didn't return a usable identity token."
+                return
+            }
+
+            let name = credential.fullName.map {
+                [$0.givenName, $0.familyName].compactMap { $0 }.joined(separator: " ")
+            }?.trimmingCharacters(in: .whitespaces)
+
+            Task {
+                guard let auth = model.auth else {
+                    failure = "No backend is configured for this build."
+                    return
+                }
+                do {
+                    try await auth.signInWithApple(
+                        identityToken: token,
+                        fullName: (name?.isEmpty == false) ? name : nil)
+                    await model.didSignIn()
+                    onFinished()
+                } catch {
+                    failure = error.localizedDescription
+                }
+            }
+        }
+    }
+}
+
+/// Build-time switches for capabilities that need the paid programme.
+enum AppConfig {
+    /// Flip to `true` after: (1) enabling Sign in with Apple on the App ID at
+    /// developer.apple.com, and (2) setting
+    /// `CODE_SIGN_ENTITLEMENTS = Meadow.entitlements` on the target.
+    static let appleSignInEnabled = false
+}

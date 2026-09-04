@@ -37,6 +37,26 @@ final class AppModel {
         /// search results and seed lists toward your taste.
         var genrePriorities: [String] = []
         var usesSupabase = false
+
+        init() {}
+
+        /// Tolerant decoding: Swift's synthesised initialiser throws on a
+        /// missing key even when the property has a default, so adding or
+        /// renaming a field would silently wipe everyone's settings back to
+        /// defaults on upgrade. Every key is optional here instead.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+                (try? container.decodeIfPresent(T.self, forKey: key)) .flatMap { $0 } ?? fallback
+            }
+            hasOnboarded         = value(.hasOnboarded, false)
+            provider             = value(.provider, .previewCatalog)
+            autoCollectEnabled   = value(.autoCollectEnabled, true)
+            notificationsEnabled = value(.notificationsEnabled, false)
+            devPremiumOverride   = value(.devPremiumOverride, false)
+            genrePriorities      = value(.genrePriorities, [])
+            usesSupabase         = value(.usesSupabase, false)
+        }
     }
 
     var settings: Settings {
@@ -135,8 +155,14 @@ final class AppModel {
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
         await subscriptions.load()
-        location.requestPermission()
-        location.startTracking()
+
+        // Don't ask for location over the sign-in screen: a permission prompt
+        // with no context behind it is the one most people decline. It's
+        // requested once they're past auth and looking at the map.
+        if !needsAuthentication {
+            location.requestPermission()
+            location.startTracking()
+        }
         await reloadProfile()
         await loadGarden()
         await refreshWeeklyCounters()
@@ -329,6 +355,41 @@ final class AppModel {
         } catch {
             toasts.error(error.localizedDescription)
         }
+    }
+
+    /// True when the app is pointed at the server but nobody is signed in.
+    /// The mock backend has no accounts, so it never gates.
+    var needsAuthentication: Bool {
+        guard let auth else { return false }
+        return !auth.isSignedIn
+    }
+
+    /// Pulls down everything belonging to the account that just signed in.
+    func didSignIn() async {
+        location.requestPermission()
+        location.startTracking()
+        await reloadProfile()
+        await loadGarden()
+        await refreshWeeklyCounters()
+        await refreshNearby(force: true)
+        refreshQuests()
+    }
+
+    func signOut() async {
+        await auth?.signOut()
+        me = nil
+        nearbySeeds = []
+        plantedSeeds = []
+        collectedSeeds = []
+    }
+
+    func deleteAccount() async throws {
+        guard let auth else { throw AuthError.notConfigured }
+        try await auth.deleteAccount()
+        me = nil
+        nearbySeeds = []
+        plantedSeeds = []
+        collectedSeeds = []
     }
 
     // MARK: - Profile

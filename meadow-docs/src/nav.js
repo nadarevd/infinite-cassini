@@ -30,7 +30,7 @@ export const navGroups = [
     label: 'Hands on',
     items: [
       { id: 'run', label: 'Run it on your iPhone' },
-      { id: 'roadmap', label: 'Limitations & roadmap' },
+      { id: 'roadmap', label: 'Where Meadow goes next' },
     ],
   },
 ]
