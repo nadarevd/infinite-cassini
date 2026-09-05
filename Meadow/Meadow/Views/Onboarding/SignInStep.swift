@@ -18,13 +18,13 @@ struct SignInStep: View {
 
     var body: some View {
         OnboardingScaffold(
-            progress: 0,
+            step: nil,
             title: "Welcome back",
             subtitle: "Your garden is where you left it.",
-            onBack: onBack,
+            continueLabel: "Sign in",
             canContinue: canSubmit,
             isBusy: isWorking,
-            continueLabel: "Sign in",
+            onBack: onBack,
             onContinue: { Task { await signIn() } }
         ) {
             MeadowField {

@@ -2,48 +2,55 @@ import Foundation
 
 /// The funnel, described as data.
 ///
-/// Four steps, not six. Email and password were split across two screens,
-/// which doubled the taps and — more importantly — broke iOS Password AutoFill
-/// and the "save this password" prompt, both of which want the two fields in
-/// one form. Name and handle were likewise one question wearing two screens.
+/// Four steps, each one idea: credentials, profile, song, permissions.
+///
+/// Email and password share a screen because splitting them doubled the taps
+/// and broke iOS Password AutoFill, which wants both fields in one form. Name,
+/// handle, avatar and banner share one for the same reason in reverse: a banner
+/// with an avatar overlapping it is a single profile header, and every app on
+/// the phone edits it as one thing. Splitting that across screens would have
+/// been the crowded choice, not the merged one.
 ///
 /// Steps are expected to keep changing: the sequence lives in `order`, the
 /// copy on the case, so a reshuffle is one array edit and rewording never
 /// touches view code.
 enum OnboardingStep: String, CaseIterable, Identifiable {
     case account
-    case identity
-    case photo
+    case profile
+    case song
     case permissions
 
     var id: String { rawValue }
 
     /// Reorder, delete, or insert here — progress, next and back all follow.
-    static let order: [OnboardingStep] = [.account, .identity, .photo, .permissions]
+    static let order: [OnboardingStep] = [.account, .profile, .song, .permissions]
 
     var title: String {
         switch self {
         case .account:     return "Create your account"
-        case .identity:    return "What should we call you?"
-        case .photo:       return "Add a profile photo"
-        case .permissions: return "One last thing"
+        case .profile:     return "Good music.\nGreat to meet you."
+        case .song:        return "What's on\nrepeat?"
+        case .permissions: return "A little closer\nto your next favorite."
         }
     }
 
     var subtitle: String? {
         switch self {
         case .account:     return "You'll use this to sign in and to get your garden back."
-        case .identity:    return "This is the name on every seed you plant."
-        case .photo:       return "Optional — your initials work fine."
-        case .permissions: return "Meadow is about walking, so it needs two things."
+        case .profile:     return "A name, a handle, and a face to go with them."
+        case .song:        return "One song, pinned to your profile. It's the first thing anyone hears about you."
+        case .permissions: return "Your neighborhood has a soundtrack. Let's find it."
         }
     }
 
-    /// A worded button instead of the arrow, where the action deserves naming.
-    var continueLabel: String? {
+    /// Every step names its way forward. An unlabelled arrow made the funnel
+    /// feel like a form; a verb makes it feel like a decision.
+    var continueLabel: String {
         switch self {
+        case .account:     return "Create account"
+        case .profile:     return "That's me"
+        case .song:        return "That's the one"
         case .permissions: return "Start wandering"
-        default:           return nil
         }
     }
 

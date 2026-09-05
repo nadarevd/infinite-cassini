@@ -32,6 +32,15 @@ enum Meadow {
     /// A second step up — used for pressed states and nested rows.
     static let surfaceRaised = adaptive(light: (0.965, 0.969, 0.957), dark: (0.137, 0.161, 0.141))
 
+    /// Inputs. Recessed rather than raised — a text field is a well you type
+    /// into, and `surface` being pure white on off-white paper left every field
+    /// reading as a hairline outline with nothing inside it.
+    static let field = adaptive(light: (0.937, 0.941, 0.925), dark: (0.114, 0.137, 0.118))
+
+    /// A control that is present but not yet available. Distinct from `border`
+    /// so that a disabled button is unmistakably a button.
+    static let disabledFill = adaptive(light: (0.878, 0.886, 0.867), dark: (0.176, 0.200, 0.180))
+
     /// Hairlines and dividers.
     static let border = adaptive(light: (0.878, 0.886, 0.867), dark: (0.196, 0.220, 0.200))
 
@@ -209,7 +218,7 @@ struct MeadowNavButton: View {
 
     private var fill: Color {
         switch direction {
-        case .forward: return isEnabled ? Meadow.accent : Meadow.surfaceRaised
+        case .forward: return isEnabled ? Meadow.accent : Meadow.disabledFill
         case .back:    return Meadow.surface
         }
     }
@@ -260,7 +269,7 @@ struct MeadowField<Content: View>: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
-        .background(Meadow.surface,
+        .background(Meadow.field,
                     in: RoundedRectangle(cornerRadius: Meadow.fieldRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Meadow.fieldRadius, style: .continuous)
@@ -295,10 +304,12 @@ struct MeadowPrimaryButton: View {
                 }
                 Text(title).font(.headline)
             }
-            .foregroundStyle(Meadow.onAccent)
+            // Not `onAccent` unconditionally: white on the disabled fill is
+            // invisible on paper, which is what made the button vanish.
+            .foregroundStyle(isEnabled ? Meadow.onAccent : Meadow.inkSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(isEnabled ? Meadow.accent : Meadow.surfaceRaised, in: Meadow.buttonShape)
+            .background(isEnabled ? Meadow.accent : Meadow.disabledFill, in: Meadow.buttonShape)
         }
         .buttonStyle(.pressable)
         .disabled(!isEnabled || isBusy)
@@ -375,5 +386,49 @@ struct StaggeredAppear: ViewModifier {
 extension View {
     func staggered(_ index: Int) -> some View {
         modifier(StaggeredAppear(index: index))
+    }
+}
+
+// MARK: - Progress
+
+/// The progress stepper: one capsule per step, the current one widened.
+///
+/// Shared by the tour and the signup funnel on purpose. They are one journey,
+/// and the funnel used to switch from this to a green bar and then to a row of
+/// ink rules — three progress designs inside one flow, which is the most
+/// visible kind of inconsistency there is.
+///
+/// `onSelect` is what separates the two uses: the tour lets you jump, a form
+/// cannot. Passing nil leaves it as an indicator, correctly labelled as one.
+struct MeadowStepper: View {
+    var count: Int
+    var index: Int
+    var onSelect: ((Int) -> Void)?
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<count, id: \.self) { step in
+                if let onSelect {
+                    Button { onSelect(step) } label: { capsule(step) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Step \(step + 1) of \(count)")
+                        .accessibilityAddTraits(step == index ? [.isSelected, .isButton] : .isButton)
+                } else {
+                    capsule(step)
+                }
+            }
+        }
+        .animation(Meadow.Motion.enter(0.25), value: index)
+        .accessibilityElement(children: onSelect == nil ? .ignore : .contain)
+        .accessibilityLabel(onSelect == nil ? "Step \(index + 1) of \(count)" : "")
+    }
+
+    private func capsule(_ step: Int) -> some View {
+        Capsule()
+            .fill(step == index ? Meadow.accent : Meadow.progressTrack)
+            .frame(width: step == index ? 26 : 8, height: 8)
+            // An 8pt dot is far under the 44pt minimum, so the target is padded
+            // out well past what is drawn.
+            .contentShape(.rect.inset(by: -12))
     }
 }

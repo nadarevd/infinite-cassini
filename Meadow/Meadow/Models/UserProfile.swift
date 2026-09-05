@@ -12,6 +12,12 @@ struct UserProfile: Identifiable, Codable, Hashable {
     var avatarURL: URL?
     /// Uploaded banner photo. Falls back to a neutral house gradient when nil.
     var bannerURL: URL?
+    /// The song pinned to this profile. Chosen during signup and played when
+    /// someone lands on you.
+    ///
+    /// Client-side for now: the column does not exist in Postgres yet, so a
+    /// round trip drops it. Decoding tolerates that — it simply comes back nil.
+    var favoriteTrack: MusicTrack?
     var markerSkin: MarkerSkin
     var joinedAt: Date
     var isPremium: Bool = false

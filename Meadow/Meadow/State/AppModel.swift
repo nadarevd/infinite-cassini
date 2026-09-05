@@ -159,7 +159,7 @@ final class AppModel {
         // Don't ask for location over the sign-in screen: a permission prompt
         // with no context behind it is the one most people decline. It's
         // requested once they're past auth and looking at the map.
-        if !needsAuthentication {
+        if !needsAuthentication && settings.hasOnboarded {
             location.requestPermission()
             location.startTracking()
         }
@@ -366,8 +366,13 @@ final class AppModel {
 
     /// Pulls down everything belonging to the account that just signed in.
     func didSignIn() async {
-        location.requestPermission()
-        location.startTracking()
+        // First-run permission choices belong to signup, including "not now".
+        // Returning users still receive the existing map-time request.
+        if settings.hasOnboarded { location.requestPermission() }
+        if location.authorizationStatus == .authorizedWhenInUse
+            || location.authorizationStatus == .authorizedAlways {
+            location.startTracking()
+        }
         await reloadProfile()
         await loadGarden()
         await refreshWeeklyCounters()
@@ -396,6 +401,13 @@ final class AppModel {
 
     func reloadProfile() async {
         me = try? await backend.currentProfile()
+    }
+
+    /// Signup can't hide a failed save in a toast behind the onboarding screen.
+    /// Keep the existing editing API, but let the first-run coordinator recover.
+    func saveOnboardingProfile(_ profile: UserProfile) async throws {
+        try await backend.updateProfile(profile)
+        me = profile
     }
 
     func updateProfile(_ profile: UserProfile) async {

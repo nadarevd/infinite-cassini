@@ -151,22 +151,10 @@ struct OnboardingTourView: View {
     /// straight to one is useful, and a dot that looks like a control and is
     /// not one is worse than no dot at all.
     private var dots: some View {
-        HStack(spacing: 7) {
-            ForEach(TourDirector.Scene.allCases) { scene in
-                let isCurrent = scene == director.scene
-                Button { director.go(to: scene) } label: {
-                    Capsule()
-                        .fill(isCurrent ? Meadow.accent : Color.white.opacity(0.28))
-                        .frame(width: isCurrent ? 26 : 8, height: 8)
-                        // A 8pt dot is far under the 44pt minimum, so the
-                        // target is padded out well past what is drawn.
-                        .contentShape(.rect.inset(by: -12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Step \(scene.rawValue + 1) of \(TourDirector.Scene.allCases.count)")
-                .accessibilityAddTraits(isCurrent ? [.isSelected, .isButton] : .isButton)
-            }
+        MeadowStepper(count: TourDirector.Scene.allCases.count,
+                      index: director.scene.rawValue) { step in
+            guard let scene = TourDirector.Scene(rawValue: step) else { return }
+            director.go(to: scene)
         }
-        .animation(Meadow.Motion.enter(0.25), value: director.scene)
     }
 }

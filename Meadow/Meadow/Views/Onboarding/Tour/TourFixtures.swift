@@ -29,10 +29,13 @@ enum TourFixtures {
     private struct Blueprint {
         /// Asset name for a real cover, if one has been dropped in.
         var asset: String
-        /// The track — a garden lists songs, not records.
+        /// The track the seed itself carries — a garden lists songs, not records.
         var title: String
         var artist: String
         var album: String
+        /// The rest of the record, so the garden can keep scrolling without
+        /// repeating a title until it has to.
+        var alsoOn: [String] = []
         var genre: String
         var top: (Double, Double, Double)
         var bottom: (Double, Double, Double)
@@ -44,43 +47,53 @@ enum TourFixtures {
 
     private static let blueprints: [Blueprint] = [
         .init(asset: "TourArtLoveMaze", title: "Love Maze", artist: "BTS",
-              album: "Love Yourself: Tear", genre: "K-Pop",
+              album: "Love Yourself: Tear", alsoOn: ["Fake Love", "Magic Shop"],
+              genre: "K-Pop",
               top: (0.85, 0.16, 0.24), bottom: (0.36, 0.05, 0.12),
               offset: (0, 0), pickUps: 14, likes: 6),
         .init(asset: "TourArtPinkWhite", title: "Pink + White", artist: "Frank Ocean",
-              album: "Blonde", genre: "R&B",
+              album: "Blonde", alsoOn: ["Nights", "Ivy"],
+              genre: "R&B",
               top: (0.96, 0.72, 0.55), bottom: (0.72, 0.36, 0.30),
               offset: (120, 60), pickUps: 9, likes: 4),
         .init(asset: "TourArtSeaOfCloud", title: "sea of cloud", artist: "Nujabes",
-              album: "Modal Soul", genre: "Hip-Hop",
+              album: "Modal Soul", alsoOn: ["Feather", "Luv(sic) Pt. 3"],
+              genre: "Hip-Hop",
               top: (0.24, 0.44, 0.72), bottom: (0.07, 0.14, 0.32),
               offset: (-140, 90), pickUps: 21, likes: 11),
         .init(asset: "TourArtCrazyForm", title: "Crazy Form", artist: "ATEEZ",
-              album: "The World EP.Fin: Will", genre: "K-Pop",
+              album: "The World EP.Fin: Will", alsoOn: ["Bouncy", "Emergency"],
+              genre: "K-Pop",
               top: (0.92, 0.24, 0.44), bottom: (0.42, 0.08, 0.26),
               offset: (80, -130), pickUps: 5, likes: 2),
         .init(asset: "TourArtNightjob", title: "Nightjob", artist: "Bas",
-              album: "Too High to Riot", genre: "Hip-Hop",
+              album: "Too High to Riot", alsoOn: ["Too High to Riot", "Methylone"],
+              genre: "Hip-Hop",
               top: (0.20, 0.22, 0.26), bottom: (0.05, 0.05, 0.07),
               offset: (-90, -70), pickUps: 3, likes: 1),
         .init(asset: "TourArtThankMeLater", title: "Over", artist: "Drake",
-              album: "Thank Me Later", genre: "Hip-Hop",
+              album: "Thank Me Later", alsoOn: ["Find Your Love", "Fireworks"],
+              genre: "Hip-Hop",
               top: (0.62, 0.54, 0.42), bottom: (0.18, 0.14, 0.10),
               offset: (200, -60), pickUps: 11, likes: 5),
         .init(asset: "TourArtDeathOfPeaceOfMind", title: "Just Pretend", artist: "Bad Omens",
-              album: "The Death of Peace of Mind", genre: "Rock",
+              album: "The Death of Peace of Mind", alsoOn: ["Artificial Suicide", "Like a Villain"],
+              genre: "Rock",
               top: (0.70, 0.14, 0.16), bottom: (0.16, 0.04, 0.06),
               offset: (-190, 40), pickUps: 8, likes: 6),
         .init(asset: "TourArtVolumeAlpha", title: "Sweden", artist: "C418",
-              album: "Minecraft — Volume Alpha", genre: "Electronic",
+              album: "Minecraft — Volume Alpha", alsoOn: ["Subwoofer Lullaby", "Wet Hands"],
+              genre: "Electronic",
               top: (0.36, 0.58, 0.32), bottom: (0.08, 0.16, 0.08),
               offset: (60, 190), pickUps: 17, likes: 9),
         .init(asset: "TourArtSOS", title: "Kill Bill", artist: "SZA",
-              album: "SOS", genre: "R&B",
+              album: "SOS", alsoOn: ["Snooze", "Nobody Gets Me"],
+              genre: "R&B",
               top: (0.36, 0.46, 0.60), bottom: (0.07, 0.12, 0.20),
               offset: (-70, -180), pickUps: 24, likes: 13),
         .init(asset: "TourArtIceman", title: "What Did I Miss?", artist: "Drake",
-              album: "ICEMAN", genre: "Hip-Hop",
+              album: "ICEMAN", alsoOn: [],
+              genre: "Hip-Hop",
               top: (0.72, 0.84, 0.92), bottom: (0.16, 0.26, 0.34),
               offset: (150, 130), pickUps: 6, likes: 3),
     ]
@@ -116,6 +129,38 @@ enum TourFixtures {
     }
 
     static var hero: Seed { seeds[0] }
+
+    /// A row in the tour's garden.
+    struct GardenSong: Identifiable {
+        var id: Int
+        var title: String
+        var artist: String
+        /// Asset name — the garden draws from the catalog directly rather than
+        /// through a URL, so a list this long costs no file reads.
+        var cover: String
+    }
+
+    /// The garden's scrolling list.
+    ///
+    /// Built lap by lap: one song from every record, then the next song from
+    /// every record. That keeps the same ten covers moving past in a rotation
+    /// rather than in blocks, and no title comes round again until the list
+    /// has been through all of them.
+    ///
+    /// A record with a shorter tracklist simply repeats within its lap, so this
+    /// stays correct as tracks are added.
+    static var gardenSongs: [GardenSong] {
+        let laps = blueprints.map { 1 + $0.alsoOn.count }.max() ?? 1
+        return (0..<laps).flatMap { lap in
+            blueprints.map { blueprint -> (String, String, String) in
+                let tracks = [blueprint.title] + blueprint.alsoOn
+                return (tracks[lap % tracks.count], blueprint.artist, blueprint.asset)
+            }
+        }
+        .enumerated()
+        .map { GardenSong(id: $0.offset, title: $0.element.0,
+                          artist: $0.element.1, cover: $0.element.2) }
+    }
 
     /// One seed on the globe: a place, and the cover planted there.
     ///
