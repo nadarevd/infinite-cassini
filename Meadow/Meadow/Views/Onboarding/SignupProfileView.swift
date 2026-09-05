@@ -18,7 +18,11 @@ struct SignupProfileView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedField: Field?
-    @State private var picking: Slot?
+    /// Which slot the picker is filling. Kept separate from whether it is
+    /// showing: dismissing the picker used to clear this, and it cleared before
+    /// the import task read it, so every chosen photo was silently dropped.
+    @State private var slot: Slot = .avatar
+    @State private var isPicking = false
     @State private var selection: PhotosPickerItem?
     @State private var cropping: Crop?
     @State private var isImporting = false
@@ -70,11 +74,9 @@ struct SignupProfileView: View {
             MeadowReassurance(text: "Your name and handle are public on your profile and the seeds you plant.",
                               symbol: "person.crop.circle")
         }
-        .photosPicker(isPresented: .init(get: { picking != nil },
-                                         set: { if !$0 { picking = nil } }),
-                      selection: $selection, matching: .images)
+        .photosPicker(isPresented: $isPicking, selection: $selection, matching: .images)
         .task(id: selection) {
-            guard let selection, let slot = picking else { return }
+            guard let selection else { return }
             await importPhoto(selection, into: slot)
         }
         .sheet(item: $cropping) { candidate in
@@ -132,7 +134,7 @@ struct SignupProfileView: View {
     }
 
     private var banner: some View {
-        Button { picking = .banner } label: {
+        Button { pick(.banner) } label: {
             ZStack {
                 if let bannerImage {
                     Image(uiImage: bannerImage).resizable().scaledToFill()
@@ -154,7 +156,7 @@ struct SignupProfileView: View {
     }
 
     private var avatar: some View {
-        Button { picking = .avatar } label: {
+        Button { pick(.avatar) } label: {
             SignupPortrait(name: displayName, image: avatarImage, size: Self.avatarSize)
                 .overlay(Circle().strokeBorder(Meadow.paper, lineWidth: 3.5))
                 .overlay(alignment: .bottomTrailing) {
@@ -256,6 +258,11 @@ struct SignupProfileView: View {
 
     // MARK: - Actions
 
+    private func pick(_ slot: Slot) {
+        self.slot = slot
+        isPicking = true
+    }
+
     @MainActor
     private func importPhoto(_ item: PhotosPickerItem, into slot: Slot) async {
         isImporting = true
@@ -263,7 +270,6 @@ struct SignupProfileView: View {
         defer {
             isImporting = false
             selection = nil // The same photo can be chosen again after cancel.
-            picking = nil
         }
         do {
             cropping = Crop(image: try await SignupPhotoImport.load(item), slot: slot)

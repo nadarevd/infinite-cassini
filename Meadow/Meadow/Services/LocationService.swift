@@ -39,11 +39,32 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.distanceFilter = 5
+        // Walking, and allowed to idle when the phone is still: the point is a
+        // seed you pass, not a trace of every step.
+        manager.activityType = .fitness
+        manager.pausesLocationUpdatesAutomatically = true
         authorizationStatus = manager.authorizationStatus
     }
 
+    /// Whether this build may keep receiving locations in the background.
+    ///
+    /// Read from the bundle on purpose: the capability lives in the Info.plist,
+    /// and a mismatch between what the code assumes and what shipped is exactly
+    /// what crashed here.
+    private static let declaresBackgroundLocation: Bool = {
+        let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
+        return modes?.contains("location") ?? false
+    }()
+
     func requestPermission() {
         manager.requestWhenInUseAuthorization()
+    }
+
+    /// The upgrade to "Always", which is what lets seeds be collected while
+    /// Meadow is closed. iOS only offers it once when-in-use is already
+    /// granted, so this is a second, later ask rather than part of the first.
+    func requestAlwaysPermission() {
+        manager.requestAlwaysAuthorization()
     }
 
     func startTracking() {
@@ -60,6 +81,13 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.authorizationStatus = status
+            // Background delivery needs both "Always" *and* the background mode
+            // declared in the bundle. CoreLocation raises rather than returns
+            // when the mode is missing, and since authorization is re-reported
+            // on every launch, that exception made the app unopenable — so this
+            // asks the bundle rather than assuming the build is configured.
+            manager.allowsBackgroundLocationUpdates =
+                status == .authorizedAlways && Self.declaresBackgroundLocation
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 self.startTracking()
             }

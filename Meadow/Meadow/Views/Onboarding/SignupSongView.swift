@@ -50,8 +50,8 @@ struct SignupSongView: View {
 
     private func chosen(_ track: MusicTrack) -> some View {
         VStack(spacing: 18) {
-            SignupRecord {
-                ArtworkView(url: track.artworkURL, size: 400, cornerRadius: 0)
+            SignupRecord(isSpinning: model.player.isCurrent(track) && model.player.isPlaying) {
+                SignupRecordCover(url: track.artworkURL)
             }
             .frame(maxWidth: 190)
             .shadow(color: .black.opacity(0.18), radius: 20, y: 12)
@@ -93,6 +93,16 @@ struct SignupSongView: View {
 
     private var search: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // The same radar the permissions step uses, turning: records
+            // orbiting you, which is the picture the whole app is selling.
+            if results.isEmpty {
+                SignupRadar(covers: SignupPermissionsView.nearbyCovers,
+                            isOrbiting: true, diameter: 72)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+                    .transition(.opacity)
+            }
+
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Meadow.inkSecondary)
                 TextField("Song or artist", text: $query)
@@ -114,7 +124,7 @@ struct SignupSongView: View {
 
             if results.isEmpty {
                 Text(query.isEmpty
-                     ? "Search \(model.settings.provider.displayName) for the one you'd want a stranger to hear first."
+                     ? "The one you'd want a stranger to hear first."
                      : (isSearching ? "Searching…" : "Nothing for “\(query)”."))
                     .font(.footnote)
                     .foregroundStyle(Meadow.inkSecondary)
@@ -179,7 +189,7 @@ struct SignupSongView: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 results = []
-                searchError = "Couldn't reach \(model.settings.provider.displayName). Try again, or skip for now."
+                searchError = "Couldn't reach the catalog. Try again, or skip for now."
             }
             isSearching = false
         }

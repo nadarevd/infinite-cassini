@@ -13,6 +13,10 @@ import CoreLocation
 struct TourGlobeView: UIViewRepresentable {
     var seeds: [TourFixtures.WorldSeed]
     var isSpinning: Bool
+    /// When set, the globe stops turning, drops its seeds and falls toward this
+    /// point — the hand-off from setup into the map.
+    var focus: CLLocationCoordinate2D?
+    var descent: Double = 1.25
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
@@ -30,6 +34,7 @@ struct TourGlobeView: UIViewRepresentable {
 
     func updateUIView(_ view: SCNView, context: Context) {
         context.coordinator.setSpinning(isSpinning)
+        context.coordinator.setFocus(focus, over: descent)
     }
 
     static func dismantleUIView(_ view: SCNView, coordinator: Coordinator) {
@@ -46,8 +51,10 @@ struct TourGlobeView: UIViewRepresentable {
         weak var view: SCNView?
 
         private let globe = SCNNode()
+        private let axis = SCNNode()
         private let surface = SCNMaterial()
         private var spinning = false
+        private var falling = false
 
         init(seeds: [TourFixtures.WorldSeed]) {
             let sphere = SCNSphere(radius: 1)
@@ -68,7 +75,6 @@ struct TourGlobeView: UIViewRepresentable {
 
             // Axial tilt lives on a parent so the globe can spin about plain
             // local Y and still turn about a tilted axis.
-            let axis = SCNNode()
             axis.eulerAngles.z = -23.4 * .pi / 180
             axis.addChildNode(globe)
             scene.rootNode.addChildNode(axis)
@@ -199,6 +205,28 @@ struct TourGlobeView: UIViewRepresentable {
                 x: Float(radius * cos(latitude) * sin(longitude)),
                 y: Float(radius * sin(latitude)),
                 z: Float(radius * cos(latitude) * cos(longitude)))
+        }
+
+        /// Falls out of orbit onto a coordinate: the seeds go, the turn stops,
+        /// the globe rolls that point to the front and the camera drops toward
+        /// it. Approximate by design — it lasts a second and ends in a screen
+        /// change, so it has to read as arriving, not survive inspection.
+        func setFocus(_ coordinate: CLLocationCoordinate2D?, over duration: Double) {
+            guard let coordinate, !falling else {
+                return
+            }
+            falling = true
+            setSpinning(false)
+
+            SCNTransaction.begin()
+            SCNTransaction.animationDuration = duration
+            SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeIn)
+            globe.childNodes.forEach { $0.opacity = 0 }
+            globe.eulerAngles.y = Float(-coordinate.longitude * .pi / 180)
+            axis.eulerAngles.x = Float(coordinate.latitude * .pi / 180)
+            cameraNode.position = SCNVector3(0, 0.1, 1.22)
+            cameraNode.look(at: SCNVector3Zero)
+            SCNTransaction.commit()
         }
 
         func setSpinning(_ on: Bool) {

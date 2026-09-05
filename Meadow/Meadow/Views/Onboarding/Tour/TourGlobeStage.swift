@@ -1,14 +1,19 @@
 import SwiftUI
+import CoreLocation
 
 /// The closing scene: the globe, the sky behind it, and the attribution the
 /// snapshot obliges us to show.
 struct TourGlobeStage: View {
+    var seeds: [TourFixtures.WorldSeed] = TourFixtures.worldSeeds
     var isSpinning: Bool
+    /// Set to fall out of orbit onto a place.
+    var focus: CLLocationCoordinate2D? = nil
+    var descent: Double = 1.25
 
     var body: some View {
         ZStack {
             starfield
-            TourGlobeView(seeds: TourFixtures.worldSeeds, isSpinning: isSpinning)
+            TourGlobeView(seeds: seeds, isSpinning: isSpinning, focus: focus, descent: descent)
                 .padding(.bottom, 34)
         }
     }

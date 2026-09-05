@@ -23,6 +23,11 @@ struct SignupPermissionsView: View {
             || model.location.authorizationStatus == .authorizedWhenInUse
     }
 
+    /// The upgrade that makes a walk count when the app is closed.
+    private var collectsInBackground: Bool {
+        model.location.authorizationStatus == .authorizedAlways
+    }
+
     private var notificationsGranted: Bool {
         notificationStatus == .authorized || notificationStatus == .provisional
             || notificationStatus == .ephemeral
@@ -35,7 +40,7 @@ struct SignupPermissionsView: View {
             step: .permissions,
             title: OnboardingStep.permissions.title,
             subtitle: OnboardingStep.permissions.subtitle ?? "",
-            continueLabel: "Start wandering",
+            continueLabel: OnboardingStep.permissions.continueLabel,
             isBusy: requestingNotifications,
             footnote: "Your choice. You can continue without either.",
             errorMessage: permissionError,
@@ -46,9 +51,9 @@ struct SignupPermissionsView: View {
 
             VStack(spacing: 0) {
                 permissionRow(
-                    symbol: "location", title: "Find music around you",
+                    symbol: "location", title: "Collect while you walk",
                     detail: locationDetail, status: locationStatus,
-                    enabled: locationGranted && locationServicesAvailable,
+                    enabled: collectsInBackground && locationServicesAvailable,
                     action: locationAction, actionLabel: locationActionTitle,
                     isDisabled: model.location.authorizationStatus == .restricted,
                     identifier: "signup.location")
@@ -75,33 +80,12 @@ struct SignupPermissionsView: View {
 
     private var discoveryIllustration: some View {
         HStack(spacing: 8) {
-            ZStack {
-                ForEach(0..<3) { index in
-                    Circle()
-                        .stroke(Meadow.ink.opacity(index == 0 ? 0.16 : 0.08),
-                                style: StrokeStyle(lineWidth: 1, dash: index == 2 ? [3, 5] : []))
-                        .frame(width: CGFloat(96 + index * 64), height: CGFloat(96 + index * 64))
-                }
-                Circle()
-                    .fill(Meadow.accent.opacity(locationGranted ? 0.16 : 0.07))
-                    .frame(width: 158, height: 158)
-                SignupPortrait(name: displayName, image: avatarImage, size: 60)
-                    .overlay(Circle().strokeBorder(Meadow.surface, lineWidth: 4))
-                    .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
-                ForEach(Array(Self.nearbyCovers.enumerated()), id: \.offset) { index, cover in
-                    seedPoint(cover, at: Self.nearbyPositions[index])
-                }
-            }
-            .scaleEffect(0.52)
-            .frame(width: 120, height: 120)
-            .accessibilityHidden(true)
+            SignupRadar(covers: Self.nearbyCovers, isLive: locationGranted, diameter: 62)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(Int(GameRules.discoveryRadius)) meters\nof possibility.")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Meadow.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text("\(Int(GameRules.discoveryRadius)) meters\nof possibility.")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Meadow.ink)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(12)
@@ -112,27 +96,7 @@ struct SignupPermissionsView: View {
 
     /// Three of the tour's records, so the radar shows what is actually out
     /// there rather than a music glyph standing in for it.
-    private static let nearbyCovers = ["TourArtSOS", "TourArtVolumeAlpha", "TourArtLoveMaze"]
-    private static let nearbyPositions: [CGPoint] = [
-        CGPoint(x: -77, y: -44), CGPoint(x: 80, y: 32), CGPoint(x: -42, y: 78),
-    ]
-
-    private func seedPoint(_ cover: String, at point: CGPoint) -> some View {
-        Image(cover)
-            .resizable()
-            .scaledToFill()
-            .frame(width: 40, height: 40)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(.white.opacity(0.9), lineWidth: 2))
-            .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
-            // Dimmed until location is on: these are the seeds you cannot see
-            // yet, which is the whole argument the screen is making.
-            .saturation(locationGranted ? 1 : 0.15)
-            .opacity(locationGranted ? 1 : 0.55)
-            .rotationEffect(.degrees(point.x < 0 ? -10 : 10))
-            .offset(x: point.x, y: point.y)
-    }
+    static let nearbyCovers = ["TourArtSOS", "TourArtVolumeAlpha", "TourArtLoveMaze"]
 
     private func permissionRow(symbol: String, title: String, detail: String,
                                status: String, enabled: Bool, action: @escaping () -> Void,
@@ -197,7 +161,8 @@ struct SignupPermissionsView: View {
     private var locationStatus: String {
         if !locationServicesAvailable { return "Location Services are off" }
         switch model.location.authorizationStatus {
-        case .authorizedAlways, .authorizedWhenInUse: return "Ready for your next walk"
+        case .authorizedAlways: return "Collecting, even with Meadow closed"
+        case .authorizedWhenInUse: return "Collecting while Meadow is open"
         case .restricted: return "Restricted on this device"
         case .denied: return "Off in Settings"
         default: return "Not set up"
@@ -213,14 +178,21 @@ struct SignupPermissionsView: View {
             return "Location is off. Enable it in Settings to discover nearby seeds, or continue for now."
         case .restricted:
             return "This device restricts location access. You can still finish setting up your profile."
+        case .authorizedWhenInUse:
+            return "Seeds within \(Int(GameRules.discoveryRadius))m are picked up as you pass them — but only while Meadow is open. Allow it always and a walk counts either way."
+        case .authorizedAlways:
+            return "Seeds within \(Int(GameRules.discoveryRadius))m are picked up as you pass them, even with Meadow closed. Your walk fills your garden on its own."
         default:
-            return "Find seeds within \(Int(GameRules.discoveryRadius))m. Location is used only while Meadow is open."
+            return "Seeds within \(Int(GameRules.discoveryRadius))m are picked up as you pass them. Allow location always and that keeps happening with Meadow closed."
         }
     }
 
     private var locationActionTitle: String {
-        model.location.authorizationStatus == .denied || !locationServicesAvailable
-            ? "Open Settings" : "Set up location"
+        if model.location.authorizationStatus == .denied || !locationServicesAvailable {
+            return "Open Settings"
+        }
+        return model.location.authorizationStatus == .authorizedWhenInUse
+            ? "Allow while closed" : "Set up location"
     }
 
     private var notificationDetail: String {
@@ -242,6 +214,10 @@ struct SignupPermissionsView: View {
     private func locationAction() {
         if model.location.authorizationStatus == .denied || !locationServicesAvailable {
             openSettings()
+        } else if model.location.authorizationStatus == .authorizedWhenInUse {
+            // iOS only offers "Always" once when-in-use is granted, so the
+            // second tap escalates rather than asking again for what it has.
+            model.location.requestAlwaysPermission()
         } else {
             model.location.requestPermission()
         }

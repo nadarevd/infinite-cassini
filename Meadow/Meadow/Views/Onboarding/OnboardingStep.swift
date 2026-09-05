@@ -2,7 +2,8 @@ import Foundation
 
 /// The funnel, described as data.
 ///
-/// Four steps, each one idea: credentials, profile, song, permissions.
+/// Six steps, each one idea: credentials, profile, song, catalog, permissions,
+/// and the hand-off into the app itself.
 ///
 /// Email and password share a screen because splitting them doubled the taps
 /// and broke iOS Password AutoFill, which wants both fields in one form. Name,
@@ -18,19 +19,23 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
     case account
     case profile
     case song
+    case catalog
     case permissions
+    case launch
 
     var id: String { rawValue }
 
     /// Reorder, delete, or insert here — progress, next and back all follow.
-    static let order: [OnboardingStep] = [.account, .profile, .song, .permissions]
+    static let order: [OnboardingStep] = [.account, .profile, .song, .catalog, .permissions, .launch]
 
     var title: String {
         switch self {
         case .account:     return "Create your account"
-        case .profile:     return "Good music.\nGreat to meet you."
+        case .profile:     return "Let's get to\nknow you."
         case .song:        return "What's on\nrepeat?"
+        case .catalog:     return "Where should\nwe listen?"
         case .permissions: return "A little closer\nto your next favorite."
+        case .launch:      return "The world is\nalready playing."
         }
     }
 
@@ -39,7 +44,9 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
         case .account:     return "You'll use this to sign in and to get your garden back."
         case .profile:     return "A name, a handle, and a face to go with them."
         case .song:        return "One song, pinned to your profile. It's the first thing anyone hears about you."
+        case .catalog:     return "Where Meadow looks when you search for a song."
         case .permissions: return "Your neighborhood has a soundtrack. Let's find it."
+        case .launch:      return "Seeds are planted in every city on the map. Yours starts under your feet."
         }
     }
 
@@ -50,7 +57,9 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
         case .account:     return "Create account"
         case .profile:     return "That's me"
         case .song:        return "That's the one"
-        case .permissions: return "Start wandering"
+        case .catalog:     return "Sounds right"
+        case .permissions: return "Next"
+        case .launch:      return "Start wandering"
         }
     }
 

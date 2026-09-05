@@ -26,6 +26,9 @@ enum SignupRecordMetrics {
 /// upright — a portrait rotating through 360° is unsettling, and the sheen
 /// sweeping past the rings is what reads as motion anyway.
 struct SignupRecord<Label: View>: View {
+    /// Turning or still. A record spins when it is playing and stops when it is
+    /// not — a disc that turns with no sound coming out is decoration.
+    var isSpinning: Bool = true
     /// What sits in the label. A record label carries the artwork, so the song
     /// step hands it a cover and the profile step hands it a face.
     @ViewBuilder var label: () -> Label
@@ -50,12 +53,8 @@ struct SignupRecord<Label: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 14).repeatForever(autoreverses: false)) {
-                angle = 360
-            }
-        }
+        .onAppear { turn(isSpinning) }
+        .onChange(of: isSpinning) { _, spinning in turn(spinning) }
         .accessibilityHidden(true)
     }
 
@@ -71,6 +70,21 @@ struct SignupRecord<Label: View>: View {
     }
 
     /// Small enough that it only has to suggest metal, not model it.
+    /// Stopping keeps the angle where it is rather than unwinding to zero,
+    /// so a paused record rests where the needle left it.
+    private func turn(_ spinning: Bool) {
+        guard !reduceMotion else { return }
+        if spinning {
+            withAnimation(.linear(duration: 14).repeatForever(autoreverses: false)) {
+                angle += 360
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.45)) {
+                angle = angle.truncatingRemainder(dividingBy: 360)
+            }
+        }
+    }
+
     private func spindle(side: CGFloat) -> some View {
         let diameter = side * SignupRecordMetrics.spindle
         return Circle()
@@ -143,6 +157,24 @@ struct SignupRecordFace: View {
                 }
             }
             .frame(width: side, height: side)
+        }
+    }
+}
+
+/// A cover in the label.
+///
+/// Resizable with no size of its own: handed a fixed frame it was cropped to
+/// its own middle by the label's clip, which on a 40pt label meant a detail of
+/// the artwork rather than the artwork.
+struct SignupRecordCover: View {
+    var url: URL?
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            switch phase {
+            case .success(let image): image.resizable().scaledToFill()
+            default: Theme.artworkFallback
+            }
         }
     }
 }

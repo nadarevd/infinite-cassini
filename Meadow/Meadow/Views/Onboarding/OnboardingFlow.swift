@@ -36,6 +36,9 @@ struct OnboardingFlow: View {
     @State private var bannerImage: UIImage?
     /// The song pinned to the profile. Optional — the step can be skipped.
     @State private var favoriteTrack: MusicTrack?
+    /// Starts on whatever the app already uses, so the step confirms a default
+    /// rather than demanding a decision.
+    @State private var catalogProvider: MusicProviderKind = .previewCatalog
     @State private var failure: String?
 
     /// Advances to whatever comes next in `OnboardingStep.order`, or creates
@@ -85,10 +88,15 @@ struct OnboardingFlow: View {
                 case .song:
                     SignupSongView(track: $favoriteTrack,
                                    onBack: back, onContinue: { advance(from: step) })
+                case .catalog:
+                    SignupCatalogView(provider: $catalogProvider,
+                                      onBack: back, onContinue: { advance(from: step) })
                 case .permissions:
                     SignupPermissionsView(
                         displayName: displayName, avatarImage: avatarImage,
                         onBack: back, onContinue: { advance(from: step) })
+                case .launch:
+                    SignupLaunchView(onBack: back, onContinue: { advance(from: step) })
                 }
 
             case .creating:
@@ -120,7 +128,7 @@ struct OnboardingFlow: View {
             return email.contains("@") && email.contains(".") && password.count >= 8
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
-        case .song, .permissions:
+        case .song, .catalog, .permissions, .launch:
             return true
         }
     }
@@ -218,6 +226,7 @@ struct OnboardingFlow: View {
         // Held on the profile locally. Postgres has no column for it yet, so a
         // round trip will drop it until the migration lands.
         me.favoriteTrack = favoriteTrack
+        model.settings.provider = catalogProvider
         try await model.saveOnboardingProfile(me)
     }
 
