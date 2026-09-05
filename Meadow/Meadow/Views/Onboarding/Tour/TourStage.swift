@@ -58,28 +58,26 @@ struct TourStage: View {
     private var mapLayer: some View {
         ZStack {
             // Always behind the map rather than instead of it, so any moment
-            // before tiles arrive shows the map's own night palette instead of
+            // before tiles arrive shows the map's own night palette rather than
             // a different screen.
             nightField
 
-            if !director.mapUnavailable {
-                TourMapView(
-                    center: director.cameraCenter,
-                    seedCoordinate: TourFixtures.anchor,
-                    seedAnchor: seedAnchor,
-                    topInset: topInset,
-                    bottomInset: max(bottomInset - attributionRelief, 0),
-                    distance: director.cameraDistance,
-                    pitch: director.cameraPitch,
-                    // A backgrounded app has no business turning a map.
-                    isOrbiting: director.isOrbiting(reduceMotion: reduceMotion)
-                        && scenePhase == .active,
-                    onFailure: { director.mapUnavailable = true },
-                    // A later success clears an earlier failure: a tour that
-                    // opened on a dropped connection should recover rather than
-                    // stay on the placeholder for good.
-                    onReady: { director.mapUnavailable = false })
-            }
+            // Mounted unconditionally, and on purpose. This used to be torn out
+            // when MapKit reported a failed tile load, which latched: with the
+            // view gone nothing could report a later success, so one bad moment
+            // at launch left the tour on a blank field for good. Left in place
+            // it retries by itself and fills in when the network catches up.
+            TourMapView(
+                center: director.cameraCenter,
+                seedCoordinate: TourFixtures.anchor,
+                seedAnchor: seedAnchor,
+                distance: director.cameraDistance,
+                pitch: director.cameraPitch,
+                topInset: topInset,
+                bottomInset: max(bottomInset - attributionRelief, 0),
+                // A backgrounded app has no business turning a map.
+                isOrbiting: director.isOrbiting(reduceMotion: reduceMotion)
+                    && scenePhase == .active)
 
             TourSeedMarker(anchor: seedAnchor, isVisible: director.showsHeroMarker)
         }

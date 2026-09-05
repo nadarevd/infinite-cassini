@@ -24,8 +24,6 @@ final class TourDirector {
     /// True while the collect scene's sheet is up. It rises with the camera
     /// rather than after it — see `go(to:)`.
     private(set) var seedOpened = false
-    /// Set when MapKit reports it can't load tiles — no network, usually.
-    var mapUnavailable = false
 
 
     var isLast: Bool { scene == Scene.allCases.last }
