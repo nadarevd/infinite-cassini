@@ -1,44 +1,50 @@
 import SwiftUI
 
-/// What plays inside the tour's phone: a live map, the seed it opens, and the
-/// garden it lands in. Reuses the app's own marker, row and artwork views, so
-/// restyling those restyles the tour.
+/// The world the tour is showing: a live map, the garden it lands in, and the
+/// globe it ends on.
+///
+/// This fills the screen. There is no phone drawn around it on purpose — a mock
+/// device inside a real one reads as a picture of the app, and the tour is
+/// trying to say the opposite. The copy, the controls and the seed sheet float
+/// over the top and belong to `OnboardingTourView`; the insets below are how
+/// much room they need.
 struct TourStage: View {
-    @Bindable var director: TourDirector
+    var director: TourDirector
+    /// Room the tour's headline occupies at the top.
+    var topInset: CGFloat = 0
+    /// Room the tour's dots, button or open sheet occupy at the bottom.
+    var bottomInset: CGFloat = 0
+    /// How much of that bottom the attribution is allowed to sit level with —
+    /// the dots are centred, so the left of that row is free.
+    var attributionRelief: CGFloat = 0
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var mapReady = false
+    @State private var seedAnchor = TourSeedAnchor()
 
     var body: some View {
-        TourPhone {
-            GeometryReader { geo in
-                ZStack {
-                    mapLayer
-                        .offset(y: -geo.size.height * director.mapLift)
-                        .animation(Meadow.Motion.move(0.4), value: director.mapLift)
-                    if director.scene == .garden { gardenLayer }
-                    if director.scene == .explore { globeLayer }
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .overlay(alignment: .bottom) { seedLayer }
+        GeometryReader { geo in
+            ZStack {
+                mapLayer
+                if director.scene == .garden { gardenLayer }
+                if director.scene == .explore { globeLayer }
             }
-            .environment(\.colorScheme, .dark)   // the app's map is dark
+            .frame(width: geo.size.width, height: geo.size.height)
+            .overlay(alignment: .bottomLeading) { attribution }
         }
+        .environment(\.colorScheme, .dark)
         // A tour is not decoration — describe what it's showing.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityDescription)
         .sensoryFeedback(.selection, trigger: director.scene)
-        .sensoryFeedback(.impact(weight: .light), trigger: director.seedOpened)
     }
 
     private var accessibilityDescription: String {
         switch director.scene {
         case .plant:
-            return "A map of downtown Toronto rotating around the CN Tower, with a song planted at its base."
+            return "A map of downtown Toronto turning around the CN Tower, with a song planted at its base."
         case .collect:
-            return director.seedOpened
-                ? "The seed is open, showing Love Maze by BTS with a collect button."
-                : "Double tap the seed on the map to see what song is inside."
+            return "The planted seed, open, showing Love Maze by BTS with a collect button."
         case .garden:
             return "A garden of collected songs."
         case .explore:
@@ -51,110 +57,50 @@ struct TourStage: View {
     @ViewBuilder
     private var mapLayer: some View {
         ZStack {
-            if director.mapUnavailable {
-                fallbackMap
-            } else {
+            // Always behind the map rather than instead of it, so any moment
+            // before tiles arrive shows the map's own night palette instead of
+            // a different screen.
+            nightField
+
+            if !director.mapUnavailable {
                 TourMapView(
                     center: director.cameraCenter,
+                    seedCoordinate: TourFixtures.anchor,
+                    seedAnchor: seedAnchor,
+                    topInset: topInset,
+                    bottomInset: max(bottomInset - attributionRelief, 0),
                     distance: director.cameraDistance,
                     pitch: director.cameraPitch,
-                    // A backgrounded app has no business spinning a map.
+                    // A backgrounded app has no business turning a map.
                     isOrbiting: director.isOrbiting(reduceMotion: reduceMotion)
                         && scenePhase == .active,
                     onFailure: { director.mapUnavailable = true },
-                    onReady: { withAnimation(Meadow.Motion.enter(0.5)) { mapReady = true } })
-                    .opacity(mapReady ? 1 : 0)
-
-                // Held until MapKit has actually drawn. A grey tile grid is the
-                // worst thing the tour could open on.
-                if !mapReady { fallbackMap.transition(.opacity) }
+                    // A later success clears an earlier failure: a tour that
+                    // opened on a dropped connection should recover rather than
+                    // stay on the placeholder for good.
+                    onReady: { director.mapUnavailable = false })
             }
 
-            // The camera looks at the hero seed, so it always renders dead
-            // centre — no coordinate conversion needed for the one marker
-            // that matters.
-            heroMarker
+            TourSeedMarker(anchor: seedAnchor, isVisible: director.showsHeroMarker)
         }
         .opacity(director.showsMap ? 1 : 0)
         .scaleEffect(director.showsMap ? 1 : 1.06)
-        .animation(Meadow.Motion.move(0.42), value: director.scene)
-        .overlay(alignment: .bottom) { if director.showsMap { chrome } }
     }
 
-    private var heroMarker: some View {
-        Button {
-            director.openSeed()
-        } label: {
-            ZStack {
-                if director.hintVisible { hintRing }
-                SeedMarkerView(seed: TourFixtures.hero)
-                    .scaleEffect(0.78)
-            }
-            .contentShape(Circle())
-        }
-        .accessibilityLabel("Open the planted seed")
-        .accessibilityHidden(director.scene != .collect || director.seedOpened)
-        .buttonStyle(.pressable)
-        // NOT `.disabled` — SwiftUI dims a disabled button, which made the
-        // marker look half-transparent over the map in every other scene.
-        .allowsHitTesting(director.scene == .collect && !director.seedOpened)
-        .offset(y: -6)
-        .opacity(director.showsHeroMarker ? 1 : 0)
+    /// The map's own night sky, so the seam between screens is a shade rather
+    /// than a hole.
+    private var nightField: some View {
+        LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.16),
+                                Color(red: 0.04, green: 0.05, blue: 0.09)],
+                       startPoint: .top, endPoint: .bottom)
     }
 
-    private var hintRing: some View {
-        Circle()
-            .stroke(Meadow.accent, lineWidth: 2)
-            .frame(width: 46, height: 46)
-            .scaleEffect(director.hintVisible ? 1.5 : 0.8)
-            .opacity(director.hintVisible ? 0 : 0.9)
-            .animation(reduceMotion ? nil
-                       : .easeOut(duration: 1.4).repeatForever(autoreverses: false),
-                       value: director.hintVisible)
-            .allowsHitTesting(false)
-    }
+    // MARK: - Garden
 
-    /// A hint of the real app's furniture so the phone reads as Meadow and not
-    /// a bare map.
-    private var chrome: some View {
-        HStack(spacing: 5) {
-            ForEach(["map.fill", "leaf.fill", "chart.bar.xaxis", "person.crop.circle.fill"], id: \.self) { symbol in
-                Image(systemName: symbol)
-                    .font(.system(size: 9))
-                    .foregroundStyle(symbol == "map.fill" ? Meadow.accent : .white.opacity(0.55))
-                    .frame(width: 26, height: 22)
-            }
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(.ultraThinMaterial, in: Capsule())
-        .padding(.bottom, 30)
-        .allowsHitTesting(false)
-    }
-
-    /// Stands in when MapKit can't reach the network — a dead grey grid during
-    /// onboarding is worse than no map at all.
-    private var fallbackMap: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.09, green: 0.16, blue: 0.13),
-                                    Color(red: 0.04, green: 0.07, blue: 0.06)],
-                           startPoint: .top, endPoint: .bottom)
-            ForEach(0..<7, id: \.self) { index in
-                Circle()
-                    .stroke(Meadow.accent.opacity(0.10), lineWidth: 1)
-                    .frame(width: CGFloat(index) * 52, height: CGFloat(index) * 52)
-            }
-        }
-    }
-
-    // MARK: - Seed detail
-
-    @ViewBuilder
-    private var seedLayer: some View {
-        if director.seedOpened, director.scene == .collect {
-            TourSeedSheet(seed: TourFixtures.hero)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
+    private var gardenLayer: some View {
+        TourGardenView(topInset: topInset, bottomInset: bottomInset)
+            .transition(.opacity.combined(with: .scale(scale: 0.98))
+                .animation(Meadow.Motion.enter(0.28)))
     }
 
     // MARK: - Globe
@@ -162,30 +108,48 @@ struct TourStage: View {
     private var globeLayer: some View {
         TourGlobeStage(isSpinning: director.isOrbiting(reduceMotion: reduceMotion)
                        && scenePhase == .active)
-            .overlay(alignment: .bottom) { chrome }
-            .overlay(alignment: .bottomLeading) { mapsAttribution }
-            .transition(.opacity)
+            .transition(.opacity.animation(Meadow.Motion.enter(0.4).delay(0.08)))
     }
 
-    /// The globe is skinned with a MapKit snapshot, and Apple requires the
-    /// attribution wherever their map data is shown. `MKMapView` draws its own;
-    /// a snapshot's has to be drawn by hand.
-    private var mapsAttribution: some View {
-        HStack(spacing: 2) {
-            Image(systemName: "apple.logo")
-            Text("Maps")
+    /// Apple requires their attribution wherever their map data is shown.
+    /// `MKMapView` draws its own; the globe is skinned from a snapshot, which
+    /// does not, so that one is drawn here.
+    @ViewBuilder
+    private var attribution: some View {
+        if director.scene == .explore {
+            HStack(spacing: 2) {
+                Image(systemName: "apple.logo")
+                Text("Maps")
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.white.opacity(0.6))
+            .padding(.leading, 20)
+            .padding(.bottom, max(bottomInset - attributionRelief, 0) + 8)
+            .allowsHitTesting(false)
         }
-        .font(.system(size: 9, weight: .medium))
-        .foregroundStyle(.white.opacity(0.65))
-        .padding(.leading, 14)
-        .padding(.bottom, 10)
-        .allowsHitTesting(false)
     }
+}
 
-    // MARK: - Garden
+/// The planted seed, hung on the map rather than on the screen.
+///
+/// Its own view so that the anchor moving every frame rebuilds a marker and not
+/// the whole tour.
+private struct TourSeedMarker: View {
+    var anchor: TourSeedAnchor
+    var isVisible: Bool
 
-    private var gardenLayer: some View {
-        TourGardenView()
-            .transition(.opacity.combined(with: .scale(scale: 0.97)))
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        if let point = anchor.point {
+            SeedMarkerView(seed: TourFixtures.hero)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                // The pin's tip is its bottom edge, and that is what stands on
+                // the coordinate — so it hangs above the point rather than
+                // being centred on it.
+                .position(x: point.x, y: point.y - height / 2)
+                .opacity(isVisible ? 1 : 0)
+                .allowsHitTesting(false)
+        }
     }
 }

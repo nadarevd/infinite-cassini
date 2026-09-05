@@ -49,6 +49,20 @@ extension Date {
 
 extension TimeInterval {
     /// "5d 3h left", "42m left", "expired"
+    /// Just the duration, with no trailing "left".
+    ///
+    /// For a tile that already carries its own caption: "6d 23h left" sitting
+    /// under the word "remaining" says it twice, and is wide enough to wrap and
+    /// make that one tile taller than the three beside it.
+    var expiryCompact: String {
+        guard self > 0 else { return "expired" }
+        let hours = Int(self) / 3600
+        let days = hours / 24
+        if days > 0 { return "\(days)d \(hours % 24)h" }
+        if hours > 0 { return "\(hours)h \((Int(self) % 3600) / 60)m" }
+        return "\(Int(self) / 60)m"
+    }
+
     var expiryLabel: String {
         guard self > 0 else { return "expired" }
         let hours = Int(self) / 3600

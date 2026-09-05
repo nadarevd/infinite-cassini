@@ -95,27 +95,7 @@ struct SeedDetailSheet: View {
             }
             .padding(.top, 8)
 
-            VStack(spacing: 3) {
-                Text(liveSeed.track.title)
-                    .font(.title3.bold())
-                    .multilineTextAlignment(.center)
-                Text(liveSeed.track.artistName)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    if let genre = liveSeed.track.genre {
-                        Text(genre)
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Color.accentColor.opacity(0.15), in: Capsule())
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    Label(liveSeed.growthStage.label, systemImage: liveSeed.growthStage.symbolName)
-                        .font(.caption.weight(.medium))
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Color(.secondarySystemBackground), in: Capsule())
-                }
-            }
+            SeedIdentityView(seed: liveSeed)
         }
     }
 
@@ -123,7 +103,7 @@ struct SeedDetailSheet: View {
         HStack(spacing: 10) {
             StatChip(symbol: "basket.fill", value: "\(liveSeed.pickUpCount)", label: "pickups")
             StatChip(symbol: "heart.fill", value: "\(liveSeed.likeCount)", label: "likes")
-            StatChip(symbol: "hourglass", value: liveSeed.timeRemaining.expiryLabel, label: "remaining")
+            StatChip(symbol: "hourglass", value: liveSeed.timeRemaining.expiryCompact, label: "left")
             if let distance {
                 StatChip(symbol: "figure.walk", value: distance.walkLabel, label: "away")
             }

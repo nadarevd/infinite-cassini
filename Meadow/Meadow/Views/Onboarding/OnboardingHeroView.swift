@@ -13,14 +13,11 @@ struct OnboardingHeroView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
-                Spacer(minLength: 0)
+                // The design sets the copy off a share of the height rather
+                // than centring it, which sat it a little high.
+                Color.clear.frame(height: geo.size.height * 0.34)
 
-                copy
-                    .padding(.horizontal, 40)
-                    // The design lands the headline at ~49% of the height;
-                    // the spacer split below reproduces that without pinning
-                    // it to a fixed offset.
-                    .frame(maxHeight: geo.size.height * 0.42, alignment: .center)
+                copy.padding(.horizontal, 40)
 
                 Spacer(minLength: 0)
 
@@ -67,8 +64,8 @@ struct OnboardingHeroView: View {
 
     private var actions: some View {
         VStack(spacing: 12) {
-            // White pill: the low-commitment path, and the one the design leads
-            // with — looking around costs nothing.
+            // The low-commitment path, and the one the design leads with —
+            // looking around costs nothing.
             Button(action: onTour) {
                 HStack(spacing: 10) {
                     Image(systemName: "play.fill").font(.headline)
@@ -77,7 +74,7 @@ struct OnboardingHeroView: View {
                 .foregroundStyle(.black)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 18)
-                .background(.white, in: Capsule())
+                .background(.white, in: Meadow.buttonShape)
             }
             .buttonStyle(.pressable)
 

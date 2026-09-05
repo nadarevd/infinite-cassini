@@ -109,14 +109,54 @@ struct StatChip: View {
             Text(value)
                 .font(.headline.monospacedDigit())
                 .contentTransition(.numericText())
+                // A tile is a quarter of the width; anything that would wrap
+                // shrinks instead, so four tiles always stand the same height.
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+// MARK: - Seed identity
+
+/// Track, artist, and the genre and growth chips beneath.
+///
+/// Shared by the real seed sheet and the tour's, so the tour cannot drift away
+/// from the thing it is advertising.
+struct SeedIdentityView: View {
+    var seed: Seed
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(seed.track.title)
+                .font(.title3.bold())
+                .multilineTextAlignment(.center)
+            Text(seed.track.artistName)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if let genre = seed.track.genre {
+                    Text(genre)
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        .foregroundStyle(Color.accentColor)
+                }
+                Label(seed.growthStage.label, systemImage: seed.growthStage.symbolName)
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Color(.secondarySystemBackground), in: Capsule())
+            }
+            .padding(.top, 2)
+        }
     }
 }
 

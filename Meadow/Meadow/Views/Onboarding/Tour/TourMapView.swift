@@ -8,8 +8,30 @@ import MapKit
 /// advanced by hand each frame and the camera assigned directly. Distance and
 /// pitch ease toward their targets on the same tick, which is what makes the
 /// step-2 zoom smooth without a second animation system.
+/// Where the planted seed currently sits on screen.
+///
+/// Written by the map on every frame and read only by the marker, so the rest
+/// of the tour does not rebuild at the map's frame rate.
+@MainActor
+@Observable
+final class TourSeedAnchor {
+    var point: CGPoint?
+}
+
 struct TourMapView: UIViewRepresentable {
     var center: CLLocationCoordinate2D
+    /// The seed to keep pinned to the ground, and where to publish its position.
+    var seedCoordinate: CLLocationCoordinate2D
+    var seedAnchor: TourSeedAnchor
+    /// What the tour's own chrome covers.
+    ///
+    /// These do two jobs. Apple's attribution is required to stay legible, so
+    /// the map keeps its ornaments inside them rather than behind the button or
+    /// the sheet. And MapKit centres the camera on the middle of this inset
+    /// region, not the middle of the view — so giving it only a bottom inset
+    /// pushed the seed up under the headline.
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
     var distance: CLLocationDistance
     var pitch: CGFloat
     var isOrbiting: Bool
@@ -20,7 +42,11 @@ struct TourMapView: UIViewRepresentable {
     var onReady: () -> Void = {}
 
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView()
+        // Born at roughly the size it will be laid out at. SwiftUI hands a
+        // representable a zero frame for the first passes, and a map that
+        // starts at zero waits for the layout before it fetches anything —
+        // which is the dark beat between the welcome screen and the city.
+        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 420, height: 920))
         map.delegate = context.coordinator
 
         let configuration = MKStandardMapConfiguration(elevationStyle: .realistic,
@@ -34,20 +60,30 @@ struct TourMapView: UIViewRepresentable {
         map.showsCompass = false
         map.showsScale = false
         map.showsUserLocation = false
-        // Apple's attribution is required and must stay legible — lift it clear
-        // of the rounded bezel rather than letting the corner clip it.
-        map.layoutMargins = UIEdgeInsets(top: 0, left: 14, bottom: 8, right: 0)
+        // Otherwise the map adds its own safe-area inset on top of these and
+        // the attribution floats far above where it was asked to sit.
+        map.insetsLayoutMarginsFromSafeArea = false
+        map.layoutMargins = chromeMargins
 
+        context.coordinator.seedCoordinate = seedCoordinate
+        context.coordinator.seedAnchor = seedAnchor
         context.coordinator.attach(to: map)
         context.coordinator.apply(center: center, distance: distance,
                                   pitch: pitch, immediately: true)
         return map
     }
 
+    private var chromeMargins: UIEdgeInsets {
+        UIEdgeInsets(top: topInset, left: 20, bottom: bottomInset + 8, right: 0)
+    }
+
     func updateUIView(_ map: MKMapView, context: Context) {
+        map.layoutMargins = chromeMargins
         context.coordinator.onFailure = onFailure
         context.coordinator.onReady = onReady
         context.coordinator.speed = speed
+        context.coordinator.seedCoordinate = seedCoordinate
+        context.coordinator.seedAnchor = seedAnchor
         context.coordinator.isOrbiting = isOrbiting
         context.coordinator.apply(center: center, distance: distance,
                                   pitch: pitch, immediately: false)
@@ -80,6 +116,8 @@ struct TourMapView: UIViewRepresentable {
         private var pitch: CGFloat = 55
         private var targetPitch: CGFloat = 55
         private var lastTick: CFTimeInterval = 0
+        var seedCoordinate = CLLocationCoordinate2D()
+        var seedAnchor: TourSeedAnchor?
 
         init(onFailure: @escaping () -> Void, onReady: @escaping () -> Void) {
             self.onFailure = onFailure
@@ -154,6 +192,9 @@ struct TourMapView: UIViewRepresentable {
                                      fromDistance: distance,
                                      pitch: pitch,
                                      heading: heading)
+            // Published after the camera moves, so the marker is placed against
+            // the frame the viewer is actually looking at.
+            seedAnchor?.point = map.convert(seedCoordinate, toPointTo: map)
         }
 
         nonisolated func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: Error) {

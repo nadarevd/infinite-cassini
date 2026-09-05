@@ -270,6 +270,14 @@ struct MeadowField<Content: View>: View {
 
 
 /// The app's primary action: a full-width green pill, optionally led by a glyph.
+extension Meadow {
+    /// Actions are rounded rectangles, not capsules — the design's corner, and
+    /// it stops a full-width label reading as a lozenge.
+    static var buttonShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+    }
+}
+
 struct MeadowPrimaryButton: View {
     var title: String
     var systemImage: String?
@@ -290,7 +298,7 @@ struct MeadowPrimaryButton: View {
             .foregroundStyle(Meadow.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(isEnabled ? Meadow.accent : Meadow.surfaceRaised, in: Capsule())
+            .background(isEnabled ? Meadow.accent : Meadow.surfaceRaised, in: Meadow.buttonShape)
         }
         .buttonStyle(.pressable)
         .disabled(!isEnabled || isBusy)
@@ -315,7 +323,7 @@ struct MeadowDarkButton: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(Color.black, in: Capsule())
+            .background(Color.black, in: Meadow.buttonShape)
         }
         .buttonStyle(.pressable)
     }

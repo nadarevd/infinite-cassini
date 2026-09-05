@@ -11,12 +11,15 @@ struct InlineGlyphHeadline: View {
     var accented: String
     var trailing: String
     var size: CGFloat = 32
+    /// The colour of the plain words. The accented one keeps its green, which
+    /// carries on paper and against the night side of the globe alike.
+    var tint: Color = Meadow.ink
 
     var body: some View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 Text(leading)
-                    .foregroundStyle(Meadow.ink)
+                    .foregroundStyle(tint)
                 Image("MeadowGlyph")
                     .resizable()
                     .scaledToFit()
@@ -26,7 +29,7 @@ struct InlineGlyphHeadline: View {
                     .foregroundStyle(Meadow.accent)
             }
             Text(trailing)
-                .foregroundStyle(Meadow.ink)
+                .foregroundStyle(tint)
         }
         .font(.system(size: size, weight: .semibold))
         .tracking(Meadow.tracking(forSize: size))

@@ -14,13 +14,25 @@ enum TourFixtures {
     /// The seed the tour orbits and opens. Planted at the foot of the tower.
     static let anchor = CLLocationCoordinate2D(latitude: 43.6426, longitude: -79.3871)
 
+    /// What the opening scene's camera circles: a point just beside the seed,
+    /// so the seed travels across the frame instead of pinning its centre.
+    ///
+    /// Small on purpose. At this camera roughly a metre of offset is a point of
+    /// travel, and anything much wider swings the seed off the edge of the
+    /// screen at the extremes of the turn.
+    static var orbitCentre: CLLocationCoordinate2D {
+        offset(anchor, east: 0, north: 60)
+    }
+
     private static let planter = UUID(uuidString: "70000000-0000-4000-8000-000000000001")!
 
     private struct Blueprint {
         /// Asset name for a real cover, if one has been dropped in.
         var asset: String
+        /// The track — a garden lists songs, not records.
         var title: String
         var artist: String
+        var album: String
         var genre: String
         var top: (Double, Double, Double)
         var bottom: (Double, Double, Double)
@@ -31,21 +43,46 @@ enum TourFixtures {
     }
 
     private static let blueprints: [Blueprint] = [
-        .init(asset: "TourArtLoveMaze", title: "Love Maze", artist: "BTS", genre: "K-Pop",
+        .init(asset: "TourArtLoveMaze", title: "Love Maze", artist: "BTS",
+              album: "Love Yourself: Tear", genre: "K-Pop",
               top: (0.85, 0.16, 0.24), bottom: (0.36, 0.05, 0.12),
               offset: (0, 0), pickUps: 14, likes: 6),
-        .init(asset: "TourArtPinkWhite", title: "Pink + White", artist: "Frank Ocean", genre: "R&B",
+        .init(asset: "TourArtPinkWhite", title: "Pink + White", artist: "Frank Ocean",
+              album: "Blonde", genre: "R&B",
               top: (0.96, 0.72, 0.55), bottom: (0.72, 0.36, 0.30),
               offset: (120, 60), pickUps: 9, likes: 4),
-        .init(asset: "TourArtSeaOfCloud", title: "sea of cloud", artist: "Nujabes", genre: "Hip-Hop",
+        .init(asset: "TourArtSeaOfCloud", title: "sea of cloud", artist: "Nujabes",
+              album: "Modal Soul", genre: "Hip-Hop",
               top: (0.24, 0.44, 0.72), bottom: (0.07, 0.14, 0.32),
               offset: (-140, 90), pickUps: 21, likes: 11),
-        .init(asset: "TourArtCrazyForm", title: "Crazy Form", artist: "ATEEZ", genre: "K-Pop",
+        .init(asset: "TourArtCrazyForm", title: "Crazy Form", artist: "ATEEZ",
+              album: "The World EP.Fin: Will", genre: "K-Pop",
               top: (0.92, 0.24, 0.44), bottom: (0.42, 0.08, 0.26),
               offset: (80, -130), pickUps: 5, likes: 2),
-        .init(asset: "TourArtNightjob", title: "Nightjob", artist: "Bas", genre: "Hip-Hop",
+        .init(asset: "TourArtNightjob", title: "Nightjob", artist: "Bas",
+              album: "Too High to Riot", genre: "Hip-Hop",
               top: (0.20, 0.22, 0.26), bottom: (0.05, 0.05, 0.07),
               offset: (-90, -70), pickUps: 3, likes: 1),
+        .init(asset: "TourArtThankMeLater", title: "Over", artist: "Drake",
+              album: "Thank Me Later", genre: "Hip-Hop",
+              top: (0.62, 0.54, 0.42), bottom: (0.18, 0.14, 0.10),
+              offset: (200, -60), pickUps: 11, likes: 5),
+        .init(asset: "TourArtDeathOfPeaceOfMind", title: "Just Pretend", artist: "Bad Omens",
+              album: "The Death of Peace of Mind", genre: "Rock",
+              top: (0.70, 0.14, 0.16), bottom: (0.16, 0.04, 0.06),
+              offset: (-190, 40), pickUps: 8, likes: 6),
+        .init(asset: "TourArtVolumeAlpha", title: "Sweden", artist: "C418",
+              album: "Minecraft — Volume Alpha", genre: "Electronic",
+              top: (0.36, 0.58, 0.32), bottom: (0.08, 0.16, 0.08),
+              offset: (60, 190), pickUps: 17, likes: 9),
+        .init(asset: "TourArtSOS", title: "Kill Bill", artist: "SZA",
+              album: "SOS", genre: "R&B",
+              top: (0.36, 0.46, 0.60), bottom: (0.07, 0.12, 0.20),
+              offset: (-70, -180), pickUps: 24, likes: 13),
+        .init(asset: "TourArtIceman", title: "What Did I Miss?", artist: "Drake",
+              album: "ICEMAN", genre: "Hip-Hop",
+              top: (0.72, 0.84, 0.92), bottom: (0.16, 0.26, 0.34),
+              offset: (150, 130), pickUps: 6, likes: 3),
     ]
 
     /// Every seed in the demo world. The first is the one on the tower.
@@ -59,7 +96,7 @@ enum TourFixtures {
                 providerTrackID: "tour-\(index)",
                 title: blueprint.title,
                 artistName: blueprint.artist,
-                albumName: nil,
+                albumName: blueprint.album,
                 artworkURL: artworkURL(for: index, blueprint: blueprint),
                 previewURL: nil,
                 genre: blueprint.genre,
@@ -69,7 +106,7 @@ enum TourFixtures {
             latitude: coordinate.latitude,
             longitude: coordinate.longitude,
             createdAt: .now.addingTimeInterval(-Double(index + 1) * 3600),
-            expiresAt: .now.addingTimeInterval(Double(6 - index) * 86400),
+            expiresAt: .now.addingTimeInterval(Double(max(1, 11 - index)) * 86400),
             pickUpCount: blueprint.pickUps,
             likeCount: blueprint.likes,
             commentCount: index == 0 ? 3 : 0,
@@ -79,6 +116,32 @@ enum TourFixtures {
     }
 
     static var hero: Seed { seeds[0] }
+
+    /// One seed on the globe: a place, and the cover planted there.
+    ///
+    /// The cover is an asset name rather than a URL. The rest of the tour goes
+    /// through `ArtworkView`, which loads from a URL and so needs its art
+    /// written to a file first; the globe draws its own markers and can read
+    /// the catalog directly.
+    struct WorldSeed: Identifiable {
+        var id: Int
+        var coordinate: CLLocationCoordinate2D
+        var cover: String
+    }
+
+    /// The records planted around the globe: all of them, so thirty-odd markers
+    /// carry ten covers rather than the same five over and over.
+    static let globeCovers: [String] = blueprints.map(\.asset)
+
+    /// What the closing scene scatters over the globe: every city paired with
+    /// a cover, cycled so neighbours never carry the same one.
+    static var worldSeeds: [WorldSeed] {
+        worldCities.enumerated().map { index, coordinate in
+            WorldSeed(id: index,
+                      coordinate: coordinate,
+                      cover: globeCovers[index % globeCovers.count])
+        }
+    }
 
     /// Where the closing scene scatters seeds across the globe.
     ///
@@ -123,10 +186,11 @@ enum TourFixtures {
     ]
 
     /// Seeds shown in the garden scene — newest first, as the real garden does.
+    ///
+    /// Every record appears once. The list used to be cycled to fill the phone
+    /// mock, which at full screen reads as the same four albums over and over.
     static var collected: [Seed] {
-        // Cycled so the list fills the phone rather than trailing into space.
-        let ordered = seeds.filter(\.isCollectedByMe) + seeds.prefix(3)
-        return ordered + ordered.prefix(3)
+        seeds.filter(\.isCollectedByMe) + seeds.prefix(3)
     }
 
     // MARK: - Generated cover art

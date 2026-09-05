@@ -1,70 +1,101 @@
 import SwiftUI
 
-/// A miniature of the real seed sheet, sized for the tour's phone.
+/// The seed sheet as the app presents it, risen from the bottom edge of the
+/// screen — the same artwork, identity, stat tiles and message bubble, so what
+/// the tour shows is what opens on the map afterwards.
+///
+/// It shares `SeedIdentityView` and `StatChip` with the real sheet rather than
+/// restating them, which is the only way a mock stays true to its subject.
+/// What it drops is everything with nowhere to go before an account exists:
+/// the planter, the comments, and the close button. Collect is the way on.
 struct TourSeedSheet: View {
     var seed: Seed
+    /// The home indicator's room. The sheet runs to the physical bottom edge,
+    /// so it has to carry that inset itself.
+    var safeBottom: CGFloat = 0
+    var onCollect: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             Capsule()
-                .fill(.white.opacity(0.35))
-                .frame(width: 30, height: 3)
-                .padding(.top, 7)
+                .fill(.white.opacity(0.3))
+                .frame(width: 36, height: 5)
+                .padding(.top, 8)
 
-            VStack(spacing: 9) {
-                ArtworkView(url: seed.track.artworkURL, size: 78, cornerRadius: 12)
-                    .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
-
-                VStack(spacing: 2) {
-                    Text(seed.track.title)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                    Text(seed.track.artistName)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-
-                if let message = seed.message {
-                    Text("“\(message)”")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.75))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .padding(.horizontal, 14)
-                }
-
-                HStack(spacing: 12) {
-                    stat("basket.fill", "\(seed.pickUpCount)")
-                    stat("heart.fill", "\(seed.likeCount)")
-                    stat("figure.walk", "18 m")
-                }
-
-                Text("Collect")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(Meadow.accent, in: Capsule())
-                    .padding(.horizontal, 18)
+            VStack(spacing: 16) {
+                artwork
+                SeedIdentityView(seed: seed)
+                stats
+                if let message = seed.message { bubble(message) }
+                collect
             }
-            .padding(.top, 12)
-            .padding(.bottom, 16)
+            .padding(.horizontal, Meadow.margin)
+            .padding(.top, 14)
+            .padding(.bottom, 16 + safeBottom)
         }
         .frame(maxWidth: .infinity)
         .background(
-            UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18, style: .continuous)
-                .fill(Color(white: 0.11)))
+            UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
+                .fill(Meadow.surface))
         .overlay(alignment: .top) {
-            UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18, style: .continuous)
-                .stroke(.white.opacity(0.10), lineWidth: 1)
+            UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
         }
     }
 
-    private func stat(_ symbol: String, _ value: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 8))
-            Text(value).font(.system(size: 10, weight: .medium))
+    /// The play button is here because the real sheet has one and its absence
+    /// is the first thing you notice. It takes no touches: the tour has no
+    /// audio, and a control that answers nothing is worse than a picture of one.
+    private var artwork: some View {
+        ZStack(alignment: .bottomTrailing) {
+            ArtworkView(url: seed.track.artworkURL, size: 124, cornerRadius: 20)
+                .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+
+            Image(systemName: "play.fill")
+                .font(.title3)
+                .foregroundStyle(Meadow.onAccent)
+                .frame(width: 44, height: 44)
+                .background(Meadow.accent, in: Circle())
+                .offset(x: 10, y: 10)
         }
-        .foregroundStyle(.white.opacity(0.65))
+        .allowsHitTesting(false)
+    }
+
+    private var stats: some View {
+        HStack(spacing: 10) {
+            StatChip(symbol: "basket.fill", value: "\(seed.pickUpCount)", label: "pickups")
+            StatChip(symbol: "heart.fill", value: "\(seed.likeCount)", label: "likes")
+            StatChip(symbol: "hourglass", value: seed.timeRemaining.expiryCompact, label: "left")
+            StatChip(symbol: "figure.walk", value: "18 m", label: "away")
+        }
+    }
+
+    private func bubble(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "quote.opening")
+                .font(.caption)
+                .foregroundStyle(Meadow.accent)
+            Text(message)
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .background(Color(.secondarySystemBackground),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var collect: some View {
+        Button(action: onCollect) {
+            HStack(spacing: 8) {
+                Image(systemName: "basket.fill")
+                Text("Collect Seed")
+            }
+            .font(.headline)
+            .foregroundStyle(Meadow.onAccent)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(Meadow.accent, in: Meadow.buttonShape)
+        }
+        .buttonStyle(.pressable)
     }
 }
