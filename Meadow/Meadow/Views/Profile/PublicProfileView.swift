@@ -47,6 +47,11 @@ struct PublicProfileView: View {
         }
         .ignoresSafeArea(edges: .top)
         .scrollEdgeEffectHidden(true, for: .top)
+        // A profile with three seeds on it is shorter than the screen, and a
+        // scroll view with nothing to scroll never offers the pull — which is
+        // what made refresh look broken on exactly the profiles you'd want to
+        // refresh.
+        .scrollBounceBehavior(.always)
         .navigationDestination(item: $followList) { route in
             FollowListView(direction: route.direction, userID: route.userID)
         }
@@ -99,6 +104,9 @@ struct ProfileHeaderView<Accessory: View>: View {
     var profile: UserProfile
     var onFollowers: () -> Void = {}
     var onFollowing: () -> Void = {}
+    /// Sits between the handle and the bio, where X puts "Get verified" — a
+    /// standing offer rather than a card competing with the person's own words.
+    var badge: AnyView?
     @ViewBuilder var accessory: () -> Accessory
 
     @ViewBuilder
@@ -144,15 +152,26 @@ struct ProfileHeaderView<Accessory: View>: View {
                 Text(profile.handleFormatted)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if let badge {
+                    badge.padding(.top, 8)
+                }
                 if !profile.bio.isEmpty {
                     Text(profile.bio)
                         .font(.callout)
                         .padding(.top, 2)
                 }
+                if let track = profile.favoriteTrack {
+                    HStack {
+                        FavoriteTrackChip(track: track)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, 8)
+                }
+
                 Text("Wandering since \(profile.joinedAt.formatted(.dateTime.month(.wide).year()))")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
-                    .padding(.top, 2)
+                    .padding(.top, 8)
 
                 ProfileStatsRow(profile: profile,
                                 onFollowers: onFollowers,
@@ -176,32 +195,99 @@ struct ProfileStatsRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            stat(profile.seedsPlanted, "Planted")
-            stat(profile.seedsCollected, "Collected")
-            Button(action: onFollowers) { stat(profile.followerCount, "Followers") }
-                .buttonStyle(.plain)
-            Button(action: onFollowing) { stat(profile.followingCount, "Following") }
-                .buttonStyle(.plain)
+            // Down for planted, up for collected. Spelled out, these two ate
+            // the row and left "Followers" and "Following" truncated to
+            // "Follow…" — and unlike those, they are not tappable, so they can
+            // afford to be the terse pair.
+            stat(profile.seedsPlanted,
+                 detail: Image(systemName: "arrow.down"),
+                 spoken: "planted")
+            stat(profile.seedsCollected,
+                 detail: Image(systemName: "arrow.up"),
+                 spoken: "collected")
+            Button(action: onFollowers) {
+                stat(profile.followerCount, detail: Text("Followers"), spoken: "followers")
+            }
+            .buttonStyle(.plain)
+            Button(action: onFollowing) {
+                stat(profile.followingCount, detail: Text("Following"), spoken: "following")
+            }
+            .buttonStyle(.plain)
             Spacer(minLength: 0)
         }
         .font(.subheadline)
         .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .minimumScaleFactor(0.85)
     }
 
-    private func stat(_ value: Int, _ label: String) -> some View {
+    private func stat(_ value: Int, detail: some View, spoken: String) -> some View {
         HStack(spacing: 4) {
             Text(value.compactCount)
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(.primary)
-            Text(label)
+            detail
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(value) \(spoken)")
     }
 }
 
+
+/// The song somebody pinned to their profile, chosen at signup.
+///
+/// Small and quiet — it sits under the bio rather than competing with it — but
+/// playable, because a profile that tells you what someone sounds like and then
+/// won't play it is a worse profile than one that says nothing.
+struct FavoriteTrackChip: View {
+    var track: MusicTrack
+
+    @Environment(AppModel.self) private var model
+
+    private var isPlaying: Bool {
+        model.player.isCurrent(track) && model.player.isPlaying
+    }
+
+    var body: some View {
+        Button {
+            guard track.previewURL != nil else { return }
+            model.player.toggle(track)
+        } label: {
+            HStack(spacing: 9) {
+                ArtworkView(url: track.artworkURL, size: 34, cornerRadius: 7)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(track.artistName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                if track.previewURL != nil {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Meadow.accent)
+                        .contentTransition(.symbolEffect(.replace))
+                        .padding(.trailing, 2)
+                }
+            }
+            .padding(6)
+            .padding(.trailing, 6)
+            .background(Color(.secondarySystemBackground), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(track.previewURL == nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("On repeat: \(track.title) by \(track.artistName)")
+        .accessibilityAddTraits(track.previewURL == nil ? [] : .isButton)
+    }
+}
 
 /// The "+" that marks a Meadow+ member, sitting next to their display name the
 /// way a verification badge would.

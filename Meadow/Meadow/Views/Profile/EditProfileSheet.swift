@@ -13,6 +13,7 @@ struct EditProfileSheet: View {
     @State private var handle = ""
     @State private var bio = ""
     @State private var markerSkin: MarkerSkin = .classic
+    @State private var favoriteTrack: MusicTrack?
     @State private var showPaywall = false
 
     // Photo uploads. `pendingUploads` tracks files written during this editing
@@ -63,6 +64,42 @@ struct EditProfileSheet: View {
                     Text("Profile photo")
                 } footer: {
                     Text("Without a photo your initials are shown.")
+                }
+
+                Section {
+                    if let favoriteTrack {
+                        HStack(spacing: 12) {
+                            ArtworkView(url: favoriteTrack.artworkURL, size: 48, cornerRadius: 8)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(favoriteTrack.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                Text(favoriteTrack.artistName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    NavigationLink {
+                        FavoriteTrackPicker(track: $favoriteTrack)
+                    } label: {
+                        Label(favoriteTrack == nil ? "Choose a song" : "Change song",
+                              systemImage: "music.note")
+                            .font(.subheadline.weight(.semibold))
+                    }
+
+                    if favoriteTrack != nil {
+                        Button("Remove song", role: .destructive) { favoriteTrack = nil }
+                            .font(.subheadline)
+                    }
+                } header: {
+                    Text("On repeat")
+                } footer: {
+                    Text("The song pinned to your profile — picked at signup, changed here.")
                 }
 
                 Section("Banner") {
@@ -129,6 +166,7 @@ struct EditProfileSheet: View {
                 avatarURL = me.avatarURL
                 bannerURL = me.bannerURL
                 markerSkin = me.markerSkin
+                favoriteTrack = me.favoriteTrack
             }
             .onChange(of: avatarItem) { _, item in
                 guard let item else { return }
@@ -243,6 +281,9 @@ struct EditProfileSheet: View {
             switch kind {
             case .avatar: avatarURL = url
             case .banner: bannerURL = url
+            // Post media never reaches this sheet; it is stored from the
+            // composer and belongs to an activity, not to a profile.
+            case .post: break
             }
         } catch {
             model.toasts.error(error.localizedDescription)
@@ -292,6 +333,7 @@ struct EditProfileSheet: View {
         me.avatarURL = avatarURL
         me.bannerURL = bannerURL
         me.markerSkin = markerSkin
+        me.favoriteTrack = favoriteTrack
         await model.updateProfile(me)
 
         // Sweep up session uploads that lost out, plus photos this save replaced.

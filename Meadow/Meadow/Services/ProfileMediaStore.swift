@@ -5,11 +5,15 @@ import UIKit
 /// target — avatars render at 84pt, banners at full screen width.
 enum ProfileMediaKind: String, Sendable {
     case avatar, banner
+    /// Attached to a post. Wider than a banner because a feed photo is the
+    /// content, not a backdrop, and people pinch into them.
+    case post
 
     var maxDimension: CGFloat {
         switch self {
         case .avatar: return 512
         case .banner: return 1600
+        case .post:   return 2048
         }
     }
 }

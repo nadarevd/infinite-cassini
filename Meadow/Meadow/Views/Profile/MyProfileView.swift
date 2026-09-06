@@ -9,6 +9,9 @@ struct MyProfileView: View {
     @State private var showPaywall = false
     @State private var selectedSeed: Seed?
     @State private var followList: FollowListRoute?
+    /// Bumped on pull-to-refresh, so the activity lanes reload with everything
+    /// else rather than staying on whatever they fetched when you arrived.
+    @State private var reloadToken = 0
 
     var body: some View {
         NavigationStack {
@@ -18,20 +21,15 @@ struct MyProfileView: View {
                         ProfileHeaderView(
                             profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
-                            onFollowing: { followList = .init(direction: .following, userID: me.id) }) {
-                            Button {
-                                showEdit = true
-                            } label: {
-                                Label("Edit", systemImage: "pencil")
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            .buttonStyle(.glass)
+                            onFollowing: { followList = .init(direction: .following, userID: me.id) },
+                            badge: model.isPremium ? nil : AnyView(upsellPill)) {
+                            EmptyView()
                         }
 
+                        profileActions
+                        ProfileActivityView(userID: me.id, reloadToken: reloadToken)
+
                         VStack(spacing: 16) {
-                            if !model.isPremium {
-                                premiumCard
-                            }
 
                             if !model.plantedSeeds.isEmpty {
                                 VStack(alignment: .leading, spacing: 4) {
@@ -59,6 +57,9 @@ struct MyProfileView: View {
             .ignoresSafeArea(edges: .top)
             // Without this the toolbar dims the top of the banner photo.
             .scrollEdgeEffectHidden(true, for: .top)
+            // A new account's profile is shorter than the screen, and a scroll
+            // view with nothing to scroll never offers the pull.
+            .scrollBounceBehavior(.always)
             .navigationDestination(item: $followList) { route in
                 FollowListView(direction: route.direction, userID: route.userID)
             }
@@ -72,6 +73,7 @@ struct MyProfileView: View {
                 }
             }
             .refreshable {
+                reloadToken += 1
                 await model.reloadProfile()
                 await model.loadGarden()
             }
@@ -92,34 +94,32 @@ struct MyProfileView: View {
         }
     }
 
-    private var premiumCard: some View {
-        Button {
+    /// The tier, offered once and quietly.
+    private var upsellPill: some View {
+        MeadowUpsell(style: .pill,
+                     title: "Get Meadow+",
+                     message: "Unlimited drops and longer-lived seeds.",
+                     actionLabel: "Get Meadow+") {
             showPaywall = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.title2)
-                    .foregroundStyle(Color(red: 0.95, green: 0.78, blue: 0.30))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Meadow+")
-                        .font(.headline)
-                    Text("Unlimited drops, 30-day seeds, exclusive cosmetics")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(14)
-            .background(
-                LinearGradient(colors: [Color(red: 0.13, green: 0.25, blue: 0.18), Color(red: 0.09, green: 0.12, blue: 0.10)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color(red: 0.95, green: 0.78, blue: 0.30).opacity(0.4), lineWidth: 1))
         }
-        .buttonStyle(.plain)
+    }
+
+    /// Two equal actions, the way profiles present them everywhere. Stats takes
+    /// the slot Share Profile has on X, because on your *own* profile the thing
+    /// you came back for is your numbers.
+    private var profileActions: some View {
+        HStack(spacing: 12) {
+            NavigationLink { StatsView() } label: {
+                Text("Your Stats").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.profileAction)
+
+            Button { showEdit = true } label: {
+                Text("Edit Profile").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.profileAction)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
     }
 }

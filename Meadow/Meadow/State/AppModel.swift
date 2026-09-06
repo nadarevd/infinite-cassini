@@ -28,6 +28,7 @@ final class AppModel {
     struct Settings: Codable {
         var hasOnboarded = false
         var provider: MusicProviderKind = .previewCatalog
+        var mapLook: MapLook = .meadow
         var autoCollectEnabled = true
         var notificationsEnabled = false
         /// Debug-only entitlement override, so premium paths can be exercised
@@ -52,6 +53,7 @@ final class AppModel {
             hasOnboarded         = value(.hasOnboarded, false)
             provider             = value(.provider, .previewCatalog)
             autoCollectEnabled   = value(.autoCollectEnabled, true)
+            mapLook              = value(.mapLook, .meadow)
             notificationsEnabled = value(.notificationsEnabled, false)
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])

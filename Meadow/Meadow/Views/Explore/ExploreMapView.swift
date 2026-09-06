@@ -22,6 +22,7 @@ struct ExploreMapView: View {
     @State private var pendingSeed: Seed?
     @State private var showQuests = false
     @State private var showAppleMusic = false
+    @State private var showMapLook = false
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
     @State private var mapHeight: Double = 1
@@ -67,7 +68,7 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll, showsTraffic: false))
+        .mapStyle(model.settings.mapLook.style(elevation: .realistic))
         .mapControlVisibility(.hidden)
         .ignoresSafeArea(edges: .bottom)
         .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
@@ -121,6 +122,10 @@ struct ExploreMapView: View {
         .sheet(isPresented: $showAppleMusic) {
             AppleMusicImportSheet()
         }
+        .sheet(isPresented: $showMapLook) {
+            @Bindable var model = model
+            MapLookSheet(selection: $model.settings.mapLook)
+        }
         .sheet(isPresented: $showQuests) {
             QuestsView()
                 .presentationDetents([.medium, .large])
@@ -143,6 +148,8 @@ struct ExploreMapView: View {
                 Spacer(minLength: 0)
 
                 if !model.nearbyGenres.isEmpty { genreFilter }
+
+                mapButton("map", label: "Map style") { showMapLook = true }
 
                 if is3D {
                     mapButton("view.2d", label: "Flatten map") { setPitch(0) }

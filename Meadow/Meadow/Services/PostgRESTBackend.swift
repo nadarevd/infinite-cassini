@@ -302,6 +302,31 @@ final class PostgRESTBackend: MeadowBackend {
         return (try decoder.decode([[String: UUID]].self, from: data)).count
     }
 
+    // MARK: - Feed
+    //
+    // Not yet. The `activity` table, its `created_at` index and the follow /
+    // nearby views land with the backend pass. These return empty and accept
+    // writes silently rather than throwing, so a build pointed at Postgres
+    // shows a blank feed instead of an error screen.
+
+    func activityFeed(scope: FeedScope, after cursor: String?, limit: Int) async throws -> ActivityPage {
+        ActivityPage(items: [], nextCursor: nil)
+    }
+
+    @discardableResult
+    func post(_ body: String, media: [PostMedia], seedID: UUID?) async throws -> Activity {
+        throw MeadowBackendError.unsupported("Posting needs the activity table, which isn't deployed yet.")
+    }
+
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] { [] }
+    func setReposted(_ reposted: Bool, activityID: UUID) async throws {}
+
+    /// Only seeds have a likes table so far. Once activities are a row of their
+    /// own this writes there instead, and the seed branch goes away.
+    func setLiked(_ liked: Bool, activityID: UUID) async throws {
+        try await setLiked(liked, seedID: activityID)
+    }
+
     func currentProfile() async throws -> UserProfile {
         try await profile(currentUserID)
     }

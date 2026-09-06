@@ -22,9 +22,32 @@ protocol MeadowBackend: AnyObject {
 
     // Social
     func setLiked(_ liked: Bool, seedID: UUID) async throws
+
+    /// Likes on anything the feed can show. Keyed on the activity, because a
+    /// written post has no seed to hang a like on — and a planted seed's
+    /// activity id *is* its seed id, so the two never disagree.
+    func setLiked(_ liked: Bool, activityID: UUID) async throws
     func comments(for seedID: UUID) async throws -> [SeedComment]
     func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment
     func likesGivenThisWeek() async throws -> Int
+
+    // Feed
+    /// One page of activity, newest first.
+    ///
+    /// `after` is an opaque cursor from the previous page — opaque so the
+    /// server can change what it encodes (a timestamp now, a rank later)
+    /// without the client being rewritten.
+    func activityFeed(scope: FeedScope, after cursor: String?, limit: Int) async throws -> ActivityPage
+
+    /// Write a post. Media is already stored; `seedID` attaches one of your
+    /// own seeds to it.
+    @discardableResult
+    func post(_ body: String, media: [PostMedia], seedID: UUID?) async throws -> Activity
+
+    /// One slice of a person's activity, for their profile.
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity]
+
+    func setReposted(_ reposted: Bool, activityID: UUID) async throws
 
     // Profiles
     func currentProfile() async throws -> UserProfile
@@ -73,6 +96,18 @@ enum BackendError: LocalizedError {
         case .notFound:                 return "That item no longer exists."
         case .notConfigured(let what):  return what
         case .network(let detail):      return detail
+        }
+    }
+}
+
+
+/// Something the current backend cannot do yet.
+enum MeadowBackendError: LocalizedError {
+    case unsupported(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupported(let detail): return detail
         }
     }
 }

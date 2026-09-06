@@ -8,12 +8,18 @@ struct ArtworkView: View {
     var size: CGFloat
     var cornerRadius: CGFloat = 10
 
+    /// Seeded from the cache so an already-decoded cover paints on the first
+    /// frame. Starting empty and settling is what makes a scrolled list look
+    /// like it is loading things it already has.
+    @State private var image: UIImage?
+
+    private var pixels: CGFloat { size * 3 }
+
     var body: some View {
-        AsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
-                image.resizable().scaledToFill()
-            default:
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
                 ZStack {
                     Theme.artworkFallback
                     Image(systemName: "music.note")
@@ -24,6 +30,16 @@ struct ArtworkView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .task(id: url) { await load() }
+    }
+
+    private func load() async {
+        guard let url else { image = nil; return }
+        if let hit = ArtworkStore.shared.cached(url, maxPixel: pixels) {
+            image = hit
+            return
+        }
+        image = await ArtworkStore.shared.image(for: url, maxPixel: pixels)
     }
 }
 

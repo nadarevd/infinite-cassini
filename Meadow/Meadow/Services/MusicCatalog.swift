@@ -5,6 +5,17 @@ import Foundation
 protocol MusicCatalog: Sendable {
     var kind: MusicProviderKind { get }
     func search(_ query: String, limit: Int) async throws -> [MusicTrack]
+
+    /// What this person has been listening to lately, if the catalog knows.
+    ///
+    /// Optional by design: only a catalog signed into an account can answer it,
+    /// and a planting sheet that offers nothing is better than one that shows
+    /// an error where a shortcut should be.
+    func recentlyPlayed(limit: Int) async throws -> [MusicTrack]
+}
+
+extension MusicCatalog {
+    func recentlyPlayed(limit: Int) async throws -> [MusicTrack] { [] }
 }
 
 enum MusicCatalogError: LocalizedError {

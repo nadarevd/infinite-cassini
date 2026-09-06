@@ -50,6 +50,10 @@ enum Meadow {
     /// Supporting type — captions, helper text, inactive labels.
     static let inkSecondary = adaptive(light: (0.365, 0.396, 0.373), dark: (0.635, 0.667, 0.643))
 
+    /// Meadow+. The paid tier's own colour, so the upsell never has to borrow
+    /// the accent and read like an ordinary action.
+    static let plus = adaptive(light: (0.78, 0.60, 0.16), dark: (0.95, 0.78, 0.30))
+
     /// The one accent. Meadow green in both appearances, lifted slightly in
     /// dark so it holds contrast against near-black.
     static let accent = adaptive(light: (0.204, 0.780, 0.349), dark: (0.247, 0.851, 0.408))
@@ -431,4 +435,27 @@ struct MeadowStepper: View {
             // out well past what is drawn.
             .contentShape(.rect.inset(by: -12))
     }
+}
+
+/// The outlined pill a profile uses for its own actions.
+struct ProfileActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            // Deliberately untinted. Meadow's own ink, surface and border all
+            // carry a little green, and stacked under the gold Meadow+ pill
+            // that read as a third brand colour in one band of the profile.
+            // System semantics keep these as what they are: plain actions.
+            .foregroundStyle(.primary)
+            .padding(.vertical, 11)
+            .background(.clear, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color(.separator), lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(Meadow.Motion.press, value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == ProfileActionButtonStyle {
+    static var profileAction: ProfileActionButtonStyle { ProfileActionButtonStyle() }
 }

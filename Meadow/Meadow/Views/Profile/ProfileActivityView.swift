@@ -1,0 +1,159 @@
+import SwiftUI
+
+/// One lane of one person's activity.
+///
+/// A store rather than plain `@State` so the lane gets the same optimistic
+/// reaction path the feed uses: liking something from your Reposts tab is the
+/// same operation, with the same rollback, as liking it in the feed.
+@MainActor
+@Observable
+final class ProfileActivityStore: ActivityReacting {
+    var items: [Activity] = []
+    private(set) var isLoading = true
+
+    unowned let backend: MeadowBackend
+
+    init(backend: MeadowBackend) {
+        self.backend = backend
+    }
+
+    func load(userID: UUID, lane: ActivityLane) async {
+        isLoading = true
+        items = (try? await backend.activity(by: userID, lane: lane, limit: 100)) ?? []
+        isLoading = false
+    }
+}
+
+/// What somebody has actually done, under their profile.
+///
+/// Four lanes rather than one list, because they answer different questions:
+/// what they said, what they replied to, what they passed on, and what they
+/// liked.
+///
+/// Each lane is its own query. Filtering one page of nearby activity was the
+/// obvious shortcut and the wrong one: a like on something across town would
+/// simply never appear, and the tab would look empty for reasons that had
+/// nothing to do with the person.
+struct ProfileActivityView: View {
+    var userID: UUID
+    /// Bumped by the profile's pull-to-refresh. The lanes sit inside somebody
+    /// else's scroll view, so they cannot own the gesture themselves.
+    var reloadToken: Int = 0
+
+    @Environment(AppModel.self) private var model
+    @State private var lane: ActivityLane = .posts
+    @State private var store: ProfileActivityStore?
+    @State private var selectedSeed: Seed?
+    @State private var openProfile: UUID?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            lanes
+            Divider()
+            content
+        }
+        .padding(.top, 16)
+        .task(id: LaneRequest(lane: lane, token: reloadToken)) {
+            let store = store ?? ProfileActivityStore(backend: model.backend)
+            if self.store == nil { self.store = store }
+            await store.load(userID: userID, lane: lane)
+        }
+        .navigationDestination(item: $openProfile) { id in
+            PublicProfileView(userID: id)
+        }
+        .sheet(item: $selectedSeed) { seed in
+            SeedDetailSheet(seed: seed)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// What a lane load is keyed on — the lane itself, plus whatever the
+    /// profile last pulled to refresh.
+    private struct LaneRequest: Hashable {
+        var lane: ActivityLane
+        var token: Int
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let store, !store.isLoading {
+            if store.items.isEmpty {
+                Text(lane.empty)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 40)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(store.items) { activity in
+                        ActivityRow(
+                            activity: activity,
+                            onLike: { store.toggleLike(activity) },
+                            onRepost: { store.toggleRepost(activity) },
+                            onOpen: { selectedSeed = activity.seed },
+                            onOpenProfile: { openProfile = activity.actor.id })
+                        Divider().padding(.leading, 68)
+                    }
+                }
+            }
+        } else {
+            ProgressView().padding(.vertical, 40)
+        }
+    }
+
+    private var lanes: some View {
+        HStack(spacing: 0) {
+            ForEach(ActivityLane.allCases) { item in
+                let isCurrent = lane == item
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) { lane = item }
+                } label: {
+                    VStack(spacing: 8) {
+                        Image(systemName: item.symbol)
+                            .font(.subheadline.weight(isCurrent ? .bold : .regular))
+                            .foregroundStyle(isCurrent ? Color.primary : .secondary)
+                        Capsule()
+                            .fill(isCurrent ? Meadow.accent : .clear)
+                            .frame(height: 3)
+                            .frame(maxWidth: 44)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(isCurrent ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .frame(height: 44)
+    }
+}
+
+
+extension ActivityLane {
+    var title: String {
+        switch self {
+        case .posts:   return "Posts"
+        case .replies: return "Replies"
+        case .reposts: return "Reposts"
+        case .likes:   return "Likes"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .posts:   return "text.alignleft"
+        case .replies: return "bubble.right"
+        case .reposts: return "arrow.2.squarepath"
+        case .likes:   return "heart"
+        }
+    }
+
+    var empty: String {
+        switch self {
+        case .posts:   return "Nothing posted yet."
+        case .replies: return "Replies aren't threaded yet."
+        case .reposts: return "Nothing passed on yet."
+        case .likes:   return "Nothing liked yet."
+        }
+    }
+}

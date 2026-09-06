@@ -138,28 +138,16 @@ struct AppleMusicImportSheet: View {
     }
 
     private var premiumGate: some View {
-        Button {
+        MeadowUpsell(
+            style: .row,
+            title: "Playlist import is a Meadow+ perk",
+            message: "Set it up now — upgrade to run it.",
+            actionLabel: "Upgrade"
+        ) {
             model.presentPaywall(.playlistImport)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.title3)
-                    .foregroundStyle(Color(red: 0.95, green: 0.78, blue: 0.30))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Playlist import is a Meadow+ perk")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Configure it now — upgrade to run it.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
         }
-        .buttonStyle(.plain)
     }
+
 
     @ViewBuilder
     private var existingPicker: some View {

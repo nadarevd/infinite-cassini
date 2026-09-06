@@ -13,11 +13,69 @@ struct GardenView: View {
     }
 
     @State private var mode: Mode = .collected
+    @State private var filter = GardenFilter()
+    @State private var showFilters = false
     @State private var selectedSeed: Seed?
     @State private var isExporting = false
 
-    private var seeds: [Seed] {
+    /// Everything in this half of the garden, before narrowing.
+    private var allSeeds: [Seed] {
         mode == .planted ? model.plantedSeeds : model.collectedSeeds
+    }
+
+    private var seeds: [Seed] { filter.apply(to: allSeeds) }
+
+    private var genres: [String] {
+        Set(allSeeds.compactMap(\.track.genre)).sorted()
+    }
+
+    /// Search and the filter button share a row: on a list you scroll, the way
+    /// to narrow it should not itself need finding.
+    private var searchAndFilter: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Song, artist or album", text: $filter.search)
+                    .autocorrectionDisabled()
+                if !filter.search.isEmpty {
+                    Button {
+                        filter.search = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Color(.secondarySystemBackground), in: Capsule())
+
+            Button {
+                showFilters = true
+            } label: {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 40, height: 40)
+                    .background(filter.activeCount > 0
+                                ? AnyShapeStyle(Color.accentColor.opacity(0.18))
+                                : AnyShapeStyle(Color(.secondarySystemBackground)),
+                                in: Circle())
+                    .overlay(alignment: .topTrailing) {
+                        if filter.activeCount > 0 {
+                            Text("\(filter.activeCount)")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Color.accentColor, in: Capsule())
+                                .offset(x: 4, y: -2)
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(filter.activeCount > 0
+                ? "Filters, \(filter.activeCount) active" : "Filter garden")
+        }
+        .padding(.horizontal, 16)
     }
 
     var body: some View {
@@ -34,7 +92,16 @@ struct GardenView: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
 
-                    if seeds.isEmpty {
+                    if !allSeeds.isEmpty { searchAndFilter }
+
+                    if seeds.isEmpty && filter.isNarrowing {
+                        EmptyStateView(
+                            symbol: "line.3.horizontal.decrease.circle",
+                            title: "Nothing matches",
+                            message: "No seeds here fit those filters.")
+                        Button("Clear filters") { withAnimation { filter.clear() } }
+                            .font(.subheadline.weight(.semibold))
+                    } else if seeds.isEmpty {
                         EmptyStateView(
                             symbol: mode == .planted ? "leaf" : "basket",
                             title: mode == .planted ? "Nothing planted yet" : "Nothing collected yet",
@@ -84,6 +151,9 @@ struct GardenView: View {
             .sheet(item: $selectedSeed) { seed in
                 SeedDetailSheet(seed: seed)
                     .presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: $showFilters) {
+                GardenFilterSheet(filter: $filter, genres: genres)
             }
         }
     }

@@ -30,6 +30,19 @@ struct AppleMusicCatalog: MusicCatalog {
                 "Apple Music request failed — MusicKit needs a paid developer membership with the MusicKit service enabled for this bundle ID. (\(error.localizedDescription))")
         }
     }
+
+    /// The songs most recently played on this account.
+    ///
+    /// Returns nothing rather than throwing when Apple Music is not authorized:
+    /// this feeds a shortcut above a search field, and a shortcut that isn't
+    /// available should simply be absent.
+    func recentlyPlayed(limit: Int = 10) async throws -> [MusicTrack] {
+        guard await MusicAuthorization.currentStatus == .authorized else { return [] }
+        var request = MusicRecentlyPlayedRequest<Song>()
+        request.limit = limit
+        let response = try await request.response()
+        return response.items.map { $0.asTrack() }
+    }
 }
 
 extension Song {

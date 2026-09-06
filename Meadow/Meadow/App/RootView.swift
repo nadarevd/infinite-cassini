@@ -8,7 +8,7 @@ struct RootView: View {
         let isOnboarding = model.needsAuthentication || !model.settings.hasOnboarded
 
         return Group {
-            if model.needsAuthentication || !model.settings.hasOnboarded {
+            if isOnboarding {
                 // One flow covers both cases: a first run and a signed-out
                 // return land in the same place, at different stages.
                 OnboardingFlow()
@@ -34,7 +34,7 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case explore, garden, stats, profile
+    case explore, garden, feed, profile
     /// Not a destination — selecting it opens the plant sheet.
     case plant
 }
@@ -44,6 +44,7 @@ struct MainTabView: View {
 
     @State private var selection: AppTab = .explore
     @State private var showPlant = false
+    @State private var showCompose = false
 
     var body: some View {
         TabView(selection: tabSelection) {
@@ -53,22 +54,23 @@ struct MainTabView: View {
             Tab("Garden", systemImage: "leaf.fill", value: AppTab.garden) {
                 GardenView()
             }
-            Tab("Stats", systemImage: "chart.bar.xaxis", value: AppTab.stats) {
-                StatsView()
+            Tab("Meadow", systemImage: "sparkles", value: AppTab.feed) {
+                FeedView()
             }
             Tab("Profile", systemImage: "person.crop.circle.fill", value: AppTab.profile) {
                 MyProfileView()
             }
 
-            // Planting is only meaningful on the map, so the detached button
-            // comes and goes with the Explore tab. `.search` is the only role
-            // iOS 26 renders detached from the bar — the label and the
-            // selection interception below make it a plant action.
-            if selection == .explore {
+            // The detached button belongs to whichever tab has something to
+            // create: a seed on the map, a post in the Meadow. `.search` is the
+            // only role iOS 26 renders detached from the bar, and the selection
+            // interception below turns it into the right action.
+            if selection == .explore || selection == .feed {
                 Tab(value: AppTab.plant, role: .search) {
                     Color.clear
                 } label: {
-                    Label("Plant a seed", systemImage: "plus")
+                    Label(selection == .feed ? "New post" : "Plant a seed",
+                          systemImage: selection == .feed ? "square.and.pencil" : "plus")
                 }
             }
         }
@@ -76,6 +78,12 @@ struct MainTabView: View {
         .modifier(NowPlayingAccessory(isPresented: model.player.nowPlaying != nil))
         .sheet(isPresented: $showPlant) {
             MusicSearchSheet()
+        }
+        .sheet(isPresented: $showCompose) {
+            ComposePostView { text, media, seed in
+                try await model.backend.post(text, media: media, seedID: seed?.id)
+                NotificationCenter.default.post(name: .meadowDidPost, object: nil)
+            }
         }
     }
 
@@ -85,7 +93,9 @@ struct MainTabView: View {
         Binding {
             selection
         } set: { newValue in
-            if newValue == .plant {
+            if newValue == .plant, selection == .feed {
+                showCompose = true
+            } else if newValue == .plant {
                 // Check the allowance before the search sheet, so nobody picks
                 // a song only to be blocked at the final step.
                 if model.remainingDropsThisWeek.map({ $0 <= 0 }) == true {

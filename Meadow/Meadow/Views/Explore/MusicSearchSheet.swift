@@ -10,11 +10,24 @@ struct MusicSearchSheet: View {
     @State private var isSearching = false
     @State private var searchTask: Task<Void, Never>?
     @State private var trackToPlant: MusicTrack?
+    /// Only ever non-empty on a catalog that knows the account, so the section
+    /// appears for people it can help and is simply absent for everyone else.
+    @State private var recent: [MusicTrack] = []
 
     var body: some View {
         NavigationStack {
             Group {
-                if results.isEmpty {
+                if results.isEmpty && !recent.isEmpty && query.isEmpty {
+                    List {
+                        Section("Recently played") {
+                            ForEach(recent) { track in
+                                Button { trackToPlant = track } label: { trackRow(track) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                } else if results.isEmpty {
                     EmptyStateView(
                         symbol: isSearching ? "waveform" : "magnifyingglass",
                         title: isSearching ? "Searching…" : "Find a song to plant",
@@ -43,6 +56,11 @@ struct MusicSearchSheet: View {
                 }
             }
             .searchable(text: $query, prompt: "Song or artist")
+            .task {
+                // Best effort: a shortcut that fails is a shortcut that is not
+                // there, never an error over a working search field.
+                recent = (try? await model.catalog.recentlyPlayed(limit: 10)) ?? []
+            }
             .onChange(of: query) { _, newValue in
                 searchTask?.cancel()
                 guard newValue.trimmingCharacters(in: .whitespaces).count >= 2 else {

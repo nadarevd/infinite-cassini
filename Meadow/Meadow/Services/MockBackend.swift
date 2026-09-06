@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CoreLocation
 
 /// Fully working local backend: persists to a JSON file, seeds a believable
@@ -19,7 +20,31 @@ final class MockBackend: MeadowBackend {
         var myLikes: Set<UUID> = []
         var likeEvents: [Date] = []
         var myFollows: Set<UUID> = []
+        var posts: [StoredPost] = []
+        var myReposts: Set<UUID> = []
+        var repostCounts: [UUID: Int] = [:]
         var worldSeeded = false
+    }
+
+    /// A written post. Stored separately from seeds because a post is authored,
+    /// not planted — it has no coordinate and no lifetime.
+    struct StoredPost: Codable, Identifiable {
+        var id: UUID
+        var authorID: UUID
+        var body: String
+        var seedID: UUID?
+        var createdAt: Date
+        var likes: Int = 0
+        var comments: Int = 0
+        /// Attachments, stored flat so the whole post round-trips as one row.
+        var media: [StoredMedia] = []
+    }
+
+    struct StoredMedia: Codable, Identifiable {
+        var id: UUID
+        var kind: String
+        var url: URL
+        var aspectRatio: Double
     }
 
     private var db: Database
@@ -67,6 +92,7 @@ final class MockBackend: MeadowBackend {
         guard !db.worldSeeded else { return }
         let anchor = coordinate ?? MockFixtures.torontoAnchor
         await scatterWorld(around: anchor)
+        seedConversation()
         db.worldSeeded = true
         save()
     }
@@ -216,16 +242,34 @@ final class MockBackend: MeadowBackend {
     // MARK: - Social
 
     func setLiked(_ liked: Bool, seedID: UUID) async throws {
-        guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
+        guard db.seeds.contains(where: { $0.id == seedID }) else {
             throw BackendError.notFound
         }
-        if liked, !db.myLikes.contains(seedID) {
-            db.myLikes.insert(seedID)
+        applyLike(liked, to: seedID)
+    }
+
+    func setLiked(_ liked: Bool, activityID: UUID) async throws {
+        applyLike(liked, to: activityID)
+    }
+
+    /// One store of likes, keyed by activity id — and a planted seed's activity
+    /// id is the seed's own, so liking from the feed and liking from the seed
+    /// sheet are the same row rather than two that drift apart.
+    private func applyLike(_ liked: Bool, to id: UUID) {
+        guard db.myLikes.contains(id) != liked else { return }
+        if liked {
+            db.myLikes.insert(id)
             db.likeEvents.append(.now)
-            db.seeds[index].likeCount += 1
-        } else if !liked, db.myLikes.contains(seedID) {
-            db.myLikes.remove(seedID)
-            db.seeds[index].likeCount = max(0, db.seeds[index].likeCount - 1)
+        } else {
+            db.myLikes.remove(id)
+        }
+
+        let delta = liked ? 1 : -1
+        if let index = db.seeds.firstIndex(where: { $0.id == id }) {
+            db.seeds[index].likeCount = max(0, db.seeds[index].likeCount + delta)
+        }
+        if let index = db.posts.firstIndex(where: { $0.id == id }) {
+            db.posts[index].likes = max(0, db.posts[index].likes + delta)
         }
         save()
     }
@@ -243,7 +287,7 @@ final class MockBackend: MeadowBackend {
             authorDisplayName: db.me.displayName,
             authorAvatarURL: db.me.avatarURL,
             text: text,
-            createdAt: .now)
+            createdAt: Date())
         db.comments.append(comment)
         recountComments()
         save()
@@ -253,6 +297,180 @@ final class MockBackend: MeadowBackend {
     func likesGivenThisWeek() async throws -> Int {
         let weekStart = QuestFactory.currentWeekStart
         return db.likeEvents.filter { $0 >= weekStart }.count
+    }
+
+    // MARK: - Feed
+
+    /// Seeds and posts merged into one stream, newest first.
+    ///
+    /// The cursor is the ISO timestamp of the last row handed out — exactly
+    /// what the Postgres version will do (`created_at < cursor`, indexed), so
+    /// swapping the implementation changes no client code.
+    func activityFeed(scope: FeedScope, after cursor: String?, limit: Int) async throws -> ActivityPage {
+        let formatter = ISO8601DateFormatter()
+        let byID = Dictionary(allProfiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        var stream = db.seeds.compactMap { seed -> Activity? in
+            guard let author = byID[seed.planterID] else { return nil }
+            return activity(id: seed.id, author: author, at: seed.createdAt,
+                            payload: .planted(seed),
+                            likes: seed.likeCount, comments: seed.commentCount)
+        }
+
+        stream += db.posts.compactMap { post -> Activity? in
+            guard let author = byID[post.authorID] else { return nil }
+            let seed = post.seedID.flatMap { id in db.seeds.first { $0.id == id } }
+            return activity(id: post.id, author: author, at: post.createdAt,
+                            payload: .text(body: post.body, media: post.media.map(Self.media), seed: seed),
+                            likes: post.likes, comments: post.comments)
+        }
+
+        // Following means people you follow, plus yourself — a feed that hides
+        // your own posts reads as though they failed to send.
+        if scope == .following {
+            let visible = db.myFollows.union([db.me.id])
+            stream = stream.filter { visible.contains($0.actor.id) }
+        }
+
+        stream.sort { $0.createdAt > $1.createdAt }
+        if let cursor, let mark = formatter.date(from: cursor) {
+            stream = stream.filter { $0.createdAt < mark }
+        }
+
+        let page = Array(stream.prefix(limit))
+        let next = page.count == limit ? page.last.map { formatter.string(from: $0.createdAt) } : nil
+        return ActivityPage(items: page, nextCursor: next)
+    }
+
+    private func activity(id: UUID, author: UserProfile, at date: Date,
+                          payload: Activity.Payload, likes: Int, comments: Int) -> Activity {
+        Activity(
+            id: id,
+            actor: ActivityActor(id: author.id, displayName: author.displayName,
+                                 handle: author.handle, avatarURL: author.avatarURL),
+            createdAt: date,
+            payload: payload,
+            counts: .init(likes: likes, comments: comments,
+                          reposts: db.repostCounts[id] ?? 0),
+            isLikedByMe: db.myLikes.contains(id),
+            isRepostedByMe: db.myReposts.contains(id))
+    }
+
+    /// A handful of written posts so the feed opens on a conversation rather
+    /// than a list of plantings.
+    ///
+    /// Pictures are drawn rather than bundled: the point is to exercise the one,
+    /// two, three and four-up grids and the video and GIF badges, and a
+    /// generated gradient does that without shipping megabytes of stock photos
+    /// that would only ever be seen by us.
+    private func seedConversation() {
+        let voices = allProfiles.filter { $0.id != db.me.id }.prefix(6)
+        guard !voices.isEmpty else { return }
+
+        let scripts: [(String, Int, PostMedia.Kind)] = [
+            ("Left something on the bench by the water.\n\nIf you find it, it's yours.", 1, .photo),
+            ("Three hours of walking and the only thing I collected was sunburn. Worth it.", 2, .photo),
+            ("The stretch under the bridge has turned into a whole genre of its own", 4, .photo),
+            ("Someone planted a 40-second field recording of rain and I have not stopped thinking about it", 0, .photo),
+            ("caught the exact moment the busker started", 1, .video),
+            ("my reaction to finding a seed I already had", 1, .gif),
+        ]
+
+        for (index, script) in scripts.enumerated() {
+            let author = Array(voices)[index % voices.count]
+            let media = (0..<script.1).compactMap { slot in
+                Self.drawMedia(kind: slot == 0 ? script.2 : .photo, seed: index * 10 + slot)
+            }
+            db.posts.append(StoredPost(
+                id: UUID(),
+                authorID: author.id,
+                body: script.0,
+                seedID: nil,
+                createdAt: Date().addingTimeInterval(-Double(index + 1) * 5_400),
+                likes: (3 ... 90).randomElement() ?? 12,
+                comments: (0 ... 14).randomElement() ?? 2,
+                media: media))
+        }
+    }
+
+    /// One generated picture, written to the app container so it behaves in
+    /// every way like an uploaded one — same URL plumbing, same cache.
+    private static func drawMedia(kind: PostMedia.Kind, seed: Int) -> StoredMedia? {
+        let size = CGSize(width: 900, height: seed.isMultiple(of: 3) ? 1200 : 600)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.opaque = true
+        let hue = Double((seed * 47) % 360) / 360
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let colors = [
+                UIColor(hue: hue, saturation: 0.55, brightness: 0.75, alpha: 1).cgColor,
+                UIColor(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1),
+                        saturation: 0.7, brightness: 0.35, alpha: 1).cgColor,
+            ] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                         colors: colors, locations: [0, 1]) {
+                context.cgContext.drawLinearGradient(
+                    gradient, start: .zero,
+                    end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+        }
+        guard let data = image.jpegData(compressionQuality: 0.85),
+              let directory = try? ProfileMediaFiles.directory() else { return nil }
+        let url = directory.appendingPathComponent("mock-post-\(seed).jpg")
+        try? data.write(to: url, options: .atomic)
+        return StoredMedia(id: UUID(), kind: kind.rawValue, url: url,
+                           aspectRatio: size.width / size.height)
+    }
+
+    private static func media(_ stored: StoredMedia) -> PostMedia {
+        PostMedia(id: stored.id,
+                  kind: PostMedia.Kind(rawValue: stored.kind) ?? .photo,
+                  url: stored.url,
+                  aspectRatio: stored.aspectRatio)
+    }
+
+    @discardableResult
+    func post(_ body: String, media: [PostMedia], seedID: UUID?) async throws -> Activity {
+        let stored = StoredPost(
+            id: UUID(), authorID: db.me.id, body: body, seedID: seedID, createdAt: Date(),
+            media: media.map { StoredMedia(id: $0.id, kind: $0.kind.rawValue,
+                                           url: $0.url, aspectRatio: $0.aspectRatio) })
+        db.posts.insert(stored, at: 0)
+        save()
+        let seed = seedID.flatMap { id in db.seeds.first { $0.id == id } }
+        return activity(id: stored.id, author: db.me, at: stored.createdAt,
+                        payload: .text(body: body, media: stored.media.map(Self.media), seed: seed),
+                        likes: 0, comments: 0)
+    }
+
+    /// Built from the whole world, not from a page of it: a like belongs on
+    /// your profile whether or not the thing you liked is still nearby.
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] {
+        let everything = try await activityFeed(scope: .nearby, after: nil, limit: .max).items
+        let matched: [Activity]
+        switch lane {
+        case .posts:
+            matched = everything.filter { $0.actor.id == userID }
+        case .replies:
+            // Replies are not modelled as activities yet, so this is honestly
+            // empty rather than approximated with something that isn't a reply.
+            matched = []
+        case .reposts:
+            // Only your own reposts and likes are recorded here; the personas
+            // have no such history, so somebody else's tab is honestly empty
+            // rather than quietly showing yours.
+            matched = userID == db.me.id ? everything.filter { db.myReposts.contains($0.id) } : []
+        case .likes:
+            matched = userID == db.me.id ? everything.filter { db.myLikes.contains($0.id) } : []
+        }
+        return Array(matched.prefix(limit))
+    }
+
+    func setReposted(_ reposted: Bool, activityID: UUID) async throws {
+        let had = db.myReposts.contains(activityID)
+        guard had != reposted else { return }
+        if reposted { db.myReposts.insert(activityID) } else { db.myReposts.remove(activityID) }
+        db.repostCounts[activityID] = max(0, (db.repostCounts[activityID] ?? 0) + (reposted ? 1 : -1))
+        save()
     }
 
     // MARK: - Profiles
@@ -272,6 +490,14 @@ final class MockBackend: MeadowBackend {
         }
         profile.isFollowedByMe = db.myFollows.contains(id)
         profile.seedsPlanted = max(profile.seedsPlanted, db.seeds.filter { $0.planterID == id }.count)
+        // Personas never sat through signup, so they have no pinned song.
+        // Borrowing the last thing they planted keeps the profile showing what
+        // a real account's would, without inventing a track they never chose.
+        if profile.favoriteTrack == nil {
+            profile.favoriteTrack = db.seeds
+                .filter { $0.planterID == id }
+                .max { $0.createdAt < $1.createdAt }?.track
+        }
         return profile
     }
 
