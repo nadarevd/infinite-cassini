@@ -104,8 +104,10 @@ struct ProfileHeaderView<Accessory: View>: View {
     var profile: UserProfile
     var onFollowers: () -> Void = {}
     var onFollowing: () -> Void = {}
-    /// Sits between the handle and the bio, where X puts "Get verified" — a
-    /// standing offer rather than a card competing with the person's own words.
+    /// Rides beside the display name. It sat on its own line under the handle
+    /// before, which put seven stacked elements above the fold — name, handle,
+    /// offer, song, join date, counts, buttons — and made the offer look like
+    /// part of the person's identity rather than a badge on it.
     var badge: AnyView?
     @ViewBuilder var accessory: () -> Accessory
 
@@ -147,14 +149,14 @@ struct ProfileHeaderView<Accessory: View>: View {
                 HStack(spacing: 8) {
                     Text(profile.displayName)
                         .font(.title3.bold())
+                        .lineLimit(1)
                     if profile.isPremium { MemberBadge() }
+                    if let badge { badge }
+                    Spacer(minLength: 0)
                 }
                 Text(profile.handleFormatted)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                if let badge {
-                    badge.padding(.top, 8)
-                }
                 if !profile.bio.isEmpty {
                     Text(profile.bio)
                         .font(.callout)

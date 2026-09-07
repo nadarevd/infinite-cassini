@@ -114,18 +114,23 @@ struct MeadowUpsell: View {
     /// Typeset rather than using the "+" lockup. That asset ships with its own
     /// green gradient, so it cannot be tinted — inside a gold pill it read as
     /// two brands stuck together.
+    ///
+    /// Deliberately small: it rides beside a display name, so it has to read as
+    /// a badge on the person rather than as a row of its own. A full-width band
+    /// here was one of seven stacked things above the fold.
     private var pill: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Image(systemName: "sparkles")
-                .font(.caption.weight(.bold))
+                .font(.system(size: 10, weight: .bold))
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.caption2.weight(.bold))
         }
         .foregroundStyle(Meadow.plus)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
         .background(Meadow.plus.opacity(0.14), in: Capsule())
         .overlay(Capsule().strokeBorder(Meadow.plus.opacity(0.35), lineWidth: 1))
+        .fixedSize()
     }
 
     // MARK: - Row

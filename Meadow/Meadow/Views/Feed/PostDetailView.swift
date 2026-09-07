@@ -1,0 +1,337 @@
+import SwiftUI
+
+/// One post, opened.
+///
+/// Pushed rather than sheeted, and built around the post rather than around the
+/// seed it may carry. Tapping a row used to open the seed sheet, which only
+/// worked for the subset of posts that had a seed — a photo, a clip or a plain
+/// sentence had nowhere to go. The seed, when there is one, is a card inside
+/// this page like any other attachment.
+struct PostDetailView: View {
+    var activity: Activity
+
+    @Environment(AppModel.self) private var model
+    @State private var live: Activity
+    @State private var comments: [SeedComment] = []
+    @State private var draft = ""
+    @State private var isSending = false
+    @State private var isLoading = true
+    @State private var selectedSeed: Seed?
+    @State private var openProfile: UUID?
+    @FocusState private var writing: Bool
+
+    init(activity: Activity) {
+        self.activity = activity
+        _live = State(initialValue: activity)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                author
+                payload
+                timestamp
+                Divider()
+                counts
+                Divider()
+                actions
+                Divider()
+                replies
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+        }
+        .navigationTitle("Post")
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) { composer }
+        .navigationDestination(item: $openProfile) { id in
+            PublicProfileView(userID: id)
+        }
+        .sheet(item: $selectedSeed) { seed in
+            SeedDetailSheet(seed: seed)
+                .presentationDetents([.medium, .large])
+        }
+        .task {
+            isLoading = true
+            comments = (try? await model.backend.comments(for: live.id)) ?? []
+            isLoading = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
+            guard let change = ActivityReactionChange.from(note),
+                  change.activityID == live.id else { return }
+            change.apply(to: &live)
+        }
+    }
+
+    // MARK: - The post
+
+    private var author: some View {
+        Button { openProfile = live.actor.id } label: {
+            HStack(spacing: 12) {
+                avatar
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(live.actor.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(live.actor.handleFormatted)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var avatar: some View {
+        Circle()
+            .fill(Theme.profilePlaceholder)
+            .overlay {
+                if let url = ProfileMediaFiles.resolve(live.actor.avatarURL) {
+                    ArtworkView(url: url, size: 44, cornerRadius: 22)
+                } else {
+                    Text(live.actor.initials)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(Circle())
+    }
+
+    @ViewBuilder
+    private var payload: some View {
+        switch live.payload {
+        case .planted(let seed):
+            verb("planted a seed", symbol: "leaf.fill")
+            seedCard(seed)
+        case .collected(let seed):
+            verb("collected a seed", symbol: "basket.fill")
+            seedCard(seed)
+        case .questCompleted(let title, let reward):
+            verb("finished “\(title)”", symbol: "trophy.fill")
+            Text(reward).font(.callout).foregroundStyle(.secondary)
+        case .text(let body, let media, let seed):
+            if !body.isEmpty {
+                // Bigger than in the feed. This is the post itself now, not a
+                // row competing with fifty others.
+                Text(body)
+                    .font(.title3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !media.isEmpty { MediaGrid(media: media) }
+            if let seed { seedCard(seed) }
+        }
+    }
+
+    private func verb(_ text: String, symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+    }
+
+    /// The seed as an attachment: still one tap from the full sheet, but no
+    /// longer the only thing a post can be about.
+    private func seedCard(_ seed: Seed) -> some View {
+        Button { selectedSeed = seed } label: {
+            HStack(spacing: 12) {
+                ArtworkView(url: seed.track.artworkURL, size: 56, cornerRadius: 10)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(seed.track.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(seed.track.artistName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(10)
+            .background(Color(.secondarySystemBackground),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var timestamp: some View {
+        Text(live.createdAt.formatted(date: .abbreviated, time: .shortened))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+    }
+
+    private var counts: some View {
+        HStack(spacing: 18) {
+            count(live.counts.reposts, "Reposts")
+            count(live.counts.likes, "Likes")
+            count(comments.count, "Replies")
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func count(_ value: Int, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Text("\(value)").font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 0) {
+            action(symbol: "bubble.right", isOn: false, tint: .secondary,
+                   label: "Reply") { writing = true }
+            action(symbol: "arrow.2.squarepath", isOn: live.isRepostedByMe,
+                   tint: Meadow.accent, label: "Repost") { react(repost: true) }
+            action(symbol: live.isLikedByMe ? "heart.fill" : "heart",
+                   isOn: live.isLikedByMe, tint: .pink, label: "Like") { react(repost: false) }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func action(symbol: String, isOn: Bool, tint: Color,
+                        label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body)
+                .foregroundStyle(isOn ? tint : .secondary)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 72, height: 40, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
+    }
+
+    // MARK: - Replies
+
+    @ViewBuilder
+    private var replies: some View {
+        if isLoading {
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
+        } else if comments.isEmpty {
+            Text("No replies yet. Say the first thing.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(comments) { comment in
+                    HStack(alignment: .top, spacing: 10) {
+                        Circle()
+                            .fill(Theme.profilePlaceholder)
+                            .overlay {
+                                if let url = ProfileMediaFiles.resolve(comment.authorAvatarURL) {
+                                    ArtworkView(url: url, size: 32, cornerRadius: 16)
+                                } else {
+                                    Text(String(comment.authorDisplayName.prefix(1)).uppercased())
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(width: 32, height: 32)
+                            .clipShape(Circle())
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 5) {
+                                Text(comment.authorDisplayName)
+                                    .font(.footnote.weight(.semibold))
+                                Text("@\(comment.authorHandle)")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                Text("·").foregroundStyle(.tertiary)
+                                Text(comment.createdAt.relativeShort)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            Text(comment.text)
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var composer: some View {
+        HStack(spacing: 10) {
+            TextField("Post your reply", text: $draft, axis: .vertical)
+                .lineLimit(1...4)
+                .focused($writing)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(Color(.secondarySystemBackground), in: Capsule())
+
+            Button {
+                Task { await send() }
+            } label: {
+                if isSending {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "arrow.up")
+                        .font(.subheadline.weight(.bold))
+                }
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    // MARK: - Actions
+
+    private func react(repost: Bool) {
+        let before = live
+        if repost {
+            live.isRepostedByMe.toggle()
+            live.counts.reposts = max(0, live.counts.reposts + (live.isRepostedByMe ? 1 : -1))
+        } else {
+            live.isLikedByMe.toggle()
+            live.counts.likes = max(0, live.counts.likes + (live.isLikedByMe ? 1 : -1))
+        }
+        let now = repost ? live.isRepostedByMe : live.isLikedByMe
+
+        Task {
+            do {
+                if repost {
+                    try await model.backend.setReposted(now, activityID: before.id)
+                    ActivityReactionChange(activityID: before.id, reposted: now).post()
+                } else {
+                    try await model.backend.setLiked(now, activityID: before.id)
+                    ActivityReactionChange(activityID: before.id, liked: now).post()
+                }
+            } catch {
+                live = before
+                model.toasts.error(error.localizedDescription)
+            }
+        }
+    }
+
+    private func send() async {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        isSending = true
+        defer { isSending = false }
+        do {
+            let comment = try await model.backend.addComment(text, to: live.id)
+            comments.append(comment)
+            live.counts.comments = comments.count
+            draft = ""
+            writing = false
+        } catch {
+            model.toasts.error(error.localizedDescription)
+        }
+    }
+}

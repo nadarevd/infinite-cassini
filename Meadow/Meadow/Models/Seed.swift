@@ -23,6 +23,12 @@ struct Seed: Identifiable, Codable, Hashable {
     /// Set when this seed appears in the garden's "collected" list.
     var collectedAt: Date?
 
+    /// The named areas this seed sits in, finest first, stamped when planted.
+    /// The community feed reads these; the map reads the coordinate. Neither
+    /// derives the other at read time.
+    var placeIDs: [String] = []
+    var placeName: String?
+
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
@@ -85,6 +91,36 @@ struct SeedComment: Identifiable, Codable, Hashable {
     var authorAvatarURL: URL?
     var text: String
     var createdAt: Date
+}
+
+extension Seed {
+    /// Tolerant decoding. Swift's synthesised initialiser throws on a missing
+    /// key even where a default exists, so adding a field makes every seed
+    /// already on disk fail to decode. Declared in an extension on purpose —
+    /// an initialiser in the type body would remove the memberwise one.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? container.decodeIfPresent(T.self, forKey: key)).flatMap { $0 } ?? fallback
+        }
+        self.init(
+            id: try container.decode(UUID.self, forKey: .id),
+            planterID: try container.decode(UUID.self, forKey: .planterID),
+            track: try container.decode(MusicTrack.self, forKey: .track),
+            message: value(.message, nil),
+            latitude: value(.latitude, 0),
+            longitude: value(.longitude, 0),
+            createdAt: value(.createdAt, .now),
+            expiresAt: value(.expiresAt, .now),
+            pickUpCount: value(.pickUpCount, 0),
+            likeCount: value(.likeCount, 0),
+            commentCount: value(.commentCount, 0),
+            isCollectedByMe: value(.isCollectedByMe, false),
+            isLikedByMe: value(.isLikedByMe, false),
+            collectedAt: value(.collectedAt, nil),
+            placeIDs: value(.placeIDs, []),
+            placeName: value(.placeName, nil))
+    }
 }
 
 /// Discovery + gameplay tuning knobs, in one place.

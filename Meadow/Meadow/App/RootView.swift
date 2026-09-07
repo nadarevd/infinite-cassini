@@ -27,6 +27,12 @@ struct RootView: View {
         .sheet(item: $model.paywall) { reason in
             PaywallView(reason: reason)
         }
+        // Same idea for the seed the now-playing bar opens: presented from the
+        // root, so nothing that re-lays out underneath can take it down.
+        .sheet(item: $model.openSeed) { seed in
+            SeedDetailSheet(seed: seed)
+                .presentationDetents([.medium, .large])
+        }
         .task {
             await model.start()
         }
@@ -81,8 +87,14 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showCompose) {
             ComposePostView { text, media, seed in
-                try await model.backend.post(text, media: media, seedID: seed?.id)
-                NotificationCenter.default.post(name: .meadowDidPost, object: nil)
+                // A post belongs to the room it was written in. Optional, so a
+                // post with no fix still sends — it simply has no room yet.
+                let location = model.location.currentCoordinate.map {
+                    WriteLocation(latitude: $0.latitude, longitude: $0.longitude,
+                                  places: model.placeChain)
+                }
+                try await model.backend.post(text, media: media, seedID: seed?.id, at: location)
+                NotificationCenter.default.post(name: .meadowFeedDidChange, object: nil)
             }
         }
     }

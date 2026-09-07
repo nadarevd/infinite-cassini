@@ -28,10 +28,65 @@ struct UserProfile: Identifiable, Codable, Hashable {
     var seedsPlanted: Int = 0
     var seedsCollected: Int = 0
 
-    // Client-side flag for the current viewer.
+    // Client-side flags for the current viewer.
     var isFollowedByMe: Bool = false
+    /// They follow you. Shown as a pill next to the handle, the way every
+    /// social app does, so a follow list says which way the relationship runs.
+    var followsYou: Bool = false
 
     var handleFormatted: String { "@\(handle)" }
+
+    /// Tolerant decoding. Swift's synthesised initialiser throws on a missing
+    /// key even when the property has a default, so simply *adding* a field
+    /// makes every profile already on disk fail to decode — and a profile
+    /// nested inside a saved database takes the whole database down with it.
+    /// Every non-identifying key is optional here instead.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? container.decodeIfPresent(T.self, forKey: key)).flatMap { $0 } ?? fallback
+        }
+        id              = try container.decode(UUID.self, forKey: .id)
+        handle          = value(.handle, "")
+        displayName     = value(.displayName, "")
+        bio             = value(.bio, "")
+        avatarURL       = value(.avatarURL, nil)
+        bannerURL       = value(.bannerURL, nil)
+        favoriteTrack   = value(.favoriteTrack, nil)
+        markerSkin      = value(.markerSkin, .classic)
+        joinedAt        = value(.joinedAt, .now)
+        isPremium       = value(.isPremium, false)
+        followerCount   = value(.followerCount, 0)
+        followingCount  = value(.followingCount, 0)
+        seedsPlanted    = value(.seedsPlanted, 0)
+        seedsCollected  = value(.seedsCollected, 0)
+        isFollowedByMe  = value(.isFollowedByMe, false)
+        followsYou      = value(.followsYou, false)
+    }
+
+    init(id: UUID, handle: String, displayName: String, bio: String = "",
+         avatarURL: URL? = nil, bannerURL: URL? = nil, favoriteTrack: MusicTrack? = nil,
+         markerSkin: MarkerSkin = .classic, joinedAt: Date = .now, isPremium: Bool = false,
+         followerCount: Int = 0, followingCount: Int = 0,
+         seedsPlanted: Int = 0, seedsCollected: Int = 0,
+         isFollowedByMe: Bool = false, followsYou: Bool = false) {
+        self.id = id
+        self.handle = handle
+        self.displayName = displayName
+        self.bio = bio
+        self.avatarURL = avatarURL
+        self.bannerURL = bannerURL
+        self.favoriteTrack = favoriteTrack
+        self.markerSkin = markerSkin
+        self.joinedAt = joinedAt
+        self.isPremium = isPremium
+        self.followerCount = followerCount
+        self.followingCount = followingCount
+        self.seedsPlanted = seedsPlanted
+        self.seedsCollected = seedsCollected
+        self.isFollowedByMe = isFollowedByMe
+        self.followsYou = followsYou
+    }
 
     /// Avatar fallback now that icon picking is gone — one or two letters from
     /// the display name, the way most social apps do it.

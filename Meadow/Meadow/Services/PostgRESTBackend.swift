@@ -184,7 +184,7 @@ final class PostgRESTBackend: MeadowBackend {
 
     // MARK: - MeadowBackend
 
-    func bootstrap(around coordinate: CLLocationCoordinate2D?) async {
+    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async {
         // Ensure a profile row exists for this device identity.
         let payload: [String: Any] = [
             "id": currentUserID.uuidString,
@@ -214,8 +214,16 @@ final class PostgRESTBackend: MeadowBackend {
         return (plantedRows.map { $0.asSeed() }, collectedRows.map { $0.asSeed() })
     }
 
-    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D, lifetime: TimeInterval) async throws -> Seed {
+    func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed {
+        let coordinate = CLLocationCoordinate2D(latitude: location.latitude,
+                                                longitude: location.longitude)
+        // `place_ids` is a text[] with a GIN index server-side, so a feed
+        // scoped to any level in the chain stays one indexed lookup. Assignment
+        // moves to `ST_Contains` against the boundary table once that ships;
+        // the client keeps sending the chain until then.
         let payload: [String: Any] = [
+            "place_ids": location.placeIDs,
+            "place_name": location.placeName as Any,
             "user_id": currentUserID.uuidString,
             "provider": track.provider.rawValue,
             "provider_track_id": track.providerTrackID,
@@ -309,16 +317,17 @@ final class PostgRESTBackend: MeadowBackend {
     // writes silently rather than throwing, so a build pointed at Postgres
     // shows a blank feed instead of an error screen.
 
-    func activityFeed(scope: FeedScope, after cursor: String?, limit: Int) async throws -> ActivityPage {
+    func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
         ActivityPage(items: [], nextCursor: nil)
     }
 
     @discardableResult
-    func post(_ body: String, media: [PostMedia], seedID: UUID?) async throws -> Activity {
+    func post(_ body: String, media: [PostMedia], seedID: UUID?, at location: WriteLocation?) async throws -> Activity {
         throw MeadowBackendError.unsupported("Posting needs the activity table, which isn't deployed yet.")
     }
 
     func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] { [] }
+    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] { [] }
     func setReposted(_ reposted: Bool, activityID: UUID) async throws {}
 
     /// Only seeds have a likes table so far. Once activities are a row of their

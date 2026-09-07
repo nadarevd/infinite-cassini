@@ -67,8 +67,20 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         manager.requestAlwaysAuthorization()
     }
 
+    /// Called on every fix, on the main actor.
+    ///
+    /// Set by `AppModel`, so what happens on movement — the demo world being
+    /// scattered, the feed's room resolving, seeds refetching — does not depend
+    /// on any particular screen being mounted. It used to hang off Explore's
+    /// `onChange`, which meant opening the app on the feed left it with no room
+    /// and no world until you went and looked at the map.
+    var onFix: ((CLLocationCoordinate2D) -> Void)?
+
     func startTracking() {
         manager.startUpdatingLocation()
+        // A fix already in hand still counts as an arrival for whoever just
+        // subscribed; `startUpdatingLocation` will not re-deliver it.
+        if let coordinate = currentCoordinate { onFix?(coordinate) }
     }
 
     func stopTracking() {
@@ -98,6 +110,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         Task { @MainActor in
             self.gpsCoordinate = location.coordinate
+            if !self.isSimulating { self.onFix?(location.coordinate) }
             if !self.isSimulating {
                 if let last = self.lastOdometerLocation {
                     let delta = location.distance(from: last)
@@ -128,6 +141,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         simulatedCoordinate = start
         pickNewSimulationTarget()
         isSimulating = true
+        onFix?(start)
 
         simulationTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -165,6 +179,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             longitude: current.longitude + (target.longitude - current.longitude) * fraction)
         odometerMeters += step
         distanceLog?.record(step)
+        if let coordinate = simulatedCoordinate { onFix?(coordinate) }
     }
 
     private func pickNewSimulationTarget() {

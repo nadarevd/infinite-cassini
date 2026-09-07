@@ -18,11 +18,16 @@ struct FollowListView: View {
     var body: some View {
         List {
             ForEach(profiles) { profile in
-                NavigationLink {
-                    PublicProfileView(userID: profile.id)
-                } label: {
+                ZStack {
+                    // The link sits behind the row so the follow button on top
+                    // of it stays tappable; a button inside a NavigationLink
+                    // label never receives the tap.
+                    NavigationLink { PublicProfileView(userID: profile.id) } label: { EmptyView() }
+                        .opacity(0)
                     row(profile)
                 }
+                .listRowInsets(.init(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 72 }
             }
 
             if let failure {
@@ -48,33 +53,94 @@ struct FollowListView: View {
         }
     }
 
+    /// Name and bio in full ink, handle muted — the split every social app uses,
+    /// because the name and what they say about themselves are the two things
+    /// you are actually reading down the list for.
     private func row(_ profile: UserProfile) -> some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             AvatarView(profile: profile, size: 44)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(profile.displayName)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                     if profile.isPremium {
                         Image(systemName: "sparkles")
                             .font(.caption2)
-                            .foregroundStyle(Color(red: 0.95, green: 0.78, blue: 0.30))
+                            .foregroundStyle(Meadow.plus)
                     }
                 }
-                Text(profile.handleFormatted)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 6) {
+                    Text(profile.handleFormatted)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if profile.followsYou {
+                        Text("Follows you")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color(.tertiarySystemFill),
+                                        in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
+                }
+
                 if !profile.bio.isEmpty {
                     Text(profile.bio)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
                         .lineLimit(2)
+                        .padding(.top, 2)
                 }
             }
+            // Claims the row rather than sharing it with a `Spacer`. Two
+            // flexible children in an HStack split the width evenly, which was
+            // squeezing every handle into an ellipsis for no reason.
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            followButton(profile)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+    }
+
+    /// Following state, settable from the list. Filled when you don't follow
+    /// them, outlined when you do — the same reading as the profile screen, so
+    /// the button means one thing everywhere.
+    @ViewBuilder
+    private func followButton(_ profile: UserProfile) -> some View {
+        if profile.id == model.me?.id {
+            EmptyView()
+        } else {
+            let following = profile.isFollowedByMe
+            Button {
+                Task { await setFollowing(!following, on: profile.id) }
+            } label: {
+                Text(following ? "Following" : "Follow")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(following ? Color.primary : Color(.systemBackground))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(following ? AnyShapeStyle(.clear) : AnyShapeStyle(Color.primary),
+                                in: Capsule())
+                    .overlay(Capsule().strokeBorder(following ? Color(.separator) : .clear,
+                                                    lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(following ? "Following \(profile.displayName)"
+                                          : "Follow \(profile.displayName)")
+        }
+    }
+
+    private func setFollowing(_ following: Bool, on id: UUID) async {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        let before = profiles[index]
+        profiles[index].isFollowedByMe = following
+        profiles[index].followerCount = max(0, before.followerCount + (following ? 1 : -1))
+        await model.setFollowing(following, userID: id)
     }
 
     private var loadingRow: some View {

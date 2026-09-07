@@ -20,14 +20,49 @@ final class MockBackend: MeadowBackend {
         var myLikes: Set<UUID> = []
         var likeEvents: [Date] = []
         var myFollows: Set<UUID> = []
+        /// People who follow you. Empty until the real graph exists — an
+        /// invented follower is worse than an honest zero.
+        var myFollowers: Set<UUID> = []
         var posts: [StoredPost] = []
         var myReposts: Set<UUID> = []
         var repostCounts: [UUID: Int] = [:]
         var worldSeeded = false
+
+        init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
+            self.me = me
+            self.profiles = profiles
+            self.seeds = seeds
+            self.comments = comments
+        }
+
+        /// Tolerant decoding, for the same reason `AppModel.Settings` has one:
+        /// the synthesised initialiser throws on a missing key even where a
+        /// default exists, so adding a single field silently reseeds the whole
+        /// demo world on the next launch.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+                (try? container.decodeIfPresent(T.self, forKey: key)).flatMap { $0 } ?? fallback
+            }
+            me            = try container.decode(UserProfile.self, forKey: .me)
+            profiles      = value(.profiles, [])
+            seeds         = value(.seeds, [])
+            comments      = value(.comments, [])
+            myCollections = value(.myCollections, [:])
+            myLikes       = value(.myLikes, [])
+            likeEvents    = value(.likeEvents, [])
+            myFollows     = value(.myFollows, [])
+            myFollowers   = value(.myFollowers, [])
+            posts         = value(.posts, [])
+            myReposts     = value(.myReposts, [])
+            repostCounts  = value(.repostCounts, [:])
+            worldSeeded   = value(.worldSeeded, false)
+        }
     }
 
     /// A written post. Stored separately from seeds because a post is authored,
-    /// not planted — it has no coordinate and no lifetime.
+    /// not planted — it has no lifetime, and its place is where it was written
+    /// rather than where anything can be collected.
     struct StoredPost: Codable, Identifiable {
         var id: UUID
         var authorID: UUID
@@ -36,6 +71,13 @@ final class MockBackend: MeadowBackend {
         var createdAt: Date
         var likes: Int = 0
         var comments: Int = 0
+        /// A written post had no location at all, which meant it could not
+        /// belong to any room. Both are optional: a post written with no fix
+        /// still sends, it just has no room until one is known.
+        var latitude: Double?
+        var longitude: Double?
+        var placeIDs: [String] = []
+        var placeName: String?
         /// Attachments, stored flat so the whole post round-trips as one row.
         var media: [StoredMedia] = []
     }
@@ -52,9 +94,17 @@ final class MockBackend: MeadowBackend {
 
     var currentUserID: UUID { db.me.id }
 
-    /// Seeded personas plus the wider crowd. The crowd is generated, not
-    /// persisted, so it stays out of the on-disk database.
-    private var allProfiles: [UserProfile] { db.profiles + MockFixtures.crowd }
+    /// You, the seeded personas, and the wider crowd. The crowd is generated,
+    /// not persisted, so it stays out of the on-disk database.
+    ///
+    /// You are in here too. Leaving yourself out looked harmless and was not:
+    /// the activity stream resolves each row's author through this table and
+    /// drops the ones it cannot find, so every post you wrote and every seed
+    /// you planted vanished from the feed and from your own profile.
+    private var allProfiles: [UserProfile] { [db.me] + db.profiles + MockFixtures.crowd }
+
+    /// Everyone but you — for follow lists and suggestions.
+    private var otherProfiles: [UserProfile] { db.profiles + MockFixtures.crowd }
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -88,27 +138,27 @@ final class MockBackend: MeadowBackend {
 
     // MARK: - Bootstrap / demo world
 
-    func bootstrap(around coordinate: CLLocationCoordinate2D?) async {
+    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async {
         guard !db.worldSeeded else { return }
         let anchor = coordinate ?? MockFixtures.torontoAnchor
-        await scatterWorld(around: anchor)
-        seedConversation()
+        await scatterWorld(around: anchor, places: places)
+        seedConversation(places: places)
         db.worldSeeded = true
         save()
     }
 
     /// Dev tool: re-plant the demo seeds around a coordinate (e.g. after
     /// moving cities, or to refresh expired demo seeds).
-    func rescatter(around coordinate: CLLocationCoordinate2D) async {
+    func rescatter(around coordinate: CLLocationCoordinate2D, places: [Place] = []) async {
         db.seeds.removeAll { $0.planterID != db.me.id }
         db.comments.removeAll { comment in
             !db.seeds.contains(where: { $0.id == comment.seedID })
         }
-        await scatterWorld(around: coordinate)
+        await scatterWorld(around: coordinate, places: places)
         save()
     }
 
-    private func scatterWorld(around anchor: CLLocationCoordinate2D) async {
+    private func scatterWorld(around anchor: CLLocationCoordinate2D, places: [Place]) async {
         let catalog = ITunesCatalog()
 
         // Resolve blueprint queries against the live preview catalog so demo
@@ -141,7 +191,9 @@ final class MockBackend: MeadowBackend {
                 createdAt: created,
                 expiresAt: created.addingTimeInterval(GameRules.freeSeedLifetime * 2),
                 pickUpCount: blueprint.pickUps,
-                likeCount: blueprint.likes)
+                likeCount: blueprint.likes,
+                placeIDs: places.map(\.id),
+                placeName: places.first?.name)
             newSeeds.append(seed)
         }
         db.seeds.append(contentsOf: newSeeds)
@@ -164,10 +216,17 @@ final class MockBackend: MeadowBackend {
         recountComments()
     }
 
+    /// Comments are keyed by activity id, and a planted seed's activity id is
+    /// the seed's own — so one table serves replies to a seed and replies to a
+    /// written post without either knowing about the other.
     private func recountComments() {
         for index in db.seeds.indices {
             let id = db.seeds[index].id
             db.seeds[index].commentCount = db.comments.filter { $0.seedID == id }.count
+        }
+        for index in db.posts.indices {
+            let id = db.posts[index].id
+            db.posts[index].comments = db.comments.filter { $0.seedID == id }.count
         }
     }
 
@@ -200,7 +259,9 @@ final class MockBackend: MeadowBackend {
         return (planted, collected)
     }
 
-    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D, lifetime: TimeInterval) async throws -> Seed {
+    func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed {
+        let coordinate = CLLocationCoordinate2D(latitude: location.latitude,
+                                                longitude: location.longitude)
         // Small random offset (~5m) so stacked seeds don't overlap exactly.
         let jittered = MockFixtures.offset(coordinate,
                                            east: Double.random(in: -5...5),
@@ -213,7 +274,9 @@ final class MockBackend: MeadowBackend {
             latitude: jittered.latitude,
             longitude: jittered.longitude,
             createdAt: .now,
-            expiresAt: Date.now.addingTimeInterval(lifetime))
+            expiresAt: Date.now.addingTimeInterval(lifetime),
+            placeIDs: location.placeIDs,
+            placeName: location.placeName)
         db.seeds.append(seed)
         save()
         return decorated(seed)
@@ -306,14 +369,14 @@ final class MockBackend: MeadowBackend {
     /// The cursor is the ISO timestamp of the last row handed out — exactly
     /// what the Postgres version will do (`created_at < cursor`, indexed), so
     /// swapping the implementation changes no client code.
-    func activityFeed(scope: FeedScope, after cursor: String?, limit: Int) async throws -> ActivityPage {
+    func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
         let formatter = ISO8601DateFormatter()
         let byID = Dictionary(allProfiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var stream = db.seeds.compactMap { seed -> Activity? in
             guard let author = byID[seed.planterID] else { return nil }
             return activity(id: seed.id, author: author, at: seed.createdAt,
-                            payload: .planted(seed),
+                            payload: .planted(seed), place: seed.placeName,
                             likes: seed.likeCount, comments: seed.commentCount)
         }
 
@@ -322,7 +385,18 @@ final class MockBackend: MeadowBackend {
             let seed = post.seedID.flatMap { id in db.seeds.first { $0.id == id } }
             return activity(id: post.id, author: author, at: post.createdAt,
                             payload: .text(body: post.body, media: post.media.map(Self.media), seed: seed),
+                            place: post.placeName,
                             likes: post.likes, comments: post.comments)
+        }
+
+        // A membership test on the stamped chain, which is what makes scoping
+        // to a city cost the same as scoping to a street. Rows stamped before
+        // rooms existed carry an empty chain and belong nowhere — they show in
+        // Everyone and in Following, and that is the honest answer.
+        if scope == .place, let place {
+            let inRoom = Set(db.seeds.filter { $0.placeIDs.contains(place.id) }.map(\.id))
+                .union(db.posts.filter { $0.placeIDs.contains(place.id) }.map(\.id))
+            stream = stream.filter { inRoom.contains($0.id) }
         }
 
         // Following means people you follow, plus yourself — a feed that hides
@@ -343,7 +417,8 @@ final class MockBackend: MeadowBackend {
     }
 
     private func activity(id: UUID, author: UserProfile, at date: Date,
-                          payload: Activity.Payload, likes: Int, comments: Int) -> Activity {
+                          payload: Activity.Payload, place: String? = nil,
+                          likes: Int, comments: Int) -> Activity {
         Activity(
             id: id,
             actor: ActivityActor(id: author.id, displayName: author.displayName,
@@ -352,6 +427,7 @@ final class MockBackend: MeadowBackend {
             payload: payload,
             counts: .init(likes: likes, comments: comments,
                           reposts: db.repostCounts[id] ?? 0),
+            placeName: place,
             isLikedByMe: db.myLikes.contains(id),
             isRepostedByMe: db.myReposts.contains(id))
     }
@@ -363,7 +439,7 @@ final class MockBackend: MeadowBackend {
     /// two, three and four-up grids and the video and GIF badges, and a
     /// generated gradient does that without shipping megabytes of stock photos
     /// that would only ever be seen by us.
-    private func seedConversation() {
+    private func seedConversation(places: [Place]) {
         let voices = allProfiles.filter { $0.id != db.me.id }.prefix(6)
         guard !voices.isEmpty else { return }
 
@@ -389,6 +465,8 @@ final class MockBackend: MeadowBackend {
                 createdAt: Date().addingTimeInterval(-Double(index + 1) * 5_400),
                 likes: (3 ... 90).randomElement() ?? 12,
                 comments: (0 ... 14).randomElement() ?? 2,
+                placeIDs: places.map(\.id),
+                placeName: places.first?.name,
                 media: media))
         }
     }
@@ -429,9 +507,11 @@ final class MockBackend: MeadowBackend {
     }
 
     @discardableResult
-    func post(_ body: String, media: [PostMedia], seedID: UUID?) async throws -> Activity {
+    func post(_ body: String, media: [PostMedia], seedID: UUID?, at location: WriteLocation?) async throws -> Activity {
         let stored = StoredPost(
             id: UUID(), authorID: db.me.id, body: body, seedID: seedID, createdAt: Date(),
+            latitude: location?.latitude, longitude: location?.longitude,
+            placeIDs: location?.placeIDs ?? [], placeName: location?.placeName,
             media: media.map { StoredMedia(id: $0.id, kind: $0.kind.rawValue,
                                            url: $0.url, aspectRatio: $0.aspectRatio) })
         db.posts.insert(stored, at: 0)
@@ -439,13 +519,13 @@ final class MockBackend: MeadowBackend {
         let seed = seedID.flatMap { id in db.seeds.first { $0.id == id } }
         return activity(id: stored.id, author: db.me, at: stored.createdAt,
                         payload: .text(body: body, media: stored.media.map(Self.media), seed: seed),
-                        likes: 0, comments: 0)
+                        place: location?.placeName, likes: 0, comments: 0)
     }
 
     /// Built from the whole world, not from a page of it: a like belongs on
     /// your profile whether or not the thing you liked is still nearby.
     func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] {
-        let everything = try await activityFeed(scope: .nearby, after: nil, limit: .max).items
+        let everything = try await activityFeed(scope: .place, place: nil, after: nil, limit: .max).items
         let matched: [Activity]
         switch lane {
         case .posts:
@@ -465,6 +545,23 @@ final class MockBackend: MeadowBackend {
         return Array(matched.prefix(limit))
     }
 
+    /// Keyword search over the same stream the feed reads — post bodies, track
+    /// titles, artists and handles. Linear here; a `tsvector` index there.
+    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !needle.isEmpty else { return [] }
+
+        let everything = try await activityFeed(scope: .place, place: nil, after: nil, limit: .max).items
+        return Array(everything.filter { activity in
+            var haystack = [activity.actor.displayName, activity.actor.handle]
+            if case .text(let body, _, _) = activity.payload { haystack.append(body) }
+            if let seed = activity.seed {
+                haystack += [seed.track.title, seed.track.artistName, seed.track.albumName ?? ""]
+            }
+            return haystack.contains { $0.lowercased().contains(needle) }
+        }.prefix(limit))
+    }
+
     func setReposted(_ reposted: Bool, activityID: UUID) async throws {
         let had = db.myReposts.contains(activityID)
         guard had != reposted else { return }
@@ -480,6 +577,7 @@ final class MockBackend: MeadowBackend {
         me.seedsPlanted = db.seeds.filter { $0.planterID == me.id }.count
         me.seedsCollected = db.myCollections.count
         me.followingCount = db.myFollows.count
+        me.followerCount = db.myFollowers.count
         return me
     }
 
@@ -489,6 +587,7 @@ final class MockBackend: MeadowBackend {
             throw BackendError.notFound
         }
         profile.isFollowedByMe = db.myFollows.contains(id)
+        profile.followsYou = db.myFollowers.contains(id)
         profile.seedsPlanted = max(profile.seedsPlanted, db.seeds.filter { $0.planterID == id }.count)
         // Personas never sat through signup, so they have no pinned song.
         // Borrowing the last thing they planted keeps the profile showing what
@@ -513,19 +612,30 @@ final class MockBackend: MeadowBackend {
         try? await Task.sleep(for: .milliseconds(350))
 
         let pool: [UserProfile]
-        if direction == .following, userID == db.me.id {
-            // Your own following list is the real one you've built up.
-            pool = allProfiles.filter { db.myFollows.contains($0.id) }
+        if userID == db.me.id {
+            // Your own lists are the real ones, not a sample of the directory.
+            // Zero has to mean zero: handing back everybody for an empty list
+            // is how "0 Followers" opened onto the whole app.
+            let ids = direction == .followers ? db.myFollowers : db.myFollows
+            pool = allProfiles.filter { ids.contains($0.id) }
         } else {
-            pool = allProfiles.filter { $0.id != userID }
+            // Personas have counts but no stored edges, so their lists are a
+            // stable prefix of the directory cut to the size they advertise.
+            let owner = try await profile(userID)
+            let total = direction == .followers ? owner.followerCount : owner.followingCount
+            pool = Array(otherProfiles.filter { $0.id != userID }.prefix(total))
         }
 
         guard offset < pool.count else { return [] }
-        return pool[offset..<min(offset + limit, pool.count)].map { profile in
-            var profile = profile
-            profile.isFollowedByMe = db.myFollows.contains(profile.id)
-            return profile
-        }
+        return pool[offset..<min(offset + limit, pool.count)].map(decoratedProfile)
+    }
+
+    /// Relationship flags, from the viewer's side.
+    private func decoratedProfile(_ profile: UserProfile) -> UserProfile {
+        var profile = profile
+        profile.isFollowedByMe = db.myFollows.contains(profile.id)
+        profile.followsYou = db.myFollowers.contains(profile.id)
+        return profile
     }
 
     func setFollowing(_ following: Bool, userID: UUID) async throws {
@@ -600,5 +710,31 @@ final class MockBackend: MeadowBackend {
             profiles: MockFixtures.personas,
             seeds: [],
             comments: [])
+    }
+}
+
+extension MockBackend.StoredPost {
+    /// Tolerant decoding, for the reason the database has one: a post already
+    /// on disk predates the place columns, and the synthesised initialiser
+    /// would throw on them rather than defaulting. In an extension so the
+    /// memberwise initialiser survives.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? container.decodeIfPresent(T.self, forKey: key)).flatMap { $0 } ?? fallback
+        }
+        self.init(
+            id: try container.decode(UUID.self, forKey: .id),
+            authorID: try container.decode(UUID.self, forKey: .authorID),
+            body: value(.body, ""),
+            seedID: value(.seedID, nil),
+            createdAt: value(.createdAt, .now),
+            likes: value(.likes, 0),
+            comments: value(.comments, 0),
+            latitude: value(.latitude, nil),
+            longitude: value(.longitude, nil),
+            placeIDs: value(.placeIDs, []),
+            placeName: value(.placeName, nil),
+            media: value(.media, []))
     }
 }

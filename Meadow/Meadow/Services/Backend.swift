@@ -11,12 +11,14 @@ protocol MeadowBackend: AnyObject {
 
     /// Called once at startup (and when a first location fix arrives) so the
     /// backend can prepare — the mock uses it to plant a demo world near you.
-    func bootstrap(around coordinate: CLLocationCoordinate2D?) async
+    /// `places` is the room chain for that coordinate, so a seeded demo world
+    /// lands in the same room the person opening the app is standing in.
+    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async
 
     // Seeds
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed]
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
-    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D, lifetime: TimeInterval) async throws -> Seed
+    func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
     func collect(_ seedID: UUID) async throws -> CollectResult
     func plantsThisWeek() async throws -> Int
 
@@ -37,15 +39,23 @@ protocol MeadowBackend: AnyObject {
     /// `after` is an opaque cursor from the previous page — opaque so the
     /// server can change what it encodes (a timestamp now, a rank later)
     /// without the client being rewritten.
-    func activityFeed(scope: FeedScope, after cursor: String?, limit: Int) async throws -> ActivityPage
+    /// `place` is nil for the whole stream — the honest "Everyone" state while
+    /// no room has resolved. Filtering is a membership test on the stamped
+    /// chain, so scoping to a city costs the same as scoping to a street.
+    func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage
 
     /// Write a post. Media is already stored; `seedID` attaches one of your
     /// own seeds to it.
     @discardableResult
-    func post(_ body: String, media: [PostMedia], seedID: UUID?) async throws -> Activity
+    /// `location` is optional because a post written with no fix still has to
+    /// send — it simply belongs to no room until one is known.
+    func post(_ body: String, media: [PostMedia], seedID: UUID?, at location: WriteLocation?) async throws -> Activity
 
     /// One slice of a person's activity, for their profile.
     func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity]
+
+    /// Keyword search across the activity stream — post bodies, tracks, people.
+    func searchActivity(_ query: String, limit: Int) async throws -> [Activity]
 
     func setReposted(_ reposted: Bool, activityID: UUID) async throws
 

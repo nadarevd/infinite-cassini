@@ -264,7 +264,6 @@ struct TrackPlayButton: View {
 
 struct NowPlayingBar: View {
     @Environment(AppModel.self) private var model
-    @State private var showSeed = false
 
     var body: some View {
         if let track = model.player.nowPlaying {
@@ -272,7 +271,11 @@ struct NowPlayingBar: View {
 
             HStack(spacing: 0) {
                 Button {
-                    if seed != nil { showSeed = true }
+                    // Handed to the app rather than presented from here. This
+                    // bar lives inside the tab bar's accessory, which re-lays
+                    // out the moment a sheet appears over it — taking the sheet
+                    // it was presenting down with it a frame later.
+                    model.openSeed = seed
                 } label: {
                     HStack(spacing: 10) {
                         ArtworkView(url: track.artworkURL, size: 34, cornerRadius: 6)
@@ -303,29 +306,22 @@ struct NowPlayingBar: View {
 
                 TrackPlayButton(track: track, seed: seed, size: 22)
 
-                // Deliberate gap: play and dismiss sat adjacent and got
-                // fat-fingered into each other.
-                Spacer().frame(width: 14)
-
+                // Both controls already carry a 44pt target, which is the gap.
+                // An extra 14pt on top of that was coming straight out of the
+                // title, which is the one thing in this bar worth reading.
                 Button {
                     model.player.stop()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Stop playback")
             }
             .padding(.leading, 12)
-            .sheet(isPresented: $showSeed) {
-                if let seed {
-                    SeedDetailSheet(seed: seed)
-                        .presentationDetents([.medium, .large])
-                }
-            }
         }
     }
 }

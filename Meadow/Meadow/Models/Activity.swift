@@ -22,6 +22,11 @@ struct Activity: Identifiable, Hashable, Sendable {
     /// the two drift apart forever.
     var repostedBy: ActivityActor?
 
+    /// The room this belongs to, for the row to name. Deliberately the *name*
+    /// and not the coordinate: a feed that prints where a seed is would be a
+    /// better map than the map, with no walking involved.
+    var placeName: String?
+
     /// What the viewer has already done to it, held on the item so a tap can be
     /// reflected without refetching the page.
     var isLikedByMe: Bool = false
@@ -128,31 +133,93 @@ struct ActivityPage: Sendable {
 /// can offer, because the content is pinned to places. It is listed second on
 /// purpose — following is the honest default until there is enough nearby to
 /// fill a screen.
+/// The two feeds: people, and a place.
+///
+/// `place` used to be `nearby`, which described nothing — the scope did no
+/// geographic filtering at all and returned the whole stream under a local
+/// name. It is now scoped to a named area, and falls back to `Everyone` (still
+/// the whole stream, but honestly labelled) until one resolves.
 enum FeedScope: String, CaseIterable, Identifiable, Sendable {
     case following
-    case nearby
+    case place
 
     var id: String { rawValue }
 
-    var title: String {
+    /// A place scope is named by the place. The tab only says "Everyone" when
+    /// there is genuinely no room to name.
+    func title(_ place: Place?) -> String {
         switch self {
         case .following: return "Following"
-        case .nearby:    return "Nearby"
+        case .place:     return place?.name ?? "Everyone"
         }
     }
 
-    var emptyMessage: String {
+    func emptyMessage(_ place: Place?) -> String {
         switch self {
-        case .following: return "Follow someone whose taste you trust, and what they plant shows up here."
-        case .nearby:    return "Nothing planted near you yet. Be the first."
+        case .following:
+            return "Follow someone whose taste you trust, and what they plant shows up here."
+        case .place:
+            guard let place else { return "Be the first to plant something worth walking to." }
+            switch place.level {
+            case .neighbourhood, .district:
+                return "Nothing from \(place.name) yet. Plant something, or widen to a bigger \(place.level.noun)."
+            case .city:
+                return "Nothing from \(place.name) yet. Plant something, or switch to Everyone."
+            }
         }
     }
 }
 
 extension Notification.Name {
-    /// Posted after a new post is written from the tab bar, so whatever feed is
-    /// on screen can pick it up without the bar knowing that feed exists.
-    static let meadowDidPost = Notification.Name("meadow.didPost")
+    /// Posted when content a feed would want has appeared — a post written from
+    /// the tab bar, or the demo world finishing its first scatter. Whatever feed
+    /// is on screen picks it up without the writer knowing that feed exists.
+    static let meadowFeedDidChange = Notification.Name("meadow.feedDidChange")
+
+    /// Posted after a like or repost is successfully written, so every other
+    /// list showing the same item agrees. See `ActivityReactionChange`.
+    static let meadowDidReact = Notification.Name("meadow.didReact")
+}
+
+/// A reaction that has actually landed on the server.
+///
+/// The same item is held, by value, in as many lists as happen to be on screen:
+/// the feed, four profile lanes, a seed sheet. Without this they each keep
+/// whatever they last fetched, which is how a song you just liked could be
+/// missing from your own Likes tab until you relaunched.
+///
+/// Posted only after the write succeeds — an optimistic update that later rolls
+/// back must not be broadcast as fact.
+struct ActivityReactionChange: Sendable {
+    var activityID: UUID
+    /// Nil when this reaction did not change.
+    var liked: Bool?
+    var reposted: Bool?
+    /// Whoever applied it already, so it does not apply it twice.
+    var source: ObjectIdentifier?
+
+    static let key = "change"
+
+    func post() {
+        NotificationCenter.default.post(name: .meadowDidReact, object: nil,
+                                        userInfo: [Self.key: self])
+    }
+
+    static func from(_ note: Notification) -> ActivityReactionChange? {
+        note.userInfo?[key] as? ActivityReactionChange
+    }
+
+    /// Folds the change into one item, counts included.
+    func apply(to activity: inout Activity) {
+        if let liked, liked != activity.isLikedByMe {
+            activity.isLikedByMe = liked
+            activity.counts.likes = max(0, activity.counts.likes + (liked ? 1 : -1))
+        }
+        if let reposted, reposted != activity.isRepostedByMe {
+            activity.isRepostedByMe = reposted
+            activity.counts.reposts = max(0, activity.counts.reposts + (reposted ? 1 : -1))
+        }
+    }
 }
 
 

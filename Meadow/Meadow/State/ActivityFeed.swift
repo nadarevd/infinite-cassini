@@ -29,15 +29,28 @@ final class ActivityFeed: ActivityReacting {
 
     /// Switching scope is a new list, not a filter of this one — each has its
     /// own cursor, and mixing them would corrupt both.
-    /// Nearby by default. A brand-new account follows nobody, so opening on
-    /// Following means opening on an empty screen — and the scope that always
-    /// has something in it is also the one only this app can offer.
-    var scope: FeedScope = .nearby {
+    /// The place scope by default. A brand-new account follows nobody, so
+    /// opening on Following means opening on an empty screen — and the scope
+    /// that always has something in it is also the one only this app can offer.
+    var scope: FeedScope = .place {
         didSet {
             guard scope != oldValue else { return }
-            items = []
-            Task { await refresh() }
+            reload()
         }
+    }
+
+    /// The room the place scope is showing. Nil is the honest "Everyone" —
+    /// the whole stream, labelled as the whole stream.
+    var place: Place? {
+        didSet {
+            guard place != oldValue, scope == .place else { return }
+            reload()
+        }
+    }
+
+    private func reload() {
+        items = []
+        Task { await refresh() }
     }
 
     private var cursor: String?
@@ -74,7 +87,8 @@ final class ActivityFeed: ActivityReacting {
             loadTask = nil
         }
         do {
-            let page = try await backend.activityFeed(scope: scope, after: replacing ? nil : cursor, limit: 20)
+            let page = try await backend.activityFeed(scope: scope, place: place,
+                                                      after: replacing ? nil : cursor, limit: 20)
             guard !Task.isCancelled else { return }
 
             if replacing {
@@ -105,8 +119,8 @@ final class ActivityFeed: ActivityReacting {
     /// A new post goes straight to the top rather than waiting for a refetch —
     /// seeing your own words appear instantly is most of what makes posting
     /// feel like it worked.
-    func publish(_ body: String, media: [PostMedia], seed: Seed?) async throws {
-        let activity = try await backend.post(body, media: media, seedID: seed?.id)
+    func publish(_ body: String, media: [PostMedia], seed: Seed?, at location: WriteLocation?) async throws {
+        let activity = try await backend.post(body, media: media, seedID: seed?.id, at: location)
         items.insert(activity, at: 0)
     }
 }

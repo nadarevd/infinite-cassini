@@ -43,8 +43,12 @@ struct ProfileActivityView: View {
     @Environment(AppModel.self) private var model
     @State private var lane: ActivityLane = .posts
     @State private var store: ProfileActivityStore?
-    @State private var selectedSeed: Seed?
+    @State private var openPost: Activity?
     @State private var openProfile: UUID?
+    /// Bumped by a reaction from anywhere else in the app. A lane's *contents*
+    /// depend on what you have liked or reposted, so unlike the feed it cannot
+    /// just patch a row in place — the row may not be in the list yet.
+    @State private var externalReactions = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,7 +57,7 @@ struct ProfileActivityView: View {
             content
         }
         .padding(.top, 16)
-        .task(id: LaneRequest(lane: lane, token: reloadToken)) {
+        .task(id: LaneRequest(lane: lane, token: reloadToken &+ externalReactions)) {
             let store = store ?? ProfileActivityStore(backend: model.backend)
             if self.store == nil { self.store = store }
             await store.load(userID: userID, lane: lane)
@@ -61,9 +65,17 @@ struct ProfileActivityView: View {
         .navigationDestination(item: $openProfile) { id in
             PublicProfileView(userID: id)
         }
-        .sheet(item: $selectedSeed) { seed in
-            SeedDetailSheet(seed: seed)
-                .presentationDetents([.medium, .large])
+        .navigationDestination(item: $openPost) { activity in
+            PostDetailView(activity: activity)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
+            guard let store, let change = ActivityReactionChange.from(note) else { return }
+            // Its own reaction is already applied; anything else means the lane
+            // has to ask again, because membership may have changed under it.
+            if change.source == ObjectIdentifier(store) {
+                return
+            }
+            externalReactions &+= 1
         }
     }
 
@@ -89,7 +101,7 @@ struct ProfileActivityView: View {
                             activity: activity,
                             onLike: { store.toggleLike(activity) },
                             onRepost: { store.toggleRepost(activity) },
-                            onOpen: { selectedSeed = activity.seed },
+                            onOpen: { openPost = activity },
                             onOpenProfile: { openProfile = activity.actor.id })
                         Divider().padding(.leading, 68)
                     }

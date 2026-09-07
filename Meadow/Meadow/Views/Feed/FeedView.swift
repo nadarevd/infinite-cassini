@@ -10,8 +10,9 @@ import SwiftUI
 struct FeedView: View {
     @Environment(AppModel.self) private var model
     @State private var feed: ActivityFeed?
-    @State private var selectedSeed: Seed?
+    @State private var openPost: Activity?
     @State private var openProfile: UUID?
+    @State private var isSearching = false
 
     var body: some View {
         NavigationStack {
@@ -34,11 +35,18 @@ struct FeedView: View {
             .navigationDestination(item: $openProfile) { id in
                 PublicProfileView(userID: id)
             }
-            .sheet(item: $selectedSeed) { seed in
-                SeedDetailSheet(seed: seed)
-                    .presentationDetents([.medium, .large])
+            .navigationDestination(item: $openPost) { activity in
+                PostDetailView(activity: activity)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .meadowDidPost)) { _ in
+            .navigationDestination(isPresented: $isSearching) {
+                FeedSearchView()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
+                // Patched in place, never refetched: a like from a profile lane
+                // must not throw away the page you have scrolled through.
+                if let change = ActivityReactionChange.from(note) { feed?.absorb(change) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .meadowFeedDidChange)) { _ in
                 // Posting now happens from the tab bar, which has no reference
                 // to this store — so the feed listens rather than the bar
                 // reaching in.
@@ -46,9 +54,19 @@ struct FeedView: View {
             }
         }
         .task {
-            if feed == nil { feed = ActivityFeed(backend: model.backend) }
+            if feed == nil {
+                let store = ActivityFeed(backend: model.backend)
+                store.place = model.homePlace
+                feed = store
+            }
             guard let feed, feed.items.isEmpty else { return }
             await feed.refresh()
+        }
+        // The room resolves after a GPS fix and a gazetteer lookup, which is
+        // usually a second or two after this screen first draws.
+        .onChange(of: model.homePlace) { _, room in
+            guard feed?.place == nil else { return }
+            feed?.place = room
         }
     }
 
@@ -63,6 +81,15 @@ struct FeedView: View {
                 HStack {
                     AvatarView(profile: model.me, size: 32)
                     Spacer()
+                    Button { isSearching = true } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Search posts")
                 }
             }
             .padding(.horizontal, 16)
@@ -78,28 +105,75 @@ struct FeedView: View {
         HStack(spacing: 0) {
             ForEach(FeedScope.allCases) { scope in
                 let isCurrent = feed.scope == scope
-                Button {
-                    withAnimation(.snappy(duration: 0.22)) { feed.scope = scope }
-                } label: {
-                    VStack(spacing: 8) {
-                        Text(scope.title)
-                            .font(.subheadline.weight(isCurrent ? .bold : .regular))
-                            .foregroundStyle(isCurrent ? Color.primary : .secondary)
-                        // The underline is the whole tell: it says which of two
-                        // equal words is the live one without colouring either.
-                        Capsule()
-                            .fill(isCurrent ? Meadow.accent : .clear)
-                            .frame(height: 3)
-                            .frame(maxWidth: 56)
+                // The place tab is named by the place, and once you are in it
+                // the same tap widens the room. A neighbourhood with four posts
+                // a week is deader than a global firehose, so the way out has
+                // to be one tap from the thing that is empty.
+                if scope == .place, isCurrent, !rooms(feed).isEmpty {
+                    Menu {
+                        roomOptions(feed)
+                    } label: {
+                        tabLabel(scope.title(feed.place), isCurrent: true, showsChevron: true)
                     }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(.rect)
+                    .accessibilityLabel("Room: \(scope.title(feed.place)). Change.")
+                } else {
+                    Button {
+                        withAnimation(.snappy(duration: 0.22)) { feed.scope = scope }
+                    } label: {
+                        tabLabel(scope.title(feed.place), isCurrent: isCurrent, showsChevron: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isCurrent ? [.isSelected, .isButton] : .isButton)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isCurrent ? [.isSelected, .isButton] : .isButton)
             }
         }
         .frame(height: 44)
+    }
+
+    private func tabLabel(_ title: String, isCurrent: Bool, showsChevron: Bool) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.subheadline.weight(isCurrent ? .bold : .regular))
+                    .lineLimit(1)
+                if showsChevron {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                }
+            }
+            .foregroundStyle(isCurrent ? Color.primary : .secondary)
+            // The underline is the whole tell: it says which of two words is
+            // the live one without colouring either.
+            Capsule()
+                .fill(isCurrent ? Meadow.accent : .clear)
+                .frame(height: 3)
+                .frame(maxWidth: 70)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+        .padding(.horizontal, 8)
+    }
+
+    /// Every room you could be in, finest first, plus the whole world.
+    private func rooms(_ feed: ActivityFeed) -> [Place] { model.placeChain }
+
+    @ViewBuilder
+    private func roomOptions(_ feed: ActivityFeed) -> some View {
+        ForEach(rooms(feed)) { room in
+            Button {
+                feed.place = room
+                model.homePlace = room
+            } label: {
+                Label("\(room.name)  ·  \(room.level.noun)",
+                      systemImage: feed.place == room ? "checkmark" : "mappin.and.ellipse")
+            }
+        }
+        Divider()
+        Button {
+            feed.place = nil
+        } label: {
+            Label("Everyone", systemImage: feed.place == nil ? "checkmark" : "globe")
+        }
     }
 
 
@@ -119,7 +193,7 @@ struct FeedView: View {
             EmptyStateView(
                 symbol: "sparkles",
                 title: feed.failure == nil ? "Nothing here yet" : "Couldn't load this",
-                message: feed.failure ?? feed.scope.emptyMessage)
+                message: feed.failure ?? feed.scope.emptyMessage(feed.place))
                 .padding(.top, 60)
         }
         // Scrollable even when empty, so pull-to-refresh still works — an empty
@@ -135,7 +209,7 @@ struct FeedView: View {
                             activity: activity,
                             onLike: { feed.toggleLike(activity) },
                             onRepost: { feed.toggleRepost(activity) },
-                            onOpen: { selectedSeed = activity.seed },
+                            onOpen: { openPost = activity },
                             onOpenProfile: { openProfile = activity.actor.id })
                         .onAppear { feed.loadMoreIfNeeded(currentItem: activity) }
 
@@ -185,7 +259,9 @@ struct ActivityRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .contentShape(.rect)
-        .onTapGesture { if activity.seed != nil { onOpen() } }
+        // Every post opens, not only the ones carrying a seed. A photo, a clip
+        // or a plain sentence is still a post with replies underneath it.
+        .onTapGesture(perform: onOpen)
     }
 
     private var avatar: some View {
@@ -225,10 +301,15 @@ struct ActivityRow: View {
     private var payloadBody: some View {
         switch activity.payload {
         case .planted(let seed):
-            verb("planted a seed", symbol: "leaf.fill")
+            // Names the room, never the point, and offers no Collect. A feed
+            // that printed coordinates would be a better map than the map, with
+            // no walking involved — which is the whole thing this must not be.
+            verb(activity.placeName.map { "planted a seed in \($0)" } ?? "planted a seed",
+                 symbol: "leaf.fill")
             trackCard(seed)
         case .collected(let seed):
-            verb("collected a seed", symbol: "basket.fill")
+            verb(activity.placeName.map { "collected a seed in \($0)" } ?? "collected a seed",
+                 symbol: "basket.fill")
             trackCard(seed)
         case .questCompleted(let title, let reward):
             verb("finished “\(title)”", symbol: "trophy.fill")

@@ -1,0 +1,78 @@
+import SwiftUI
+
+/// Keyword search over the feed.
+///
+/// Its own screen rather than a filter on the feed: searching is a different
+/// intent from browsing, and pushing means backing out returns you to exactly
+/// the row you left.
+struct FeedSearchView: View {
+    @Environment(AppModel.self) private var model
+
+    @State private var query = ""
+    @State private var results: [Activity] = []
+    @State private var isSearching = false
+    @State private var hasSearched = false
+    @State private var searchTask: Task<Void, Never>?
+    @State private var openPost: Activity?
+    @State private var openProfile: UUID?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(results) { activity in
+                    ActivityRow(
+                        activity: activity,
+                        onLike: {}, onRepost: {},
+                        onOpen: { openPost = activity },
+                        onOpenProfile: { openProfile = activity.actor.id })
+                    Divider().padding(.leading, 68)
+                }
+            }
+        }
+        .overlay { status }
+        .searchable(text: $query, prompt: "Search posts, songs, people")
+        .autocorrectionDisabled()
+        .navigationTitle("Search")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openPost) { PostDetailView(activity: $0) }
+        .navigationDestination(item: $openProfile) { PublicProfileView(userID: $0) }
+        .onChange(of: query) { _, value in schedule(value) }
+        .onDisappear { searchTask?.cancel() }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if isSearching, results.isEmpty {
+            ProgressView()
+        } else if results.isEmpty {
+            EmptyStateView(
+                symbol: hasSearched ? "magnifyingglass" : "text.magnifyingglass",
+                title: hasSearched ? "Nothing for “\(query)”" : "Find something",
+                message: hasSearched
+                    ? "Try a song, an artist, or someone's handle."
+                    : "Search what people wrote, the songs they planted, or who planted them.")
+        }
+    }
+
+    /// Debounced, so typing a word does not fire a request per keystroke.
+    private func schedule(_ value: String) {
+        searchTask?.cancel()
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else {
+            results = []
+            isSearching = false
+            hasSearched = false
+            return
+        }
+        isSearching = true
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            let found = (try? await model.backend.searchActivity(trimmed, limit: 50)) ?? []
+            guard !Task.isCancelled else { return }
+            results = found
+            hasSearched = true
+            isSearching = false
+        }
+    }
+}

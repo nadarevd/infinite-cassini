@@ -97,7 +97,10 @@ struct MyProfileView: View {
     /// The tier, offered once and quietly.
     private var upsellPill: some View {
         MeadowUpsell(style: .pill,
-                     title: "Get Meadow+",
+                     // Beside the display name the verb is redundant — the pill
+                     // is obviously a button, and "Get" made it wider than the
+                     // name it sits next to.
+                     title: "Meadow+",
                      message: "Unlimited drops and longer-lived seeds.",
                      actionLabel: "Get Meadow+") {
             showPaywall = true

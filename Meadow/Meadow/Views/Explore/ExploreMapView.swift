@@ -98,7 +98,6 @@ struct ExploreMapView: View {
                                                pitch: cameraPitch))
                 }
             }
-            Task { await model.handleLocationChange(coordinate) }
         }
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .bottomTrailing) { locateButton }

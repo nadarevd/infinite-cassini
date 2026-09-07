@@ -23,7 +23,12 @@ extension ActivityReacting {
             // seed-shaped write silently dropped every like on a written post,
             // which is why liked posts never reached the Likes lane.
             try await backend.setLiked(liked, activityID: activity.id)
-        } reads: { $0.isLikedByMe }
+        } reads: {
+            $0.isLikedByMe
+        } broadcast: { [weak self] liked in
+            ActivityReactionChange(activityID: activity.id, liked: liked,
+                                   source: self.map(ObjectIdentifier.init))
+        }
     }
 
     func toggleRepost(_ activity: Activity) {
@@ -32,14 +37,30 @@ extension ActivityReacting {
             item.counts.reposts += item.isRepostedByMe ? 1 : -1
         } write: { [backend = self.backend] reposted in
             try await backend.setReposted(reposted, activityID: activity.id)
-        } reads: { $0.isRepostedByMe }
+        } reads: {
+            $0.isRepostedByMe
+        } broadcast: { [weak self] reposted in
+            ActivityReactionChange(activityID: activity.id, reposted: reposted,
+                                   source: self.map(ObjectIdentifier.init))
+        }
     }
 
-    /// Apply, send, and put the whole item back if the send fails.
+    /// Someone else's reaction, landing here. Patched in place rather than
+    /// refetched: a list you have scrolled must not jump because a like
+    /// happened on another screen.
+    func absorb(_ change: ActivityReactionChange) {
+        guard change.source != ObjectIdentifier(self) else { return }
+        guard let index = items.firstIndex(where: { $0.id == change.activityID }) else { return }
+        change.apply(to: &items[index])
+    }
+
+    /// Apply, send, and put the whole item back if the send fails. Only a send
+    /// that succeeded is announced to the rest of the app.
     func mutate(_ activity: Activity,
                 _ apply: (inout Activity) -> Void,
                 write: @escaping @Sendable (Bool) async throws -> Void,
-                reads: (Activity) -> Bool) {
+                reads: (Activity) -> Bool,
+                broadcast: @escaping (Bool) -> ActivityReactionChange) {
         guard let index = items.firstIndex(where: { $0.id == activity.id }) else { return }
         let before = items[index]
         apply(&items[index])
@@ -48,6 +69,7 @@ extension ActivityReacting {
         Task { [weak self] in
             do {
                 try await write(now)
+                broadcast(now).post()
             } catch {
                 guard let self,
                       let index = self.items.firstIndex(where: { $0.id == before.id }) else { return }

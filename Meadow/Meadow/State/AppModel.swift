@@ -17,6 +17,7 @@ final class AppModel {
     let media: ProfileMediaStore = LocalProfileMediaStore()
     let distance = DistanceLog()
     let subscriptions = SubscriptionStore()
+    let placeResolver: PlaceResolving = GeocoderPlaceResolver()
 
     private(set) var backend: MeadowBackend
     private(set) var catalog: MusicCatalog
@@ -68,10 +69,31 @@ final class AppModel {
     /// Session-only genre filter for the Explore map (nil = show everything).
     var activeGenreFilter: String?
 
+    /// The rooms you are standing in, finest first. Empty until a fix and a
+    /// gazetteer lookup have both landed, which is the state the feed labels
+    /// "Everyone" rather than pretending to be local.
+    private(set) var placeChain: [Place] = []
+
+    /// The room the community feed opens on.
+    ///
+    /// Defaults to the *widest* resolved room rather than the finest, and
+    /// deliberately: a neighbourhood with four posts a week is deader than a
+    /// global firehose, and emptiness is the real risk with this feature. It
+    /// narrows by hand from the feed's own control.
+    var homePlace: Place? {
+        didSet { persistHomePlace() }
+    }
+
     /// Non-nil while the paywall is showing. Anything in the app can set this,
     /// and RootView presents it — so a blocked action never has to know how
     /// the paywall is wired up.
     var paywall: PaywallReason?
+
+    /// Non-nil while a seed sheet is showing from somewhere with no view of its
+    /// own to present from — the now-playing bar lives inside the tab bar's
+    /// accessory, and a sheet presented from there is torn down with the
+    /// accessory the moment the bar re-lays out.
+    var openSeed: Seed?
 
     /// The single entitlement check. Reads the live StoreKit entitlement, with
     /// a debug override so premium paths stay testable before enrolment.
@@ -141,7 +163,47 @@ final class AppModel {
         // Charts need history to be worth looking at; only the mock world is
         // allowed to invent it.
         if backend is MockBackend { distance.seedDemoHistoryIfEmpty() }
+        if let data = UserDefaults.standard.data(forKey: "meadow.homePlace"),
+           let stored = try? JSONDecoder().decode(Place.self, from: data) {
+            homePlace = stored
+        }
         startCommunitySimulation()
+        observeReactions()
+    }
+
+    /// Likes landing from the feed or a profile lane, folded back into the seed
+    /// lists the map and garden read from. A planted seed's activity id is the
+    /// seed's own id, so the two sides of the app are talking about the same row.
+    private func observeReactions() {
+        Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: .meadowDidReact) {
+                guard let self, let change = ActivityReactionChange.from(note),
+                      let liked = change.liked else { continue }
+                applyToSeed(change.activityID) { seed in
+                    guard seed.isLikedByMe != liked else { return }
+                    seed.isLikedByMe = liked
+                    seed.likeCount = max(0, seed.likeCount + (liked ? 1 : -1))
+                }
+            }
+        }
+    }
+
+    private func persistHomePlace() {
+        guard let homePlace, let data = try? JSONEncoder().encode(homePlace) else {
+            UserDefaults.standard.removeObject(forKey: "meadow.homePlace")
+            return
+        }
+        UserDefaults.standard.set(data, forKey: "meadow.homePlace")
+    }
+
+    /// Resolves the room chain for a coordinate and adopts one as home if
+    /// nothing has been chosen yet. Cheap to call on every fix — the resolver
+    /// caches to about 110 m, so walking a street is one lookup.
+    func refreshPlaces(around coordinate: CLLocationCoordinate2D) async {
+        let chain = await placeResolver.places(at: coordinate)
+        guard !chain.isEmpty else { return }
+        placeChain = chain
+        if homePlace == nil { homePlace = chain.last }
     }
 
     private func persistSettings() {
@@ -154,6 +216,13 @@ final class AppModel {
 
     /// Kick everything off once the UI appears.
     func start() async {
+        // Location handling belongs here, not on a screen. Anything that reacts
+        // to movement now does so whichever tab the app opened on.
+        location.onFix = { [weak self] coordinate in
+            guard let self else { return }
+            Task { await self.handleLocationChange(coordinate) }
+        }
+
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
         await subscriptions.load()
@@ -177,7 +246,7 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(6))
             if !bootstrapped {
                 bootstrapped = true
-                await backend.bootstrap(around: nil)
+                await backend.bootstrap(around: nil, places: placeChain)
                 await refreshNearby(force: true)
             }
         }
@@ -187,10 +256,19 @@ final class AppModel {
     func handleLocationChange(_ coordinate: CLLocationCoordinate2D) async {
         if !bootstrapped {
             bootstrapped = true
-            await backend.bootstrap(around: coordinate)
+            // Before the world is scattered, so the demo seeds land in the room
+            // the person is actually standing in rather than in no room at all.
+            await refreshPlaces(around: coordinate)
+            await backend.bootstrap(around: coordinate, places: placeChain)
             await refreshNearby(force: true)
+            // Scattering the demo world takes a few seconds of catalog lookups,
+            // which is long enough for a feed to have already loaded and found
+            // nothing. Tell it the world arrived.
+            NotificationCenter.default.post(name: .meadowFeedDidChange, object: nil)
             return
         }
+
+        await refreshPlaces(around: coordinate)
 
         if let last = lastFetchCoordinate {
             let moved = CLLocation(latitude: last.latitude, longitude: last.longitude)
@@ -252,7 +330,12 @@ final class AppModel {
         }
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
-            let seed = try await backend.plantSeed(track: track, message: message, at: coordinate, lifetime: lifetime)
+            let seed = try await backend.plantSeed(
+                track: track, message: message,
+                at: WriteLocation(latitude: coordinate.latitude,
+                                  longitude: coordinate.longitude,
+                                  places: placeChain),
+                lifetime: lifetime)
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
             plantsThisWeek += 1
@@ -333,6 +416,9 @@ final class AppModel {
                 $0.isLikedByMe = newValue
                 $0.likeCount += newValue ? 1 : -1
             }
+            // A seed's activity id is the seed's id, so the feed and the
+            // profile lanes can pick this up without refetching.
+            ActivityReactionChange(activityID: seed.id, liked: newValue).post()
             refreshQuests()
         } catch {
             toasts.error(error.localizedDescription)
@@ -542,7 +628,7 @@ final class AppModel {
 
     func rescatterDemoSeeds() async {
         guard let mock = backend as? MockBackend, let coordinate = location.currentCoordinate else { return }
-        await mock.rescatter(around: coordinate)
+        await mock.rescatter(around: coordinate, places: placeChain)
         await refreshNearby(force: true)
         toasts.show("Demo seeds re-planted around you", symbol: "sparkles")
     }
