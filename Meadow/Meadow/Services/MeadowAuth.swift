@@ -3,15 +3,14 @@ import Observation
 
 /// Where the backend lives. Empty `apiURL` keeps the app on the mock.
 ///
-/// Phase 1 is LAN-only: point these at the Mac mini's LAN address while
-/// developing, then at the Cloudflare hostnames once the tunnel route exists.
+/// Public HTTPS through the Cloudflare tunnel on sheepjet. The containers bind
+/// to loopback only, so these hostnames are the sole way in — there is no LAN
+/// address to fall back to, and no App Transport Security exception.
 enum APIConfig {
-    /// PostgREST on the Mac mini. Plain HTTP over the LAN is allowed by the
-    /// NSAllowsLocalNetworking exception in Info.plist; this moves to
-    /// https://meadow-api.sheepjet.net once the tunnel route exists.
-    static let apiURL = "http://10.88.111.137:3310"
+    /// PostgREST.
+    static let apiURL = "https://meadow-api.sheepjet.net"
     /// Better Auth + profile media.
-    static let authURL = "http://10.88.111.137:3311"
+    static let authURL = "https://meadow-auth.sheepjet.net"
 
     static var isConfigured: Bool { !apiURL.isEmpty && !authURL.isEmpty }
 }
