@@ -4,6 +4,22 @@
 greenfield deployment. What is missing is public exposure, durability and
 release hygiene.
 
+## Progress
+
+| Phase | Status |
+|---|---|
+| 0 — commit the live auth code, track `services/hearth/` | ✅ done 7 Sep |
+| 1 — public ingress, loopback binds, iOS on HTTPS | ✅ done 7 Sep |
+| 2 — backups | ✅ nightly 03:30, restore tested. **Off-machine copy still outstanding** |
+| 3 — reboot survival | ✅ auto-login + Docker autostart, reboot verified |
+| 4 — capacity (disk, Docker memory, native arm64 PostGIS) | ⬜ outstanding |
+| 5 — the activity/place schema | ✅ `002_activity.sql` applied 7 Sep. Swift side outstanding |
+| 6 — email verification, rate limiting, Terms/Privacy pages | ⬜ outstanding |
+| 7 — CI health gate, pre-deploy dump | ⬜ outstanding |
+
+Migrations now run automatically on every deploy via `services/meadow/migrate.sh`,
+tracked in a `schema_migrations` ledger.
+
 **Verified on the box, 7 September 2026:**
 
 | Container | Image | Up | Port |

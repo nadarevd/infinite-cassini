@@ -125,7 +125,7 @@ struct SettingsView: View {
                 LabeledContent("Active backend",
                                value: model.backend is MockBackend ? "Local demo world" : "Meadow server")
                 if APIConfig.isConfigured {
-                    Toggle("Use Meadow server", isOn: $model.settings.usesSupabase)
+                    Toggle("Use Meadow server", isOn: $model.settings.usesMeadowServer)
                     LabeledContent("Signed in",
                                    value: model.auth?.isSignedIn == true ? "Yes" : "No")
                     Text("Restart the app to apply.")

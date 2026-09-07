@@ -140,6 +140,8 @@ final class PostgRESTBackend: MeadowBackend {
         var avatar_url: String?
         var banner_url: String?
         var marker_skin: String?
+        var favorite_track: MusicTrack?
+        var is_premium: Bool?
         var created_at: Date
         var follower_count: Int?
         var following_count: Int?
@@ -154,8 +156,10 @@ final class PostgRESTBackend: MeadowBackend {
                 bio: bio ?? "",
                 avatarURL: avatar_url.flatMap(URL.init(string:)),
                 bannerURL: banner_url.flatMap(URL.init(string:)),
+                favoriteTrack: favorite_track,
                 markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
                 joinedAt: created_at,
+                isPremium: is_premium ?? false,
                 followerCount: follower_count ?? 0,
                 followingCount: following_count ?? 0,
                 seedsPlanted: seeds_planted ?? 0,
@@ -165,8 +169,10 @@ final class PostgRESTBackend: MeadowBackend {
 
     private struct CommentRow: Codable {
         var id: UUID
-        var seed_id: UUID
+        /// Named for the activity, which for a planted seed *is* the seed.
+        var activity_id: UUID
         var user_id: UUID
+        var author_avatar_url: String?
         var author_handle: String?
         var author_display_name: String?
         var text: String
@@ -174,10 +180,10 @@ final class PostgRESTBackend: MeadowBackend {
 
         func asComment() -> SeedComment {
             SeedComment(
-                id: id, seedID: seed_id, authorID: user_id,
+                id: id, seedID: activity_id, authorID: user_id,
                 authorHandle: author_handle ?? "someone",
                 authorDisplayName: author_display_name ?? "Someone",
-                authorAvatarURL: nil,
+                authorAvatarURL: author_avatar_url.flatMap(URL.init(string:)),
                 text: text, createdAt: created_at)
         }
     }
@@ -266,22 +272,16 @@ final class PostgRESTBackend: MeadowBackend {
         return (try decoder.decode([[String: UUID]].self, from: data)).count
     }
 
+    /// The map and the seed sheet still speak in seed ids. A planted seed's
+    /// activity id is that same id, so this is the same row — not a parallel
+    /// one that would let the two counts drift apart.
     func setLiked(_ liked: Bool, seedID: UUID) async throws {
-        if liked {
-            let body = try JSONSerialization.data(withJSONObject: [
-                "user_id": currentUserID.uuidString, "seed_id": seedID.uuidString])
-            _ = try? await request("seed_likes", method: "POST", body: body)
-        } else {
-            _ = try await request("seed_likes", method: "DELETE", query: [
-                URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
-                URLQueryItem(name: "seed_id", value: "eq.\(seedID.uuidString)"),
-            ])
-        }
+        try await setLiked(liked, activityID: seedID)
     }
 
     func comments(for seedID: UUID) async throws -> [SeedComment] {
-        let data = try await request("seed_comments_with_authors", query: [
-            URLQueryItem(name: "seed_id", value: "eq.\(seedID.uuidString)"),
+        let data = try await request("activity_comments_with_authors", query: [
+            URLQueryItem(name: "activity_id", value: "eq.\(seedID.uuidString)"),
             URLQueryItem(name: "order", value: "created_at.asc"),
         ])
         return try decoder.decode([CommentRow].self, from: data).map { $0.asComment() }
@@ -290,10 +290,10 @@ final class PostgRESTBackend: MeadowBackend {
     func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment {
         let body = try JSONSerialization.data(withJSONObject: [
             "user_id": currentUserID.uuidString,
-            "seed_id": seedID.uuidString,
+            "activity_id": seedID.uuidString,
             "text": text,
         ])
-        let data = try await request("seed_comments", method: "POST", body: body)
+        let data = try await request("activity_comments", method: "POST", body: body)
         guard let row = try decoder.decode([CommentRow].self, from: data).first else {
             throw BackendError.network("Insert returned no row.")
         }
@@ -302,8 +302,8 @@ final class PostgRESTBackend: MeadowBackend {
 
     func likesGivenThisWeek() async throws -> Int {
         let iso = ISO8601DateFormatter().string(from: QuestFactory.currentWeekStart)
-        let data = try await request("seed_likes", query: [
-            URLQueryItem(name: "select", value: "seed_id"),
+        let data = try await request("activity_likes", query: [
+            URLQueryItem(name: "select", value: "activity_id"),
             URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
             URLQueryItem(name: "created_at", value: "gte.\(iso)"),
         ])
@@ -311,29 +311,220 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     // MARK: - Feed
-    //
-    // Not yet. The `activity` table, its `created_at` index and the follow /
-    // nearby views land with the backend pass. These return empty and accept
-    // writes silently rather than throwing, so a build pointed at Postgres
-    // shows a blank feed instead of an error screen.
+
+    /// One row of `activity_feed` — the view that joins the author in and
+    /// resolves the viewer's own flags from the JWT, so a page is one round
+    /// trip rather than N+1.
+    ///
+    /// Note there is no `lat`/`lng` here, and that is deliberate on the server
+    /// side too: the feed names a room, never a point.
+    private struct ActivityRow: Decodable {
+        var id: UUID
+        var kind: String
+        var body: String?
+        var media: [MediaRow]?
+        var seed_id: UUID?
+        var place_name: String?
+        var created_at: Date
+        var like_count: Int
+        var repost_count: Int
+        var comment_count: Int
+        var actor_id: UUID
+        var actor_handle: String
+        var actor_display_name: String
+        var actor_avatar_url: String?
+        var is_liked_by_me: Bool?
+        var is_reposted_by_me: Bool?
+
+        struct MediaRow: Decodable {
+            var id: UUID
+            var kind: String
+            var url: String
+            var aspect_ratio: Double?
+        }
+
+        /// `seed` is resolved separately and passed in — PostgREST can embed it,
+        /// but the embed shape changes with the FK name and this stays legible.
+        func asActivity(seed: Seed?) -> Activity {
+            let attachments = (media ?? []).compactMap { item -> PostMedia? in
+                guard let url = URL(string: item.url) else { return nil }
+                return PostMedia(id: item.id,
+                                 kind: PostMedia.Kind(rawValue: item.kind) ?? .photo,
+                                 url: url,
+                                 aspectRatio: item.aspect_ratio ?? 1)
+            }
+
+            let payload: Activity.Payload
+            switch kind {
+            case "planted":   payload = seed.map { .planted($0) } ?? .text(body: body ?? "", media: attachments, seed: nil)
+            case "collected": payload = seed.map { .collected($0) } ?? .text(body: body ?? "", media: attachments, seed: nil)
+            default:          payload = .text(body: body ?? "", media: attachments, seed: seed)
+            }
+
+            return Activity(
+                id: id,
+                actor: ActivityActor(id: actor_id,
+                                     displayName: actor_display_name,
+                                     handle: actor_handle,
+                                     avatarURL: actor_avatar_url.flatMap(URL.init(string:))),
+                createdAt: created_at,
+                payload: payload,
+                counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),
+                placeName: place_name,
+                isLikedByMe: is_liked_by_me ?? false,
+                isRepostedByMe: is_reposted_by_me ?? false)
+        }
+    }
+
+    /// Fetches the seeds a page of activity refers to, in one request, and
+    /// hands back a lookup. Without this every row carrying a seed would be its
+    /// own round trip.
+    private func seeds(for rows: [ActivityRow]) async throws -> [UUID: Seed] {
+        let ids = Set(rows.compactMap(\.seed_id))
+        guard !ids.isEmpty else { return [:] }
+        let list = ids.map(\.uuidString).joined(separator: ",")
+        let data = try await request("seeds", query: [
+            URLQueryItem(name: "id", value: "in.(\(list))"),
+        ])
+        let seeds = try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
+        return Dictionary(seeds.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func page(_ query: [URLQueryItem], limit: Int) async throws -> ActivityPage {
+        let data = try await request("activity_feed", query: query)
+        let rows = try decoder.decode([ActivityRow].self, from: data)
+        let seeds = try await seeds(for: rows)
+        let items = rows.map { $0.asActivity(seed: $0.seed_id.flatMap { seeds[$0] }) }
+
+        // A full page means there is probably another; the cursor is the last
+        // row's timestamp, which is exactly what `created_at=lt.` consumes.
+        let next = items.count == limit
+            ? items.last.map { ISO8601DateFormatter().string(from: $0.createdAt) }
+            : nil
+        return ActivityPage(items: items, nextCursor: next)
+    }
 
     func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
-        ActivityPage(items: [], nextCursor: nil)
+        var query = [
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ]
+        if let cursor { query.append(URLQueryItem(name: "created_at", value: "lt.\(cursor)")) }
+
+        switch scope {
+        case .following:
+            // Yours as well as theirs — a feed that hides your own posts reads
+            // as though they failed to send.
+            query.append(URLQueryItem(
+                name: "or",
+                value: "(actor_followed_by_me.is.true,actor_id.eq.\(currentUserID.uuidString))"))
+        case .place:
+            // A containment test against the GIN index on `place_ids`, so
+            // scoping to a city costs the same as scoping to a street. Nil is
+            // the honest "Everyone": no filter at all.
+            if let place {
+                query.append(URLQueryItem(name: "place_ids", value: "cs.{\(place.id)}"))
+            }
+        }
+        return try await page(query, limit: limit)
     }
 
     @discardableResult
     func post(_ body: String, media: [PostMedia], seedID: UUID?, at location: WriteLocation?) async throws -> Activity {
-        throw MeadowBackendError.unsupported("Posting needs the activity table, which isn't deployed yet.")
+        var payload: [String: Any] = [
+            "actor_id": currentUserID.uuidString,
+            "kind": "post",
+            "body": body,
+            "media": media.map {
+                ["id": $0.id.uuidString, "kind": $0.kind.rawValue,
+                 "url": $0.url.absoluteString, "aspect_ratio": $0.aspectRatio]
+            },
+        ]
+        if let seedID { payload["seed_id"] = seedID.uuidString }
+        if let location {
+            payload["location"] = "POINT(\(location.longitude) \(location.latitude))"
+            payload["place_ids"] = location.placeIDs
+            payload["place_name"] = location.placeName as Any
+        }
+
+        let data = try await request("activity", method: "POST",
+                                     body: try JSONSerialization.data(withJSONObject: payload))
+        guard let inserted = try decoder.decode([ActivityRow].self, from: data).first else {
+            throw BackendError.network("Insert returned no row.")
+        }
+        // The insert returns the base table, which has no author columns — so
+        // re-read the row through the view to get a complete item back.
+        let view = try await request("activity_feed", query: [
+            URLQueryItem(name: "id", value: "eq.\(inserted.id.uuidString)"),
+        ])
+        guard let row = try decoder.decode([ActivityRow].self, from: view).first else {
+            throw BackendError.network("Post was written but could not be read back.")
+        }
+        let seed = try await seeds(for: [row])
+        return row.asActivity(seed: row.seed_id.flatMap { seed[$0] })
     }
 
-    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] { [] }
-    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] { [] }
-    func setReposted(_ reposted: Bool, activityID: UUID) async throws {}
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] {
+        var query = [
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ]
+        switch lane {
+        case .posts:
+            query.append(URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"))
+        case .replies:
+            // Replies are comments, not activities. Until they are their own
+            // kind there is nothing honest to return here.
+            return []
+        case .reposts, .likes:
+            // Only the viewer's own reactions are visible — the join table is
+            // readable but the flags on the view come from the JWT, so asking
+            // for somebody else's would silently return yours.
+            guard userID == currentUserID else { return [] }
+            let flag = lane == .likes ? "is_liked_by_me" : "is_reposted_by_me"
+            query.append(URLQueryItem(name: flag, value: "is.true"))
+        }
+        return try await page(query, limit: limit).items
+    }
 
-    /// Only seeds have a likes table so far. Once activities are a row of their
-    /// own this writes there instead, and the seed branch goes away.
+    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        // `ilike` across the columns the view exposes. A `tsvector` column with
+        // a GIN index replaces this once the corpus is big enough to need it.
+        let escaped = needle.replacingOccurrences(of: ",", with: " ")
+        return try await page([
+            URLQueryItem(name: "or", value: "(body.ilike.*\(escaped)*,actor_display_name.ilike.*\(escaped)*,actor_handle.ilike.*\(escaped)*)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ], limit: limit).items
+    }
+
+    func setReposted(_ reposted: Bool, activityID: UUID) async throws {
+        try await setReaction("activity_reposts", on: activityID, present: reposted)
+    }
+
+    /// Likes are keyed on the activity — and a planted seed's activity id is
+    /// its seed id, so liking from the map and liking from the feed write the
+    /// same row rather than two that drift apart.
     func setLiked(_ liked: Bool, activityID: UUID) async throws {
-        try await setLiked(liked, seedID: activityID)
+        try await setReaction("activity_likes", on: activityID, present: liked)
+    }
+
+    private func setReaction(_ table: String, on activityID: UUID, present: Bool) async throws {
+        if present {
+            let body = try JSONSerialization.data(withJSONObject: [
+                "activity_id": activityID.uuidString,
+                "user_id": currentUserID.uuidString,
+            ])
+            // A duplicate is not an error — the user already reacted.
+            _ = try? await request(table, method: "POST", body: body)
+        } else {
+            _ = try await request(table, method: "DELETE", query: [
+                URLQueryItem(name: "activity_id", value: "eq.\(activityID.uuidString)"),
+                URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
+            ])
+        }
     }
 
     func currentProfile() async throws -> UserProfile {
@@ -363,9 +554,9 @@ final class PostgRESTBackend: MeadowBackend {
     func updateProfile(_ profile: UserProfile) async throws {
         // TODO(media): profile photos currently live in the app container, so
         // their file URLs mean nothing to another device. Only remote URLs are
-        // written here; a Supabase Storage `ProfileMediaStore` adapter is the
+        // written here; a `RemoteProfileMediaStore` on the auth service is the
         // missing half — it uploads the JPEG and hands back an https URL.
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "handle": profile.handle,
             "display_name": profile.displayName,
             "bio": profile.bio,
@@ -373,6 +564,15 @@ final class PostgRESTBackend: MeadowBackend {
             "banner_url": Self.remoteURLString(profile.bannerURL),
             "marker_skin": profile.markerSkin.rawValue,
         ]
+        // The pinned song, as the whole track payload — so changing music
+        // provider is not a migration.
+        if let track = profile.favoriteTrack,
+           let encoded = try? JSONEncoder().encode(track),
+           let object = try? JSONSerialization.jsonObject(with: encoded) {
+            payload["favorite_track"] = object
+        } else {
+            payload["favorite_track"] = NSNull()
+        }
         let body = try JSONSerialization.data(withJSONObject: payload)
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],

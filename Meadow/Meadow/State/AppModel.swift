@@ -38,7 +38,11 @@ final class AppModel {
         /// Ordered genre preferences — first is highest priority. Used to sort
         /// search results and seed lists toward your taste.
         var genrePriorities: [String] = []
-        var usesSupabase = false
+        /// Talk to the self-hosted Meadow server rather than the local mock
+        /// world. Named `usesSupabase` until it misled its own author — there
+        /// has never been any Supabase in this app; the real backend is
+        /// Postgres + PostGIS + PostgREST + Better Auth on sheepjet.
+        var usesMeadowServer = false
 
         init() {}
 
@@ -46,6 +50,9 @@ final class AppModel {
         /// missing key even when the property has a default, so adding or
         /// renaming a field would silently wipe everyone's settings back to
         /// defaults on upgrade. Every key is optional here instead.
+        /// The pre-rename spelling of `usesMeadowServer`.
+        private enum LegacyKeys: String, CodingKey { case usesSupabase }
+
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
@@ -58,7 +65,11 @@ final class AppModel {
             notificationsEnabled = value(.notificationsEnabled, false)
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])
-            usesSupabase         = value(.usesSupabase, false)
+            // Reads the old key too, so nobody's toggle flips on upgrade.
+            usesMeadowServer     = value(.usesMeadowServer, nil)
+                ?? ((try? decoder.container(keyedBy: LegacyKeys.self))
+                        .flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .usesSupabase) }
+                        .flatMap { $0 } ?? false)
         }
     }
 
@@ -147,8 +158,7 @@ final class AppModel {
         }
         settings = loadedSettings
 
-        // `usesSupabase` is the historical flag name for "use the real server".
-        if loadedSettings.usesSupabase,
+        if loadedSettings.usesMeadowServer,
            let client = try? BetterAuthClient(),
            let remote = try? PostgRESTBackend(auth: client) {
             auth = client
