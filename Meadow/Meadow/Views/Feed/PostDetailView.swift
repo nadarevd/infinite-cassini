@@ -16,7 +16,6 @@ struct PostDetailView: View {
     @State private var draft = ""
     @State private var isSending = false
     @State private var isLoading = true
-    @State private var selectedSeed: Seed?
     @State private var openProfile: UUID?
     @FocusState private var writing: Bool
 
@@ -48,11 +47,7 @@ struct PostDetailView: View {
         .navigationDestination(item: $openProfile) { id in
             PublicProfileView(userID: id)
         }
-        .sheet(item: $selectedSeed) { seed in
-            SeedDetailSheet(seed: seed)
-                .presentationDetents([.medium, .large])
-        }
-        .task {
+                .task {
             isLoading = true
             comments = (try? await model.backend.comments(for: live.id)) ?? []
             isLoading = false
@@ -135,7 +130,7 @@ struct PostDetailView: View {
     /// The seed as an attachment: still one tap from the full sheet, but no
     /// longer the only thing a post can be about.
     private func seedCard(_ seed: Seed) -> some View {
-        Button { selectedSeed = seed } label: {
+        Button { model.open(seed) } label: {
             HStack(spacing: 12) {
                 ArtworkView(url: seed.track.artworkURL, size: 56, cornerRadius: 10)
                 VStack(alignment: .leading, spacing: 2) {

@@ -15,7 +15,6 @@ struct ExploreMapView: View {
     @State private var cameraHeading: Double = 0
     @State private var cameraCenter: CLLocationCoordinate2D?
     @State private var isFollowing = true
-    @State private var selectedSeed: Seed?
     @State private var selectedCluster: SeedCluster?
     /// Set while a stack sheet is closing, then opened once it's gone —
     /// presenting a second sheet during dismissal drops it.
@@ -59,7 +58,7 @@ struct ExploreMapView: View {
                     }
                     .onTapGesture {
                         if cluster.isSingle {
-                            selectedSeed = cluster.representative
+                            model.open(cluster.representative)
                         } else {
                             selectedCluster = cluster
                         }
@@ -71,6 +70,19 @@ struct ExploreMapView: View {
         .mapStyle(model.settings.mapLook.style(elevation: .realistic))
         .mapControlVisibility(.hidden)
         .ignoresSafeArea(edges: .bottom)
+        // Tapping the map dismisses an open seed; panning, zooming and rotating
+        // leave it alone. `onTapGesture` is a discrete recogniser, so MapKit's
+        // own continuous gestures win a drag outright and this never fires —
+        // which is exactly the distinction wanted, for free.
+        //
+        // Seed markers are buttons, so a tap on one is consumed before it
+        // reaches here and still opens that seed.
+        .onTapGesture {
+            guard model.seedPlayer.detent > .pill else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                model.seedPlayer.closeSeed(isPlaying: model.player.isPlaying)
+            }
+        }
         .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
         .onMapCameraChange(frequency: .onEnd) { context in
             cameraDistance = context.camera.distance
@@ -102,13 +114,11 @@ struct ExploreMapView: View {
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .bottomTrailing) { locateButton }
         .overlay(alignment: .bottomLeading) { dropsRemainingPill }
-        .sheet(item: $selectedSeed) { seed in
-            SeedDetailSheet(seed: seed)
-                .presentationDetents([.medium, .large])
-        }
+        // No seed sheet here any more — a tap hands the seed to the player,
+        // which opens over the map instead of covering it.
         .sheet(item: $selectedCluster, onDismiss: {
             if let pendingSeed {
-                selectedSeed = pendingSeed
+                model.open(pendingSeed)
                 self.pendingSeed = nil
             }
         }) { cluster in
@@ -261,7 +271,9 @@ struct ExploreMapView: View {
         .clipShape(Circle())
         .accessibilityLabel("Recenter on me")
         .padding(.trailing, 16)
-        .padding(.bottom, 24)
+        .padding(.bottom, 24 + model.seedPlayer.clearance)
+        .animation(.spring(response: 0.36, dampingFraction: 0.86),
+                   value: model.seedPlayer.clearance)
     }
 
     /// Small glass circle used by every top-bar map control.
@@ -307,7 +319,9 @@ struct ExploreMapView: View {
             .padding(.vertical, 8)
             .glassEffect()
             .padding(.leading, 16)
-            .padding(.bottom, 32)
+            .padding(.bottom, 32 + model.seedPlayer.clearance)
+            .animation(.spring(response: 0.36, dampingFraction: 0.86),
+                       value: model.seedPlayer.clearance)
         }
     }
 }

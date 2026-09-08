@@ -27,12 +27,6 @@ struct RootView: View {
         .sheet(item: $model.paywall) { reason in
             PaywallView(reason: reason)
         }
-        // Same idea for the seed the now-playing bar opens: presented from the
-        // root, so nothing that re-lays out underneath can take it down.
-        .sheet(item: $model.openSeed) { seed in
-            SeedDetailSheet(seed: seed)
-                .presentationDetents([.medium, .large])
-        }
         .task {
             await model.start()
         }
@@ -56,6 +50,7 @@ struct MainTabView: View {
         TabView(selection: tabSelection) {
             Tab("Explore", systemImage: "map.fill", value: AppTab.explore) {
                 ExploreMapView()
+                    .background(TabBarInsetProbe())
             }
             Tab("Garden", systemImage: "leaf.fill", value: AppTab.garden) {
                 GardenView()
@@ -81,7 +76,25 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .modifier(NowPlayingAccessory(isPresented: model.player.nowPlaying != nil))
+        // Not `tabViewBottomAccessory`: that gives a fixed-height bar and no
+        // way to drag it open. The player has to grow to three sizes over a map
+        // that stays visible and interactive, so it is an overlay we own.
+        .overlay(alignment: .bottom) {
+            SeedPlayerView()
+                // Spans to the screen edge and sits exactly 8pt above the
+                // measured tab bar, rather than relying on the overlay's own
+                // safe-area inset, which is the *screen's* and not the bar's.
+                .padding(.bottom, model.tabBarInset + 8)
+                .ignoresSafeArea()
+                .ignoresSafeArea(.keyboard)
+        }
+        .onChange(of: model.player.nowPlaying?.id) { _, id in
+            // Only ever *opens* the pill. Never closes on nil: `play()` calls
+            // `stop()` first, so `nowPlaying` is briefly nil on every track
+            // change — and dismissing there wiped the open seed and collapsed
+            // the player the instant you pressed play.
+            if id != nil { model.seedPlayer.showPill() }
+        }
         .sheet(isPresented: $showPlant) {
             MusicSearchSheet()
         }
@@ -122,23 +135,21 @@ struct MainTabView: View {
     }
 }
 
-/// Attaches the now-playing bar only while a track is loaded. Returning an
-/// empty view from the accessory builder still leaves the glass container
-/// parked above the tab bar, so the accessory itself has to be switched off.
-private struct NowPlayingAccessory: ViewModifier {
-    var isPresented: Bool
+/// Reads how much room the tab bar and home indicator occupy.
+///
+/// Zero-height and non-interactive: it exists only because tab *content* is
+/// inset by the bar, and nothing else in the hierarchy can see that number.
+private struct TabBarInsetProbe: View {
+    @Environment(AppModel.self) private var model
 
-    func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: isPresented) {
-                NowPlayingBar()
-            }
-        } else {
-            // iOS 26.0 has no `isEnabled:` overload — the empty container
-            // stays. Raise IPHONEOS_DEPLOYMENT_TARGET to 26.1 to drop this.
-            content.tabViewBottomAccessory {
-                NowPlayingBar()
-            }
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear
+                .onAppear { model.tabBarInset = geo.safeAreaInsets.bottom }
+                .onChange(of: geo.safeAreaInsets.bottom) { _, inset in
+                    model.tabBarInset = inset
+                }
         }
+        .allowsHitTesting(false)
     }
 }

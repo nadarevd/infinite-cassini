@@ -1,0 +1,105 @@
+import Foundation
+import Observation
+
+/// The one container above the tab bar.
+///
+/// It used to be two things pretending to be separate: a now-playing bar that
+/// could only play, and a modal sheet that could only inform. Tapping the bar
+/// opened the sheet, which covered the map you were standing on — so the app
+/// had two ways to talk about the same seed and neither could do both jobs.
+///
+/// This is the state behind one container that grows instead. Nothing presents
+/// a sheet; everything hands a seed to the player and lets it open.
+@MainActor
+@Observable
+final class SeedPlayer {
+
+    /// How much of itself the player is showing.
+    enum Detent: Int, Comparable, CaseIterable {
+        /// Not on screen at all.
+        case hidden
+        /// A track is playing and nothing has been asked about it.
+        case pill
+        /// A seed is open: art, title, and the four numbers that decide whether
+        /// it is worth walking to.
+        case card
+        /// Everything else — the note, who planted it, and the conversation.
+        case full
+
+        static func < (lhs: Detent, rhs: Detent) -> Bool { lhs.rawValue < rhs.rawValue }
+
+        /// Resting height, before the drag offset. `full` is resolved against
+        /// the screen by the view, which is the only thing that knows it.
+        var height: CGFloat? {
+            switch self {
+            case .hidden: return 0
+            case .pill:   return 60
+            case .card:   return 198
+            case .full:   return nil
+            }
+        }
+    }
+
+    private(set) var detent: Detent = .hidden
+
+    /// Room the player is currently occupying, for anything else pinned to the
+    /// bottom of the screen. Otherwise the map's own controls end up buried
+    /// under it — which looked like a rendering bug rather than a layering one.
+    var clearance: CGFloat {
+        switch detent {
+        case .hidden: return 0
+        case .pill:   return 60 + 12
+        case .card:   return 198 + 12
+        // The full panel covers them regardless; no point pushing further.
+        case .full:   return 198 + 12
+        }
+    }
+
+    /// The seed the player is describing. Nil while it is only playing music —
+    /// a track auditioned from search has no seed behind it.
+    private(set) var seed: Seed?
+
+    /// Opens a seed. The same call from the map, the garden, a profile or a
+    /// post, so the seed always arrives in the same place.
+    func open(_ seed: Seed) {
+        self.seed = seed
+        if detent < .card { detent = .card }
+    }
+
+    /// A track started with no seed behind it — search, or a preview from a row
+    /// that is not a planting.
+    func showPill() {
+        guard detent == .hidden else { return }
+        detent = .pill
+    }
+
+    func set(_ detent: Detent) {
+        self.detent = detent
+        if detent == .hidden { seed = nil }
+    }
+
+    /// Tapping the collapsed pill. If there is a seed behind the music it
+    /// opens; if there is not, there is nothing to open and it stays put.
+    func tapped() {
+        guard detent == .pill else { return }
+        if seed != nil { detent = .card }
+    }
+
+    /// The seed is gone, but the music may not be.
+    func closeSeed(isPlaying: Bool) {
+        seed = nil
+        detent = isPlaying ? .pill : .hidden
+    }
+
+    func dismiss() {
+        seed = nil
+        detent = .hidden
+    }
+
+    /// Keeps an open seed in step with a like or a collect made elsewhere.
+    func update(_ transform: (inout Seed) -> Void) {
+        guard var current = seed else { return }
+        transform(&current)
+        seed = current
+    }
+}

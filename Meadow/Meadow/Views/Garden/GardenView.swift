@@ -15,7 +15,6 @@ struct GardenView: View {
     @State private var mode: Mode = .collected
     @State private var filter = GardenFilter()
     @State private var showFilters = false
-    @State private var selectedSeed: Seed?
     @State private var isExporting = false
 
     /// Everything in this half of the garden, before narrowing.
@@ -112,7 +111,7 @@ struct GardenView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(seeds) { seed in
                                 Button {
-                                    selectedSeed = seed
+                                    model.open(seed)
                                 } label: {
                                     SeedRowView(seed: seed)
                                         .padding(.horizontal, 16)
@@ -148,11 +147,7 @@ struct GardenView: View {
             .task {
                 await model.loadGarden()
             }
-            .sheet(item: $selectedSeed) { seed in
-                SeedDetailSheet(seed: seed)
-                    .presentationDetents([.medium, .large])
-            }
-            .sheet(isPresented: $showFilters) {
+                        .sheet(isPresented: $showFilters) {
                 GardenFilterSheet(filter: $filter, genres: genres)
             }
         }
@@ -166,7 +161,7 @@ struct GardenView: View {
                     Annotation("", coordinate: seed.coordinate, anchor: .bottom) {
                         SeedMarkerView(seed: seed)
                             .scaleEffect(0.8)
-                            .onTapGesture { selectedSeed = seed }
+                            .onTapGesture { model.open(seed) }
                     }
                     .annotationTitles(.hidden)
                 }

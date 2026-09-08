@@ -136,8 +136,10 @@ struct StatChip: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(Color(.secondarySystemBackground),
+        .background(Meadow.onGlass,
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Meadow.onGlassEdge, lineWidth: 1))
     }
 }
 
@@ -257,72 +259,6 @@ struct TrackPlayButton: View {
         .disabled(model.player.isLoading(track))
         .accessibilityLabel(model.player.isLoading(track) ? "Loading"
                             : isPlayingThis ? "Pause" : "Play")
-    }
-}
-
-// MARK: - Now playing bar (tab view bottom accessory)
-
-struct NowPlayingBar: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        if let track = model.player.nowPlaying {
-            let seed = model.player.nowPlayingSeed
-
-            HStack(spacing: 0) {
-                Button {
-                    // Handed to the app rather than presented from here. This
-                    // bar lives inside the tab bar's accessory, which re-lays
-                    // out the moment a sheet appears over it — taking the sheet
-                    // it was presenting down with it a frame later.
-                    model.openSeed = seed
-                } label: {
-                    HStack(spacing: 10) {
-                        ArtworkView(url: track.artworkURL, size: 34, cornerRadius: 6)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(track.title)
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(1)
-                            HStack(spacing: 3) {
-                                Text("\(track.artistName) · preview")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                // Only hint at a destination when there is one.
-                                if seed != nil {
-                                    Image(systemName: "chevron.up")
-                                        .font(.system(size: 8, weight: .bold))
-                                        .foregroundStyle(.tertiary)
-                                }
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(seed == nil)
-                .accessibilityLabel(seed == nil ? "Now playing" : "Open seed for \(track.title)")
-
-                TrackPlayButton(track: track, seed: seed, size: 22)
-
-                // Both controls already carry a 44pt target, which is the gap.
-                // An extra 14pt on top of that was coming straight out of the
-                // title, which is the one thing in this bar worth reading.
-                Button {
-                    model.player.stop()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Stop playback")
-            }
-            .padding(.leading, 12)
-        }
     }
 }
 

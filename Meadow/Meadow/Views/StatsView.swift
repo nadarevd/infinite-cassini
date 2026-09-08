@@ -11,7 +11,6 @@ struct StatsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var selectedSeed: Seed?
     @State private var revealed = false
     @State private var scrubbedDate: Date?
 
@@ -53,11 +52,7 @@ struct StatsView: View {
                 await model.loadActivity()
                 withAnimation(reveal) { revealed = true }
             }
-            .sheet(item: $selectedSeed) { seed in
-                SeedDetailSheet(seed: seed)
-                    .presentationDetents([.medium, .large])
-            }
-        }
+                    }
     }
 
     // MARK: - Headline pair
@@ -235,7 +230,7 @@ struct StatsView: View {
             sectionHeader("Most popular seed")
 
             Button {
-                selectedSeed = seed
+                model.open(seed)
             } label: {
                 SeedRowView(seed: seed)
                     .padding(14)

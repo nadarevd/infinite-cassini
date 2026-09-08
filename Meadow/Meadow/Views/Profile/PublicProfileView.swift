@@ -7,7 +7,6 @@ struct PublicProfileView: View {
     @Environment(AppModel.self) private var model
     @State private var profile: UserProfile?
     @State private var recentSeeds: [Seed] = []
-    @State private var selectedSeed: Seed?
     @State private var followList: FollowListRoute?
 
     var body: some View {
@@ -28,7 +27,7 @@ struct PublicProfileView: View {
                                     .font(.headline)
                                 ForEach(recentSeeds) { seed in
                                     Button {
-                                        selectedSeed = seed
+                                        model.open(seed)
                                     } label: {
                                         SeedRowView(seed: seed)
                                     }
@@ -63,11 +62,7 @@ struct PublicProfileView: View {
             profile = try? await model.backend.profile(userID)
             recentSeeds = (try? await model.backend.recentSeeds(by: userID, limit: 5)) ?? []
         }
-        .sheet(item: $selectedSeed) { seed in
-            SeedDetailSheet(seed: seed)
-                .presentationDetents([.medium, .large])
-        }
-    }
+            }
 
     @ViewBuilder
     private func followButton(_ profile: UserProfile) -> some View {

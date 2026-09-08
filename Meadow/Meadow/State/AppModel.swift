@@ -18,6 +18,17 @@ final class AppModel {
     let distance = DistanceLog()
     let subscriptions = SubscriptionStore()
     let placeResolver: PlaceResolving = GeocoderPlaceResolver()
+    /// The one container above the tab bar — now playing *and* seed detail.
+    let seedPlayer = SeedPlayer()
+
+    /// How much room the floating tab bar and the home indicator take at the
+    /// bottom, measured rather than guessed.
+    ///
+    /// There is no API for the tab bar's height, and hardcoding it was wrong
+    /// twice in both directions — 88 left a visible hole, 40 and 52 overlapped.
+    /// Tab *content* is inset by the bar, so a zero-height probe inside a tab
+    /// reads the real number and the player positions against it.
+    var tabBarInset: CGFloat = 88
 
     private(set) var backend: MeadowBackend
     private(set) var catalog: MusicCatalog
@@ -102,11 +113,10 @@ final class AppModel {
     /// the paywall is wired up.
     var paywall: PaywallReason?
 
-    /// Non-nil while a seed sheet is showing from somewhere with no view of its
-    /// own to present from — the now-playing bar lives inside the tab bar's
-    /// accessory, and a sheet presented from there is torn down with the
-    /// accessory the moment the bar re-lays out.
-    var openSeed: Seed?
+    /// Opens a seed in the player. Every surface calls this rather than
+    /// presenting its own sheet, which is what makes the container feel like
+    /// one place rather than seven.
+    func open(_ seed: Seed) { seedPlayer.open(seed) }
 
     /// The single entitlement check. Reads the live StoreKit entitlement, with
     /// a debug override so premium paths stay testable before enrolment.

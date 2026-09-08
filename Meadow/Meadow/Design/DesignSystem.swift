@@ -50,6 +50,18 @@ enum Meadow {
     /// Supporting type — captions, helper text, inactive labels.
     static let inkSecondary = adaptive(light: (0.365, 0.396, 0.373), dark: (0.635, 0.667, 0.643))
 
+    /// A panel sitting *inside* glass.
+    ///
+    /// `secondarySystemBackground` is opaque, which was fine against the old
+    /// frosted material and reads as a stack of solid cards glued onto Liquid
+    /// Glass. This recedes instead, so the glass stays the surface and the
+    /// panels are dents in it. `.primary` so it inverts with the appearance
+    /// rather than assuming a dark map underneath.
+    static let onGlass = Color.primary.opacity(0.08)
+
+    /// The hairline that gives an `onGlass` panel an edge without a fill.
+    static let onGlassEdge = Color.primary.opacity(0.07)
+
     /// Meadow+. The paid tier's own colour, so the upsell never has to borrow
     /// the accent and read like an ordinary action.
     static let plus = adaptive(light: (0.78, 0.60, 0.16), dark: (0.95, 0.78, 0.30))

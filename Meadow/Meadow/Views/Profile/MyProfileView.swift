@@ -7,7 +7,6 @@ struct MyProfileView: View {
 
     @State private var showEdit = false
     @State private var showPaywall = false
-    @State private var selectedSeed: Seed?
     @State private var followList: FollowListRoute?
     /// Bumped on pull-to-refresh, so the activity lanes reload with everything
     /// else rather than staying on whatever they fetched when you arrived.
@@ -37,7 +36,7 @@ struct MyProfileView: View {
                                         .font(.headline)
                                     ForEach(model.plantedSeeds.prefix(5)) { seed in
                                         Button {
-                                            selectedSeed = seed
+                                            model.open(seed)
                                         } label: {
                                             SeedRowView(seed: seed)
                                         }
@@ -87,11 +86,7 @@ struct MyProfileView: View {
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
-            .sheet(item: $selectedSeed) { seed in
-                SeedDetailSheet(seed: seed)
-                    .presentationDetents([.medium, .large])
-            }
-        }
+                    }
     }
 
     /// The tier, offered once and quietly.
