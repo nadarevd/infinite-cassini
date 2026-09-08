@@ -36,6 +36,7 @@ struct OnboardingFlow: View {
     @State private var bannerImage: UIImage?
     /// The song pinned to the profile. Optional — the step can be skipped.
     @State private var favoriteTrack: MusicTrack?
+    @FocusState private var accountFocus: AccountField?
     /// Starts on whatever the app already uses, so the step confirms a default
     /// rather than demanding a decision.
     @State private var catalogProvider: MusicProviderKind = .previewCatalog
@@ -80,6 +81,7 @@ struct OnboardingFlow: View {
                     ) {
                         accountFields
                     }
+                    .meadowKeyboardBar(focus: $accountFocus, order: [.email, .password])
                 case .profile:
                     SignupProfileView(
                         displayName: $displayName, handle: $handle, handleEdited: $handleEdited,
@@ -147,25 +149,35 @@ struct OnboardingFlow: View {
 
     // MARK: - Credentials (kept separate from the personal signup screens)
 
+    private enum AccountField { case email, password }
+
     @ViewBuilder
     private var accountFields: some View {
         // Both credentials in one form: AutoFill and the Keychain save
         // prompt only work when they can see the pair together.
         VStack(spacing: 12) {
-            MeadowField {
+            MeadowField(isFocused: accountFocus == .email,
+                        onActivate: { accountFocus = .email }) {
                 TextField("Email", text: $email)
+                    .focused($accountFocus, equals: .email)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.next)
+                    .onSubmit { accountFocus = .password }
+                    .accessibilityLabel("Email address")
             }
             .staggered(0)
 
-            MeadowField {
+            MeadowField(isFocused: accountFocus == .password,
+                        onActivate: { accountFocus = .password }) {
                 SecureField("Password", text: $password)
+                    .focused($accountFocus, equals: .password)
                     .textContentType(.newPassword)
-                    .submitLabel(.next)
+                    .submitLabel(.done)
+                    .onSubmit { accountFocus = nil }
+                    .accessibilityLabel("Password, at least 8 characters")
             }
             .staggered(1)
         }

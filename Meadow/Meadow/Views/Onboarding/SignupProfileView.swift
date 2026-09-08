@@ -74,6 +74,7 @@ struct SignupProfileView: View {
             MeadowReassurance(text: "Your name and handle are public on your profile and the seeds you plant.",
                               symbol: "person.crop.circle")
         }
+        .meadowKeyboardBar(focus: $focusedField, order: [.name, .handle])
         .photosPicker(isPresented: $isPicking, selection: $selection, matching: .images)
         .task(id: selection) {
             guard let selection else { return }
@@ -177,7 +178,8 @@ struct SignupProfileView: View {
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 18) {
-            input(label: "Display name", isFocused: focusedField == .name) {
+            input(label: "Display name", isFocused: focusedField == .name,
+                  activate: { focusedField = .name }) {
                 TextField("What should we call you?", text: nameBinding)
                     .textContentType(.nickname)
                     .textInputAutocapitalization(.words)
@@ -188,7 +190,8 @@ struct SignupProfileView: View {
                     .accessibilityIdentifier("signup.name")
             }
 
-            input(label: "Handle", isFocused: focusedField == .handle) {
+            input(label: "Handle", isFocused: focusedField == .handle,
+                  activate: { focusedField = .handle }) {
                 HStack(spacing: 4) {
                     Text("@").foregroundStyle(Meadow.inkSecondary)
                     TextField("yourname", text: handleBinding)
@@ -231,17 +234,22 @@ struct SignupProfileView: View {
     }
 
     private func input<Content: View>(label: String, isFocused: Bool,
+                                      activate: @escaping () -> Void,
                                       @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(label).font(.subheadline.weight(.semibold))
             content()
                 .font(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 18)
                 .background(Meadow.field, in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16)
                     .strokeBorder(isFocused ? Meadow.accent : Meadow.border,
                                   lineWidth: isFocused ? 1.5 : 1))
+                // The box is the target, not just the glyphs inside it.
+                .contentShape(.rect)
+                .onTapGesture(perform: activate)
         }
         .foregroundStyle(Meadow.ink)
         .tint(Meadow.accent)

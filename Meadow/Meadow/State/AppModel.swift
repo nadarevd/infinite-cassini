@@ -42,7 +42,7 @@ final class AppModel {
         /// world. Named `usesSupabase` until it misled its own author — there
         /// has never been any Supabase in this app; the real backend is
         /// Postgres + PostGIS + PostgREST + Better Auth on sheepjet.
-        var usesMeadowServer = false
+        var usesMeadowServer = true
 
         init() {}
 
@@ -65,11 +65,13 @@ final class AppModel {
             notificationsEnabled = value(.notificationsEnabled, false)
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])
-            // Reads the old key too, so nobody's toggle flips on upgrade.
+            // Reads the old key too, but defaults to the server either way:
+            // an install that predates the rename should move onto real data,
+            // not stay on the demo world because of an absent key.
             usesMeadowServer     = value(.usesMeadowServer, nil)
                 ?? ((try? decoder.container(keyedBy: LegacyKeys.self))
                         .flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .usesSupabase) }
-                        .flatMap { $0 } ?? false)
+                        .flatMap { $0 } ?? true)
         }
     }
 
@@ -158,7 +160,18 @@ final class AppModel {
         }
         settings = loadedSettings
 
-        if loadedSettings.usesMeadowServer,
+        // Release always talks to the real server. The demo world stays
+        // reachable in debug builds — it is genuinely useful for working on the
+        // app offline or against a server mid-migration — but a shipped build
+        // quietly serving invented seeds and invented walking history would be
+        // worse than one that fails loudly.
+        #if DEBUG
+        let wantsServer = loadedSettings.usesMeadowServer
+        #else
+        let wantsServer = true
+        #endif
+
+        if wantsServer,
            let client = try? BetterAuthClient(),
            let remote = try? PostgRESTBackend(auth: client) {
             auth = client
@@ -171,8 +184,13 @@ final class AppModel {
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
         location.distanceLog = distance
         // Charts need history to be worth looking at; only the mock world is
-        // allowed to invent it.
-        if backend is MockBackend { distance.seedDemoHistoryIfEmpty() }
+        // allowed to invent it — and the moment we are on a real server, any
+        // invented history it left behind is thrown away rather than shown.
+        if backend is MockBackend {
+            distance.seedDemoHistoryIfEmpty()
+        } else {
+            distance.discardDemoHistory()
+        }
         if let data = UserDefaults.standard.data(forKey: "meadow.homePlace"),
            let stored = try? JSONDecoder().decode(Place.self, from: data) {
             homePlace = stored
@@ -411,6 +429,10 @@ final class AppModel {
             let (planted, collected) = try await backend.gardenSeeds()
             plantedSeeds = planted
             collectedSeeds = collected
+        } catch is CancellationError {
+            // Pulling to refresh supersedes the request already in flight.
+            // That is the feature working, not an error worth a toast.
+        } catch let error as URLError where error.code == .cancelled {
         } catch {
             toasts.error(error.localizedDescription)
         }
@@ -498,7 +520,12 @@ final class AppModel {
     // MARK: - Profile
 
     func reloadProfile() async {
-        me = try? await backend.currentProfile()
+        // Only overwrite on success. This used to be `me = try?`, which meant a
+        // failed *or cancelled* fetch set `me` to nil — and `MyProfileView`
+        // renders a bare `ProgressView` whenever `me` is nil. So pulling to
+        // refresh cancelled the in-flight request, blanked the profile, and
+        // left a spinner that only a tab switch could clear.
+        if let profile = try? await backend.currentProfile() { me = profile }
     }
 
     /// Signup can't hide a failed save in a toast behind the onboarding screen.

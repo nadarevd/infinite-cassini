@@ -76,6 +76,31 @@ final class BetterAuthClient: MeadowAuth {
     private let authURL: URL
     private static let sessionKey = "meadow.session"
 
+    /// A session that never touches the cookie jar.
+    ///
+    /// This is not a nicety. `URLSession.shared` stores and replays cookies
+    /// automatically, and Better Auth's origin check only fires on requests
+    /// that carry one:
+    ///
+    ///     const useCookies = headers.has("cookie");
+    ///     if (!(forceValidate || useCookies)) return;
+    ///     if (!originHeader) throw MISSING_OR_NULL_ORIGIN
+    ///
+    /// So sign-up succeeded, its response set a session cookie, and every
+    /// request after that was replayed with the cookie and rejected 403 —
+    /// because a native app sends no `Origin` header and never should.
+    ///
+    /// Meadow authenticates with a bearer token from the Keychain. It has no
+    /// use for cookies, so it stops accepting them entirely rather than asking
+    /// the server to relax a check that protects real browsers.
+    private static let network: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        return URLSession(configuration: configuration)
+    }()
+
     init() throws {
         guard APIConfig.isConfigured, let url = URL(string: APIConfig.authURL) else {
             throw AuthError.notConfigured
@@ -115,7 +140,7 @@ final class BetterAuthClient: MeadowAuth {
             var request = URLRequest(url: authURL.appending(path: "api/auth/sign-out"))
             request.httpMethod = "POST"
             request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
-            _ = try? await URLSession.shared.data(for: request)
+            _ = try? await Self.network.data(for: request)
         }
         session = nil
         userID = nil
@@ -132,7 +157,7 @@ final class BetterAuthClient: MeadowAuth {
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.network.data(for: request)
         try Self.check(response, data)
 
         // Only clear locally once the server confirms, so a failed delete
@@ -149,7 +174,7 @@ final class BetterAuthClient: MeadowAuth {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.network.data(for: request)
         try Self.check(response, data)
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -175,7 +200,7 @@ final class BetterAuthClient: MeadowAuth {
         request.httpMethod = "POST"
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.network.data(for: request)
         try Self.check(response, data)
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -214,7 +239,7 @@ final class BetterAuthClient: MeadowAuth {
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
 
-        let (responseData, response) = try await URLSession.shared.data(for: request)
+        let (responseData, response) = try await Self.network.data(for: request)
         try Self.check(response, responseData)
 
         guard let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
@@ -232,9 +257,21 @@ final class BetterAuthClient: MeadowAuth {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = (json?["message"] as? String)
                 ?? (json?["error"] as? String)
-                ?? String(data: data, encoding: .utf8)
-                ?? "HTTP \(http.statusCode)"
-            throw AuthError.server(detail)
+                ?? String(data: data, encoding: .utf8)?.prefix(160).trimmingCharacters(in: .whitespacesAndNewlines)
+                ?? ""
+
+            // The status and the responder are part of the error, not context
+            // to be guessed at later. A bare message like "Missing or null
+            // origin" is unattributable — it could be the API, a CDN, or a
+            // corporate proxy, and those have completely different fixes.
+            // `via` names whichever middlebox answered.
+            let host = http.url?.host() ?? "unknown host"
+            let via = (http.value(forHTTPHeaderField: "Server")
+                        ?? http.value(forHTTPHeaderField: "server"))
+                        .map { " via \($0)" } ?? ""
+            throw AuthError.server(detail.isEmpty
+                ? "HTTP \(http.statusCode) from \(host)\(via)"
+                : "\(detail)\n\n(HTTP \(http.statusCode) from \(host)\(via))")
         }
     }
 }

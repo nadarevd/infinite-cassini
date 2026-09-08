@@ -44,6 +44,18 @@ final class PostgRESTBackend: MeadowBackend {
 
     // MARK: - HTTP plumbing
 
+    /// Cookie-free, for the same reason `BetterAuthClient` is: the data API
+    /// shares a parent domain with the auth service, so a session cookie set by
+    /// one would be replayed by the other. Authentication here is the JWT in the
+    /// Authorization header and nothing else.
+    private static let network: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        return URLSession(configuration: configuration)
+    }()
+
     private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
         // Standalone PostgREST serves tables at the root — there is no
         // `/rest/v1` prefix outside Supabase's gateway.
@@ -62,7 +74,7 @@ final class PostgRESTBackend: MeadowBackend {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.network.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = (json?["message"] as? String)
@@ -449,11 +461,17 @@ final class PostgRESTBackend: MeadowBackend {
 
         let data = try await request("activity", method: "POST",
                                      body: try JSONSerialization.data(withJSONObject: payload))
-        guard let inserted = try decoder.decode([ActivityRow].self, from: data).first else {
+
+        // Only the id. The insert returns the *base table*, which has no author
+        // columns at all — decoding it as an `ActivityRow` threw "the data
+        // couldn't be read because it is missing" *after* the row had already
+        // been written, so posting reported failure on a post that had worked.
+        struct InsertedID: Decodable { var id: UUID }
+        guard let inserted = try decoder.decode([InsertedID].self, from: data).first else {
             throw BackendError.network("Insert returned no row.")
         }
-        // The insert returns the base table, which has no author columns — so
-        // re-read the row through the view to get a complete item back.
+
+        // Now read it back through the view, which does have the author.
         let view = try await request("activity_feed", query: [
             URLQueryItem(name: "id", value: "eq.\(inserted.id.uuidString)"),
         ])

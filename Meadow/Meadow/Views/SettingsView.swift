@@ -121,24 +121,23 @@ struct SettingsView: View {
                 Text("Membership")
             }
 
+            // Debug only. A release build has no backend switch — it always
+            // talks to the real server — and this section used to ship
+            // instructions to edit a Swift file to end users.
+            #if DEBUG
             Section {
                 LabeledContent("Active backend",
                                value: model.backend is MockBackend ? "Local demo world" : "Meadow server")
-                if APIConfig.isConfigured {
-                    Toggle("Use Meadow server", isOn: $model.settings.usesMeadowServer)
-                    LabeledContent("Signed in",
-                                   value: model.auth?.isSignedIn == true ? "Yes" : "No")
-                    Text("Restart the app to apply.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("To go live: deploy services/meadow on the server, then fill in APIConfig (MeadowAuth.swift). See docs/meadow-backend.md.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Toggle("Use Meadow server", isOn: $model.settings.usesMeadowServer)
+                LabeledContent("Signed in",
+                               value: model.auth?.isSignedIn == true ? "Yes" : "No")
+                Text("Debug builds only. Restart the app to apply.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } header: {
                 Text("Backend")
             }
+            #endif
 
             #if DEBUG
             Section("Developer") {

@@ -11,6 +11,9 @@ struct SignInStep: View {
     @State private var password = ""
     @State private var isWorking = false
     @State private var failure: String?
+    @FocusState private var focus: Field?
+
+    private enum Field { case email, password }
 
     private var canSubmit: Bool {
         !isWorking && email.contains("@") && password.count >= 8
@@ -27,19 +30,27 @@ struct SignInStep: View {
             onBack: onBack,
             onContinue: { Task { await signIn() } }
         ) {
-            MeadowField {
+            MeadowField(isFocused: focus == .email, onActivate: { focus = .email }) {
                 TextField("Email", text: $email)
+                    .focused($focus, equals: .email)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    // Return moves on rather than dismissing the keyboard and
+                    // leaving you to hunt for the next box.
+                    .onSubmit { focus = .password }
+                    .accessibilityLabel("Email address")
             }
 
-            MeadowField {
+            MeadowField(isFocused: focus == .password, onActivate: { focus = .password }) {
                 SecureField("Password", text: $password)
+                    .focused($focus, equals: .password)
                     .textContentType(.password)
                     .submitLabel(.go)
                     .onSubmit { if canSubmit { Task { await signIn() } } }
+                    .accessibilityLabel("Password")
             }
 
             if let failure {
@@ -49,6 +60,10 @@ struct SignInStep: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .meadowKeyboardBar(focus: $focus, order: [.email, .password])
+        // The keyboard is already up when the screen arrives — this screen has
+        // exactly one job and it starts with typing.
+        .onAppear { focus = .email }
     }
 
     private func signIn() async {

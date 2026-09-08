@@ -19,8 +19,16 @@ final class ProfileActivityStore: ActivityReacting {
 
     func load(userID: UUID, lane: ActivityLane) async {
         isLoading = true
-        items = (try? await backend.activity(by: userID, lane: lane, limit: 100)) ?? []
-        isLoading = false
+        // `defer`, because a cancelled load must still clear the flag — the
+        // view shows a spinner whenever `isLoading` is true, and a lane that
+        // never finishes is a lane that spins forever.
+        defer { isLoading = false }
+        guard let fetched = try? await backend.activity(by: userID, lane: lane, limit: 100) else {
+            // Cancelled or failed: keep whatever is already on screen rather
+            // than blanking a lane the person is looking at.
+            return
+        }
+        items = fetched
     }
 }
 

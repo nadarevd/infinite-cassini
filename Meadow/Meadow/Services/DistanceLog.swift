@@ -73,8 +73,13 @@ final class DistanceLog {
 
     /// Backfills believable walking history so the Month/6M/Year charts have
     /// something to show. Mock mode only — never fabricate data for a real user.
+    /// Marks the on-disk log as invented, so a later run on the real backend
+    /// can tell fabricated walking from a real user's and throw it away.
+    private static let demoFlagKey = "meadow.distance.isDemoSeeded"
+
     func seedDemoHistoryIfEmpty() {
         guard metersByHour.isEmpty else { return }
+        UserDefaults.standard.set(true, forKey: Self.demoFlagKey)
 
         var generator = SeededGenerator(seed: 20260903)
         let calendar = Self.calendar
@@ -112,6 +117,19 @@ final class DistanceLog {
     }
 
     private static let calendar = Calendar.current
+
+    /// Throws away demo history once the app is talking to a real server.
+    ///
+    /// The seeding is guarded on the mock backend, but the *file* it wrote is
+    /// not — so switching to the server left four hundred days of invented
+    /// walking sitting in the Stats charts, which is exactly the kind of thing
+    /// that makes a product untrustworthy the first time someone notices.
+    func discardDemoHistory() {
+        guard UserDefaults.standard.bool(forKey: Self.demoFlagKey) else { return }
+        metersByHour = [:]
+        UserDefaults.standard.removeObject(forKey: Self.demoFlagKey)
+        save()
+    }
 
     private func load() {
         guard let data = try? Data(contentsOf: fileURL),

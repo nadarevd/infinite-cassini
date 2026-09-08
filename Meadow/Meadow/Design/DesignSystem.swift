@@ -257,6 +257,15 @@ struct MeadowReassurance: View {
 /// Soft-filled text field matching the system's field treatment.
 struct MeadowField<Content: View>: View {
     var label: String?
+    /// Drives the focus ring. The caller owns the `@FocusState`, because only
+    /// it knows what the other fields are.
+    var isFocused: Bool = false
+    /// Called when the *box* is tapped, not just the glyphs inside it.
+    ///
+    /// Without this a `TextField` is only hittable where its text actually is —
+    /// an empty field is a few points wide and the 16pt of padding around it
+    /// does nothing. That is what made these forms feel unusable.
+    var onActivate: (() -> Void)?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -271,13 +280,22 @@ struct MeadowField<Content: View>: View {
                 .foregroundStyle(Meadow.ink)
                 .tint(Meadow.accent)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
+        // Comfortably past the 44pt minimum target, and tall enough that the
+        // box reads as something you press.
+        .frame(minHeight: 54)
         .background(Meadow.field,
                     in: RoundedRectangle(cornerRadius: Meadow.fieldRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Meadow.fieldRadius, style: .continuous)
-                .stroke(Meadow.border, lineWidth: 1))
+                .stroke(isFocused ? Meadow.accent : Meadow.border,
+                        lineWidth: isFocused ? 1.5 : 1))
+        .animation(Meadow.Motion.enter(0.16), value: isFocused)
+        // The whole box, including the padding, is the target.
+        .contentShape(.rect)
+        .onTapGesture { onActivate?() }
     }
 }
 
@@ -458,4 +476,51 @@ struct ProfileActionButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == ProfileActionButtonStyle {
     static var profileAction: ProfileActionButtonStyle { ProfileActionButtonStyle() }
+}
+
+/// A Previous / Next / Done bar above the keyboard.
+///
+/// iOS gives forms this for free on the web and nowhere else. Without it the
+/// only way between fields is to dismiss the keyboard, find the next box, and
+/// tap it — which on a screen where the keyboard covers half the form means
+/// scrolling blind. Return moves forward; this bar also moves back.
+struct MeadowKeyboardBar<Field: Hashable>: ViewModifier {
+    var focus: FocusState<Field?>.Binding
+    var order: [Field]
+
+    private var index: Int? { focus.wrappedValue.flatMap { order.firstIndex(of: $0) } }
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Button {
+                    if let index, index > 0 { focus.wrappedValue = order[index - 1] }
+                } label: {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled((index ?? 0) == 0)
+                .accessibilityLabel("Previous field")
+
+                Button {
+                    if let index, index < order.count - 1 { focus.wrappedValue = order[index + 1] }
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(index == nil || index == order.count - 1)
+                .accessibilityLabel("Next field")
+
+                Spacer()
+
+                Button("Done") { focus.wrappedValue = nil }
+                    .fontWeight(.semibold)
+            }
+        }
+    }
+}
+
+extension View {
+    func meadowKeyboardBar<Field: Hashable>(focus: FocusState<Field?>.Binding,
+                                           order: [Field]) -> some View {
+        modifier(MeadowKeyboardBar(focus: focus, order: order))
+    }
 }
