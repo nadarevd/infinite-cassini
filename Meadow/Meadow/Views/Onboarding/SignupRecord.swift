@@ -106,29 +106,25 @@ struct SignupPortrait: View {
     var size: CGFloat = 48
 
     var body: some View {
-        Circle()
-            .fill(Theme.profilePlaceholder)
-            .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else if SignupIdentity.initials(for: name).isEmpty {
-                    MeadowMark(height: size * 0.4, tint: .white)
-                } else {
-                    Text(SignupIdentity.initials(for: name))
-                        .font(.system(size: size * 0.36, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                }
+        ZStack {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                // Deliberately not this person's initials: it is the avatar
+                // they will actually get if they skip the photo step, so
+                // showing something more personal here would be a promise the
+                // rest of the app doesn't keep.
+                AvatarPlaceholder(size: size)
             }
-            .frame(width: size, height: size)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 }
 
 extension SignupRecord {
-    /// The label as a face: the person's photo, or their initials.
+    /// The label as a face: the person's photo, or the Meadow mark.
     static func portrait(name: String, image: UIImage?) -> SignupRecord<SignupRecordFace> {
         SignupRecord<SignupRecordFace> { SignupRecordFace(name: name, image: image) }
     }
@@ -144,16 +140,8 @@ struct SignupRecordFace: View {
             Group {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
-                } else if SignupIdentity.initials(for: name).isEmpty {
-                    MeadowMark(height: side * 0.34, tint: .white.opacity(0.85))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    Text(SignupIdentity.initials(for: name))
-                        .font(.system(size: side * 0.34, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    AvatarPlaceholder(size: side)
                 }
             }
             .frame(width: side, height: side)

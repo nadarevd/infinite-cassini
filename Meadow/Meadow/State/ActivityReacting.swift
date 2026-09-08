@@ -48,32 +48,47 @@ extension ActivityReacting {
     /// Someone else's reaction, landing here. Patched in place rather than
     /// refetched: a list you have scrolled must not jump because a like
     /// happened on another screen.
+    ///
+    /// Every entry for that post, not the first one: a wall can carry the same
+    /// post twice — once as written, once as reposted — and one stale copy
+    /// showing a different like count is worse than no propagation at all.
     func absorb(_ change: ActivityReactionChange) {
         guard change.source != ObjectIdentifier(self) else { return }
-        guard let index = items.firstIndex(where: { $0.id == change.activityID }) else { return }
-        change.apply(to: &items[index])
+        for index in items.indices where items[index].id == change.activityID {
+            change.apply(to: &items[index])
+        }
     }
 
-    /// Apply, send, and put the whole item back if the send fails. Only a send
+    /// Apply, send, and put the reaction back if the send fails. Only a send
     /// that succeeded is announced to the rest of the app.
+    ///
+    /// Applied to every entry for the post for the reason `absorb` explains,
+    /// and rolled back field by field rather than by restoring the whole item:
+    /// the entries differ in their repost attribution, so assigning one back
+    /// over the other would strip the "You reposted" line off the copy that
+    /// earned it.
     func mutate(_ activity: Activity,
                 _ apply: (inout Activity) -> Void,
                 write: @escaping @Sendable (Bool) async throws -> Void,
                 reads: (Activity) -> Bool,
                 broadcast: @escaping (Bool) -> ActivityReactionChange) {
-        guard let index = items.firstIndex(where: { $0.id == activity.id }) else { return }
-        let before = items[index]
-        apply(&items[index])
-        let now = reads(items[index])
+        let targets = items.indices.filter { items[$0].id == activity.id }
+        guard let first = targets.first else { return }
+        let before = items[first]
+        for index in targets { apply(&items[index]) }
+        let now = reads(items[first])
 
         Task { [weak self] in
             do {
                 try await write(now)
                 broadcast(now).post()
             } catch {
-                guard let self,
-                      let index = self.items.firstIndex(where: { $0.id == before.id }) else { return }
-                self.items[index] = before
+                guard let self else { return }
+                for index in self.items.indices where self.items[index].id == before.id {
+                    self.items[index].counts = before.counts
+                    self.items[index].isLikedByMe = before.isLikedByMe
+                    self.items[index].isRepostedByMe = before.isRepostedByMe
+                }
             }
         }
     }

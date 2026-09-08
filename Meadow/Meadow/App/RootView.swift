@@ -35,14 +35,25 @@ struct RootView: View {
 
 enum AppTab: Hashable {
     case explore, garden, feed, profile
-    /// Not a destination — selecting it opens the plant sheet.
+    /// Not a destination — selecting it opens the plant or compose sheet.
     case plant
+
+    /// Whether the create button on this tab writes a post rather than plants
+    /// a seed. The Meadow and your own profile are both places you *say*
+    /// something; the map and the garden are places you *leave* something.
+    var writes: Bool {
+        switch self {
+        case .feed, .profile:  return true
+        case .explore, .garden, .plant: return false
+        }
+    }
 }
 
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
 
-    @State private var selection: AppTab = .explore
+    private var selection: AppTab { model.selectedTab }
+
     @State private var showPlant = false
     @State private var showCompose = false
 
@@ -63,16 +74,15 @@ struct MainTabView: View {
             }
 
             // The detached button belongs to whichever tab has something to
-            // create: a seed on the map, a post in the Meadow. `.search` is the
-            // only role iOS 26 renders detached from the bar, and the selection
+            // create, and every tab does: a seed from the map or the garden, a
+            // post from the Meadow or your own profile. `.search` is the only
+            // role iOS 26 renders detached from the bar, and the selection
             // interception below turns it into the right action.
-            if selection == .explore || selection == .feed {
-                Tab(value: AppTab.plant, role: .search) {
-                    Color.clear
-                } label: {
-                    Label(selection == .feed ? "New post" : "Plant a seed",
-                          systemImage: selection == .feed ? "square.and.pencil" : "plus")
-                }
+            Tab(value: AppTab.plant, role: .search) {
+                Color.clear
+            } label: {
+                Label(selection.writes ? "New post" : "Plant a seed",
+                      systemImage: selection.writes ? "square.and.pencil" : "plus")
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -118,7 +128,7 @@ struct MainTabView: View {
         Binding {
             selection
         } set: { newValue in
-            if newValue == .plant, selection == .feed {
+            if newValue == .plant, selection.writes {
                 showCompose = true
             } else if newValue == .plant {
                 // Check the allowance before the search sheet, so nobody picks
@@ -129,7 +139,7 @@ struct MainTabView: View {
                     showPlant = true
                 }
             } else {
-                selection = newValue
+                model.selectedTab = newValue
             }
         }
     }

@@ -51,26 +51,42 @@ struct AvatarView: View {
 
     var body: some View {
         ZStack {
-            Theme.profilePlaceholder
             if let photo = ProfileMediaFiles.resolve(profile?.avatarURL) {
                 AsyncImage(url: photo) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
-                    initials
+                    placeholder
                 }
             } else {
-                initials
+                placeholder
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
     }
 
-    private var initials: some View {
-        Text(profile?.initials ?? "?")
-            .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white)
-            .minimumScaleFactor(0.5)
+    private var placeholder: some View { AvatarPlaceholder(size: size) }
+}
+
+/// The "no photo yet" avatar: the Meadow mark on neutral grey.
+///
+/// Initials made a photoless account look like a half-finished profile, and the
+/// green gradient competed with the accent everywhere it appeared. A neutral
+/// ground with the app's own mark reads as "no photo yet" rather than as a
+/// person's identity.
+///
+/// It lives here rather than being rebuilt per screen because the feed, a
+/// profile, a comment and signup all showed a *different* fallback before this
+/// — three variants of initials plus the glyph — so the same account looked
+/// like a different account depending on where you found it.
+struct AvatarPlaceholder: View {
+    var size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Color(.systemGray3)
+            MeadowMark(height: size * 0.42, tint: .white)
+        }
     }
 }
 
@@ -80,33 +96,20 @@ struct CommentAvatarView: View {
     var comment: SeedComment
     var size: CGFloat
 
-    private var initials: String {
-        let words = comment.authorDisplayName.split(separator: " ").prefix(2)
-        let letters = words.compactMap { $0.first }.map(String.init).joined()
-        return letters.isEmpty ? "?" : letters.uppercased()
-    }
-
     var body: some View {
         ZStack {
-            Theme.profilePlaceholder
             if let photo = ProfileMediaFiles.resolve(comment.authorAvatarURL) {
                 AsyncImage(url: photo) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
-                    label
+                    AvatarPlaceholder(size: size)
                 }
             } else {
-                label
+                AvatarPlaceholder(size: size)
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-    }
-
-    private var label: some View {
-        Text(initials)
-            .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white)
     }
 }
 

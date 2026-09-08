@@ -13,18 +13,25 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    @State private var selected: SubscriptionStore.Plan = .yearly
+    /// Monthly, not yearly. The introductory offer can only sit on one plan in
+    /// a subscription group, it sits on this one, and leading with the plan
+    /// that hides it means nobody ever sees the price that was meant to open
+    /// the door.
+    @State private var selected: SubscriptionStore.Plan = .monthly
     @State private var isPurchasing = false
     @State private var isRestoring = false
     @State private var failure: String?
 
     /// What Meadow+ actually changes. Ordered by how much people care.
+    /// Written from the planter's side, not the feature list's. Each line says
+    /// what somebody gets to *do*, and the limit is named only where removing
+    /// it is the point.
     private let perks = [
-        "Plant as many seeds as you like",
-        "Your seeds live 30 days instead of 7",
-        "Export collected seeds to an Apple Music playlist",
-        "Full stats history — month, 6 months, a year",
-        "Every marker skin for the seeds you leave behind",
+        "Plant as often as you want — no weekly limit",
+        "Your seeds live 30 days instead of 7, long enough to grow",
+        "Export your garden to an Apple Music playlist",
+        "Your whole walking history — month, 6 months, a year",
+        "Gold, Neon and Vinyl markers, and the + beside your name",
     ]
 
     private var store: SubscriptionStore { model.subscriptions }
@@ -170,6 +177,15 @@ struct PaywallView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+
+            // The positioning line, and the one thing the list cannot say:
+            // nothing is being taken away from people who do not pay.
+            Text("Collecting is free forever. Meadow+ is for the people who leave the songs.")
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.7))
+                .shadow(color: .black.opacity(0.7), radius: 6, y: 1)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -290,7 +306,11 @@ struct PaywallView: View {
                 .padding(.vertical, 17)
         } else {
             let product = store.product(for: selected)
-            let hasTrial = product?.introOfferLabel != nil
+            // The offer is a paid first month now, not a trial, so the button
+            // must not promise "free".
+            let hasIntroOffer = product?.introOfferLabel != nil
+            let introPrice = product?.subscription?.introductoryOffer
+                .map { $0.paymentMode == .freeTrial ? "free" : $0.displayPrice }
 
             VStack(spacing: 10) {
                 Button {
@@ -301,7 +321,7 @@ struct PaywallView: View {
                             ProgressView().controlSize(.small).tint(.white)
                         }
                         Text(isPurchasing ? "Confirming…"
-                             : hasTrial ? "Start free trial" : "Subscribe")
+                             : hasIntroOffer ? "Start for \(introPrice ?? "less")" : "Subscribe")
                             .font(.title3.weight(.semibold))
                         if !isPurchasing {
                             Image(systemName: "chevron.right").font(.subheadline.weight(.bold))

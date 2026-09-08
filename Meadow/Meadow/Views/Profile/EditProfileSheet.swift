@@ -63,7 +63,7 @@ struct EditProfileSheet: View {
                 } header: {
                     Text("Profile photo")
                 } footer: {
-                    Text("Without a photo your initials are shown.")
+                    Text("Without a photo you get the Meadow mark.")
                 }
 
                 Section {

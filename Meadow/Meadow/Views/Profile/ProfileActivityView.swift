@@ -50,6 +50,11 @@ struct ProfileActivityView: View {
 
     @Environment(AppModel.self) private var model
     @State private var lane: ActivityLane = .posts
+
+    /// Somebody else's profile hides the Likes lane. See `ActivityLane.visible`.
+    private var visibleLanes: [ActivityLane] {
+        ActivityLane.visible(isSelf: userID == model.me?.id)
+    }
     @State private var store: ProfileActivityStore?
     @State private var openPost: Activity?
     @State private var openProfile: UUID?
@@ -81,7 +86,12 @@ struct ProfileActivityView: View {
             // Its own reaction is already applied; anything else means the lane
             // has to ask again, because membership may have changed under it.
             if change.source == ObjectIdentifier(store) {
-                return
+                // With one exception: its own *repost* on the posts lane adds
+                // or removes a whole entry, since reposting your own post is
+                // how you resurface it and puts it on the wall twice. Patching
+                // the row in place would leave the second copy missing until
+                // the next refresh.
+                guard lane == .posts, change.reposted != nil else { return }
             }
             externalReactions &+= 1
         }
@@ -104,12 +114,14 @@ struct ProfileActivityView: View {
                     .padding(.vertical, 40)
             } else {
                 LazyVStack(spacing: 0) {
-                    ForEach(store.items) { activity in
+                    ForEach(store.items, id: \.timelineID) { activity in
                         ActivityRow(
                             activity: activity,
                             onLike: { store.toggleLike(activity) },
                             onRepost: { store.toggleRepost(activity) },
-                            onOpen: { openPost = activity },
+                            // A reply opens the thread it answers. See
+                            // `Activity.openTarget`.
+                            onOpen: { openPost = activity.openTarget },
                             onOpenProfile: { openProfile = activity.actor.id })
                         Divider().padding(.leading, 68)
                     }
@@ -122,7 +134,7 @@ struct ProfileActivityView: View {
 
     private var lanes: some View {
         HStack(spacing: 0) {
-            ForEach(ActivityLane.allCases) { item in
+            ForEach(visibleLanes) { item in
                 let isCurrent = lane == item
                 Button {
                     withAnimation(.snappy(duration: 0.2)) { lane = item }
@@ -171,7 +183,7 @@ extension ActivityLane {
     var empty: String {
         switch self {
         case .posts:   return "Nothing posted yet."
-        case .replies: return "Replies aren't threaded yet."
+        case .replies: return "Nothing replied to yet."
         case .reposts: return "Nothing passed on yet."
         case .likes:   return "Nothing liked yet."
         }

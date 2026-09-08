@@ -204,7 +204,7 @@ struct FeedView: View {
     private func list(_ feed: ActivityFeed) -> some View {
         ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(feed.items) { activity in
+                    ForEach(feed.items, id: \.timelineID) { activity in
                         ActivityRow(
                             activity: activity,
                             onLike: { feed.toggleLike(activity) },
@@ -233,27 +233,38 @@ struct FeedView: View {
 /// One item. Switches on the payload and nothing else — which is what makes a
 /// new kind of content a case here rather than a change to the feed.
 struct ActivityRow: View {
+    @Environment(AppModel.self) private var model
+
     var activity: Activity
     var onLike: () -> Void
     var onRepost: () -> Void
     var onOpen: () -> Void
     var onOpenProfile: () -> Void
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button(action: onOpenProfile) { avatar }
-                .buttonStyle(.plain)
+    private var isReply: Bool {
+        if case .reply = activity.payload { return true }
+        return false
+    }
 
-            VStack(alignment: .leading, spacing: 6) {
-                if let reposter = activity.repostedBy {
-                    Label("\(reposter.displayName) reposted", systemImage: "arrow.2.squarepath")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-                Button(action: onOpenProfile) { header }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let reposter = activity.repostedBy {
+                repostBanner(reposter)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                Button(action: onOpenProfile) { avatar }
                     .buttonStyle(.plain)
-                payloadBody
-                actions
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Button(action: onOpenProfile) { header }
+                        .buttonStyle(.plain)
+                    payloadBody
+                    // No action bar under a reply. A comment carries no likes
+                    // or reposts of its own in this schema, so the buttons
+                    // would silently act on the parent post instead — a heart
+                    // under your own words that likes somebody else's.
+                    if !isReply { actions }
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -264,20 +275,36 @@ struct ActivityRow: View {
         .onTapGesture(perform: onOpen)
     }
 
+    /// Sits above the avatar, not beside the name.
+    ///
+    /// It used to render inside the text column between the avatar and the
+    /// display name, where it read as part of the author's identity — so a
+    /// repost and an original post looked alike until you parsed the words.
+    /// Above the row it is the first thing the eye lands on, and the leading
+    /// inset aligns it with the content column, because the line describes the
+    /// post rather than the person who wrote it.
+    ///
+    /// "You" rather than your own handle: on your wall every repost is yours,
+    /// so printing the handle you already know spends the line on the one fact
+    /// that was never in question.
+    private func repostBanner(_ reposter: ActivityActor) -> some View {
+        let who = reposter.id == model.me?.id ? "You" : reposter.handleFormatted
+        return Label("\(who) reposted", systemImage: "arrow.2.squarepath")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.leading, 56)   // avatar (44) + row spacing (12)
+    }
+
     private var avatar: some View {
-        Circle()
-            .fill(Theme.profilePlaceholder)
-            .overlay {
-                if let url = ProfileMediaFiles.resolve(activity.actor.avatarURL) {
-                    ArtworkView(url: url, size: 44, cornerRadius: 22)
-                } else {
-                    Text(activity.actor.initials)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                }
+        ZStack {
+            if let url = ProfileMediaFiles.resolve(activity.actor.avatarURL) {
+                ArtworkView(url: url, size: 44, cornerRadius: 22)
+            } else {
+                AvatarPlaceholder(size: 44)
             }
-            .frame(width: 44, height: 44)
-            .clipShape(Circle())
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(Circle())
     }
 
     private var header: some View {
@@ -324,6 +351,59 @@ struct ActivityRow: View {
             }
             if !media.isEmpty { MediaGrid(media: media) }
             if let seed { trackCard(seed) }
+        case .reply(let text, let parent):
+            // Who was answered, the answer, then a quiet quote of what was
+            // answered — the order you read it in.
+            verb("replied to \(parent.actor.handleFormatted)",
+                 symbol: "arrow.turn.up.left")
+            Text(text)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            parentQuote(parent)
+        }
+    }
+
+    /// What a reply was answering, quoted small.
+    ///
+    /// Indented behind a rule rather than boxed like a track card: it is
+    /// context, and a second card of equal weight would make each reply read
+    /// as two posts stacked.
+    private func parentQuote(_ parent: Activity) -> some View {
+        HStack(spacing: 10) {
+            Capsule()
+                .fill(Color.secondary.opacity(0.25))
+                .frame(width: 2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(parent.actor.displayName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                switch parent.payload {
+                case .text(let body, _, let seed):
+                    if !body.isEmpty {
+                        Text(body)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    }
+                    if let seed { quotedTrack(seed) }
+                case .planted(let seed), .collected(let seed):
+                    quotedTrack(seed)
+                default:
+                    EmptyView()
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 2)
+    }
+
+    private func quotedTrack(_ seed: Seed) -> some View {
+        HStack(spacing: 8) {
+            ArtworkView(url: seed.track.artworkURL, size: 28, cornerRadius: 5)
+            Text("\(seed.track.title) · \(seed.track.artistName)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
@@ -371,7 +451,7 @@ struct ActivityRow: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     private func action(symbol: String, count: Int?, isOn: Bool, tint: Color,

@@ -114,6 +114,9 @@ final class PostgRESTBackend: MeadowBackend {
         var comment_count: Int?
         var collected_by_me: Bool?
         var liked_by_me: Bool?
+        /// Only `nearby_seeds_v2` returns this — the garden is a list, not
+        /// markers — so it is optional rather than assumed.
+        var planter_marker_skin: String?
 
         func asSeed() -> Seed {
             var seed = Seed(
@@ -140,6 +143,7 @@ final class PostgRESTBackend: MeadowBackend {
                 commentCount: comment_count ?? 0)
             seed.isCollectedByMe = collected_by_me ?? false
             seed.isLikedByMe = liked_by_me ?? false
+            seed.planterMarkerSkin = MarkerSkin(rawValue: planter_marker_skin ?? "") ?? .classic
             return seed
         }
     }
@@ -489,20 +493,137 @@ final class PostgRESTBackend: MeadowBackend {
         ]
         switch lane {
         case .posts:
-            query.append(URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"))
+            return try await wall(of: userID, limit: limit)
         case .replies:
-            // Replies are comments, not activities. Until they are their own
-            // kind there is nothing honest to return here.
-            return []
-        case .reposts, .likes:
-            // Only the viewer's own reactions are visible — the join table is
-            // readable but the flags on the view come from the JWT, so asking
-            // for somebody else's would silently return yours.
+            return try await replies(by: userID, limit: limit)
+        case .reposts:
+            // Every row here is a repost, so the attribution line the wall
+            // needs would just repeat the tab's own name on each one. The
+            // repost time is kept, because that is the order they belong in.
+            return try await passedOn(by: userID, limit: limit).map {
+                var item = $0
+                item.repostedBy = nil
+                return item
+            }
+        case .likes:
+            // Yours alone, and not because the rows are unreadable: the lane
+            // is not offered on anybody else's profile at all.
             guard userID == currentUserID else { return [] }
-            let flag = lane == .likes ? "is_liked_by_me" : "is_reposted_by_me"
-            query.append(URLQueryItem(name: flag, value: "is.true"))
+            query.append(URLQueryItem(name: "is_liked_by_me", value: "is.true"))
         }
         return try await page(query, limit: limit).items
+    }
+
+    private struct RepostRow: Decodable {
+        var activity_id: UUID
+        var created_at: Date
+    }
+
+    /// Somebody's wall: what they wrote, and what they passed on, interleaved
+    /// by when each of those happened.
+    ///
+    /// Two requests rather than one, because the feed view has no reposter
+    /// column — it can only answer "did *I* repost this", which is useless for
+    /// describing somebody else's wall and, worse, is true wherever you meet
+    /// the post rather than only where the repost is the reason it is there.
+    /// The repost table is world-readable, so the join happens here instead.
+    ///
+    /// A repost is its own entry, not a filter over the original. That is what
+    /// lets you repost your own old post and have it surface again while the
+    /// original stays where it was written.
+    private func wall(of userID: UUID, limit: Int) async throws -> [Activity] {
+        let authored = try await page([
+            URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ], limit: limit).items
+
+        let passedOn = try await passedOn(by: userID, limit: limit, hints: authored)
+
+        return Array((authored + passedOn)
+            .sorted { ($0.repostedAt ?? $0.createdAt) > ($1.repostedAt ?? $1.createdAt) }
+            .prefix(limit))
+    }
+
+    /// What somebody said under other people's posts and seeds.
+    ///
+    /// One query covers both, because a planted seed's activity id *is* its
+    /// seed id — so a comment on a seed and a comment on a post are the same
+    /// row, and this lane never has to know which it is looking at.
+    ///
+    /// The parent comes back with it. A comment on its own is unreadable:
+    /// "lol" under nothing tells you neither who was being answered nor what
+    /// about, which is the whole reason the lane needs two requests.
+    private func replies(by userID: UUID, limit: Int) async throws -> [Activity] {
+        // The authors view rather than the bare table, so the row already
+        // carries the handle and avatar and no profile lookup is needed.
+        let data = try await request("activity_comments_with_authors", query: [
+            URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ])
+        let comments = (try? decoder.decode([CommentRow].self, from: data)) ?? []
+        guard !comments.isEmpty else { return [] }
+
+        let ids = Set(comments.map(\.activity_id)).map(\.uuidString).joined(separator: ",")
+        let parents = try await page([
+            URLQueryItem(name: "id", value: "in.(\(ids))"),
+            URLQueryItem(name: "limit", value: "\(comments.count)"),
+        ], limit: comments.count).items
+        let byID = Dictionary(parents.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        return comments.compactMap { row in
+            guard let parent = byID[row.activity_id] else { return nil }
+            let author = ActivityActor(
+                id: row.user_id,
+                displayName: row.author_display_name ?? row.author_handle ?? "Someone",
+                handle: row.author_handle ?? "someone",
+                avatarURL: row.author_avatar_url.flatMap(URL.init(string:)))
+            // The comment's own id, so two replies to the same post are two
+            // rows, and the row's date is when it was said rather than when
+            // the thing it answers was posted.
+            return Activity(id: row.id,
+                            actor: author,
+                            createdAt: row.created_at,
+                            payload: .reply(text: row.text, parent: parent),
+                            counts: .init(),
+                            placeName: parent.placeName)
+        }
+    }
+
+    /// What somebody passed on, newest repost first, attributed to them.
+    ///
+    /// Works for anybody, which the viewer flags on the feed view cannot do:
+    /// `is_reposted_by_me` only ever describes you. The join table carries the
+    /// reposter's id and is world-readable, so this is the honest source for
+    /// "what did *they* repost".
+    private func passedOn(by userID: UUID, limit: Int, hints: [Activity] = []) async throws -> [Activity] {
+        let repostData = try await request("activity_reposts", query: [
+            URLQueryItem(name: "select", value: "activity_id,created_at"),
+            URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ])
+        let reposts = (try? decoder.decode([RepostRow].self, from: repostData)) ?? []
+        guard !reposts.isEmpty else { return [] }
+
+        let ids = reposts.map(\.activity_id.uuidString).joined(separator: ",")
+        let sources = try await page([
+            URLQueryItem(name: "id", value: "in.(\(ids))"),
+            URLQueryItem(name: "limit", value: "\(reposts.count)"),
+        ], limit: reposts.count).items
+        let byID = Dictionary(sources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        // Usually free: a wall almost always contains something its owner
+        // wrote, so the hints resolve the reposter without a profile request.
+        guard let reposter = await wallActor(for: userID, hintedBy: hints + sources) else { return [] }
+
+        return reposts.compactMap { row in
+            guard var item = byID[row.activity_id] else { return nil }
+            item.repostedBy = reposter
+            item.repostedAt = row.created_at
+            return item
+        }
     }
 
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
@@ -549,6 +670,30 @@ final class PostgRESTBackend: MeadowBackend {
         try await profile(currentUserID)
     }
 
+    /// A wall's owner as an `ActivityActor`, to attribute the reposts on it.
+    ///
+    /// Only the viewer's own is cached — that is the wall opened over and over,
+    /// and the alternative is a profile request per visit. `hintedBy` usually
+    /// makes even the first one free: a wall almost always contains something
+    /// its owner wrote.
+    private var cachedSelfActor: ActivityActor?
+
+    private func wallActor(for userID: UUID, hintedBy items: [Activity]) async -> ActivityActor? {
+        let isSelf = userID == currentUserID
+        if isSelf, let cachedSelfActor { return cachedSelfActor }
+        if let found = items.first(where: { $0.actor.id == userID })?.actor {
+            if isSelf { cachedSelfActor = found }
+            return found
+        }
+        guard let profile = try? await profile(userID) else { return nil }
+        let actor = ActivityActor(id: profile.id,
+                                  displayName: profile.displayName,
+                                  handle: profile.handle,
+                                  avatarURL: profile.avatarURL)
+        if isSelf { cachedSelfActor = actor }
+        return actor
+    }
+
     func profile(_ id: UUID) async throws -> UserProfile {
         let data = try await request("profiles_with_stats", query: [
             URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),
@@ -570,6 +715,7 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func updateProfile(_ profile: UserProfile) async throws {
+        cachedSelfActor = nil   // handle, name and avatar all live on it
         // TODO(media): profile photos currently live in the app container, so
         // their file URLs mean nothing to another device. Only remote URLs are
         // written here; a `RemoteProfileMediaStore` on the auth service is the
@@ -594,6 +740,17 @@ final class PostgRESTBackend: MeadowBackend {
         let body = try JSONSerialization.data(withJSONObject: payload)
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],
+                              body: body)
+    }
+
+    func setPremium(_ premium: Bool) async throws {
+        // RLS limits the write to the caller's own row, so the worst a forged
+        // claim buys is a badge. Receipt validation on the server is the
+        // rigorous version and belongs with App Store Server Notifications;
+        // until the tier is worth defending, this is the honest trade.
+        let body = try JSONSerialization.data(withJSONObject: ["is_premium": premium])
+        _ = try await request("profiles", method: "PATCH",
+                              query: [URLQueryItem(name: "id", value: "eq.\(currentUserID.uuidString)")],
                               body: body)
     }
 

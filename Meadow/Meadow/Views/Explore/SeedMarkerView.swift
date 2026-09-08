@@ -22,11 +22,30 @@ struct SeedMarkerView: View {
         }
     }
 
+    /// The planter's Meadow+ skin, drawn *around* the growth ring rather than
+    /// instead of it.
+    ///
+    /// The inner ring is game information — sprout, bloom, tree, and whether
+    /// you already have it — so a cosmetic that repainted it would sell the
+    /// ability to hide what the map is for. A second, outer ring says who
+    /// planted it without taking anything away.
+    private var skin: MarkerSkin? {
+        seed.planterMarkerSkin == .classic ? nil : seed.planterMarkerSkin
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
                 ArtworkView(url: seed.track.artworkURL, size: artworkSize, cornerRadius: artworkSize / 2)
                     .overlay(Circle().stroke(ringColor, lineWidth: 3))
+                    .overlay {
+                        if let skin {
+                            Circle()
+                                .stroke(skin.ringColor, lineWidth: 2)
+                                .padding(-3.5)
+                                .shadow(color: skin.ringColor.opacity(0.6), radius: 3)
+                        }
+                    }
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
 
                 if seed.isCollectedByMe {

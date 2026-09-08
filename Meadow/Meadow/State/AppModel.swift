@@ -21,6 +21,10 @@ final class AppModel {
     /// The one container above the tab bar — now playing *and* seed detail.
     let seedPlayer = SeedPlayer()
 
+    /// Which tab is showing. On the model rather than in `MainTabView` so a
+    /// screen can send you somewhere else — the map's avatar goes to Profile.
+    var selectedTab: AppTab = .explore
+
     /// How much room the floating tab bar and the home indicator take at the
     /// bottom, measured rather than guessed.
     ///
@@ -126,6 +130,29 @@ final class AppModel {
         #else
         subscriptions.isSubscribed
         #endif
+    }
+
+    /// Writes the entitlement onto the account, so everybody else's copy of
+    /// this profile knows about it.
+    ///
+    /// Without this the server believed every account was free: `is_premium`
+    /// existed in the schema and was read by the client, but nothing ever wrote
+    /// it. The visible symptom was that the Meadow+ badge never appeared on
+    /// anybody's profile or posts — including a subscriber's own, as seen by
+    /// everyone else — because those copies are drawn from the server.
+    private func mirrorEntitlement(_ entitled: Bool) async {
+        guard auth?.isSignedIn == true else { return }
+        // Nothing to say if the account already agrees. Skips a write on every
+        // launch, which is the common case.
+        guard me?.isPremium != entitled else { return }
+        do {
+            try await backend.setPremium(entitled)
+            me?.isPremium = entitled
+        } catch {
+            // Silent on purpose: this is bookkeeping the person did not ask
+            // for, and it retries on the next launch or entitlement change.
+            // A toast here would blame them for a network failure.
+        }
     }
 
     func presentPaywall(_ reason: PaywallReason) {
@@ -263,6 +290,14 @@ final class AppModel {
 
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
+
+        // Every later entitlement change — a renewal, a lapse, a purchase made
+        // on another device — arrives through the StoreKit listener and lands
+        // here, so the account follows the subscription without the person
+        // having to open the paywall again.
+        subscriptions.onEntitlementChange = { [weak self] entitled in
+            Task { await self?.mirrorEntitlement(entitled) }
+        }
         await subscriptions.load()
 
         // Don't ask for location over the sign-in screen: a permission prompt
@@ -273,6 +308,11 @@ final class AppModel {
             location.startTracking()
         }
         await reloadProfile()
+        // After the profile, not before: `load()` only fires the callback on a
+        // *change*, and a relaunch starts from `false`, so a subscriber who was
+        // already entitled would never write it. Reconciled explicitly — and it
+        // needs `me` loaded to know whether the account already agrees.
+        await mirrorEntitlement(isPremium)
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
@@ -569,6 +609,10 @@ final class AppModel {
 
     /// Export collected seeds to an Apple Music playlist.
     func exportCollectedToPlaylist() async {
+        // The Garden's toolbar button was handing out a Meadow+ feature that
+        // the Import sheet gates properly. Anyone who noticed would conclude
+        // the paywall was theatre.
+        guard requirePremium(.playlistImport) else { return }
         let tracks = collectedSeeds.map(\.track)
         guard !tracks.isEmpty else {
             toasts.show("Collect some seeds first 🌱", symbol: "basket")

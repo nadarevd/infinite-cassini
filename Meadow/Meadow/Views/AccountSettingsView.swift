@@ -77,7 +77,9 @@ struct AccountSettingsView: View {
             Button("Delete forever", role: .destructive) { Task { await delete() } }
             Button("Keep my account", role: .cancel) {}
         } message: {
-            Text("Are you sure you want to permanently delete your Meadow account?")
+            // Apple requires that an app tell people account deletion does not
+            // stop billing, and where it actually stops.
+            Text("Are you sure you want to permanently delete your Meadow account? This does not cancel a Meadow+ subscription — cancel that in Settings › Apple Account › Subscriptions.")
         }
         .alert("Couldn't delete the account", isPresented: .init(
             get: { failure != nil }, set: { if !$0 { failure = nil } })) {

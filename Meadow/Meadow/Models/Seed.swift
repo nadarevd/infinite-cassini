@@ -5,6 +5,10 @@ import CoreLocation
 struct Seed: Identifiable, Codable, Hashable {
     let id: UUID
     var planterID: UUID
+    /// The planter's marker skin, resolved by the server at read time so a skin
+    /// bought today applies to seeds planted last week. `.classic` whenever the
+    /// planter has no subscription — the cosmetic lapses with it.
+    var planterMarkerSkin: MarkerSkin = .classic
     var track: MusicTrack
     var message: String?
     var latitude: Double
@@ -106,6 +110,7 @@ extension Seed {
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             planterID: try container.decode(UUID.self, forKey: .planterID),
+            planterMarkerSkin: value(.planterMarkerSkin, .classic),
             track: try container.decode(MusicTrack.self, forKey: .track),
             message: value(.message, nil),
             latitude: value(.latitude, 0),

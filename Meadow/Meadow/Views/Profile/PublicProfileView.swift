@@ -8,6 +8,9 @@ struct PublicProfileView: View {
     @State private var profile: UserProfile?
     @State private var recentSeeds: [Seed] = []
     @State private var followList: FollowListRoute?
+    /// Bumped by pull-to-refresh, since the lanes sit inside this scroll view
+    /// and cannot own the gesture themselves.
+    @State private var reloadToken = 0
 
     var body: some View {
         ScrollView {
@@ -38,6 +41,12 @@ struct PublicProfileView: View {
                         }
                     }
                     .padding(16)
+
+                    // The same lanes as your own profile, minus Likes. Before
+                    // this, another planter's profile ended at their seeds —
+                    // so a post you had just read in the feed was unreachable
+                    // from the person who wrote it.
+                    ProfileActivityView(userID: userID, reloadToken: reloadToken)
                 }
             } else {
                 ProgressView()
@@ -57,6 +66,7 @@ struct PublicProfileView: View {
         .refreshable {
             profile = try? await model.backend.profile(userID)
             recentSeeds = (try? await model.backend.recentSeeds(by: userID, limit: 5)) ?? []
+            reloadToken &+= 1
         }
         .task {
             profile = try? await model.backend.profile(userID)

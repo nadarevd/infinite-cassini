@@ -25,6 +25,9 @@ final class MockBackend: MeadowBackend {
         var myFollowers: Set<UUID> = []
         var posts: [StoredPost] = []
         var myReposts: Set<UUID> = []
+        /// When each of those happened, so a repost can sit in a wall at the
+        /// moment it was passed on rather than at the post's own date.
+        var myRepostDates: [UUID: Date] = [:]
         var repostCounts: [UUID: Int] = [:]
         var worldSeeded = false
 
@@ -55,6 +58,7 @@ final class MockBackend: MeadowBackend {
             myFollowers   = value(.myFollowers, [])
             posts         = value(.posts, [])
             myReposts     = value(.myReposts, [])
+            myRepostDates = value(.myRepostDates, [:])
             repostCounts  = value(.repostCounts, [:])
             worldSeeded   = value(.worldSeeded, false)
         }
@@ -236,6 +240,13 @@ final class MockBackend: MeadowBackend {
         seed.isCollectedByMe = db.myCollections[seed.id] != nil
         seed.isLikedByMe = db.myLikes.contains(seed.id)
         seed.collectedAt = db.myCollections[seed.id]
+        // Resolved from the planter, the way the server's join does it, so a
+        // skin chosen now applies to seeds already planted.
+        if let planter = allProfiles.first(where: { $0.id == seed.planterID }), planter.isPremium {
+            seed.planterMarkerSkin = planter.markerSkin
+        } else {
+            seed.planterMarkerSkin = .classic
+        }
         return seed
     }
 
@@ -529,16 +540,59 @@ final class MockBackend: MeadowBackend {
         let matched: [Activity]
         switch lane {
         case .posts:
-            matched = everything.filter { $0.actor.id == userID }
+            // Yours *and* what you passed on, which is how a timeline reads
+            // everywhere: a repost is a thing you said, not a private
+            // bookmark. `repostedBy` is what makes the row say so.
+            //
+            // A repost is a second entry rather than a filter over the first,
+            // so reposting your own old post resurfaces it while the original
+            // stays at the date it was written — the whole point of doing it.
+            let authored = everything.filter { $0.actor.id == userID }
+            var passedOn: [Activity] = []
+            if userID == db.me.id, let reposter = allProfiles.first(where: { $0.id == userID }) {
+                let actor = ActivityActor(
+                    id: reposter.id, displayName: reposter.displayName,
+                    handle: reposter.handle, avatarURL: reposter.avatarURL)
+                passedOn = everything.compactMap { activity in
+                    guard db.myReposts.contains(activity.id) else { return nil }
+                    var copy = activity
+                    copy.repostedBy = actor
+                    copy.repostedAt = db.myRepostDates[activity.id] ?? activity.createdAt
+                    return copy
+                }
+            }
+            matched = (authored + passedOn)
+                .sorted { ($0.repostedAt ?? $0.createdAt) > ($1.repostedAt ?? $1.createdAt) }
         case .replies:
-            // Replies are not modelled as activities yet, so this is honestly
-            // empty rather than approximated with something that isn't a reply.
-            matched = []
+            // What they said under other people's seeds, each carrying the
+            // thing it answers — the mock only records seed comments, so the
+            // parent is always a planting here. The server has post comments
+            // in the same table and returns both.
+            matched = db.comments
+                .filter { $0.authorID == userID }
+                .sorted { $0.createdAt > $1.createdAt }
+                .compactMap { comment in
+                    guard let parent = everything.first(where: { $0.id == comment.seedID }) else { return nil }
+                    return Activity(
+                        id: comment.id,
+                        actor: ActivityActor(id: comment.authorID,
+                                             displayName: comment.authorDisplayName,
+                                             handle: comment.authorHandle,
+                                             avatarURL: comment.authorAvatarURL),
+                        createdAt: comment.createdAt,
+                        payload: .reply(text: comment.text, parent: parent),
+                        counts: .init(),
+                        placeName: parent.placeName)
+                }
         case .reposts:
             // Only your own reposts and likes are recorded here; the personas
             // have no such history, so somebody else's tab is honestly empty
-            // rather than quietly showing yours.
-            matched = userID == db.me.id ? everything.filter { db.myReposts.contains($0.id) } : []
+            // rather than quietly showing yours. On the server both are real.
+            matched = userID == db.me.id
+                ? everything
+                    .filter { db.myReposts.contains($0.id) }
+                    .sorted { (db.myRepostDates[$0.id] ?? $0.createdAt) > (db.myRepostDates[$1.id] ?? $1.createdAt) }
+                : []
         case .likes:
             matched = userID == db.me.id ? everything.filter { db.myLikes.contains($0.id) } : []
         }
@@ -565,7 +619,13 @@ final class MockBackend: MeadowBackend {
     func setReposted(_ reposted: Bool, activityID: UUID) async throws {
         let had = db.myReposts.contains(activityID)
         guard had != reposted else { return }
-        if reposted { db.myReposts.insert(activityID) } else { db.myReposts.remove(activityID) }
+        if reposted {
+            db.myReposts.insert(activityID)
+            db.myRepostDates[activityID] = .now
+        } else {
+            db.myReposts.remove(activityID)
+            db.myRepostDates[activityID] = nil
+        }
         db.repostCounts[activityID] = max(0, (db.repostCounts[activityID] ?? 0) + (reposted ? 1 : -1))
         save()
     }
@@ -598,6 +658,11 @@ final class MockBackend: MeadowBackend {
                 .max { $0.createdAt < $1.createdAt }?.track
         }
         return profile
+    }
+
+    func setPremium(_ premium: Bool) async throws {
+        db.me.isPremium = premium
+        save()
     }
 
     func updateProfile(_ profile: UserProfile) async throws {

@@ -8,7 +8,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
     var handle: String
     var displayName: String
     var bio: String
-    /// Uploaded avatar photo. Falls back to initials when nil.
+    /// Uploaded avatar photo. Falls back to `AvatarPlaceholder` when nil.
     var avatarURL: URL?
     /// Uploaded banner photo. Falls back to a neutral house gradient when nil.
     var bannerURL: URL?

@@ -23,8 +23,10 @@
           "internalID": "C32CE7FE-387D-49CF-85C4-7EE5EA313C00",
           "introductoryOffer": {
             "internalID": "5E3DF336-3F08-44D5-BF95-7CBBCCFC401C",
-            "paymentMode": "free",
-            "subscriptionPeriod": "P3D"
+            "paymentMode": "payAsYouGo",
+            "subscriptionPeriod": "P1M",
+            "numberOfPeriods": 1,
+            "displayPrice": "0.99"
           },
           "localizations": [
             {
@@ -46,11 +48,7 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "CAD443CC-B29B-472B-AC77-96CE56A5F1DF",
-          "introductoryOffer": {
-            "internalID": "C332D7D3-29E8-47A8-8495-CAB6D854672C",
-            "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
-          },
+          "introductoryOffer": null,
           "localizations": [
             {
               "description": "Unlimited planting, 30-day seeds, full history and playlist export.",

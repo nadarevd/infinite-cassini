@@ -22,6 +22,24 @@ struct Activity: Identifiable, Hashable, Sendable {
     /// the two drift apart forever.
     var repostedBy: ActivityActor?
 
+    /// When it was passed on. This is where the entry belongs in a timeline,
+    /// while `createdAt` stays the original's — a repost resurfaces a post, it
+    /// does not rewrite the date it was written. That is why the row can read
+    /// "You reposted" above a post dated months ago.
+    var repostedAt: Date?
+
+    /// Identity *within a list*, which is not identity of the post.
+    ///
+    /// Reposting your own post is a real thing people do to resurface it, and
+    /// it puts the post on your wall twice: once where you wrote it, once where
+    /// you passed it on. Both entries carry the same `id` on purpose — they are
+    /// the same post, so a like on either has to write the same row — which
+    /// means a list keyed on `id` sees a duplicate and stops diffing.
+    var timelineID: String {
+        guard let reposter = repostedBy else { return id.uuidString }
+        return "\(id.uuidString)+\(reposter.id.uuidString)"
+    }
+
     /// The room this belongs to, for the row to name. Deliberately the *name*
     /// and not the coordinate: a feed that prints where a seed is would be a
     /// better map than the map, with no walking involved.
@@ -38,6 +56,16 @@ struct Activity: Identifiable, Hashable, Sendable {
         case questCompleted(title: String, reward: String)
         /// A written post, optionally carrying media and a seed.
         case text(body: String, media: [PostMedia], seed: Seed?)
+        /// Something somebody said under something else.
+        ///
+        /// Carries the whole parent rather than its id, so the row can show
+        /// what was being answered and a tap can open the real thread. A reply
+        /// stripped of its parent is a fragment — "lol" on its own tells you
+        /// nothing, which is exactly what the Replies lane used to be.
+        ///
+        /// `indirect` because the parent is an `Activity` and this case lives
+        /// inside one.
+        indirect case reply(text: String, parent: Activity)
     }
 
     struct Counts: Hashable, Sendable {
@@ -52,8 +80,18 @@ struct Activity: Identifiable, Hashable, Sendable {
         switch payload {
         case .planted(let seed), .collected(let seed): return seed
         case .text(_, _, let seed): return seed
+        // The seed being talked about, so the track card under a reply plays
+        // the song the conversation is about.
+        case .reply(_, let parent): return parent.seed
         case .questCompleted: return nil
         }
+    }
+
+    /// A reply row shows the comment, not the thing it answers — so opening it
+    /// has to push the parent thread instead of itself.
+    var openTarget: Activity {
+        if case .reply(_, let parent) = payload { return parent }
+        return self
     }
 }
 
@@ -232,4 +270,18 @@ enum ActivityLane: String, CaseIterable, Identifiable, Sendable {
     case posts, replies, reposts, likes
 
     var id: String { rawValue }
+
+    /// The lanes one person's profile offers.
+    ///
+    /// Likes are the viewer's own business. What somebody posted or passed on
+    /// they chose to publish; a running list of what they merely *liked* is a
+    /// more exposing thing than either, and it is read as an endorsement of
+    /// every item on it. So it stays on your own profile, where it works as a
+    /// way back to things you meant to keep, and appears nowhere else.
+    ///
+    /// Order is the declaration order regardless, so the tabs do not shuffle
+    /// as you move between your profile and somebody else's.
+    static func visible(isSelf: Bool) -> [ActivityLane] {
+        isSelf ? allCases : allCases.filter { $0 != .likes }
+    }
 }

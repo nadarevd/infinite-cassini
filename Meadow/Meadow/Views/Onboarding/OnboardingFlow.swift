@@ -249,7 +249,7 @@ struct OnboardingFlow: View {
             switch self {
             case .profileUnavailable: return "Your profile couldn't be loaded. Your details are still here; please try again."
             case .invalidIdentity: return "Go back and check your display name and handle before continuing."
-            case .photoUnavailable: return "That photo couldn't be saved. Go back to choose another, or use your initials."
+            case .photoUnavailable: return "That photo couldn't be saved. Go back to choose another, or continue without one."
             }
         }
     }

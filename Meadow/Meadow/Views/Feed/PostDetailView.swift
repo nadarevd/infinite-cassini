@@ -81,18 +81,14 @@ struct PostDetailView: View {
     }
 
     private var avatar: some View {
-        Circle()
-            .fill(Theme.profilePlaceholder)
-            .overlay {
-                if let url = ProfileMediaFiles.resolve(live.actor.avatarURL) {
-                    ArtworkView(url: url, size: 44, cornerRadius: 22)
-                } else {
-                    Text(live.actor.initials)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                }
+        ZStack {
+            if let url = ProfileMediaFiles.resolve(live.actor.avatarURL) {
+                ArtworkView(url: url, size: 44, cornerRadius: 22)
+            } else {
+                AvatarPlaceholder(size: 44)
             }
-            .frame(width: 44, height: 44)
+        }
+        .frame(width: 44, height: 44)
             .clipShape(Circle())
     }
 
@@ -118,6 +114,15 @@ struct PostDetailView: View {
             }
             if !media.isEmpty { MediaGrid(media: media) }
             if let seed { seedCard(seed) }
+        case .reply(let text, let parent):
+            // Reached only if something opens a reply directly — the profile
+            // lane opens what it answers instead. See `Activity.openTarget`.
+            verb("replied to \(parent.actor.handleFormatted)",
+                 symbol: "arrow.turn.up.left")
+            Text(text)
+                .font(.title3)
+                .fixedSize(horizontal: false, vertical: true)
+            if let seed = parent.seed { seedCard(seed) }
         }
     }
 
@@ -220,19 +225,15 @@ struct PostDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(comments) { comment in
                     HStack(alignment: .top, spacing: 10) {
-                        Circle()
-                            .fill(Theme.profilePlaceholder)
-                            .overlay {
-                                if let url = ProfileMediaFiles.resolve(comment.authorAvatarURL) {
-                                    ArtworkView(url: url, size: 32, cornerRadius: 16)
-                                } else {
-                                    Text(String(comment.authorDisplayName.prefix(1)).uppercased())
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                }
+                        ZStack {
+                            if let url = ProfileMediaFiles.resolve(comment.authorAvatarURL) {
+                                ArtworkView(url: url, size: 32, cornerRadius: 16)
+                            } else {
+                                AvatarPlaceholder(size: 32)
                             }
-                            .frame(width: 32, height: 32)
-                            .clipShape(Circle())
+                        }
+                        .frame(width: 32, height: 32)
+                        .clipShape(Circle())
 
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 5) {

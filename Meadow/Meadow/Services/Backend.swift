@@ -63,6 +63,12 @@ protocol MeadowBackend: AnyObject {
     func currentProfile() async throws -> UserProfile
     func profile(_ id: UUID) async throws -> UserProfile
     func updateProfile(_ profile: UserProfile) async throws
+    /// Mirrors the StoreKit entitlement onto the account.
+    ///
+    /// Kept apart from `updateProfile` on purpose: that one writes what the
+    /// person typed, and a subscription change must not depend on them having
+    /// an edited profile in hand to carry it.
+    func setPremium(_ premium: Bool) async throws
     func setFollowing(_ following: Bool, userID: UUID) async throws
     func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed]
     /// One page of a follow list. Returning fewer than `limit` means the end.

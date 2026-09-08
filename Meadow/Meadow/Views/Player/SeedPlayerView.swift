@@ -54,13 +54,17 @@ struct SeedPlayerView: View {
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                if player.detent != .hidden {
-                    // One glass shape for all three sizes. `glassEffectID`
-                    // inside a `GlassEffectContainer` is what makes the system
-                    // *morph* the material — the pill's capsule stretching into
-                    // the card's rounded rect — instead of dissolving one view
-                    // into another, which is what the move-and-fade was doing.
-                    GlassEffectContainer(spacing: 12) {
+
+                // The container lives *outside* the conditional, on purpose.
+                //
+                // `GlassEffectContainer` is what coordinates glass transitions;
+                // a `glassEffectTransition` can only run if the container
+                // outlives the glass child it is animating. With the container
+                // inside the `if`, both appeared in the same frame, there was
+                // no container to run the transition in, and SwiftUI fell back
+                // to a plain fade — which is exactly what it looked like.
+                GlassEffectContainer(spacing: 12) {
+                    if player.detent != .hidden {
                         panel(height: height, available: geo.size.height)
                             // `.center` as a pill, `.top` once it opens. This
                             // is the frame that owns the height, so aligning
@@ -71,13 +75,17 @@ struct SeedPlayerView: View {
                                    alignment: player.detent == .pill ? .center : .top)
                             .glassEffect(material, in: shape)
                             .glassEffectID("seed-player", in: glass)
+                            // The glass forming into existence, rather than a
+                            // fade. `.matchedGeometry` cannot work here: it
+                            // morphs one glass shape into *another in the same
+                            // container*, and on first appearance there is no
+                            // source to morph from.
+                            .glassEffectTransition(.materialize)
                     }
-                    .padding(.horizontal, player.detent == .pill ? 16 : 12)
-                    // Clearance is owned by `RootView`, which measures the tab
-                    // bar rather than guessing at it.
-                    // Grows out of the bar rather than sliding up over it.
-                    .transition(.scale(scale: 0.92, anchor: .bottom).combined(with: .opacity))
                 }
+                .padding(.horizontal, player.detent == .pill ? 16 : 12)
+                // Clearance is owned by `RootView`, which measures the tab bar
+                // rather than guessing at it.
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
@@ -110,15 +118,19 @@ struct SeedPlayerView: View {
     /// It changes with size, on purpose: **the clearer the glass, the less
     /// content it can carry.**
     ///
-    /// As a pill it is `.clear`, matching the tab bar directly underneath — it
-    /// is a narrow strip holding a title, so the map showing through costs
-    /// nothing. Opened, it covers most of the screen and has to hold a note, a
-    /// stats row and a conversation; `.clear` there put the planter's message
-    /// on top of album art and made it unreadable.
+    /// As a pill it is `.clear`, which is the closest match to the tab bar
+    /// directly underneath — `.regular` there is visibly darker and frostier
+    /// than the bar. Opened, it covers most of the screen and has to hold a
+    /// note, a stats row and a conversation, and `.clear` at that size put the
+    /// planter's message on top of album art.
     ///
     /// `.interactive()` throughout is what makes it Liquid Glass rather than a
     /// flat material: the specular highlight and the lensing that responds to
     /// what is behind it and to touch.
+    ///
+    /// Note this cannot be made *identical* to the tab bar: that bar is drawn
+    /// by UIKit with the system's own material, and `glassEffect` is the
+    /// closest SwiftUI equivalent rather than the same thing.
     private var material: Glass {
         player.detent == .pill ? .clear.interactive() : .regular.interactive()
     }

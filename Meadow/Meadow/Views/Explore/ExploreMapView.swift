@@ -71,18 +71,25 @@ struct ExploreMapView: View {
         .mapControlVisibility(.hidden)
         .ignoresSafeArea(edges: .bottom)
         // Tapping the map dismisses an open seed; panning, zooming and rotating
-        // leave it alone. `onTapGesture` is a discrete recogniser, so MapKit's
-        // own continuous gestures win a drag outright and this never fires —
-        // which is exactly the distinction wanted, for free.
+        // leave it alone.
+        //
+        // `simultaneousGesture` rather than `onTapGesture`: the latter competes
+        // with MapKit's own recognisers and has to wait for them to fail before
+        // it can fire, which is what made the first tap do nothing and the
+        // second one work. Running alongside them, it fires immediately.
+        //
+        // A `TapGesture` still needs a press with no meaningful movement, so a
+        // drag never triggers it — the pan/zoom distinction comes for free.
         //
         // Seed markers are buttons, so a tap on one is consumed before it
         // reaches here and still opens that seed.
-        .onTapGesture {
-            guard model.seedPlayer.detent > .pill else { return }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-                model.seedPlayer.closeSeed(isPlaying: model.player.isPlaying)
-            }
-        }
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                guard model.seedPlayer.detent > .pill else { return }
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                    model.seedPlayer.closeSeed(isPlaying: model.player.isPlaying)
+                }
+            })
         .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
         .onMapCameraChange(frequency: .onEnd) { context in
             cameraDistance = context.camera.distance
@@ -111,9 +118,9 @@ struct ExploreMapView: View {
                 }
             }
         }
+        // Everything lives in the top bar now: the seed player owns the bottom
+        // of this screen, and it kept covering whatever was down there.
         .overlay(alignment: .top) { topBar }
-        .overlay(alignment: .bottomTrailing) { locateButton }
-        .overlay(alignment: .bottomLeading) { dropsRemainingPill }
         // No seed sheet here any more — a tap hands the seed to the player,
         // which opens over the map instead of covering it.
         .sheet(item: $selectedCluster, onDismiss: {
@@ -146,47 +153,120 @@ struct ExploreMapView: View {
     // MARK: - Top bar
 
     private var topBar: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                // Avatar only: five controls now share this row, and the
-                // wordmark was squeezing itself onto three lines.
-                AvatarView(profile: model.me, size: 32)
-                    .padding(4)
-                    .glassEffect(.regular, in: .circle)
-
-                Spacer(minLength: 0)
-
-                if !model.nearbyGenres.isEmpty { genreFilter }
-
-                mapButton("map", label: "Map style") { showMapLook = true }
-
-                if is3D {
-                    mapButton("view.2d", label: "Flatten map") { setPitch(0) }
-                } else {
-                    mapButton("view.3d", label: "Tilt to 3D") { setPitch(Self.tiltedPitch) }
-                }
-
-                #if DEBUG
-                mapButton(model.location.isSimulating ? "figure.walk.motion" : "testtube.2",
-                          label: model.location.isSimulating ? "Stop simulated walk" : "Simulate walk",
-                          isActive: model.location.isSimulating) {
-                    if model.location.isSimulating {
-                        model.location.stopSimulation()
-                    } else {
-                        model.location.startSimulation()
-                        isFollowing = true
+        VStack(alignment: .leading, spacing: 8) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    // Through to your own profile. It was decoration before,
+                    // which is a 32pt circle of your own face that does nothing
+                    // when tapped.
+                    Button { model.selectedTab = .profile } label: {
+                        AvatarView(profile: model.me, size: 32).padding(4)
                     }
-                }
-                #endif
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular, in: .circle)
+                    .accessibilityLabel("Your profile")
 
-                mapButton("music.note.list", label: "Import to Apple Music") {
-                    showAppleMusic = true
-                }
+                    Spacer(minLength: 0)
 
-                questsButton
+                    toolsMenu
+
+                    mapButton("music.note.list", label: "Import to Apple Music") {
+                        showAppleMusic = true
+                    }
+
+                    questsButton
+
+                    locateButton
+                }
+            }
+
+            // Was bottom-leading, where the seed player kept covering it.
+            if let remaining = model.remainingDropsThisWeek {
+                dropsRemainingPill(remaining)
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// Everything that changes how the map *looks*, in one menu.
+    ///
+    /// Four separate glass circles for style, tilt, genre and the walk
+    /// simulator left no room for the control people actually reach for, which
+    /// is recentring. A native `Menu` nests, so genre keeps its own submenu
+    /// rather than being flattened into the same list.
+    private var toolsMenu: some View {
+        Menu {
+            Picker("Map style", selection: mapLookSelection) {
+                ForEach(MapLook.allCases) { look in
+                    Label(look.title, systemImage: look.symbol).tag(look)
+                }
+            }
+            .pickerStyle(.menu)
+
+            Button {
+                setPitch(is3D ? 0 : Self.tiltedPitch)
+            } label: {
+                Label(is3D ? "Flatten to 2D" : "Tilt to 3D",
+                      systemImage: is3D ? "view.2d" : "view.3d")
+            }
+
+            if !model.nearbyGenres.isEmpty {
+                Menu {
+                    Button {
+                        model.activeGenreFilter = nil
+                    } label: {
+                        if model.activeGenreFilter == nil {
+                            Label("All genres", systemImage: "checkmark")
+                        } else {
+                            Text("All genres")
+                        }
+                    }
+                    Divider()
+                    ForEach(model.nearbyGenres, id: \.self) { genre in
+                        Button {
+                            model.activeGenreFilter = genre
+                        } label: {
+                            if model.activeGenreFilter == genre {
+                                Label(genre, systemImage: "checkmark")
+                            } else {
+                                Text(genre)
+                            }
+                        }
+                    }
+                } label: {
+                    Label(model.activeGenreFilter ?? "Filter by genre",
+                          systemImage: "line.3.horizontal.decrease")
+                }
+            }
+
+            #if DEBUG
+            Divider()
+            Button {
+                if model.location.isSimulating {
+                    model.location.stopSimulation()
+                } else {
+                    model.location.startSimulation()
+                    isFollowing = true
+                }
+            } label: {
+                Label(model.location.isSimulating ? "Stop simulated walk" : "Simulate a walk",
+                      systemImage: model.location.isSimulating ? "figure.walk.motion" : "testtube.2")
+            }
+            #endif
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.title3)
+                .frame(width: 40, height: 40)
+        }
+        .glassEffect(model.activeGenreFilter == nil
+                     ? .regular
+                     : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
+        .accessibilityLabel("Map tools")
+    }
+
+    /// `Picker` wants a plain binding; `settings` is a struct behind a `didSet`.
+    private var mapLookSelection: Binding<MapLook> {
+        Binding { model.settings.mapLook } set: { model.settings.mapLook = $0 }
     }
 
     private var genreFilter: some View {
@@ -262,18 +342,15 @@ struct ExploreMapView: View {
             }
         } label: {
             Image(systemName: isFollowing ? "location.fill" : "location")
-                .font(.title2.bold())
-                .frame(width: 56, height: 56)
+                .font(.title3)
+                .frame(width: 40, height: 40)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(.circle)
-        .clipShape(Circle())
+        .buttonStyle(.plain)
+        .glassEffect(isFollowing
+                     ? .regular.tint(Color.accentColor.opacity(0.5))
+                     : .regular, in: .circle)
         .accessibilityLabel("Recenter on me")
-        .padding(.trailing, 16)
-        .padding(.bottom, 24 + model.seedPlayer.clearance)
-        .animation(.spring(response: 0.36, dampingFraction: 0.86),
-                   value: model.seedPlayer.clearance)
     }
 
     /// Small glass circle used by every top-bar map control.
@@ -306,23 +383,16 @@ struct ExploreMapView: View {
 
     // MARK: - Weekly drops pill
 
-    @ViewBuilder
-    private var dropsRemainingPill: some View {
-        if let remaining = model.remainingDropsThisWeek {
-            HStack(spacing: 6) {
-                Image(systemName: "leaf.circle")
-                    .foregroundStyle(Color.accentColor)
-                Text("\(remaining) drops left")
-                    .font(.caption.weight(.semibold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .glassEffect()
-            .padding(.leading, 16)
-            .padding(.bottom, 32 + model.seedPlayer.clearance)
-            .animation(.spring(response: 0.36, dampingFraction: 0.86),
-                       value: model.seedPlayer.clearance)
+    private func dropsRemainingPill(_ remaining: Int) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "leaf.circle")
+                .foregroundStyle(Color.accentColor)
+            Text("\(remaining) drops left")
+                .font(.caption.weight(.semibold))
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .glassEffect()
     }
 }
 
