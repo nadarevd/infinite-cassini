@@ -63,7 +63,7 @@ enum Meadow {
     /// does email it. One constant, because it appears in Settings, in the
     /// legal pages, and in the App Store listing, and those three disagreeing
     /// is its own rejection.
-    static let supportEmail = "support@sheepjet.net"
+    static let supportEmail = "support@plantasong.com"
 
     static let onGlass = Color.primary.opacity(0.08)
 

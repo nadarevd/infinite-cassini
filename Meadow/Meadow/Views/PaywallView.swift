@@ -358,9 +358,9 @@ struct PaywallView: View {
         // App Review requires both links on any screen selling a subscription
         // (Guideline 3.1.2).
         HStack(spacing: 12) {
-            Link("Terms of Use", destination: URL(string: "https://sheepjet.net/meadow/terms")!)
+            Link("Terms of Use", destination: URL(string: "\(APIConfig.webURL)/terms")!)
             Text("·").foregroundStyle(.white.opacity(0.3))
-            Link("Privacy Policy", destination: URL(string: "https://sheepjet.net/meadow/privacy")!)
+            Link("Privacy Policy", destination: URL(string: "\(APIConfig.webURL)/privacy")!)
         }
         .font(.caption2)
         .foregroundStyle(.white.opacity(0.5))

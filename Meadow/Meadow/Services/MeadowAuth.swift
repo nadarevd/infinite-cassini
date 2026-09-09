@@ -11,6 +11,10 @@ enum APIConfig {
     static let apiURL = "https://meadow-api.sheepjet.net"
     /// Better Auth + profile media.
     static let authURL = "https://meadow-auth.sheepjet.net"
+    /// Where a person lands from an email: the password-reset page and the
+    /// legal pages. A real domain rather than the service hostname, because
+    /// this one is read by people.
+    static let webURL = "https://plantasong.com"
 
     static var isConfigured: Bool { !apiURL.isEmpty && !authURL.isEmpty }
 }
@@ -27,6 +31,12 @@ protocol MeadowAuth: AnyObject {
     /// Native Sign in with Apple: the identity token from `ASAuthorizationController`.
     func signInWithApple(identityToken: String, fullName: String?) async throws
     func signOut() async
+    /// Starts a password reset. Succeeds whether or not the address has an
+    /// account — telling the caller which would make this an oracle for
+    /// finding out who is registered.
+    func requestPasswordReset(email: String) async throws
+    /// Sends the confirmation email again, for somebody who never got the first.
+    func resendVerification(email: String) async throws
     /// Irreversibly deletes the account and everything attached to it.
     func deleteAccount() async throws
 
@@ -133,6 +143,32 @@ final class BetterAuthClient: MeadowAuth {
         var payload: [String: Any] = ["idToken": ["token": identityToken]]
         if let fullName { payload["name"] = fullName }
         try await authenticate(path: "sign-in/social/apple", payload: payload)
+    }
+
+    /// `request-password-reset`, not `forget-password` — Better Auth 1.4 dropped
+    /// the older name, and calling it returns a bare 404 that looks exactly
+    /// like the server being down.
+    ///
+    /// No `redirectTo`: the server's own `sendResetPassword` builds the link
+    /// from `PUBLIC_WEB_URL`, and passing one here only adds a value Better
+    /// Auth has to validate against its trusted origins — which is a 403 the
+    /// day the domain changes and nobody remembers this line exists.
+    func requestPasswordReset(email: String) async throws {
+        try await post(path: "request-password-reset", payload: ["email": email])
+    }
+
+    func resendVerification(email: String) async throws {
+        try await post(path: "send-verification-email", payload: ["email": email])
+    }
+
+    /// A POST that returns nothing worth reading — only whether it worked.
+    private func post(path: String, payload: [String: Any]) async throws {
+        var request = URLRequest(url: authURL.appending(path: "api/auth/\(path)"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        let (data, response) = try await Self.network.data(for: request)
+        try Self.check(response, data)
     }
 
     func signOut() async {

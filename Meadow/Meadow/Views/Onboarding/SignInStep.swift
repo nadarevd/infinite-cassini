@@ -11,6 +11,8 @@ struct SignInStep: View {
     @State private var password = ""
     @State private var isWorking = false
     @State private var failure: String?
+    @State private var resetting = false
+    @State private var needsVerification = false
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -59,11 +61,36 @@ struct SignInStep: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            // Under the password box, where somebody looks the moment the one
+            // they tried is refused.
+            Button("Forgot your password?") { resetting = true }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.meadowGreen)
+                .padding(.top, 2)
+
+            if needsVerification {
+                // A refusal a person can act on. Better Auth rejects sign-in
+                // for an unverified address, and without this the message is
+                // indistinguishable from a wrong password.
+                Button {
+                    Task { await resendVerification() }
+                } label: {
+                    Label("Send the confirmation email again", systemImage: "envelope.arrow.triangle.branch")
+                        .font(.subheadline.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Theme.meadowGreen)
+            }
         }
         .meadowKeyboardBar(focus: $focus, order: [.email, .password])
         // The keyboard is already up when the screen arrives — this screen has
         // exactly one job and it starts with typing.
         .onAppear { focus = .email }
+        .sheet(isPresented: $resetting) {
+            PasswordResetSheet(email: email.trimmingCharacters(in: .whitespaces))
+        }
     }
 
     private func signIn() async {
@@ -80,6 +107,24 @@ struct SignInStep: View {
                                   password: password)
             await model.didSignIn()
             model.settings.hasOnboarded = true
+        } catch {
+            failure = error.localizedDescription
+            // Better Auth says so in the message; there is no typed error to
+            // match on, so the wording is the signal.
+            let text = error.localizedDescription.lowercased()
+            needsVerification = text.contains("verif")
+        }
+    }
+
+    private func resendVerification() async {
+        guard let auth = model.auth else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await auth.resendVerification(email: email.trimmingCharacters(in: .whitespaces))
+            failure = nil
+            needsVerification = false
+            model.toasts.show("Confirmation email sent", symbol: "envelope.fill")
         } catch {
             failure = error.localizedDescription
         }
