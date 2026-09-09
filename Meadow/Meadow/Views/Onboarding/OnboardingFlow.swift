@@ -18,6 +18,8 @@ struct OnboardingFlow: View {
         /// A funnel question. The set and order live in `OnboardingStep`.
         case step(OnboardingStep)
         case creating
+        /// The account exists and is waiting on a confirmed email address.
+        case confirmEmail
     }
 
     @State private var stage: Stage = .hero
@@ -103,6 +105,9 @@ struct OnboardingFlow: View {
 
             case .creating:
                 OnboardingCreatingView()
+            case .confirmEmail:
+                ConfirmEmailStep(email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                                 onSignIn: { go(.signIn) })
             }
         }
         .transition(reduceMotion ? .opacity : .asymmetric(
@@ -195,9 +200,20 @@ struct OnboardingFlow: View {
                 // Profile/photo saving can fail after authentication succeeds.
                 // Retrying must finish that account, not attempt a second signup.
                 if !auth.isSignedIn {
-                    try await auth.signUp(email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                                          password: password,
-                                          displayName: SignupIdentity.cleanName(displayName))
+                    let outcome = try await auth.signUp(
+                        email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                        password: password,
+                        displayName: SignupIdentity.cleanName(displayName))
+
+                    // The account exists but has no session until the address
+                    // is confirmed, so there is nothing to write a profile
+                    // onto and nothing has gone wrong. Anything further here
+                    // would fail on a missing session and report *that*, which
+                    // is how a successful sign-up came to read as an error.
+                    if outcome == .needsVerification {
+                        stage = .confirmEmail
+                        return
+                    }
                 }
                 await model.didSignIn()
             } else if model.me == nil {

@@ -26,7 +26,9 @@ protocol MeadowAuth: AnyObject {
     var isSignedIn: Bool { get }
 
     func restore() async
-    func signUp(email: String, password: String, displayName: String) async throws
+    /// Whether sign-up produced a session, or is waiting on a confirmed email.
+    @discardableResult
+    func signUp(email: String, password: String, displayName: String) async throws -> SignUpOutcome
     func signIn(email: String, password: String) async throws
     /// Native Sign in with Apple: the identity token from `ASAuthorizationController`.
     func signInWithApple(identityToken: String, fullName: String?) async throws
@@ -44,6 +46,17 @@ protocol MeadowAuth: AnyObject {
     func postgrestToken() async throws -> String
     /// Uploads profile media and returns the URL other devices can resolve.
     func uploadMedia(_ data: Data, kind: ProfileMediaKind, mimeType: String) async throws -> URL
+}
+
+/// What happened after a sign-up.
+///
+/// Two outcomes, both successful. Collapsing them into one is what turns
+/// "check your email" into an error message.
+enum SignUpOutcome: Sendable {
+    /// Signed in and ready.
+    case signedIn
+    /// The account exists; a confirmation email has to be opened first.
+    case needsVerification
 }
 
 enum AuthError: LocalizedError {
@@ -127,7 +140,14 @@ final class BetterAuthClient: MeadowAuth {
         do { _ = try await postgrestToken() } catch { await signOut() }
     }
 
-    func signUp(email: String, password: String, displayName: String) async throws {
+    /// Signs up, and reports whether the account is usable yet.
+    ///
+    /// With `requireEmailVerification` on, a successful sign-up returns
+    /// `"token": null` — the account exists but has no session until the
+    /// address is confirmed. That is not an error, and treating it as one made
+    /// a working sign-up read as "the data couldn't be read".
+    @discardableResult
+    func signUp(email: String, password: String, displayName: String) async throws -> SignUpOutcome {
         try await authenticate(path: "sign-up/email", payload: [
             "email": email, "password": password, "name": displayName,
         ])
@@ -204,7 +224,8 @@ final class BetterAuthClient: MeadowAuth {
         cachedTokenExpiry = .distantPast
     }
 
-    private func authenticate(path: String, payload: [String: Any]) async throws {
+    @discardableResult
+    private func authenticate(path: String, payload: [String: Any]) async throws -> SignUpOutcome {
         var request = URLRequest(url: authURL.appending(path: "api/auth/\(path)"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -213,14 +234,27 @@ final class BetterAuthClient: MeadowAuth {
         let (data, response) = try await Self.network.data(for: request)
         try Self.check(response, data)
 
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let token = json["token"] as? String else {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw AuthError.server("The server didn't return a usable response.")
+        }
+
+        guard let token = json["token"] as? String else {
+            // A 2xx with a null token means the account was created and is
+            // waiting on a confirmation email. The alternative reading — that
+            // the server failed — is wrong, and the account already exists, so
+            // retrying would collide on the email.
+            if let user = json["user"] as? [String: Any],
+               (user["emailVerified"] as? Bool) == false {
+                return .needsVerification
+            }
             throw AuthError.server("The server didn't return a session token.")
         }
+
         session = token
         cachedToken = nil
         cachedTokenExpiry = .distantPast
         _ = try await postgrestToken()   // also resolves userID
+        return .signedIn
     }
 
     // MARK: - PostgREST token

@@ -47,7 +47,7 @@ Both are in `~/personal/sheepjet`, and CI deploys with `rsync --delete`.
 Five files are modified locally and **already live inside the running
 container** — I verified the container has them:
 
-- `auth/src/auth.js` — Resend transactional mail, `requireEmailVerification`
+- `auth/src/auth.js` — transactional mail, `requireEmailVerification`
 - `auth/src/server.js` — **`DELETE /account`**, the App Store 5.1.1(v)
   requirement
 - `compose.yaml`, `.env.example`, `docs/server-operations.md`
@@ -277,10 +277,10 @@ anyone has a reason to cheat.
 
 ## Phase 6 — security and compliance
 
-- **Email verification is dormant.** The code is deployed but `MAIL_FROM` and
-  `RESEND_API_KEY` are unset, so `mailEnabled === false` and
-  `requireEmailVerification` is off. Anyone can sign up with an address they
-  don't own. Set both.
+- **Email verification is active.** Google Workspace SMTP is deployed with
+  `MAIL_FROM`, `SMTP_USER`, and `SMTP_APP_PASSWORD`; the credential is loaded
+  from a mode-600 file outside the repository. `mailEnabled === true`, so new
+  accounts must verify their email address.
 - **Password reset does not exist** in the app at all. Better Auth supports it;
   the iOS client has no screen for it.
 - **Rate limiting: none.** Cloudflare WAF rules on the two new hostnames are the

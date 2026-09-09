@@ -121,7 +121,7 @@ subscription with no self-service recovery. That is a refund and a support
 thread per occurrence. Ship a reset screen.
 
 **Effort:** half a day (the endpoint exists; needs the two screens and the
-Resend key from #6). **Blocking for a paid app.**
+Google Workspace SMTP app password from #6). **Blocking for a paid app.**
 
 ---
 
@@ -258,7 +258,6 @@ Not submission blockers. All of them are "users notice on day two".
 |---|---|---|---|
 | 9 | **Profile photos never leave the device.** `AppModel.media` is hardwired to `LocalProfileMediaStore`; the server nulls file URLs. | Every profile but your own is a placeholder. For a social app this is close to fatal. | 1 day (upload endpoint + swap to `RemoteProfileMediaStore`) |
 | 10 | **No notifications in production.** "Your seed was picked up" only fires from the mock's simulated community. | The single most emotionally effective thing the app could do, absent. Needs a `notifications` table + trigger + polling. | 1 day |
-| 11 | **Email verification dormant.** `MAIL_FROM` and `RESEND_API_KEY` unset, so `requireEmailVerification` is off. | Anyone can sign up with an address they do not own. Also blocks #4. | 1 hour |
 | 12 | **No off-machine backups.** Nightly dump + verified restore exist; everything is on the same SSD as the database. | One disk failure loses every account. | 1 hour once you pick R2 or a drive |
 | 13 | **No rate limiting at the edge.** Better Auth's own limits are in place; nothing in front. | Cloudflare WAF rules on the two hostnames, free tier. | 1 hour |
 | 14 | **Reply threading does not exist.** The Replies lane says so out loud. | A social tab where you cannot reply to a post. | 2 days |
