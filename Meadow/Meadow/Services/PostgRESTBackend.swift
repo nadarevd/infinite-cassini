@@ -56,7 +56,11 @@ final class PostgRESTBackend: MeadowBackend {
         return URLSession(configuration: configuration)
     }()
 
-    private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
+    /// `headers` overrides the defaults set below, which is how a caller asks
+    /// for a different `Prefer` — `resolution=ignore-duplicates`, so blocking
+    /// somebody twice succeeds instead of failing on the primary key.
+    private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
+                         body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
         // Standalone PostgREST serves tables at the root — there is no
         // `/rest/v1` prefix outside Supabase's gateway.
         var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
@@ -67,6 +71,7 @@ final class PostgRESTBackend: MeadowBackend {
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
 
         // Signed-out reads still work: PostgREST falls back to the `anon` role,
         // which RLS limits to public content.
@@ -741,6 +746,98 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],
                               body: body)
+    }
+
+    // MARK: - Moderation
+
+    func setBlocked(_ blocked: Bool, userID: UUID) async throws {
+        try await setRestriction("user_blocks", column: "blocker_id", other: "blocked_id",
+                                 userID: userID, present: blocked)
+    }
+
+    func setMuted(_ muted: Bool, userID: UUID) async throws {
+        try await setRestriction("user_mutes", column: "muter_id", other: "muted_id",
+                                 userID: userID, present: muted)
+    }
+
+    private func setRestriction(_ table: String, column: String, other: String,
+                                userID: UUID, present: Bool) async throws {
+        if present {
+            let body = try JSONSerialization.data(withJSONObject: [
+                column: currentUserID.uuidString,
+                other: userID.uuidString,
+            ])
+            // Blocking twice is not an error — somebody tapping again on a
+            // slow connection should not see a failure for getting what they
+            // already asked for.
+            _ = try await request(table, method: "POST", body: body,
+                                  headers: ["Prefer": "resolution=ignore-duplicates"])
+        } else {
+            _ = try await request(table, method: "DELETE", query: [
+                URLQueryItem(name: column, value: "eq.\(currentUserID.uuidString)"),
+                URLQueryItem(name: other, value: "eq.\(userID.uuidString)"),
+            ])
+        }
+    }
+
+    func moderationState(for userID: UUID) async throws -> ModerationState {
+        // RLS limits both tables to the viewer's own rows, so an empty result
+        // means "I have not done this", never "somebody else has".
+        async let blocks = request("user_blocks", query: [
+            URLQueryItem(name: "select", value: "blocked_id"),
+            URLQueryItem(name: "blocker_id", value: "eq.\(currentUserID.uuidString)"),
+            URLQueryItem(name: "blocked_id", value: "eq.\(userID.uuidString)"),
+        ])
+        async let mutes = request("user_mutes", query: [
+            URLQueryItem(name: "select", value: "muted_id"),
+            URLQueryItem(name: "muter_id", value: "eq.\(currentUserID.uuidString)"),
+            URLQueryItem(name: "muted_id", value: "eq.\(userID.uuidString)"),
+        ])
+        let blockRows = (try? JSONSerialization.jsonObject(with: try await blocks) as? [Any])?.count ?? 0
+        let muteRows = (try? JSONSerialization.jsonObject(with: try await mutes) as? [Any])?.count ?? 0
+        return ModerationState(isBlocked: blockRows > 0, isMuted: muteRows > 0)
+    }
+
+    func report(_ subject: ReportSubject, reason: ReportReason, detail: String?) async throws {
+        var payload: [String: Any] = [
+            "reporter_id": currentUserID.uuidString,
+            "subject_kind": subject.kind,
+            "subject_id": subject.id.uuidString,
+            "reason": reason.rawValue,
+        ]
+        if let detail, !detail.isEmpty { payload["detail"] = detail }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        // Reporting the same thing twice is a no-op rather than an error: the
+        // unique constraint is there to stop one person inflating a count, not
+        // to scold them for tapping twice.
+        _ = try await request("content_reports", method: "POST", body: body,
+                              headers: ["Prefer": "resolution=ignore-duplicates"])
+    }
+
+    func restrictedUsers(muted: Bool) async throws -> [UserProfile] {
+        let table = muted ? "user_mutes" : "user_blocks"
+        let mine = muted ? "muter_id" : "blocker_id"
+        let theirs = muted ? "muted_id" : "blocked_id"
+
+        let data = try await request(table, query: [
+            URLQueryItem(name: "select", value: theirs),
+            URLQueryItem(name: mine, value: "eq.\(currentUserID.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+        ])
+        let rows = (try? decoder.decode([[String: UUID]].self, from: data)) ?? []
+        let ids = rows.compactMap { $0[theirs] }
+        guard !ids.isEmpty else { return [] }
+
+        let list = ids.map(\.uuidString).joined(separator: ",")
+        let profiles = try await request("profiles_with_stats", query: [
+            URLQueryItem(name: "id", value: "in.(\(list))"),
+        ])
+        let decoded = (try? decoder.decode([ProfileRow].self, from: profiles)) ?? []
+        let byID = Dictionary(decoded.map { ($0.id, $0.asProfile()) },
+                              uniquingKeysWith: { first, _ in first })
+        // In the order they were restricted, which is the order somebody
+        // remembers doing it in.
+        return ids.compactMap { byID[$0] }
     }
 
     func setPremium(_ premium: Bool) async throws {

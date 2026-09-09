@@ -70,6 +70,20 @@ protocol MeadowBackend: AnyObject {
     /// an edited profile in hand to carry it.
     func setPremium(_ premium: Bool) async throws
     func setFollowing(_ following: Bool, userID: UUID) async throws
+
+    // Moderation. App Store Guideline 1.2: an app carrying user content needs
+    // a way to filter it, report it, and block the person behind it.
+    //
+    // Filtering itself is deliberately absent from this protocol — it happens
+    // server-side, in the views every read already goes through, because
+    // hiding blocked content on the phone leaves it arriving in counts, in
+    // search, and in every feature written after somebody forgot to filter.
+    func setBlocked(_ blocked: Bool, userID: UUID) async throws
+    func setMuted(_ muted: Bool, userID: UUID) async throws
+    func moderationState(for userID: UUID) async throws -> ModerationState
+    func report(_ subject: ReportSubject, reason: ReportReason, detail: String?) async throws
+    /// Everyone the viewer has blocked or muted, for the lists in Settings.
+    func restrictedUsers(muted: Bool) async throws -> [UserProfile]
     func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed]
     /// One page of a follow list. Returning fewer than `limit` means the end.
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile]

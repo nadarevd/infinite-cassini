@@ -210,7 +210,8 @@ struct FeedView: View {
                             onLike: { feed.toggleLike(activity) },
                             onRepost: { feed.toggleRepost(activity) },
                             onOpen: { openPost = activity },
-                            onOpenProfile: { openProfile = activity.actor.id })
+                            onOpenProfile: { openProfile = activity.actor.id },
+                            onHidden: { feed.hide(activity) })
                         .onAppear { feed.loadMoreIfNeeded(currentItem: activity) }
 
                         Divider().padding(.leading, 68)
@@ -240,6 +241,19 @@ struct ActivityRow: View {
     var onRepost: () -> Void
     var onOpen: () -> Void
     var onOpenProfile: () -> Void
+    /// The row has been blocked, muted or reported away. The list drops it now
+    /// rather than leaving a row that vanishes on the next refresh.
+    var onHidden: () -> Void = {}
+
+    /// A planting is reported as the seed it is, not as the activity wrapping
+    /// it — the seed is what a moderator has to look at and take off the map.
+    private var moderationSubject: ReportSubject {
+        switch activity.payload {
+        case .planted(let seed), .collected(let seed): return .seed(seed.id)
+        case .reply:                                   return .comment(activity.id)
+        default:                                       return .activity(activity.id)
+        }
+    }
 
     private var isReply: Bool {
         if case .reply = activity.payload { return true }
@@ -256,8 +270,16 @@ struct ActivityRow: View {
                     .buttonStyle(.plain)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Button(action: onOpenProfile) { header }
-                        .buttonStyle(.plain)
+                    HStack(alignment: .top, spacing: 0) {
+                        Button(action: onOpenProfile) { header }
+                            .buttonStyle(.plain)
+                        // Outside the profile button, or the tap target that
+                        // opens a profile would swallow the menu.
+                        ModerationMenu(subject: moderationSubject,
+                                       author: activity.actor,
+                                       onHidden: onHidden)
+                            .offset(y: -4)
+                    }
                     payloadBody
                     // No action bar under a reply. A comment carries no likes
                     // or reposts of its own in this schema, so the buttons

@@ -121,6 +121,31 @@ struct SettingsView: View {
                 Text("Membership")
             }
 
+            Section {
+                NavigationLink { RestrictedListView(muted: false) } label: {
+                    Label("Blocked accounts", systemImage: "hand.raised")
+                }
+                NavigationLink { RestrictedListView(muted: true) } label: {
+                    Label("Muted accounts", systemImage: "speaker.slash")
+                }
+                // Guideline 1.2 asks for published contact details as well as
+                // the buttons — a person who cannot get a report seen has not
+                // really been given a way to report anything.
+                Link(destination: URL(string: "mailto:\(Meadow.supportEmail)?subject=Meadow%20safety")!) {
+                    HStack {
+                        Label("Contact us about safety", systemImage: "envelope")
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            } header: {
+                Text("Safety")
+            } footer: {
+                Text("Report anything from the ••• on a post or a profile. Reported content disappears from your Meadow straight away.")
+            }
+
             // Debug only. A release build has no backend switch — it always
             // talks to the real server — and this section used to ship
             // instructions to edit a Swift file to end users.

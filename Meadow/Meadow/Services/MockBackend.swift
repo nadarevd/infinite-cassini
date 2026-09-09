@@ -24,6 +24,11 @@ final class MockBackend: MeadowBackend {
         /// invented follower is worse than an honest zero.
         var myFollowers: Set<UUID> = []
         var posts: [StoredPost] = []
+        var myBlocks: Set<UUID> = []
+        var myMutes: Set<UUID> = []
+        /// Reported subject ids, so reported content leaves the mock's feeds
+        /// the way the server's views take it out of the real one.
+        var myReports: Set<UUID> = []
         var myReposts: Set<UUID> = []
         /// When each of those happened, so a repost can sit in a wall at the
         /// moment it was passed on rather than at the post's own date.
@@ -57,6 +62,9 @@ final class MockBackend: MeadowBackend {
             myFollows     = value(.myFollows, [])
             myFollowers   = value(.myFollowers, [])
             posts         = value(.posts, [])
+            myBlocks      = value(.myBlocks, [])
+            myMutes       = value(.myMutes, [])
+            myReports     = value(.myReports, [])
             myReposts     = value(.myReposts, [])
             myRepostDates = value(.myRepostDates, [:])
             repostCounts  = value(.repostCounts, [:])
@@ -254,7 +262,7 @@ final class MockBackend: MeadowBackend {
 
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
         db.seeds
-            .filter { !$0.isExpired && $0.distance(from: coordinate) <= radius }
+            .filter { !$0.isExpired && $0.distance(from: coordinate) <= radius && !isHidden($0) }
             .map(decorated)
     }
 
@@ -416,6 +424,12 @@ final class MockBackend: MeadowBackend {
             let visible = db.myFollows.union([db.me.id])
             stream = stream.filter { visible.contains($0.actor.id) }
         }
+
+        // Last, and on every scope: the server filters in the view, so nothing
+        // downstream of this — the profile lanes, search, the counts — ever
+        // sees a blocked person. Filtering per screen is how one forgotten
+        // screen leaks the content the block was for.
+        stream = stream.filter { !isHidden($0) }
 
         stream.sort { $0.createdAt > $1.createdAt }
         if let cursor, let mark = formatter.date(from: cursor) {
@@ -658,6 +672,58 @@ final class MockBackend: MeadowBackend {
                 .max { $0.createdAt < $1.createdAt }?.track
         }
         return profile
+    }
+
+    // MARK: - Moderation
+
+    func setBlocked(_ blocked: Bool, userID: UUID) async throws {
+        if blocked {
+            db.myBlocks.insert(userID)
+            // Blocking severs the follow in both directions, as the trigger on
+            // `user_blocks` does — otherwise unblocking silently restores a
+            // relationship the person thought they had ended.
+            db.myFollows.remove(userID)
+            db.myFollowers.remove(userID)
+        } else {
+            db.myBlocks.remove(userID)
+        }
+        save()
+    }
+
+    func setMuted(_ muted: Bool, userID: UUID) async throws {
+        if muted { db.myMutes.insert(userID) } else { db.myMutes.remove(userID) }
+        save()
+    }
+
+    func moderationState(for userID: UUID) async throws -> ModerationState {
+        ModerationState(isBlocked: db.myBlocks.contains(userID),
+                        isMuted: db.myMutes.contains(userID))
+    }
+
+    func report(_ subject: ReportSubject, reason: ReportReason, detail: String?) async throws {
+        db.myReports.insert(subject.id)
+        save()
+    }
+
+    func restrictedUsers(muted: Bool) async throws -> [UserProfile] {
+        let ids = muted ? db.myMutes : db.myBlocks
+        return allProfiles.filter { ids.contains($0.id) }
+    }
+
+    /// Mirrors the server's view predicates: blocked and muted people vanish,
+    /// and so does anything you reported. Your own rows never do.
+    private func isHidden(_ activity: Activity) -> Bool {
+        guard activity.actor.id != db.me.id else { return false }
+        return db.myBlocks.contains(activity.actor.id)
+            || db.myMutes.contains(activity.actor.id)
+            || db.myReports.contains(activity.id)
+    }
+
+    private func isHidden(_ seed: Seed) -> Bool {
+        guard seed.planterID != db.me.id else { return false }
+        return db.myBlocks.contains(seed.planterID)
+            || db.myMutes.contains(seed.planterID)
+            || db.myReports.contains(seed.id)
     }
 
     func setPremium(_ premium: Bool) async throws {

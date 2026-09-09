@@ -5,6 +5,7 @@ struct PublicProfileView: View {
     var userID: UUID
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var profile: UserProfile?
     @State private var recentSeeds: [Seed] = []
     @State private var followList: FollowListRoute?
@@ -20,7 +21,21 @@ struct PublicProfileView: View {
                         profile: profile,
                         onFollowers: { followList = .init(direction: .followers, userID: profile.id) },
                         onFollowing: { followList = .init(direction: .following, userID: profile.id) }) {
-                        followButton(profile)
+                        HStack(spacing: 8) {
+                            followButton(profile)
+                            // Reporting an account, not one of its posts: the
+                            // pattern people look for is on the profile, and a
+                            // profile is its own reportable thing.
+                            ModerationMenu(
+                                subject: .profile(profile.id),
+                                author: ActivityActor(id: profile.id,
+                                                      displayName: profile.displayName,
+                                                      handle: profile.handle,
+                                                      avatarURL: profile.avatarURL),
+                                onHidden: { dismiss() })
+                                .padding(6)
+                                .background(.thinMaterial, in: Circle())
+                        }
                     }
 
                     VStack(spacing: 16) {

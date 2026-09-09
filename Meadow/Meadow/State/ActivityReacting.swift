@@ -45,6 +45,16 @@ extension ActivityReacting {
         }
     }
 
+    /// Drops every entry for a post that has just been blocked, muted or
+    /// reported away, and everything else by the same person on screen.
+    ///
+    /// The server has already stopped returning them, but this list was
+    /// fetched before that was true — so without this the row sits there until
+    /// the next refresh, which reads as the button not having worked.
+    func hide(_ activity: Activity) {
+        items.removeAll { $0.id == activity.id || $0.actor.id == activity.actor.id }
+    }
+
     /// Someone else's reaction, landing here. Patched in place rather than
     /// refetched: a list you have scrolled must not jump because a like
     /// happened on another screen.

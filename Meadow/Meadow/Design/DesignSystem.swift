@@ -57,6 +57,14 @@ enum Meadow {
     /// Glass. This recedes instead, so the glass stays the surface and the
     /// panels are dents in it. `.primary` so it inverts with the appearance
     /// rather than assuming a dark map underneath.
+    /// Where safety reports and data requests reach a person.
+    ///
+    /// Guideline 1.2 requires this to be published and to work — a reviewer
+    /// does email it. One constant, because it appears in Settings, in the
+    /// legal pages, and in the App Store listing, and those three disagreeing
+    /// is its own rejection.
+    static let supportEmail = "support@sheepjet.net"
+
     static let onGlass = Color.primary.opacity(0.08)
 
     /// The hairline that gives an `onGlass` panel an edge without a fill.

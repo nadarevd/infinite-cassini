@@ -122,7 +122,8 @@ struct ProfileActivityView: View {
                             // A reply opens the thread it answers. See
                             // `Activity.openTarget`.
                             onOpen: { openPost = activity.openTarget },
-                            onOpenProfile: { openProfile = activity.actor.id })
+                            onOpenProfile: { openProfile = activity.actor.id },
+                            onHidden: { store.hide(activity) })
                         Divider().padding(.leading, 68)
                     }
                 }
