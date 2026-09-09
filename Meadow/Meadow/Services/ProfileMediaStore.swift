@@ -23,6 +23,10 @@ enum ProfileMediaKind: String, Sendable {
 /// same protocol when the real backend goes live. Callers only ever see a URL.
 protocol ProfileMediaStore: Sendable {
     func store(_ imageData: Data, kind: ProfileMediaKind, for userID: UUID) async throws -> URL
+    /// Uploads an already-encoded movie. Separate from `store` because that
+    /// one re-encodes its input as a downscaled JPEG, which is exactly the
+    /// wrong thing to do to an mp4.
+    func storeVideo(_ data: Data, for userID: UUID) async throws -> URL
     func remove(_ url: URL) async
 }
 
@@ -39,6 +43,13 @@ struct LocalProfileMediaStore: ProfileMediaStore {
         let name = "\(userID.uuidString)-\(kind.rawValue)-\(UUID().uuidString).jpg"
         let url = directory.appendingPathComponent(name)
         try jpeg.write(to: url, options: .atomic)
+        return url
+    }
+
+    func storeVideo(_ data: Data, for userID: UUID) async throws -> URL {
+        let directory = try ProfileMediaFiles.directory()
+        let url = directory.appendingPathComponent("\(userID.uuidString)-post-\(UUID().uuidString).mp4")
+        try data.write(to: url, options: .atomic)
         return url
     }
 

@@ -201,16 +201,26 @@ struct ComposePostView: View {
         }
         for item in items.prefix(Self.mediaLimit - media.count) {
             do {
-                let image = try await SignupPhotoImport.load(item)
-                guard let data = image.jpegData(compressionQuality: 0.9) else { continue }
-                let url = try await model.media.store(data, kind: .post, for: model.backend.currentUserID)
-                // A video picked from the library is stored as its poster frame
-                // for now; playback is the next piece, and a still that says
-                // "video" is better than a broken player.
-                let kind: PostMedia.Kind = item.supportedContentTypes.contains(where: \.conformsToVideo)
-                    ? .video : .photo
-                media.append(PostMedia(kind: kind, url: url,
-                                       aspectRatio: image.size.width / max(image.size.height, 1)))
+                let prepared = try await PostMediaImport.prepare(item)
+                let me = model.backend.currentUserID
+
+                // Poster first, so a failed video upload does not leave a row
+                // pointing at a movie with nothing to draw while it loads.
+                let posterURL = try await model.media.store(prepared.posterData, kind: .post, for: me)
+
+                var videoURL: URL?
+                if let videoData = prepared.videoData {
+                    videoURL = try await model.media.storeVideo(videoData, for: me)
+                }
+
+                media.append(PostMedia(kind: prepared.kind,
+                                       url: posterURL,
+                                       aspectRatio: prepared.aspectRatio,
+                                       videoURL: videoURL))
+            } catch let error as PostMediaImport.Failure {
+                // These say something actionable — too long, wrong format — so
+                // they are worth more than "couldn't be added".
+                failure = error.errorDescription
             } catch {
                 failure = "That attachment couldn't be added."
             }

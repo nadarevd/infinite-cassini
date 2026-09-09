@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 
 /// Attached media, laid out the way every feed lays it out.
@@ -11,6 +12,12 @@ import SwiftUI
 struct MediaGrid: View {
     var media: [PostMedia]
     var onOpen: ((PostMedia) -> Void)?
+
+    /// A video opened for playback. Handled here rather than handed to
+    /// `onOpen`, because every screen showing a grid would otherwise have to
+    /// build the same player — and a feed where tapping play does nothing on
+    /// one screen and works on another is worse than one where it never works.
+    @State private var playing: PostMedia?
 
     private static let spacing: CGFloat = 3
     private static let corner: CGFloat = 16
@@ -26,6 +33,11 @@ struct MediaGrid: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
+        .fullScreenCover(item: $playing) { item in
+            if let url = item.videoURL {
+                VideoPlayerScreen(url: url)
+            }
+        }
     }
 
     private func single(_ item: PostMedia) -> some View {
@@ -74,7 +86,13 @@ struct MediaGrid: View {
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .clipped()
                 .contentShape(.rect)
-                .onTapGesture { onOpen?(item) }
+                .onTapGesture {
+                    if item.kind == .video, item.videoURL != nil {
+                        playing = item
+                    } else {
+                        onOpen?(item)
+                    }
+                }
         }
     }
 }
@@ -127,5 +145,54 @@ private struct MediaTile: View {
             .background(.black.opacity(0.55), in: Capsule())
             .padding(8)
         }
+    }
+}
+
+/// Full-screen playback for a post's video.
+///
+/// A sheet rather than inline autoplay: a feed that plays several clips at
+/// once is a feed that drains a battery on a walk, which is the one thing
+/// Meadow cannot afford to do.
+struct VideoPlayerScreen: View {
+    var url: URL
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            if let player {
+                VideoPlayer(player: player)
+                    .ignoresSafeArea()
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(12)
+                    .background(.black.opacity(0.4), in: Circle())
+            }
+            .padding(16)
+            .accessibilityLabel("Close")
+        }
+        .task {
+            let player = AVPlayer(url: url)
+            // Videos in a feed carry their own sound and people expect it when
+            // they have deliberately opened one full screen — but the silent
+            // switch still wins, which is why the session is not overridden.
+            self.player = player
+            player.play()
+        }
+        .onDisappear {
+            player?.pause()
+            player = nil
+        }
+        .statusBarHidden()
     }
 }

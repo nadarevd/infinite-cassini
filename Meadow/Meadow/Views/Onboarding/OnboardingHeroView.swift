@@ -26,6 +26,14 @@ struct OnboardingHeroView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .background { WelcomeBackdrop() }
+        .task {
+            // The globe's texture is nine map snapshots and the tour is one
+            // tap away, so the work starts while somebody reads this screen.
+            // Safe here in a way it is not inside the tour: the backdrop is
+            // generated, not a map, so nothing competes with MapKit for the
+            // network. After the first run it is a disk read.
+            WorldTexture.warm()
+        }
         // Light scheme so the status bar draws dark — the top of the backdrop
         // is white, where white status text would be invisible. Every colour
         // on this screen is explicit, so nothing else is affected.

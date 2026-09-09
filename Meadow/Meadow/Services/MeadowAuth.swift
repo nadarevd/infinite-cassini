@@ -298,7 +298,11 @@ final class BetterAuthClient: MeadowAuth {
         append("--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"kind\"\r\n\r\n\(kind.rawValue)\r\n")
         append("--\(boundary)\r\n")
-        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(kind.rawValue).jpg\"\r\n")
+        // The extension follows the declared type, not the kind: the server
+        // picks how to serve a file back from it, and an .mp4 announced as
+        // .jpg comes back as image/jpeg and simply will not play.
+        let ext = mimeType.hasPrefix("video/") ? (mimeType.contains("quicktime") ? "mov" : "mp4") : "jpg"
+        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(kind.rawValue).\(ext)\"\r\n")
         append("Content-Type: \(mimeType)\r\n\r\n")
         body.append(data)
         append("\r\n--\(boundary)--\r\n")
@@ -352,6 +356,7 @@ struct RemoteProfileMediaStore: ProfileMediaStore {
     /// Not Sendable-captured: the client is main-actor bound, so it's fetched
     /// through a main-actor accessor at call time.
     let upload: @MainActor (Data, ProfileMediaKind) async throws -> URL
+    let uploadVideo: @MainActor (Data) async throws -> URL
 
     func store(_ imageData: Data, kind: ProfileMediaKind, for userID: UUID) async throws -> URL {
         let maxDimension = kind.maxDimension
@@ -359,6 +364,13 @@ struct RemoteProfileMediaStore: ProfileMediaStore {
             try ProfileMediaFiles.downscaledJPEG(imageData, maxDimension: maxDimension)
         }.value
         return try await upload(jpeg, kind)
+    }
+
+    func storeVideo(_ data: Data, for userID: UUID) async throws -> URL {
+        // Straight up, unmodified. The client already exported H.264/mp4 at a
+        // sane size; re-encoding here would cost a second pass and quality
+        // for nothing.
+        try await uploadVideo(data)
     }
 
     func remove(_ url: URL) async {

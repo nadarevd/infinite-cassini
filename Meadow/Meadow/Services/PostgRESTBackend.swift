@@ -384,6 +384,7 @@ final class PostgRESTBackend: MeadowBackend {
             var kind: String
             var url: String
             var aspect_ratio: Double?
+            var video_url: String?
         }
 
         /// `seed` is resolved separately and passed in — PostgREST can embed it,
@@ -394,7 +395,8 @@ final class PostgRESTBackend: MeadowBackend {
                 return PostMedia(id: item.id,
                                  kind: PostMedia.Kind(rawValue: item.kind) ?? .photo,
                                  url: url,
-                                 aspectRatio: item.aspect_ratio ?? 1)
+                                 aspectRatio: item.aspect_ratio ?? 1,
+                                 videoURL: item.video_url.flatMap(URL.init(string:)))
             }
 
             let payload: Activity.Payload
@@ -479,8 +481,11 @@ final class PostgRESTBackend: MeadowBackend {
             "kind": "post",
             "body": body,
             "media": media.map {
-                ["id": $0.id.uuidString, "kind": $0.kind.rawValue,
-                 "url": $0.url.absoluteString, "aspect_ratio": $0.aspectRatio]
+                [
+                    "id": $0.id.uuidString, "kind": $0.kind.rawValue,
+                    "url": $0.url.absoluteString, "aspect_ratio": $0.aspectRatio,
+                    "video_url": $0.videoURL?.absoluteString as Any,
+                ]
             },
         ]
         if let seedID { payload["seed_id"] = seedID.uuidString }

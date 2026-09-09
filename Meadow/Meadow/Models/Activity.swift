@@ -125,12 +125,17 @@ struct PostMedia: Identifiable, Hashable, Sendable {
     /// right space before the image arrives — a feed that reflows as pictures
     /// load is the most jarring thing a feed can do.
     var aspectRatio: Double = 1
+    /// The playable file, for a video. `url` stays the poster frame so a feed
+    /// can draw the row without fetching a megabyte of movie to find out what
+    /// the first frame looks like.
+    var videoURL: URL?
 
-    init(id: UUID = UUID(), kind: Kind, url: URL, aspectRatio: Double = 1) {
+    init(id: UUID = UUID(), kind: Kind, url: URL, aspectRatio: Double = 1, videoURL: URL? = nil) {
         self.id = id
         self.kind = kind
         self.url = url
         self.aspectRatio = aspectRatio
+        self.videoURL = videoURL
     }
 }
 

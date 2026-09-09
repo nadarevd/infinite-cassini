@@ -222,10 +222,15 @@ final class AppModel {
             backend = remote
             // Captured as a closure rather than the client itself: the store
             // is Sendable and the client is main-actor bound.
-            media = RemoteProfileMediaStore { [weak client] data, kind in
-                guard let client else { throw AuthError.notSignedIn }
-                return try await client.uploadMedia(data, kind: kind, mimeType: "image/jpeg")
-            }
+            media = RemoteProfileMediaStore(
+                upload: { [weak client] data, kind in
+                    guard let client else { throw AuthError.notSignedIn }
+                    return try await client.uploadMedia(data, kind: kind, mimeType: "image/jpeg")
+                },
+                uploadVideo: { [weak client] data in
+                    guard let client else { throw AuthError.notSignedIn }
+                    return try await client.uploadMedia(data, kind: .post, mimeType: "video/mp4")
+                })
         } else {
             backend = MockBackend()
         }
