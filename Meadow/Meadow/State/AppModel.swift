@@ -14,7 +14,14 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
-    let media: ProfileMediaStore = LocalProfileMediaStore()
+    /// Where profile photos go.
+    ///
+    /// Local while there is no server to hold them, remote otherwise — and the
+    /// difference is not cosmetic. A device-local avatar is a `file://` path
+    /// that means nothing on anybody else's phone, so every profile but your
+    /// own rendered a placeholder and the uploads people made during signup
+    /// were, from the outside, never made at all.
+    private(set) var media: ProfileMediaStore = LocalProfileMediaStore()
     let distance = DistanceLog()
     let subscriptions = SubscriptionStore()
     let placeResolver: PlaceResolving = GeocoderPlaceResolver()
@@ -213,6 +220,12 @@ final class AppModel {
            let remote = try? PostgRESTBackend(auth: client) {
             auth = client
             backend = remote
+            // Captured as a closure rather than the client itself: the store
+            // is Sendable and the client is main-actor bound.
+            media = RemoteProfileMediaStore { [weak client] data, kind in
+                guard let client else { throw AuthError.notSignedIn }
+                return try await client.uploadMedia(data, kind: kind, mimeType: "image/jpeg")
+            }
         } else {
             backend = MockBackend()
         }
@@ -290,6 +303,10 @@ final class AppModel {
 
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
+        // Only now does the app know which of the two screens is right. On a
+        // fresh install `restore()` returns immediately, so this costs a
+        // single frame rather than a visible wait.
+        isRestoringSession = false
 
         // Every later entitlement change — a renewal, a lapse, a purchase made
         // on another device — arrives through the StoreKit listener and lands
@@ -527,6 +544,16 @@ final class AppModel {
         }
     }
 
+    /// True until the stored session has been checked.
+    ///
+    /// There are three launch states, not two, and collapsing them is what
+    /// made the welcome screen flash before the map. `isSignedIn` needs a
+    /// `userID`, and that only arrives once the Keychain token has been
+    /// exchanged with the server — so the first frame of every launch says
+    /// "signed out" even for somebody who is signed in, and the app renders
+    /// the sign-up flow for as long as that round trip takes.
+    private(set) var isRestoringSession = true
+
     /// True when the app is pointed at the server but nobody is signed in.
     /// The mock backend has no accounts, so it never gates.
     var needsAuthentication: Bool {
@@ -544,10 +571,52 @@ final class AppModel {
             location.startTracking()
         }
         await reloadProfile()
+        await applyPendingDraft()
         await loadGarden()
         await refreshWeeklyCounters()
         await refreshNearby(force: true)
         refreshQuests()
+    }
+
+    /// Finishes a signup that was interrupted by email confirmation.
+    ///
+    /// Runs after `reloadProfile`, so it writes onto the profile the server
+    /// actually made rather than a guess at it, and only for the account the
+    /// draft belongs to — signing in as somebody else must not paint a
+    /// stranger's handle and photo onto this profile.
+    private func applyPendingDraft() async {
+        guard let draft = PendingProfileDraft.load(), var profile = me else { return }
+        guard draft.handle.isEmpty == false else { PendingProfileDraft.clear(); return }
+
+        profile.handle = draft.handle
+        profile.displayName = draft.displayName
+        profile.favoriteTrack = draft.favoriteTrack
+        settings.provider = draft.provider
+
+        // Uploaded now rather than at signup, because /media needs the session
+        // that confirming the email is what produced.
+        if let file = draft.avatarFile, let url = PendingProfileDraft.url(for: file),
+           let data = try? Data(contentsOf: url) {
+            profile.avatarURL = try? await media.store(data, kind: .avatar, for: profile.id)
+        }
+        if let file = draft.bannerFile, let url = PendingProfileDraft.url(for: file),
+           let data = try? Data(contentsOf: url) {
+            profile.bannerURL = try? await media.store(data, kind: .banner, for: profile.id)
+        }
+
+        do {
+            try await backend.updateProfile(profile)
+            me = profile
+            PendingProfileDraft.clear()
+        } catch {
+            // Kept for the next launch. A handle collision is the likely cause
+            // and it is recoverable in Edit Profile, so this must not become a
+            // draft that retries forever against a name somebody else owns.
+            if error.localizedDescription.lowercased().contains("duplicate") {
+                toasts.error("That handle was taken while you confirmed your email. Pick another in Edit Profile.")
+                PendingProfileDraft.clear()
+            }
+        }
     }
 
     func signOut() async {

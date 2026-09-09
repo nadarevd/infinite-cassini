@@ -85,9 +85,31 @@ final class PostgRESTBackend: MeadowBackend {
             let detail = (json?["message"] as? String)
                 ?? String(data: data, encoding: .utf8)
                 ?? "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"
-            throw BackendError.network(detail)
+            throw BackendError.network(Self.humanReadable(detail, code: json?["code"] as? String))
         }
         return data
+    }
+
+    /// Turns the database's own words into somebody's.
+    ///
+    /// Postgres reports a handle collision as `duplicate key value violates
+    /// unique constraint "profiles_handle_key"`, and that string was reaching
+    /// people in a toast. A constraint name is a fact about our schema; it
+    /// tells the person nothing they can act on, and it reads like the app
+    /// broke rather than like a name being taken.
+    private static func humanReadable(_ detail: String, code: String?) -> String {
+        let lower = detail.lowercased()
+        // 23505 is unique_violation.
+        if code == "23505" || lower.contains("duplicate key value") {
+            if lower.contains("handle") { return "That handle is already taken. Try another." }
+            return "Something with those details already exists."
+        }
+        // 23514 is check_violation — a value outside what the column permits.
+        if code == "23514" { return "Some of those details aren't allowed. Check and try again." }
+        if code == "42501" || lower.contains("permission denied") {
+            return "You don't have permission to do that."
+        }
+        return detail
     }
 
     private func rpc<T: Decodable>(_ name: String, params: [String: Any]) async throws -> T {
@@ -838,6 +860,25 @@ final class PostgRESTBackend: MeadowBackend {
         // In the order they were restricted, which is the order somebody
         // remembers doing it in.
         return ids.compactMap { byID[$0] }
+    }
+
+    func isHandleAvailable(_ handle: String) async throws -> Bool {
+        let normalized = handle.lowercased()
+        let data = try await request("profiles", query: [
+            URLQueryItem(name: "select", value: "id"),
+            // `ilike` rather than `eq`: the column is case-sensitive but a
+            // handle is not, so "Denis" and "denis" must not both be free.
+            URLQueryItem(name: "handle", value: "ilike.\(normalized)"),
+            URLQueryItem(name: "limit", value: "1"),
+        ])
+        let rows = ((try? JSONSerialization.jsonObject(with: data)) as? [Any]) ?? []
+        // Your own handle is available to you — otherwise saving a profile
+        // without changing the handle would report it as taken.
+        if let first = rows.first as? [String: Any],
+           let id = first["id"] as? String, id == currentUserID.uuidString {
+            return true
+        }
+        return rows.isEmpty
     }
 
     func setPremium(_ premium: Bool) async throws {

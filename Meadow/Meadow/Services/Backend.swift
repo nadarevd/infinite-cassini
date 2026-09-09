@@ -63,6 +63,10 @@ protocol MeadowBackend: AnyObject {
     func currentProfile() async throws -> UserProfile
     func profile(_ id: UUID) async throws -> UserProfile
     func updateProfile(_ profile: UserProfile) async throws
+    /// Whether a handle is free. Advisory, never a guarantee — somebody can
+    /// take it between the check and the write, which is why the write still
+    /// has to report a collision in words a person can act on.
+    func isHandleAvailable(_ handle: String) async throws -> Bool
     /// Mirrors the StoreKit entitlement onto the account.
     ///
     /// Kept apart from `updateProfile` on purpose: that one writes what the

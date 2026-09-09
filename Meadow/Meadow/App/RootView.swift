@@ -8,7 +8,11 @@ struct RootView: View {
         let isOnboarding = model.needsAuthentication || !model.settings.hasOnboarded
 
         return Group {
-            if isOnboarding {
+            if model.isRestoringSession {
+                // Neither screen is correct yet. Showing one and swapping it
+                // is worse than showing neither for a frame.
+                LaunchView()
+            } else if isOnboarding {
                 // One flow covers both cases: a first run and a signed-out
                 // return land in the same place, at different stages.
                 OnboardingFlow()
@@ -16,11 +20,14 @@ struct RootView: View {
                 MainTabView()
             }
         }
+        // Crossfade, not a slide. The launch screen is not a place somebody
+        // navigated to, so it should not appear to be left behind.
+        .animation(.easeInOut(duration: 0.2), value: model.isRestoringSession)
         .overlay(alignment: .top) {
             // Onboarding is a closed conversation: quest completions and
             // community chatter interrupting a sign-up form is noise from an
             // account that doesn't exist yet.
-            if !isOnboarding { ToastOverlay() }
+            if !isOnboarding && !model.isRestoringSession { ToastOverlay() }
         }
         // One presentation point for the whole app: any blocked action just
         // sets `model.paywall` and this picks it up.

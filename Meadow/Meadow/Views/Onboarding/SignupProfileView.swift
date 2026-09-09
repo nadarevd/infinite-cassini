@@ -30,6 +30,9 @@ struct SignupProfileView: View {
     @State private var didSubmit = false
 
     private enum Field { case name, handle }
+
+    @Environment(AppModel.self) private var model
+    @State private var availability: HandleAvailability?
     private enum Slot: Identifiable { case avatar, banner; var id: Self { self } }
     private struct Crop: Identifiable {
         let id = UUID()
@@ -40,7 +43,13 @@ struct SignupProfileView: View {
     private var nameBinding: Binding<String> {
         Binding(get: { displayName }, set: { value in
             displayName = String(value.prefix(SignupIdentity.nameLimit))
-            if !handleEdited { handle = SignupIdentity.suggestedHandle(from: displayName) }
+            if !handleEdited {
+                handle = SignupIdentity.suggestedHandle(from: displayName)
+                // A suggestion still has to be checked: the commonest name
+                // makes the commonest handle, and the second person to type it
+                // must find out here rather than at the end.
+                availability?.check(handle)
+            }
         })
     }
 
@@ -49,10 +58,16 @@ struct SignupProfileView: View {
             // Only a user edit claims ownership, never a generated suggestion.
             handleEdited = true
             handle = SignupIdentity.normalizedHandle(value)
+            availability?.check(handle)
         })
     }
 
-    private var isValid: Bool { SignupIdentity.isValid(name: displayName, handle: handle) }
+    /// Format *and* availability. Letting somebody past this screen with a
+    /// taken handle is what produced an account named after their email
+    /// address — the write failed silently and the server's fallback stood.
+    private var isValid: Bool {
+        SignupIdentity.isValid(name: displayName, handle: handle) && (availability?.state ?? .empty).allowsSubmit
+    }
     private var previewName: String {
         SignupIdentity.cleanName(displayName).isEmpty ? "Your name here" : SignupIdentity.cleanName(displayName)
     }
@@ -75,6 +90,15 @@ struct SignupProfileView: View {
                               symbol: "person.crop.circle")
         }
         .meadowKeyboardBar(focus: $focusedField, order: [.name, .handle])
+        .onAppear {
+            guard availability == nil else { return }
+            let checker = HandleAvailability(backend: model.backend)
+            availability = checker
+            // Re-checks whatever is already typed when coming back to this
+            // screen, so a handle that was free five minutes ago is not still
+            // showing as free after somebody else took it.
+            checker.check(handle)
+        }
         .photosPicker(isPresented: $isPicking, selection: $selection, matching: .images)
         .task(id: selection) {
             guard let selection else { return }
@@ -211,10 +235,7 @@ struct SignupProfileView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(handleMessage)
-                    .font(.footnote)
-                    .foregroundStyle(handleTooShort ? .red : Meadow.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HandleStatusLabel(state: availability?.state ?? .empty, handle: handle)
 
                 if handleEdited, !SignupIdentity.suggestedHandle(from: displayName).isEmpty,
                    handle != SignupIdentity.suggestedHandle(from: displayName) {
@@ -255,14 +276,6 @@ struct SignupProfileView: View {
         .tint(Meadow.accent)
     }
 
-    private var handleTooShort: Bool {
-        (didSubmit || (handleEdited && focusedField != .handle)) && handle.count < 3
-    }
-
-    private var handleMessage: String {
-        handleTooShort ? "Your handle needs at least 3 characters."
-            : "3–20 letters, numbers or underscores. No spaces."
-    }
 
     // MARK: - Actions
 

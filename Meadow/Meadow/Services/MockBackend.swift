@@ -726,6 +726,12 @@ final class MockBackend: MeadowBackend {
             || db.myReports.contains(seed.id)
     }
 
+    func isHandleAvailable(_ handle: String) async throws -> Bool {
+        let normalized = handle.lowercased()
+        if db.me.handle.lowercased() == normalized { return true }
+        return !allProfiles.contains { $0.handle.lowercased() == normalized }
+    }
+
     func setPremium(_ premium: Bool) async throws {
         db.me.isPremium = premium
         save()

@@ -211,6 +211,21 @@ struct OnboardingFlow: View {
                     // would fail on a missing session and report *that*, which
                     // is how a successful sign-up came to read as an error.
                     if outcome == .needsVerification {
+                        // Everything after this point needs a session, and
+                        // there is not one until the address is confirmed. The
+                        // answers are put somewhere durable so the first
+                        // sign-in can finish the job — otherwise four screens
+                        // of setup are silently discarded and the person
+                        // arrives at a placeholder avatar and a handle made up
+                        // from their email.
+                        PendingProfileDraft.save(
+                            email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                            handle: handle,
+                            displayName: SignupIdentity.cleanName(displayName),
+                            favoriteTrack: favoriteTrack,
+                            provider: catalogProvider,
+                            avatar: avatarImage,
+                            banner: bannerImage)
                         stage = .confirmEmail
                         return
                     }
@@ -220,6 +235,7 @@ struct OnboardingFlow: View {
                 await model.reloadProfile()
             }
             try await applyProfileDetails()
+            PendingProfileDraft.clear()
             model.settings.hasOnboarded = true
         } catch {
             failure = error.localizedDescription

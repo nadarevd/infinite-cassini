@@ -10,18 +10,64 @@ enum WorldTexture {
     private static var cached: UIImage?
     private static var inFlight: Task<UIImage?, Never>?
 
+    /// Where the composed texture is kept between launches.
+    ///
+    /// Caches, not Application Support: it is nine map snapshots away from
+    /// being regenerated, so the system is welcome to reclaim it under
+    /// pressure. What it must not do is cost the tour a blank globe every
+    /// single launch, which an in-memory cache alone guaranteed — the tour
+    /// gives it two scenes of runway, and on a slow connection nine snapshots
+    /// do not finish in two scenes.
+    private static var diskURL: URL? {
+        guard let caches = try? FileManager.default.url(for: .cachesDirectory,
+                                                        in: .userDomainMask,
+                                                        appropriateFor: nil, create: true)
+        else { return nil }
+        // Versioned, so changing how the texture is composed does not leave
+        // everybody looking at the old one forever.
+        return caches.appending(path: "meadow-world-texture-v1.jpg")
+    }
+
     static func load() async -> UIImage? {
         if let cached { return cached }
         if let inFlight { return await inFlight.value }
 
         let task = Task<UIImage?, Never> {
+            // Disk first. The world does not change, so a texture composed on
+            // any previous launch is still correct.
+            if let url = diskURL,
+               let data = try? Data(contentsOf: url),
+               let image = UIImage(data: data) {
+                cached = image
+                inFlight = nil
+                return image
+            }
+
             let map = await build()
             cached = map
             inFlight = nil
+
+            if let map, let url = diskURL,
+               let data = map.jpegData(compressionQuality: 0.85) {
+                // JPEG, and off the main actor: this is a large image and the
+                // encode is not worth a hitch on the frame that reveals it.
+                // Failing to write costs a slow first globe next launch and
+                // nothing else, so the error is not worth surfacing.
+                Task.detached(priority: .utility) { try? data.write(to: url, options: .atomic) }
+            }
             return map
         }
         inFlight = task
         return await task.value
+    }
+
+    /// Starts composing the texture without waiting for it.
+    ///
+    /// For callers that want the work underway rather than the result — the
+    /// tour reaches the globe several scenes after it can afford to start.
+    static func warm() {
+        guard cached == nil, inFlight == nil else { return }
+        Task { _ = await load() }
     }
 
     /// The latitude Web Mercator stops at, where the projection runs to infinity.

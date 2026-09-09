@@ -11,6 +11,7 @@ struct EditProfileSheet: View {
 
     @State private var displayName = ""
     @State private var handle = ""
+    @State private var availability: HandleAvailability?
     @State private var bio = ""
     @State private var markerSkin: MarkerSkin = .classic
     @State private var favoriteTrack: MusicTrack?
@@ -39,16 +40,20 @@ struct EditProfileSheet: View {
             Form {
                 Section("Identity") {
                     TextField("Display name", text: $displayName)
-                    HStack(spacing: 2) {
-                        Text("@").foregroundStyle(.secondary)
-                        TextField("handle", text: $handle)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onChange(of: handle) { _, newValue in
-                                handle = String(newValue.lowercased()
-                                    .filter { $0.isLetter || $0.isNumber || $0 == "_" }
-                                    .prefix(20))
-                            }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 2) {
+                            Text("@").foregroundStyle(.secondary)
+                            TextField("handle", text: $handle)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .onChange(of: handle) { _, newValue in
+                                    handle = SignupIdentity.normalizedHandle(newValue)
+                                    availability?.check(handle)
+                                }
+                        }
+                        // Checked here, so a collision is a sentence rather
+                        // than a Postgres constraint name at save time.
+                        HandleStatusLabel(state: availability?.state ?? .empty, handle: handle)
                     }
                     TextField("Bio", text: $bio, axis: .vertical)
                         .lineLimit(2...4)
@@ -155,13 +160,18 @@ struct EditProfileSheet: View {
                             dismiss()
                         }
                     }
-                    .disabled(displayName.isEmpty || handle.isEmpty)
+                    .disabled(displayName.isEmpty || handle.isEmpty
+                              || !(availability?.state ?? .empty).allowsSubmit)
                 }
             }
             .onAppear {
                 guard let me = model.me else { return }
                 displayName = me.displayName
                 handle = me.handle
+                // Seeded with the handle already owned, which is always free
+                // to its owner — otherwise saving without touching the handle
+                // would report it as taken.
+                availability = HandleAvailability(backend: model.backend, currentHandle: me.handle)
                 bio = me.bio
                 avatarURL = me.avatarURL
                 bannerURL = me.bannerURL
