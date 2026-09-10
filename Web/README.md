@@ -3,9 +3,39 @@
 The marketing site for **Meadow**, the iOS app in [`../Meadow`](../Meadow).
 Nuxt 4, static output, deployed to Cloudflare Pages.
 
-**This is scaffolding only.** The directory structure, config and the facts
-below are settled. Nothing is designed or built — no pages, no components, no
-copy. That is the next job.
+The homepage is implemented in `app/pages/index.vue`, with `DiscoveryHero.vue`
+providing the supplied illustrated meadow background video, the Meadow wordmark,
+and a launch CTA. Hero markers and the little-garden strip have been removed.
+The video loops muted without native controls; an accessible pause/play button
+is provided. Reduced motion starts with a locally extracted matching poster
+(`public/images/meadow-video-poster.jpg`) instead of downloading the video.
+The compact homepage navigation is fixed; other routes use a sticky header.
+The globe video remains on Product and Examples, not the homepage.
+Product, Features, Resources, Examples, Pricing, Login, and Sign Up each have
+their own Nuxt page. `app/app.vue` wraps routes in the shared `MeadowSite`
+header and footer. Inter is self-hosted through Fontsource; icons use Lucide's
+Vue package. `public/meadow-logo.svg` is copied unchanged from the Swift app's
+`MeadowLogo.imageset` and displayed in dark ink using CSS.
+
+The homepage continues into `HomeSections.vue`: an accessible three-tab app
+showcase with desktop sticky scroll progression, an example collection interaction, planting and garden sections,
+monthly/yearly pricing, FAQs, and a launch CTA. The map screenshot and artwork
+in `public/images` are copied from the Swift app's bundled assets. Collect and
+community views are illustrative web compositions based on the supplied iOS
+screenshots, not live accounts or real activity. Collection only changes the
+local example state; it does not write to the app backend. The lower showcase and
+garden share that state. Smaller screens and reduced-motion users keep manual
+tabs instead of automatic scroll progression.
+
+Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,
+with discovery (200 m), collection (25 m), and free planting (5/week) checked
+against `GameRules`. Older native README claims about auth and subscriptions
+are stale. Do not market the proposed proximity-reveal bands or production
+notifications as available features.
+
+Early-access requests open the visitor's email app addressed to
+**admin@plantasong.com**. This site does not store email addresses or provide
+web authentication. Login directs visitors to the iOS app.
 
 ---
 
@@ -92,7 +122,7 @@ dark. It ships a wordmark and a glyph — the mark is a music note *and* a leaf 
 in `../Meadow/Meadow/Assets.xcassets`. Reuse them; do not redraw them.
 
 Support address, already published in the app and the legal pages:
-**support@plantasong.com**
+**admin@plantasong.com**
 
 ---
 
@@ -118,9 +148,7 @@ Web/
 └── nuxt.config.ts
 ```
 
-`app.vue` is deliberately absent: without one, Nuxt renders `<NuxtPage />` by
-default, so `app/pages/index.vue` is enough to start. Add `app/app.vue` only
-when you need a persistent shell around every page.
+`app/app.vue` renders `<NuxtPage />` inside the persistent shared site shell.
 
 Empty directories carry a `.gitkeep` so the layout survives a clone. Delete
 those as real files land.
@@ -131,18 +159,14 @@ those as real files land.
 
 ```bash
 cd Web
-npm install      # dependency versions in package.json are unverified — see below
+npm ci
 npm run dev
+npm run typecheck
+npm run generate
 ```
 
-**The versions in `package.json` were written, not installed.** `nuxt ^4.0.0`
-and the rest are plausible ranges, not resolved ones. Run `npm install` and
-correct anything that does not resolve before trusting them.
-
-Same caveat on `tsconfig.json`: it uses Nuxt 4's project-reference shape, but
-`nuxt prepare` is what actually writes the configs into `.nuxt`. If the
-reference paths there disagree with what it generates, **it is right and this
-file is wrong** — take what it writes.
+Dependencies are resolved in `package-lock.json`. `nuxt prepare` generates
+the TypeScript project references in `.nuxt` during installation.
 
 ## Deploying
 

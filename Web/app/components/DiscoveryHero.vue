@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { ArrowDown, ArrowRight, Pause, Play } from '@lucide/vue'
+
+const video = ref<HTMLVideoElement | null>(null)
+const paused = ref(true)
+const source = ref<string>()
+const videoURL = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260602_150901_c45b90ec-18d7-42ff-90e2-b95d7109e330.mp4'
+let motionQuery: MediaQueryList | undefined
+async function playVideo() {
+  source.value = videoURL
+  await nextTick()
+  try { await video.value?.play() } catch { paused.value = true }
+}
+function updateMotion() {
+  if (motionQuery?.matches) video.value?.pause()
+  else void playVideo()
+}
+function togglePlayback() { if (paused.value) void playVideo(); else video.value?.pause() }
+onMounted(() => { motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)'); updateMotion(); motionQuery.addEventListener('change', updateMotion) })
+onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
+</script>
+
+<template>
+  <section class="discovery-hero" aria-labelledby="hero-title">
+    <video ref="video" class="hero-backdrop" :src="source" poster="/images/meadow-video-poster.jpg" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" @error="paused = true" />
+    <div class="scene-wash" />
+    <div class="hero-copy">
+      <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="193" height="39" fetchpriority="high" /></h1>
+      <p class="hero-promise">Take the scenic route.<br />Find your soundtrack.</p>
+      <p class="hero-summary">Songs left by strangers. Found on your next walk.<br class="desktop-break" /> Leave one behind and make someone’s day.</p>
+      <NuxtLink to="/signup" class="button hero-cta">Let’s wander <ArrowRight :size="18" /></NuxtLink>
+      <p class="ios-note">Coming to iOS · Free to discover. Yours to keep.</p>
+    </div>
+    <div class="hero-bottom"><a href="#inside-meadow" aria-label="Explore Meadow" title="Explore Meadow"><ArrowDown :size="22" /></a><button class="motion-toggle" :title="paused ? 'Play background video' : 'Pause background video'" :aria-label="paused ? 'Play background video' : 'Pause background video'" @click="togglePlayback"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button></div>
+  </section>
+</template>
+
+<style scoped>
+.discovery-hero { position: relative; isolation: isolate; display: grid; place-items: center; height: 92svh; min-height: 650px; max-height: 1080px; overflow: hidden; background: #368bba; color: white; }
+.hero-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; z-index: -3; }
+.scene-wash { position: absolute; inset: 0; z-index: -2; background: linear-gradient(180deg, #163d5920, #18384b55 35%, #18384b45 65%, #12352466); }
+.hero-copy { padding: 108px 24px 118px; text-align: center; text-shadow: 0 2px 20px #16344760; }
+h1 { margin: 0 auto 34px; width: min(460px, 78%); }
+h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 16px #17384b30); }
+.hero-promise { font-size: 48px; line-height: 1.12; font-weight: 500; margin: 0 0 24px; text-wrap: balance; }
+.hero-summary { font-size: 16px; line-height: 1.8; margin: 0; color: #fff; }
+.hero-cta { margin-top: 28px; padding: 15px 30px; min-height: 50px; background: #f4ffd8; color: #244f32; border: 1px solid #ffffffa0; font-size: 14px; font-weight: 700; text-shadow: none; box-shadow: 0 6px 24px #183d2820; }
+.hero-cta:hover { background: white; }
+.ios-note { font-size: 11px; margin: 15px 0 0; }
+.hero-bottom { position: absolute; bottom: 22px; left: 32px; right: 32px; display: flex; justify-content: space-between; align-items: center; }
+.hero-bottom > a { position: absolute; left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #ffffff70; border-radius: 50%; background: #ffffff15; backdrop-filter: blur(12px); }
+.hero-bottom .motion-toggle { margin-left: auto; }
+.motion-toggle { width: 36px; height: 36px; display: grid; place-items: center; color: white; border: 1px solid #ffffff70; border-radius: 50%; background: #ffffff15; backdrop-filter: blur(12px); }
+@media (max-width: 767px) { .discovery-hero { min-height: 620px; height: 92svh; }.hero-copy { padding: 110px 24px 100px; }h1 { width: min(340px, 90%); margin-bottom: 32px; }.hero-promise { font-size: 34px; }.hero-summary { font-size: 14px; max-width: 340px; }.desktop-break { display: none; }.hero-bottom { left: 20px; right: 20px; }.hero-bottom > a { font-size: 10px; }.ios-note { font-size: 10px; } }
+@media (max-width: 359px) { .hero-promise { font-size: 29px; }.hero-summary { font-size: 13px; }.hero-copy { padding-inline: 20px; } }
+</style>

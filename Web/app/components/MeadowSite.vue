@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { ArrowRight, Menu, X } from '@lucide/vue'
+import MeadowFooter from '~/components/MeadowFooter.vue'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/700.css'
+const mobileMenuOpen = ref(false)
+const route = useRoute()
+const links = [
+  { label: 'Product', to: '/product' },
+  { label: 'Features', to: '/features' },
+  { label: 'Resources', to: '/resources' },
+  { label: 'Examples', to: '/examples' },
+  { label: 'Pricing', to: '/pricing' },
+]
+watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
+</script>
+
+<template>
+  <div class="landing" :class="{ 'immersive-home': route.path === '/' }" @keydown.esc="mobileMenuOpen = false">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <nav class="navigation" aria-label="Main navigation">
+        <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="31" /></NuxtLink>
+        <div class="desktop-nav"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink></div>
+        <div class="desktop-actions">
+          <NuxtLink to="/login" class="button button-ghost">Login</NuxtLink>
+          <NuxtLink to="/signup" class="button button-primary">Sign Up <ArrowRight :size="15" /></NuxtLink>
+        </div>
+        <button class="mobile-toggle" :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'" :title="mobileMenuOpen ? 'Close menu' : 'Open menu'" :aria-expanded="mobileMenuOpen" aria-controls="mobile-navigation" @click="mobileMenuOpen = !mobileMenuOpen">
+          <X v-if="mobileMenuOpen" :size="24" /><Menu v-else :size="24" />
+        </button>
+      </nav>
+      <nav v-if="mobileMenuOpen" id="mobile-navigation" class="mobile-navigation" aria-label="Mobile navigation">
+        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
+        <div class="mobile-actions">
+          <NuxtLink to="/login" class="button button-ghost">Login</NuxtLink>
+          <NuxtLink to="/signup" class="button button-primary">Sign Up <ArrowRight :size="15" /></NuxtLink>
+        </div>
+      </nav>
+    </header>
+    <slot />
+    <MeadowFooter />
+  </div>
+</template>
+
+<style>
+:root { --primary: #389e4b; --primary-foreground: #fff; --background: #fefefd; --foreground: #222a25; --muted-foreground: #737a75; --border: #e7eae6; font-family: 'Inter', sans-serif; color: var(--foreground); background: var(--background); font-synthesis: none; letter-spacing: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, a { -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; }
+button, a { touch-action: manipulation; }
+button { cursor: pointer; color: inherit; }
+a { color: inherit; text-decoration: none; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #6aace2; outline-offset: 5px; }
+.landing { min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(#389e4b09 .7px, transparent .7px) 0 0 / 7px 7px, var(--background); }
+.site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border); background: var(--background); }
+.immersive-home .site-header { position: fixed; top: 12px; left: 24px; right: 24px; max-width: 1104px; margin-inline: auto; border: 1px solid #ffffffa8; border-radius: 999px; background: #f9fff3e0; backdrop-filter: blur(20px) saturate(1.2); }
+.immersive-home .navigation { min-height: 52px; padding-inline: 22px; }
+.site-header .brand img { width: 120px; }
+.site-header .button { min-height: 34px; padding: 7px 17px; font-size: 12px; }
+.immersive-home .nav-link { color: #36503d; }
+.immersive-home .mobile-navigation { border-radius: 8px; top: calc(100% + 12px); background: #f7fcf2f5; }
+@media (max-width: 767px) { .immersive-home .site-header { top: 10px; left: 12px; right: 12px; }.immersive-home .navigation { min-height: 50px; padding-inline: 18px; } }
+.navigation { max-width: 1248px; min-height: 58px; margin: 0 auto; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.brand { display: inline-flex; align-items: center; flex-shrink: 0; }
+.brand img { display: block; width: 154px; height: auto; filter: brightness(0); opacity: .86; }
+.desktop-nav { display: flex; align-items: center; gap: 28px; }
+.nav-link { padding: 12px 0; color: var(--muted-foreground); font-size: 13px; font-weight: 500; transition: color 150ms; }
+.nav-link:hover, .nav-link.router-link-active { color: var(--primary); }
+.desktop-actions, .mobile-actions { display: flex; gap: 10px; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 10px 21px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; font-weight: 500; transition: background 150ms; }
+.button-ghost { background: transparent; border-color: #dfe3df; }
+.button-ghost:hover { background: #f1f5ef; }
+.button-primary { background: var(--primary); color: var(--primary-foreground); }
+.button-primary:hover { background: #2d853e; }
+.mobile-toggle { display: none; width: 44px; height: 44px; align-items: center; justify-content: center; background: transparent; border: 0; }
+.mobile-navigation { display: none; }
+.site-footer { width: 100%; max-width: 1104px; padding: 55px 40px 26px; margin: auto auto 0; color: var(--muted-foreground); font-size: 11px; }
+.footer-top { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px; padding-bottom: 40px; }
+.footer-brand p { font-size: 12px; line-height: 1.8; margin: 18px 0 0; }
+.footer-top nav { display: flex; flex-direction: column; align-items: flex-start; gap: 15px; }
+.footer-top nav > span { font-size: 10px; margin-bottom: 4px; }
+.footer-bottom { border-top: 1px solid var(--border); padding-top: 22px; display: flex; justify-content: space-between; gap: 24px; }
+.footer-bottom > div { display: flex; gap: 22px; }
+.site-footer a { display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); }
+.skip-link { position: absolute; top: -100px; left: 16px; padding: 12px; z-index: 30; background: white; }
+.skip-link:focus { top: 10px; }
+.content-page { width: 100%; max-width: 1104px; margin: 0 auto; padding: 80px 40px 48px; flex: 1; }
+.page-intro { max-width: 720px; margin-bottom: 48px; }
+.eyebrow { color: var(--primary); font-size: 12px; font-weight: 700; margin: 0 0 18px; }
+.content-page h1 { margin: 0; font-size: 56px; font-weight: 500; line-height: 1.1; text-wrap: balance; color: var(--foreground); }
+.page-description { color: var(--muted-foreground); font-size: 18px; line-height: 1.8; max-width: 640px; margin: 24px 0 0; }
+h2 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 500; }
+.editorial-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; border-top: 1px solid var(--border); padding-top: 32px; }
+.editorial-grid article { min-width: 0; }
+.editorial-grid svg { color: var(--primary); margin-bottom: 24px; }
+.editorial-grid h2 { font-size: 22px; }
+.editorial-grid p, .body-copy { color: var(--muted-foreground); font-size: 14px; line-height: 1.8; }
+.page-cta { margin-top: 36px; }
+.text-link { color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+.form-note { font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+.hero-video { width: 100%; max-width: 1024px; margin: 48px auto 0; }
+.hero-video video { display: block; width: 100%; height: auto; object-fit: contain; }
+@media (max-width: 1023px) {
+  .desktop-nav, .desktop-actions { display: none; }
+  .mobile-toggle { display: flex; }
+  .navigation { min-height: 56px; padding: 0 24px; }
+  .mobile-navigation { display: flex; position: absolute; inset: 100% 0 auto; flex-direction: column; padding: 12px 24px 24px; background: var(--background); border-bottom: 1px solid var(--border); box-shadow: 0 16px 24px #2231260a; max-height: calc(100svh - 76px); overflow-y: auto; }
+  .mobile-navigation .nav-link { min-height: 44px; font-size: 14px; }
+  .mobile-actions { margin-top: 18px; }
+  .mobile-actions .button { flex: 1; min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .navigation { padding: 0 20px; min-height: 56px; }
+  .brand img { width: 139px; }
+  .site-footer { padding: 40px 20px 24px; font-size: 10px; }
+  .footer-top { grid-template-columns: 1fr 1fr; gap: 28px; }
+  .footer-brand { grid-column: 1 / -1; }
+  .footer-bottom { flex-direction: column; gap: 18px; }
+  .content-page { padding: 56px 24px 32px; }
+  .content-page h1 { font-size: 40px; }
+  .page-description { font-size: 16px; }
+  .editorial-grid { grid-template-columns: 1fr; gap: 24px; }
+  .editorial-grid article + article { border-top: 1px solid var(--border); padding-top: 24px; }
+}
+@media (max-width: 359px) { .content-page h1 { font-size: 34px; } }
+</style>
