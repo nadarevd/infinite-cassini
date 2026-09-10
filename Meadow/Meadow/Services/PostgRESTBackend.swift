@@ -482,6 +482,7 @@ final class PostgRESTBackend: MeadowBackend {
         var actor_handle: String
         var actor_display_name: String
         var actor_avatar_url: String?
+        var actor_is_premium: Bool?
         var is_liked_by_me: Bool?
         var is_reposted_by_me: Bool?
 
@@ -517,7 +518,8 @@ final class PostgRESTBackend: MeadowBackend {
                 actor: ActivityActor(id: actor_id,
                                      displayName: actor_display_name,
                                      handle: actor_handle,
-                                     avatarURL: actor_avatar_url.flatMap(URL.init(string:))),
+                                     avatarURL: actor_avatar_url.flatMap(URL.init(string:)),
+                                     isPremium: actor_is_premium ?? false),
                 createdAt: created_at,
                 payload: payload,
                 counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),

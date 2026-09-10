@@ -147,6 +147,11 @@ struct ActivityActor: Identifiable, Hashable, Codable, Sendable {
     var displayName: String
     var handle: String
     var avatarURL: URL?
+    /// Denormalised like the rest of this type. The paywall sells "the + beside
+    /// your name", and a name is read in a feed far more often than on a
+    /// profile — so the badge travels with the row rather than needing a
+    /// profile fetch to decide whether to draw it.
+    var isPremium: Bool = false
 
     var handleFormatted: String { "@\(handle)" }
 
@@ -154,6 +159,22 @@ struct ActivityActor: Identifiable, Hashable, Codable, Sendable {
         let words = displayName.split(separator: " ").prefix(2)
         let letters = words.compactMap { $0.first }.map(String.init).joined()
         return letters.isEmpty ? "?" : letters.uppercased()
+    }
+}
+
+extension ActivityActor {
+    /// Tolerant decoding. The synthesised initialiser throws on a missing key
+    /// even where the property has a default, so anything that ever persists
+    /// an actor — a cached notification, say — would fail to decode the day a
+    /// field is added. Nothing decodes one from JSON today; this is here so
+    /// that staying true is not a requirement.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        displayName = (try? container.decodeIfPresent(String.self, forKey: .displayName)) .flatMap { $0 } ?? "Someone"
+        handle = (try? container.decodeIfPresent(String.self, forKey: .handle)) .flatMap { $0 } ?? "someone"
+        avatarURL = (try? container.decodeIfPresent(URL.self, forKey: .avatarURL)) .flatMap { $0 }
+        isPremium = (try? container.decodeIfPresent(Bool.self, forKey: .isPremium)) .flatMap { $0 } ?? false
     }
 }
 
