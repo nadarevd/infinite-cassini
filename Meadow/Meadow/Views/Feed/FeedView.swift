@@ -13,6 +13,7 @@ struct FeedView: View {
     @State private var openPost: Activity?
     @State private var openProfile: UUID?
     @State private var isSearching = false
+    @State private var showInbox = false
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,13 @@ struct FeedView: View {
             .navigationDestination(isPresented: $isSearching) {
                 FeedSearchView()
             }
+            .sheet(isPresented: $showInbox) {
+                NotificationInboxView()
+            }
+            // The badge has to be right before anyone opens the inbox, and
+            // the moment it is most likely to be stale is the one where the
+            // app has just come back.
+            .task { await model.notifications.refreshUnreadCount() }
             .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
                 // Patched in place, never refetched: a like from a profile lane
                 // must not throw away the page you have scrolled through.
@@ -90,6 +98,31 @@ struct FeedView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Search posts")
+
+                    Button { showInbox = true } label: {
+                        Image(systemName: "bell")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(.rect)
+                            .overlay(alignment: .topTrailing) {
+                                // A count, not a bare dot: "3 people did
+                                // something" is worth opening for in a way
+                                // that "something happened" is not.
+                                if model.notifications.unreadCount > 0 {
+                                    Text(model.notifications.unreadCount, format: .number)
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5).padding(.vertical, 1)
+                                        .background(Color.accentColor, in: Capsule())
+                                        .offset(x: 6, y: -2)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(model.notifications.unreadCount > 0
+                        ? "Activity, \(model.notifications.unreadCount) unread"
+                        : "Activity")
                 }
             }
             .padding(.horizontal, 16)
@@ -269,23 +302,37 @@ struct ActivityRow: View {
                 Button(action: onOpenProfile) { avatar }
                     .buttonStyle(.plain)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 0) {
-                        Button(action: onOpenProfile) { header }
-                            .buttonStyle(.plain)
-                        // Outside the profile button, or the tap target that
-                        // opens a profile would swallow the menu.
-                        ModerationMenu(subject: moderationSubject,
-                                       author: activity.actor,
-                                       onHidden: onHidden)
-                            .offset(y: -4)
-                    }
+                // Tight, and opened up deliberately where it matters. One
+                // uniform gap put as much air between the name and the words
+                // as between the words and the picture, which reads as three
+                // unrelated blocks rather than one post — the name and the
+                // sentence belong together, the attachment is separate.
+                VStack(alignment: .leading, spacing: 2) {
+                    Button(action: onOpenProfile) { header }
+                        .buttonStyle(.plain)
+                        // Room for the menu, which is overlaid rather than
+                        // laid out beside this.
+                        .padding(.trailing, 34)
                     payloadBody
                     // No action bar under a reply. A comment carries no likes
                     // or reposts of its own in this schema, so the buttons
                     // would silently act on the parent post instead — a heart
                     // under your own words that likes somebody else's.
-                    if !isReply { actions }
+                    if !isReply { actions.padding(.top, 6) }
+                }
+                // An overlay, not a sibling in the header row.
+                //
+                // The menu needs a 30pt tap target and the name line is only
+                // about 20pt tall, so as a row sibling it became the tallest
+                // thing in that row and set its height — leaving ten points of
+                // dead space under the name that no `spacing:` value could
+                // remove. That was the loose gap between the handle and the
+                // post's own words.
+                .overlay(alignment: .topTrailing) {
+                    ModerationMenu(subject: moderationSubject,
+                                   author: activity.actor,
+                                   onHidden: onHidden)
+                        .offset(y: -5)
                 }
             }
         }
@@ -355,11 +402,11 @@ struct ActivityRow: View {
             // no walking involved — which is the whole thing this must not be.
             verb(activity.placeName.map { "planted a seed in \($0)" } ?? "planted a seed",
                  symbol: "leaf.fill")
-            trackCard(seed)
+            trackCard(seed).padding(.top, 8)
         case .collected(let seed):
             verb(activity.placeName.map { "collected a seed in \($0)" } ?? "collected a seed",
                  symbol: "basket.fill")
-            trackCard(seed)
+            trackCard(seed).padding(.top, 8)
         case .questCompleted(let title, let reward):
             verb("finished “\(title)”", symbol: "trophy.fill")
             Text(reward).font(.footnote).foregroundStyle(.secondary)
@@ -371,8 +418,8 @@ struct ActivityRow: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !media.isEmpty { MediaGrid(media: media) }
-            if let seed { trackCard(seed) }
+            if !media.isEmpty { MediaGrid(media: media).padding(.top, 10) }
+            if let seed { trackCard(seed).padding(.top, 10) }
         case .reply(let text, let parent):
             // Who was answered, the answer, then a quiet quote of what was
             // answered — the order you read it in.
@@ -381,7 +428,7 @@ struct ActivityRow: View {
             Text(text)
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-            parentQuote(parent)
+            parentQuote(parent).padding(.top, 6)
         }
     }
 
@@ -416,7 +463,6 @@ struct ActivityRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 2)
     }
 
     private func quotedTrack(_ seed: Seed) -> some View {
@@ -481,16 +527,22 @@ struct ActivityRow: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
+                    // Sized explicitly rather than by text style. At
+                    // `.subheadline` the glyph matched its own count label,
+                    // which made the whole row read as a caption; the icon is
+                    // the tap target and should look like one.
+                    .font(.system(size: 18, weight: .regular))
                     .contentTransition(.symbolEffect(.replace))
                 if let count, count > 0 {
-                    Text("\(count)").monospacedDigit()
+                    Text("\(count)")
+                        .font(.footnote)
+                        .monospacedDigit()
                 }
             }
-            .font(.subheadline)
             .foregroundStyle(isOn ? tint : .secondary)
             // A wide, even target: these sit close together and a miss is a
             // like you did not mean.
-            .frame(minWidth: 68, minHeight: 36, alignment: .leading)
+            .frame(minWidth: 72, minHeight: 40, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

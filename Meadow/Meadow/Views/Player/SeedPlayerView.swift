@@ -322,7 +322,9 @@ struct SeedPlayerView: View {
             .buttonStyle(.glass)
             .tint(seed.isLikedByMe ? .pink : nil)
 
-            collectButton(seed)
+            CollectButton(reach: model.reach(to: seed), prominence: .compact) {
+                await collect(seed)
+            }
 
             if let url = seed.track.externalURL {
                 Link(destination: url) {
@@ -334,32 +336,9 @@ struct SeedPlayerView: View {
         }
     }
 
-    @ViewBuilder
-    private func collectButton(_ seed: Seed) -> some View {
-        if seed.isCollectedByMe {
-            Label("Collected", systemImage: "checkmark.seal.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.green)
-        } else if seed.planterID == model.backend.currentUserID {
-            Label("Your seed", systemImage: "leaf.fill")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        } else {
-            let here = model.location.currentCoordinate
-            let close = here.map { seed.distance(from: $0) <= GameRules.collectRadius } ?? false
-            Button {
-                Task {
-                    if await model.collect(seed) == .collected {
-                        player.update { $0.isCollectedByMe = true; $0.pickUpCount += 1 }
-                    }
-                }
-            } label: {
-                Label(close ? "Collect" : "Too far away",
-                      systemImage: close ? "basket.fill" : "figure.walk")
-            }
-            .buttonStyle(.glassProminent)
-            .disabled(!close)
-        }
+    private func collect(_ seed: Seed) async {
+        guard await model.collect(seed) == .collected else { return }
+        player.update { $0.isCollectedByMe = true; $0.pickUpCount += 1 }
     }
 
     @ViewBuilder

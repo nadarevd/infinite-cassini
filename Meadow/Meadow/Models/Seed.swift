@@ -37,7 +37,13 @@ struct Seed: Identifiable, Codable, Hashable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    var isExpired: Bool { expiresAt < .now }
+    /// Whether this seed's lifetime has run out at `now`.
+    ///
+    /// `now` is a parameter rather than a read of `.now` inside the body so the
+    /// boundary can actually be exercised by a test. It defaults, so no call
+    /// site has to care. This is the *only* spelling of the expiry rule —
+    /// `Seed.reach(from:viewer:now:)` calls it rather than repeating `<`.
+    func isExpired(at now: Date = .now) -> Bool { expiresAt < now }
 
     var timeRemaining: TimeInterval { expiresAt.timeIntervalSinceNow }
 
@@ -80,9 +86,17 @@ struct Seed: Identifiable, Codable, Hashable {
 enum CollectResult: String {
     case collected
     case alreadyCollected
+    /// Known position, outside `GameRules.collectRadius`.
     case tooFar
+    /// No GPS fix yet — distinct from `tooFar`, which asserts a distance we
+    /// do not have. Folding the two together is how the app came to tell
+    /// people to walk closer before it knew where they were standing.
+    case locationUnknown
     case ownSeed
     case expired
+    /// The write was attempted and the backend refused or the network did.
+    /// Not a verdict about the seed; the person has already seen a toast.
+    case failed
 }
 
 /// A comment left on a seed (mini-thread, X-style).

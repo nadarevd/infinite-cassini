@@ -21,6 +21,10 @@ protocol MeadowBackend: AnyObject {
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
     func collect(_ seedID: UUID) async throws -> CollectResult
     func plantsThisWeek() async throws -> Int
+    /// One seed by id. Needed wherever something refers to a seed it does not
+    /// carry — a notification row holds an id and a song title, which is
+    /// enough to describe the seed and not enough to open it.
+    func seed(_ id: UUID) async throws -> Seed
 
     // Social
     func setLiked(_ liked: Bool, seedID: UUID) async throws
@@ -58,6 +62,34 @@ protocol MeadowBackend: AnyObject {
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity]
 
     func setReposted(_ reposted: Bool, activityID: UUID) async throws
+
+    // Notifications — things that happened to *you*.
+    //
+    // Separate from the feed on purpose. The feed is authored by people and
+    // read by everyone; an inbox is addressed to one person, collapses many
+    // events into one row, and carries a read state nobody else can see.
+
+    /// One page of your inbox, newest activity first.
+    ///
+    /// Rows are collapsed per subject by whoever produces them — the server in
+    /// production, the mock locally — rather than here. Collapsing on the
+    /// client would only ever fold the page in hand, so the twelfth like of a
+    /// post would open a second row as soon as the first scrolled out.
+    func notifications(after cursor: String?, limit: Int) async throws -> NotificationPage
+
+    /// Cheap unread count for the badge, without pulling a page.
+    func unreadNotificationCount() async throws -> Int
+
+    /// Marks specific rows read — what opening the inbox does to what it showed.
+    ///
+    /// Takes the rows rather than their ids: the composite `id` is for
+    /// SwiftUI, and a server matching on it would have to parse a string the
+    /// client built. Each backend takes the parts it needs.
+    func markNotificationsRead(_ notifications: [MeadowNotification]) async throws
+
+    /// Marks everything read, including rows never scrolled to. The explicit
+    /// "clear" gesture, which is not the same as having seen a page.
+    func markAllNotificationsRead() async throws
 
     // Profiles
     func currentProfile() async throws -> UserProfile
@@ -124,12 +156,20 @@ enum BackendError: LocalizedError {
     case notFound
     case notConfigured(String)
     case network(String)
+    /// A Postgres constraint refused the write. Carries the SQLSTATE code
+    /// alongside the message somebody reads, because the two have different
+    /// audiences: `23505` is how *code* recognises "already there", and the
+    /// message is what a person is shown. Folding the code into the message
+    /// meant `collect` could never match on it — the string it was testing for
+    /// had already been replaced by the friendly wording.
+    case constraint(code: String, message: String)
 
     var errorDescription: String? {
         switch self {
-        case .notFound:                 return "That item no longer exists."
-        case .notConfigured(let what):  return what
-        case .network(let detail):      return detail
+        case .notFound:                    return "That item no longer exists."
+        case .notConfigured(let what):     return what
+        case .network(let detail):         return detail
+        case .constraint(_, let message):  return message
         }
     }
 }

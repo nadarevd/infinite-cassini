@@ -198,7 +198,7 @@ struct PostDetailView: View {
                         label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body)
+                .font(.system(size: 18, weight: .regular))
                 .foregroundStyle(isOn ? tint : .secondary)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 72, height: 40, alignment: .leading)

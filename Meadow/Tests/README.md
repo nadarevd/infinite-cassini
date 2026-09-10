@@ -16,6 +16,43 @@ xcrun swiftc Meadow/Meadow/Views/Onboarding/SignupIdentity.swift Meadow/Tests/Si
 17 checks: whitespace, Unicode, handle normalization, length limits, invalid
 identity rejection, initials, and valid input.
 
+## Collect rule (macOS, no simulator)
+
+From the repository root:
+
+```sh
+xcrun swiftc Meadow/Meadow/Models/Seed.swift Meadow/Meadow/Models/SeedReach.swift Meadow/Meadow/Models/MusicTrack.swift Meadow/Meadow/Models/UserProfile.swift Meadow/Tests/SeedReachChecks.swift -o /tmp/meadow-seed-reach-checks
+/tmp/meadow-seed-reach-checks
+```
+
+34 checks over `Seed.reach(from:viewer:now:)`: the 25 m radius from both
+sides, the expiry boundary either side of the second, a missing GPS fix, your
+own seed, an already-collected seed, and the precedence between them when
+several apply. Also `isSettled` (which verdicts a screen must state rather
+than offer as a button), the distance a verdict is allowed to quote, and that
+`Seed.isExpired(at:)` draws the boundary in the same place `reach` does.
+
+`now` is a parameter of `reach` and of `isExpired(at:)`, which is what makes
+the expiry cases constructible; nothing here reads the wall clock.
+
+## Notification collapse (macOS, no simulator)
+
+From the repository root:
+
+```sh
+xcrun swiftc Meadow/Meadow/Models/Seed.swift Meadow/Meadow/Models/MusicTrack.swift Meadow/Meadow/Models/UserProfile.swift Meadow/Meadow/Models/Activity.swift Meadow/Meadow/Models/Place.swift Meadow/Meadow/Models/MeadowNotification.swift Meadow/Tests/NotificationCollapseChecks.swift -o /tmp/meadow-notification-checks
+/tmp/meadow-notification-checks
+```
+
+28 checks over `MeadowNotification`: which events fold into one row and which
+stay apart, what absorbing one does to the count, the actor window and the
+repeat actor, and the sentence each row produces — including the singular
+"and 1 other".
+
+The collapse rule is "one row per subject, not per event", so the row's `id`
+is derived from `kind` + `subject` and nothing else. Anything that varies per
+event leaking into it would silently turn the inbox back into a log.
+
 ## Native UI regression
 
 Use a **dedicated fresh simulator**, not one containing a real account. The test

@@ -85,7 +85,14 @@ final class PostgRESTBackend: MeadowBackend {
             let detail = (json?["message"] as? String)
                 ?? String(data: data, encoding: .utf8)
                 ?? "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"
-            throw BackendError.network(Self.humanReadable(detail, code: json?["code"] as? String))
+            let code = json?["code"] as? String
+            let message = Self.humanReadable(detail, code: code)
+            // The code travels beside the message rather than inside it, so
+            // callers that need to recognise a specific constraint still can.
+            if let code, !code.isEmpty {
+                throw BackendError.constraint(code: code, message: message)
+            }
+            throw BackendError.network(message)
         }
         return data
     }
@@ -224,6 +231,10 @@ final class PostgRESTBackend: MeadowBackend {
         func asComment() -> SeedComment {
             SeedComment(
                 id: id, seedID: activity_id, authorID: user_id,
+                // Only reachable now when the view itself has no author to
+                // join — a deleted account. Every write path reads back
+                // through the view, so this is no longer the shape a
+                // freshly-posted comment arrives in.
                 authorHandle: author_handle ?? "someone",
                 authorDisplayName: author_display_name ?? "Someone",
                 authorAvatarURL: author_avatar_url.flatMap(URL.init(string:)),
@@ -300,9 +311,85 @@ final class PostgRESTBackend: MeadowBackend {
         do {
             _ = try await request("collections", method: "POST", body: body)
             return .collected
-        } catch BackendError.network(let detail) where detail.contains("23505") {
+        } catch BackendError.constraint(code: "23505", _) {
             return .alreadyCollected // unique(user_id, seed_id) violation
         }
+    }
+
+    // MARK: - Notifications
+
+    /// Reads the `notifications` view.
+    ///
+    /// The view, the `notification_events` table behind it and the triggers
+    /// that fill it are in `docs/sql/001_notifications.sql`. Two things about
+    /// that design matter from here:
+    ///
+    /// - The collapse happens in the database, because a row has to be able to
+    ///   count past whatever page the app is holding.
+    /// - Events are born in triggers, never written by this client. Writing
+    ///   the like *and* the notification from here is two writes with no
+    ///   transaction between them, which is how an inbox ends up disagreeing
+    ///   with the thing it is about.
+    func notifications(after cursor: String?, limit: Int) async throws -> NotificationPage {
+        var query = [
+            URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
+            URLQueryItem(name: "order", value: "last_event_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ]
+        if let cursor { query.append(URLQueryItem(name: "last_event_at", value: "lt.\(cursor)")) }
+
+        let data = try await request("notifications", query: query)
+        let rows = try decoder.decode([NotificationRow].self, from: data)
+        let items = rows.compactMap { $0.asNotification() }
+
+        let next = items.count == limit
+            ? items.last.map { $0.lastEventAt.formatted(.iso8601) }
+            : nil
+        return NotificationPage(items: items,
+                                nextCursor: next,
+                                unreadCount: try await unreadNotificationCount())
+    }
+
+    func unreadNotificationCount() async throws -> Int {
+        let data = try await request("notifications", query: [
+            URLQueryItem(name: "select", value: "kind"),
+            URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
+            URLQueryItem(name: "is_read", value: "is.false"),
+        ])
+        return (try decoder.decode([[String: String]].self, from: data)).count
+    }
+
+    func markNotificationsRead(_ notifications: [MeadowNotification]) async throws {
+        guard !notifications.isEmpty else { return }
+        // Three columns per row, matched as columns. Neither RPC takes a user
+        // id: the server reads the caller from the JWT, because a user id in
+        // the payload is a user id the client can change — and marking
+        // somebody else's inbox read is a small but real thing to be able to do.
+        let rows: [[String: Any]] = notifications.map {
+            [
+                "kind": $0.kind.key,
+                "subject_kind": $0.subject.wireKind,
+                "subject_id": $0.subject.wireID?.uuidString ?? NSNull(),
+            ]
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["in_rows": rows])
+        _ = try await request("rpc/mark_notifications_read", method: "POST", body: body)
+    }
+
+    func markAllNotificationsRead() async throws {
+        let body = try JSONSerialization.data(withJSONObject: [String: Any]())
+        _ = try await request("rpc/mark_all_notifications_read", method: "POST", body: body)
+    }
+
+    func seed(_ id: UUID) async throws -> Seed {
+        let data = try await request("seeds", query: [
+            URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),
+            URLQueryItem(name: "limit", value: "1"),
+        ])
+        guard let row = try decoder.decode([SeedRow].self, from: data).first else {
+            throw BackendError.notFound
+        }
+        return row.asSeed()
     }
 
     func plantsThisWeek() async throws -> Int {
@@ -337,8 +424,27 @@ final class PostgRESTBackend: MeadowBackend {
             "text": text,
         ])
         let data = try await request("activity_comments", method: "POST", body: body)
-        guard let row = try decoder.decode([CommentRow].self, from: data).first else {
+
+        // Only the id — the same trap `post` fell into. An insert returns the
+        // *base table*, and the author's handle, name and avatar are not
+        // columns on it: they come from the join in
+        // `activity_comments_with_authors`, which an INSERT never goes
+        // through. `CommentRow` holds them as optionals, so unlike `post` this
+        // did not throw — it decoded happily and fell through to the "Someone
+        // / @someone" fallback, so a comment appeared unattributed until the
+        // thread was refetched.
+        struct InsertedID: Decodable { var id: UUID }
+        guard let inserted = try decoder.decode([InsertedID].self, from: data).first else {
             throw BackendError.network("Insert returned no row.")
+        }
+
+        // Read it back through the view, so a comment reads identically the
+        // moment it is posted and after a refresh.
+        let view = try await request("activity_comments_with_authors", query: [
+            URLQueryItem(name: "id", value: "eq.\(inserted.id.uuidString)"),
+        ])
+        guard let row = try decoder.decode([CommentRow].self, from: view).first else {
+            throw BackendError.network("Comment was posted but could not be read back.")
         }
         return row.asComment()
     }
@@ -959,6 +1065,67 @@ final class PostgRESTBackend: MeadowBackend {
                 date: day,
                 planted: planted.filter { calendar.isDate($0.createdAt, inSameDayAs: day) }.count,
                 collected: collected.filter { $0.collectedAt.map { calendar.isDate($0, inSameDayAs: day) } ?? false }.count)
+        }
+    }
+}
+
+
+/// One collapsed row of the `notifications` view.
+private struct NotificationRow: Decodable {
+    var kind: String
+    var subject_kind: String
+    var subject_id: UUID?
+    var subject_title: String?
+    var actor_count: Int
+    var actors: [Actor]
+    var last_event_at: Date
+    var is_read: Bool
+
+    struct Actor: Decodable {
+        var id: UUID
+        var display_name: String
+        var handle: String
+        var avatar_url: URL?
+    }
+
+    /// Nil for a row this build does not understand — a server that learns a
+    /// new notification kind before the app does must not break the inbox for
+    /// everything else in the page.
+    func asNotification() -> MeadowNotification? {
+        guard let kind = decodedKind, let subject = decodedSubject else { return nil }
+        return MeadowNotification(
+            kind: kind,
+            subject: subject,
+            actors: actors.map {
+                ActivityActor(id: $0.id, displayName: $0.display_name,
+                              handle: $0.handle, avatarURL: $0.avatar_url)
+            },
+            actorCount: actor_count,
+            lastEventAt: last_event_at,
+            isRead: is_read)
+    }
+
+    private var decodedKind: MeadowNotification.Kind? {
+        switch kind {
+        case "liked":      .liked
+        case "commented":  .commented
+        case "reposted":   .reposted
+        case "followed":   .followed
+        case "pickedUp":   .pickedUp
+        case "trending":   .trending
+        case "grew.sprout": .grew(.sprout)
+        case "grew.bloom":  .grew(.bloom)
+        case "grew.tree":   .grew(.tree)
+        default:            nil
+        }
+    }
+
+    private var decodedSubject: MeadowNotification.Subject? {
+        switch subject_kind {
+        case "you":  .you
+        case "post": subject_id.map { .post(id: $0, excerpt: subject_title ?? "") }
+        case "seed": subject_id.map { .seed(id: $0, title: subject_title ?? "a seed") }
+        default:     nil
         }
     }
 }

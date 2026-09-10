@@ -142,7 +142,7 @@ struct PostMedia: Identifiable, Hashable, Sendable {
 /// Denormalised author. A feed page must not fan out into a profile fetch per
 /// row — that is the classic N+1 that makes a feed feel slow no matter how fast
 /// the list is.
-struct ActivityActor: Identifiable, Hashable, Sendable {
+struct ActivityActor: Identifiable, Hashable, Codable, Sendable {
     let id: UUID
     var displayName: String
     var handle: String

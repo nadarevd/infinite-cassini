@@ -28,6 +28,12 @@ final class AppModel {
     /// The one container above the tab bar — now playing *and* seed detail.
     let seedPlayer = SeedPlayer()
 
+    /// Things that have happened to you. Owned here rather than by the inbox
+    /// screen, because the unread badge outlives that screen — a count that
+    /// only exists while the inbox is open is a count that is always zero
+    /// where it matters.
+    private(set) var notifications: NotificationInbox
+
     /// Which tab is showing. On the model rather than in `MainTabView` so a
     /// screen can send you somewhere else — the map's avatar goes to Profile.
     var selectedTab: AppTab = .explore
@@ -129,6 +135,20 @@ final class AppModel {
     /// one place rather than seven.
     func open(_ seed: Seed) { seedPlayer.open(seed) }
 
+    /// Opens a seed named only by id — what a notification row has to work
+    /// with. Silent on failure by design: a seed referenced by a notification
+    /// can have expired, and an error toast about something that simply is not
+    /// there any more explains nothing a person can act on.
+    func openSeed(_ id: UUID) {
+        Task {
+            guard let seed = try? await backend.seed(id) else {
+                toasts.show("That seed is gone now.", symbol: "clock.badge.xmark")
+                return
+            }
+            open(seed)
+        }
+    }
+
     /// The single entitlement check. Reads the live StoreKit entitlement, with
     /// a debug override so premium paths stay testable before enrolment.
     var isPremium: Bool {
@@ -215,11 +235,12 @@ final class AppModel {
         let wantsServer = true
         #endif
 
+        let resolvedBackend: MeadowBackend
         if wantsServer,
            let client = try? BetterAuthClient(),
            let remote = try? PostgRESTBackend(auth: client) {
             auth = client
-            backend = remote
+            resolvedBackend = remote
             // Captured as a closure rather than the client itself: the store
             // is Sendable and the client is main-actor bound.
             media = RemoteProfileMediaStore(
@@ -232,8 +253,10 @@ final class AppModel {
                     return try await client.uploadMedia(data, kind: .post, mimeType: "video/mp4")
                 })
         } else {
-            backend = MockBackend()
+            resolvedBackend = MockBackend()
         }
+        backend = resolvedBackend
+        notifications = NotificationInbox(backend: resolvedBackend)
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
@@ -448,14 +471,44 @@ final class AppModel {
         }
     }
 
-    /// Manual collect from the seed detail sheet. Distance-validated.
+    /// Why `seed` can or cannot be collected from where the phone thinks it is.
+    /// One question, one answer — see `SeedReach`.
+    func reach(to seed: Seed) -> SeedReach {
+        seed.reach(from: location.currentCoordinate, viewer: backend.currentUserID)
+    }
+
+    /// Manual collect from the seed detail sheet or the player.
+    ///
+    /// Every refusal is decided here rather than round-tripping to the backend
+    /// to be told no. That matters beyond politeness: `PostgRESTBackend.collect`
+    /// cannot actually refuse — its one guard is unreachable — so an expired or
+    /// already-collected seed used to be written and silently accepted.
+    ///
+    /// Each `SeedReach` maps to its own `CollectResult`. They stay distinct all
+    /// the way out: a caller that cannot tell "we have no fix" from "you are
+    /// 400 m away" from "the network failed" is the caller this whole type
+    /// exists to stop us writing.
     func collect(_ seed: Seed) async -> CollectResult {
-        guard let coordinate = location.currentCoordinate else { return .tooFar }
-        guard seed.distance(from: coordinate) <= GameRules.collectRadius else {
-            toasts.show("Walk closer to collect — within \(Int(GameRules.collectRadius))m.", symbol: "figure.walk")
+        switch reach(to: seed) {
+        case .collectable:
+            return await performCollect(seed)
+        case .tooFar(let metres):
+            // The measurement is already in hand — saying how far beats
+            // repeating the radius at somebody who can see they are not there.
+            toasts.show("\(metres.walkLabel) away — get within \(Int(GameRules.collectRadius))m to collect.",
+                        symbol: "figure.walk")
             return .tooFar
+        case .locationUnknown:
+            toasts.show("Finding you first — hang on.", symbol: "location.slash")
+            return .locationUnknown
+        case .expired:
+            toasts.show("That seed has expired.", symbol: "clock.badge.xmark")
+            return .expired
+        case .ownSeed:
+            return .ownSeed
+        case .alreadyCollected:
+            return .alreadyCollected
         }
-        return await performCollect(seed)
     }
 
     private func performCollect(_ seed: Seed) async -> CollectResult {
@@ -469,8 +522,10 @@ final class AppModel {
             }
             return result
         } catch {
+            // `.failed`, not `.tooFar`: the write broke, which says nothing
+            // about where the person is standing.
             toasts.error(error.localizedDescription)
-            return .tooFar
+            return .failed
         }
     }
 
@@ -483,11 +538,9 @@ final class AppModel {
     }
 
     private func autoCollectNearby(around coordinate: CLLocationCoordinate2D) async {
+        let viewer = backend.currentUserID
         let candidates = nearbySeeds.filter {
-            !$0.isCollectedByMe
-                && $0.planterID != backend.currentUserID
-                && !$0.isExpired
-                && $0.distance(from: coordinate) <= GameRules.collectRadius
+            $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
         for seed in candidates {
             _ = await performCollect(seed)

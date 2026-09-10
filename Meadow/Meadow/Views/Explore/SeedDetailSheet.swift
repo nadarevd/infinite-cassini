@@ -12,7 +12,6 @@ struct SeedDetailSheet: View {
     @State private var planter: UserProfile?
     @State private var comments: [SeedComment] = []
     @State private var newComment = ""
-    @State private var isCollecting = false
 
     init(seed: Seed) {
         self.seed = seed
@@ -23,13 +22,7 @@ struct SeedDetailSheet: View {
         model.location.currentCoordinate.map { liveSeed.distance(from: $0) }
     }
 
-    private var canCollect: Bool {
-        guard let distance else { return false }
-        return !liveSeed.isCollectedByMe
-            && liveSeed.planterID != model.backend.currentUserID
-            && !liveSeed.isExpired
-            && distance <= GameRules.collectRadius
-    }
+    private var reach: SeedReach { model.reach(to: liveSeed) }
 
     var body: some View {
         NavigationStack {
@@ -143,7 +136,7 @@ struct SeedDetailSheet: View {
             .tint(liveSeed.isLikedByMe ? .pink : nil)
             .contentTransition(.symbolEffect(.replace))
 
-            collectButton
+            CollectButton(reach: reach, collect: collect)
 
             if let external = liveSeed.track.externalURL {
                 Link(destination: external) {
@@ -155,40 +148,10 @@ struct SeedDetailSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var collectButton: some View {
-        if liveSeed.isCollectedByMe {
-            Label("Collected", systemImage: "checkmark.seal.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .foregroundStyle(.green)
-        } else if liveSeed.planterID == model.backend.currentUserID {
-            Label("Your seed", systemImage: "leaf.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .foregroundStyle(.secondary)
-        } else {
-            Button {
-                Task {
-                    isCollecting = true
-                    let result = await model.collect(liveSeed)
-                    isCollecting = false
-                    if result == .collected {
-                        liveSeed.isCollectedByMe = true
-                        liveSeed.pickUpCount += 1
-                    }
-                }
-            } label: {
-                Label(canCollect ? "Collect Seed" : "Too far away",
-                      systemImage: canCollect ? "basket.fill" : "figure.walk")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .disabled(!canCollect || isCollecting)
-        }
+    private func collect() async {
+        guard await model.collect(liveSeed) == .collected else { return }
+        liveSeed.isCollectedByMe = true
+        liveSeed.pickUpCount += 1
     }
 
     // MARK: - Planter

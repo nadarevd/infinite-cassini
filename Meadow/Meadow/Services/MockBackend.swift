@@ -34,6 +34,9 @@ final class MockBackend: MeadowBackend {
         /// moment it was passed on rather than at the post's own date.
         var myRepostDates: [UUID: Date] = [:]
         var repostCounts: [UUID: Int] = [:]
+        /// Your inbox. Collapsed rows, so this grows with the number of
+        /// things that happen *to* you rather than with the number of events.
+        var notifications: [MeadowNotification] = []
         var worldSeeded = false
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
@@ -68,6 +71,7 @@ final class MockBackend: MeadowBackend {
             myReposts     = value(.myReposts, [])
             myRepostDates = value(.myRepostDates, [:])
             repostCounts  = value(.repostCounts, [:])
+            notifications = value(.notifications, [])
             worldSeeded   = value(.worldSeeded, false)
         }
     }
@@ -262,7 +266,7 @@ final class MockBackend: MeadowBackend {
 
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
         db.seeds
-            .filter { !$0.isExpired && $0.distance(from: coordinate) <= radius && !isHidden($0) }
+            .filter { !$0.isExpired() && $0.distance(from: coordinate) <= radius && !isHidden($0) }
             .map(decorated)
     }
 
@@ -305,15 +309,29 @@ final class MockBackend: MeadowBackend {
         guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
             throw BackendError.notFound
         }
-        let seed = db.seeds[index]
-        if seed.planterID == db.me.id { return .ownSeed }
-        if seed.isExpired { return .expired }
-        if db.myCollections[seedID] != nil { return .alreadyCollected }
+        // The same rule the client uses, from the same function, in the same
+        // order. A fake server that disagrees with the app about *why* a
+        // collect failed teaches us the wrong thing in exactly the cases we
+        // are least likely to test against the real one. Distance is not asked
+        // here — a server has no fix on the phone, which is what `nil` says.
+        switch decorated(db.seeds[index]).reach(from: nil, viewer: db.me.id) {
+        case .alreadyCollected: return .alreadyCollected
+        case .ownSeed:          return .ownSeed
+        case .expired:          return .expired
+        case .collectable, .tooFar, .locationUnknown: break
+        }
 
         db.myCollections[seedID] = .now
         db.seeds[index].pickUpCount += 1
         save()
         return .collected
+    }
+
+    func seed(_ id: UUID) async throws -> Seed {
+        guard let seed = db.seeds.first(where: { $0.id == id }) else {
+            throw BackendError.notFound
+        }
+        return decorated(seed)
     }
 
     func plantsThisWeek() async throws -> Int {
@@ -807,20 +825,106 @@ final class MockBackend: MeadowBackend {
         }
     }
 
+    // MARK: - Notifications
+
+    func notifications(after cursor: String?, limit: Int) async throws -> NotificationPage {
+        let ordered = db.notifications.sorted { $0.lastEventAt > $1.lastEventAt }
+        // The cursor is the last row's timestamp. Strictly less-than, so the
+        // row the previous page ended on is not handed out twice.
+        let start = cursor.flatMap { try? Date($0, strategy: .iso8601) }
+        let window = start.map { edge in ordered.filter { $0.lastEventAt < edge } } ?? ordered
+        let page = Array(window.prefix(limit))
+        return NotificationPage(
+            items: page,
+            nextCursor: window.count > limit ? page.last?.lastEventAt.formatted(.iso8601) : nil,
+            unreadCount: db.notifications.count { !$0.isRead })
+    }
+
+    func unreadNotificationCount() async throws -> Int {
+        db.notifications.count { !$0.isRead }
+    }
+
+    func markNotificationsRead(_ notifications: [MeadowNotification]) async throws {
+        let ids = Set(notifications.map(\.id))
+        for index in db.notifications.indices where ids.contains(db.notifications[index].id) {
+            db.notifications[index].isRead = true
+        }
+        save()
+    }
+
+    func markAllNotificationsRead() async throws {
+        for index in db.notifications.indices {
+            db.notifications[index].isRead = true
+        }
+        save()
+    }
+
+    /// Files one event into the inbox, collapsing it into the row for the same
+    /// subject when there is one.
+    ///
+    /// This is the mock standing in for the server, and it is the only place
+    /// the collapse happens. Doing it here rather than in the client is the
+    /// whole reason a row can count past a page: the twelfth like finds the
+    /// row the first one made, whether or not the app has that page loaded.
+    private func record(_ kind: MeadowNotification.Kind,
+                        about subject: MeadowNotification.Subject,
+                        by actor: ActivityActor? = nil,
+                        at date: Date = .now) {
+        let id = MeadowNotification(kind: kind, subject: subject, actors: [],
+                                    actorCount: 0, lastEventAt: date).id
+        if let index = db.notifications.firstIndex(where: { $0.id == id }) {
+            db.notifications[index].absorb(actor: actor, at: date)
+            // Keep the excerpt and title fresh: a post edited after it was
+            // liked should not be quoted in the inbox by its old text.
+            db.notifications[index].subject = subject
+        } else {
+            db.notifications.append(MeadowNotification(
+                kind: kind,
+                subject: subject,
+                actors: actor.map { [$0] } ?? [],
+                actorCount: actor == nil ? 0 : 1,
+                lastEventAt: date))
+        }
+        save()
+    }
+
+    /// A persona as the inbox names them.
+    private func actor(_ profile: UserProfile) -> ActivityActor {
+        ActivityActor(id: profile.id, displayName: profile.displayName,
+                      handle: profile.handle, avatarURL: profile.avatarURL)
+    }
+
     // MARK: - Community simulation
 
     /// Occasionally another "user" interacts with one of your seeds, so
     /// notifications and pickup milestones can be experienced in mock mode.
     /// Returns a human-readable event when something happened.
     func simulateCommunityActivity() -> (message: String, seed: Seed)? {
-        let mySeeds = db.seeds.enumerated().filter { $0.element.planterID == db.me.id && !$0.element.isExpired }
+        let mySeeds = db.seeds.enumerated().filter { $0.element.planterID == db.me.id && !$0.element.isExpired() }
         guard let (index, _) = mySeeds.randomElement(), Bool.random() else { return nil }
 
         let persona = MockFixtures.personas.randomElement()!
         if Bool.random() {
+            let before = db.seeds[index].growthStage
             db.seeds[index].pickUpCount += 1
             save()
             let seed = decorated(db.seeds[index])
+            let subject = MeadowNotification.Subject.seed(id: seed.id, title: seed.track.title)
+
+            record(.pickedUp, about: subject, by: actor(persona))
+            // Growth is a milestone nobody performed, so it files with no
+            // actor — and only on the crossing, which is the thing that
+            // happened. Filing it every pickup after would be a lie told daily.
+            if seed.growthStage != before {
+                record(.grew(seed.growthStage), about: subject)
+            }
+            // The mock has no pickup timestamps, so "gaining traction" is a
+            // count here where the server will use a rate. The row is the same
+            // either way; only what decides to file it differs.
+            if seed.pickUpCount == 5 {
+                record(.trending, about: subject)
+            }
+
             let milestone = [5, 10, 25, 50].contains(seed.pickUpCount)
                 ? " — that's \(seed.pickUpCount) pickups! 🎉" : ""
             return ("\(persona.displayName) picked up “\(seed.track.title)”\(milestone)", seed)
@@ -828,6 +932,9 @@ final class MockBackend: MeadowBackend {
             db.seeds[index].likeCount += 1
             save()
             let seed = decorated(db.seeds[index])
+            record(.liked,
+                   about: .seed(id: seed.id, title: seed.track.title),
+                   by: actor(persona))
             return ("\(persona.displayName) liked “\(seed.track.title)”", seed)
         }
     }

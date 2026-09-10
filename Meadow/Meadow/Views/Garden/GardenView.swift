@@ -13,8 +13,18 @@ struct GardenView: View {
     }
 
     @State private var mode: Mode = .collected
+    /// The garden map's camera, held here rather than left to `initialPosition`
+    /// so switching modes can *move* the map. It used to be re-framed by giving
+    /// the map a new `.id`, which threw away the whole `MKMapView` and built
+    /// another one to accomplish what a camera assignment does.
+    @State private var camera: MapCameraPosition = .automatic
     @State private var filter = GardenFilter()
     @State private var showFilters = false
+    /// Whether the search field has the keyboard. Used to tell a burst of
+    /// changes (typing) from a single deliberate one (a mode switch, the
+    /// filter sheet, a refresh), which is the only thing worth waiting out.
+    @FocusState private var isSearching: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExporting = false
 
     /// Everything in this half of the garden, before narrowing.
@@ -23,6 +33,14 @@ struct GardenView: View {
     }
 
     private var seeds: [Seed] { filter.apply(to: allSeeds) }
+
+    /// What the map is framing, by identity and unordered.
+    ///
+    /// A `Set` on purpose: re-sorting the list moves no pins, so it must not
+    /// move the camera, and a pickup count ticking over on a seed that never
+    /// left is not news to a map either. Only seeds actually arriving or
+    /// leaving the frame should cost a re-frame.
+    private var framedSeedIDs: Set<Seed.ID> { Set(seeds.map(\.id)) }
 
     private var genres: [String] {
         Set(allSeeds.compactMap(\.track.genre)).sorted()
@@ -36,6 +54,7 @@ struct GardenView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Song, artist or album", text: $filter.search)
                     .autocorrectionDisabled()
+                    .focused($isSearching)
                 if !filter.search.isEmpty {
                     Button {
                         filter.search = ""
@@ -147,7 +166,28 @@ struct GardenView: View {
             .task {
                 await model.loadGarden()
             }
-                        .sheet(isPresented: $showFilters) {
+            // Frame whatever is on the map now, wherever the person had panned
+            // to — after switching modes, after narrowing with the search field
+            // or the filter sheet, and after a refresh brings in a seed that
+            // would otherwise sit off-screen. Watching the seeds rather than
+            // `mode` and `filter` separately means the trigger is the thing it
+            // is actually about: the pins changed, so re-fit them.
+            //
+            // Typing narrows the set on every keystroke, and a camera chasing
+            // each letter is unreadable — so that one case waits for the
+            // typing to settle. Everything else is a single deliberate act and
+            // lands at once; a map lagging behind the segmented picker would
+            // read as the app being slow.
+            //
+            // Outside `gardenMap`'s `if` on purpose: an empty mode hides the
+            // map, and the camera still has to be right when it comes back.
+            .onChange(of: framedSeedIDs,
+                      debouncedBy: isSearching ? .milliseconds(350) : .zero) {
+                // A camera flying across a map is exactly the large, sustained
+                // motion Reduce Motion is asked to suppress — so it cuts.
+                withAnimation(reduceMotion ? nil : .easeInOut) { camera = .automatic }
+            }
+            .sheet(isPresented: $showFilters) {
                 GardenFilterSheet(filter: $filter, genres: genres)
             }
         }
@@ -156,7 +196,7 @@ struct GardenView: View {
     @ViewBuilder
     private var gardenMap: some View {
         if !seeds.isEmpty {
-            Map(initialPosition: .automatic) {
+            Map(position: $camera) {
                 ForEach(seeds) { seed in
                     Annotation("", coordinate: seed.coordinate, anchor: .bottom) {
                         SeedMarkerView(seed: seed)
@@ -170,7 +210,6 @@ struct GardenView: View {
             .frame(height: 230)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .padding(.horizontal, 16)
-            .id(mode) // rebuild camera when switching modes
         }
     }
 }
