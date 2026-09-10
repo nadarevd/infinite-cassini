@@ -171,7 +171,13 @@ struct EditProfileSheet: View {
                 // Seeded with the handle already owned, which is always free
                 // to its owner — otherwise saving without touching the handle
                 // would report it as taken.
-                availability = HandleAvailability(backend: model.backend, currentHandle: me.handle)
+                let checker = HandleAvailability(backend: model.backend, currentHandle: me.handle)
+                availability = checker
+                // Checked immediately, not only on edit. Without this the
+                // state stays `.empty`, `.empty` refuses to submit, and Save
+                // is disabled from the moment the sheet opens — for somebody
+                // who has changed nothing about their handle at all.
+                checker.check(me.handle)
                 bio = me.bio
                 avatarURL = me.avatarURL
                 bannerURL = me.bannerURL

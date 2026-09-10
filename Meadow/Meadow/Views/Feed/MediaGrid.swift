@@ -13,11 +13,11 @@ struct MediaGrid: View {
     var media: [PostMedia]
     var onOpen: ((PostMedia) -> Void)?
 
-    /// A video opened for playback. Handled here rather than handed to
-    /// `onOpen`, because every screen showing a grid would otherwise have to
-    /// build the same player — and a feed where tapping play does nothing on
-    /// one screen and works on another is worse than one where it never works.
-    @State private var playing: PostMedia?
+    /// Which attachment is open full screen. Handled here rather than handed
+    /// to `onOpen`, because every screen showing a grid would otherwise build
+    /// the same viewer — and a feed where tapping a photo works on one screen
+    /// and not another is worse than one where it never works.
+    @State private var opened: PostMedia?
 
     private static let spacing: CGFloat = 3
     private static let corner: CGFloat = 16
@@ -33,10 +33,10 @@ struct MediaGrid: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
-        .fullScreenCover(item: $playing) { item in
-            if let url = item.videoURL {
-                VideoPlayerScreen(url: url)
-            }
+        .fullScreenCover(item: $opened) { item in
+            // The whole set, opened at the one tapped, so paging works from
+            // any attachment rather than only the first.
+            MediaViewer(media: media, index: media.firstIndex(of: item) ?? 0)
         }
     }
 
@@ -87,11 +87,9 @@ struct MediaGrid: View {
                 .clipped()
                 .contentShape(.rect)
                 .onTapGesture {
-                    if item.kind == .video, item.videoURL != nil {
-                        playing = item
-                    } else {
-                        onOpen?(item)
-                    }
+                    // `onOpen` still wins where a caller wants its own
+                    // behaviour; nothing sets one today.
+                    if let onOpen { onOpen(item) } else { opened = item }
                 }
         }
     }
@@ -103,6 +101,11 @@ private struct MediaTile: View {
     var side: CGFloat
 
     @State private var image: UIImage?
+    @State private var isOnScreen = false
+
+    private var playableVideo: URL? {
+        item.kind == .video ? item.videoURL : nil
+    }
 
     var body: some View {
         ZStack {
@@ -110,6 +113,18 @@ private struct MediaTile: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             }
+            // Over the poster, not instead of it: the still is what fills the
+            // tile while the first frames arrive, so the row never flashes an
+            // empty rectangle.
+            if let playableVideo {
+                InlineMutedVideo(url: playableVideo, isActive: isOnScreen)
+            }
+        }
+        // Only what is genuinely on screen plays. A feed that keeps every clip
+        // it has ever scrolled past decoding is a feed that flattens a battery
+        // on a walk, which is the one thing this app cannot afford.
+        .onScrollVisibilityChange(threshold: 0.55) { visible in
+            isOnScreen = visible
         }
         .overlay(alignment: .bottomLeading) { badge }
         .task(id: item.url) {
@@ -148,51 +163,71 @@ private struct MediaTile: View {
     }
 }
 
-/// Full-screen playback for a post's video.
-///
-/// A sheet rather than inline autoplay: a feed that plays several clips at
-/// once is a feed that drains a battery on a walk, which is the one thing
-/// Meadow cannot afford to do.
-struct VideoPlayerScreen: View {
-    var url: URL
 
-    @Environment(\.dismiss) private var dismiss
+/// A feed video: muted, looping, and playing only while it is on screen.
+///
+/// Muted because sound that starts on its own while somebody scrolls is the
+/// single most resented behaviour a feed has. Tapping opens the viewer, and
+/// that is where audio belongs — a deliberate act rather than an ambush.
+private struct InlineMutedVideo: View {
+    var url: URL
+    var isActive: Bool
+
     @State private var player: AVPlayer?
+    @State private var looper: Any?
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-
             if let player {
-                VideoPlayer(player: player)
-                    .ignoresSafeArea()
-            } else {
-                ProgressView().tint(.white)
+                VideoPlayerLayer(player: player)
+                    // The controls belong to the full-screen viewer. Here the
+                    // whole tile is one tap target, and a scrub bar under a
+                    // thumbnail would only compete with it.
+                    .allowsHitTesting(false)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .padding(12)
-                    .background(.black.opacity(0.4), in: Circle())
-            }
-            .padding(16)
-            .accessibilityLabel("Close")
-        }
-        .task {
-            let player = AVPlayer(url: url)
-            // Videos in a feed carry their own sound and people expect it when
-            // they have deliberately opened one full screen — but the silent
-            // switch still wins, which is why the session is not overridden.
-            self.player = player
-            player.play()
+        .task(id: url) { await prepare() }
+        .onChange(of: isActive) { _, active in
+            guard let player else { return }
+            if active { player.play() } else { player.pause() }
         }
         .onDisappear {
             player?.pause()
             player = nil
+            looper = nil
         }
-        .statusBarHidden()
+    }
+
+    private func prepare() async {
+        let item = AVPlayerItem(url: url)
+        let player = AVQueuePlayer(playerItem: item)
+        player.isMuted = true
+        // A feed clip that stops on its last frame looks like it failed. The
+        // looper is held because AVPlayerLooper stops working the moment it is
+        // deallocated, which is a genuinely puzzling way for this to break.
+        looper = AVPlayerLooper(player: player, templateItem: item)
+        self.player = player
+        if isActive { player.play() }
+    }
+}
+
+/// `AVPlayerLayer` without `VideoPlayer`'s chrome.
+private struct VideoPlayerLayer: UIViewRepresentable {
+    var player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspectFill
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        view.playerLayer.player = player
+    }
+
+    final class PlayerView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
 }
