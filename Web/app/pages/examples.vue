@@ -11,7 +11,7 @@ useSeoMeta({ title: 'A few ways to wander — Meadow', description: 'Imagine the
       <article><Sunrise :size="28" /><h2>The long way home</h2><p>Take a walk through the park and discover a seed nearby. Stop for a preview. Collect a song you might never have searched for.</p></article>
       <article><TrainFront :size="28" /><h2>A familiar route</h2><p>Plant the song that has been keeping you company on your commute. Give another person’s everyday journey a new soundtrack.</p></article>
     </section>
-    <NuxtLink to="/signup" class="button button-primary page-cta">Find your next favorite <ArrowRight :size="16" /></NuxtLink>
+    <AppStoreLink class="button button-primary page-cta">Find your next favorite <ArrowRight :size="16" /></AppStoreLink>
     <MeadowFilm />
   </main>
 </template>

@@ -17,15 +17,19 @@ header and footer. Inter is self-hosted through Fontsource; icons use Lucide's
 Vue package. `public/meadow-logo.svg` is copied unchanged from the Swift app's
 `MeadowLogo.imageset` and displayed in dark ink using CSS.
 
-The homepage continues into `HomeSections.vue`: an accessible three-tab app
-showcase with desktop sticky scroll progression, an example collection interaction, planting and garden sections,
-monthly/yearly pricing, FAQs, and a launch CTA. The map screenshot and artwork
-in `public/images` are copied from the Swift app's bundled assets. Collect and
-community views are illustrative web compositions based on the supplied iOS
-screenshots, not live accounts or real activity. Collection only changes the
-local example state; it does not write to the app backend. The lower showcase and
-garden share that state. Smaller screens and reduced-motion users keep manual
-tabs instead of automatic scroll progression.
+The homepage continues into `HomeSections.vue`: a perspective song carousel,
+planting and garden sections, monthly/yearly pricing, and FAQs. `SongCarousel.vue`
+uses bundled album artwork and fictional Toronto seed activity. Likes only change
+local example state. Arrow controls, keyboard arrows, and horizontal swipes navigate
+the cards. Automatic rotation pauses offscreen, on hover/focus, and in hidden tabs;
+reduced motion starts paused and disables transitions. Carousel colors inherit
+`--background`, `--foreground`, `--muted-foreground`, `--border`, and `--primary`
+so a future theme toggle can update the same tokens.
+
+Navigation no longer exposes login/signup buttons. Acquisition CTAs use
+`AppStoreLink.vue`; replace `APP_STORE_URL` in `app/utils/appStore.ts` with the
+real listing before launch. The current `id0000000000` URL is intentionally a
+placeholder and does not resolve to Meadow.
 
 Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,
 with discovery (200 m), collection (25 m), and free planting (5/week) checked
@@ -83,9 +87,9 @@ current and it will stop you writing copy that describes a different product.
 - **Not browsable remotely.** You cannot see seeds you are not standing near.
   That constraint *is* the product — do not soften it into "discover music
   anywhere".
-- **No App Store link yet.** The app has not been submitted. There is no
-  `app-id`, so the Smart App Banner in `nuxt.config.ts` stays commented out and
-  any "Download" button needs a waitlist or an email capture instead.
+- **No real App Store listing yet.** CTAs temporarily use an explicitly requested
+  placeholder URL. Replace it before launch. The Smart App Banner in
+  `nuxt.config.ts` stays commented out until a real app ID is available.
 
 ### 4. Positioning
 

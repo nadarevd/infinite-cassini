@@ -11,6 +11,6 @@ useSeoMeta({ title: 'Login — Meadow', description: 'Sign in to your Meadow acc
       <article><h2>Forgot your password?</h2><p>Choose the password-reset option on the app’s sign-in screen. Follow the link in your reset email to choose a new password.</p></article>
       <article><h2>Need a hand?</h2><p>Contact us for help with your account.</p><a class="text-link" href="mailto:admin@plantasong.com">Email support <ArrowRight :size="14" /></a></article>
     </section>
-    <NuxtLink to="/signup" class="button button-ghost page-cta">New to Meadow? Get launch updates <ArrowRight :size="16" /></NuxtLink>
+    <AppStoreLink class="button button-ghost page-cta">Get Meadow <ArrowRight :size="16" /></AppStoreLink>
   </main>
 </template>

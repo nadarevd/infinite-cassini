@@ -15,7 +15,7 @@ const features = [
   <main id="main" class="content-page">
     <header class="page-intro"><p class="eyebrow">Made for the world outside</p><h1>A little more discovery.</h1><p class="page-description">Everything begins with a walk. What you find next is up to the people around you.</p></header>
     <section class="editorial-grid feature-grid" aria-label="Meadow features"><article v-for="feature in features" :id="feature.id" :key="feature.id"><component :is="feature.icon" :size="28" /><h2>{{ feature.title }}</h2><p>{{ feature.body }}</p></article></section>
-    <NuxtLink to="/signup" class="button button-primary page-cta">Get early access <ArrowRight :size="16" /></NuxtLink>
+    <AppStoreLink class="button button-primary page-cta">Get Meadow <ArrowRight :size="16" /></AppStoreLink>
   </main>
 </template>
 

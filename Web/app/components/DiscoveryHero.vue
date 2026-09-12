@@ -28,7 +28,7 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
       <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="193" height="39" fetchpriority="high" /></h1>
       <p class="hero-promise">Take the scenic route.<br />Find your soundtrack.</p>
       <p class="hero-summary">Songs left by strangers. Found on your next walk.<br class="desktop-break" /> Leave one behind and make someone’s day.</p>
-      <NuxtLink to="/signup" class="button hero-cta">Let’s wander <ArrowRight :size="18" /></NuxtLink>
+      <AppStoreLink class="button hero-cta">Let’s wander <ArrowRight :size="18" /></AppStoreLink>
       <p class="ios-note">Coming to iOS · Free to discover. Yours to keep.</p>
     </div>
     <div class="hero-bottom"><a href="#inside-meadow" aria-label="Explore Meadow" title="Explore Meadow"><ArrowDown :size="22" /></a><button class="motion-toggle" :title="paused ? 'Play background video' : 'Pause background video'" :aria-label="paused ? 'Play background video' : 'Pause background video'" @click="togglePlayback"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button></div>

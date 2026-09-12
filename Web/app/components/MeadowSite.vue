@@ -24,8 +24,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
         <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="31" /></NuxtLink>
         <div class="desktop-nav"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink></div>
         <div class="desktop-actions">
-          <NuxtLink to="/login" class="button button-ghost">Login</NuxtLink>
-          <NuxtLink to="/signup" class="button button-primary">Sign Up <ArrowRight :size="15" /></NuxtLink>
+          <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
         </div>
         <button class="mobile-toggle" :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'" :title="mobileMenuOpen ? 'Close menu' : 'Open menu'" :aria-expanded="mobileMenuOpen" aria-controls="mobile-navigation" @click="mobileMenuOpen = !mobileMenuOpen">
           <X v-if="mobileMenuOpen" :size="24" /><Menu v-else :size="24" />
@@ -34,8 +33,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
       <nav v-if="mobileMenuOpen" id="mobile-navigation" class="mobile-navigation" aria-label="Mobile navigation">
         <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
         <div class="mobile-actions">
-          <NuxtLink to="/login" class="button button-ghost">Login</NuxtLink>
-          <NuxtLink to="/signup" class="button button-primary">Sign Up <ArrowRight :size="15" /></NuxtLink>
+          <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
         </div>
       </nav>
     </header>
