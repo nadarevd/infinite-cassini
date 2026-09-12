@@ -3,17 +3,13 @@ import {
   ArrowRight,
   Check,
   Flower2,
-  Footprints,
   MessageCircle,
-  Music2,
   Plus,
   Sprout,
-  TreeDeciduous,
 } from "@lucide/vue";
 import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
 
 const garden = useState<string[]>("example-garden", () => []);
-const billing = ref("monthly");
 const questions = [
   {
     title: "What is a seed?",
@@ -56,11 +52,21 @@ const questions = [
       class="song-showcase section-inner"
       aria-labelledby="showcase-title"
     >
-      <div class="section-heading">
-        <h2 id="showcase-title">
+      <div class="flex flex-col items-center text-center">
+        <SectionBadge :icon="Sprout" class="mb-7">
+          Planted by people, not playlists
+        </SectionBadge>
+        <h2
+          id="showcase-title"
+          class="max-w-[15ch] !text-[clamp(36px,6.2vw,64px)] !font-medium !leading-[1.03] tracking-[-0.035em]"
+        >
           Less searching.<br /><span>More stumbling.</span>
         </h2>
-        <p>Collect seeds: songs meaningfully placed by people like you.</p>
+        <p
+          class="mt-6 max-w-[500px] text-[15px] leading-[1.7] text-[var(--muted-foreground)]"
+        >
+          Collect seeds: songs meaningfully placed by people like you.
+        </p>
       </div>
       <SongBubbleCarousel />
     </section>
@@ -98,8 +104,15 @@ const questions = [
         />
       </div>
       <div class="garden-copy">
-        <p class="eyebrow">Your garden, your story</p>
-        <h2 id="garden-title">Keep the songs.<br />Remember the wandering.</h2>
+        <SectionBadge :icon="Flower2" class="mb-6">
+          Your garden, your story
+        </SectionBadge>
+        <h2
+          id="garden-title"
+          class="!text-[clamp(30px,4.2vw,46px)] !font-medium !leading-[1.08] tracking-[-0.03em]"
+        >
+          Keep the songs.<br /><span>Remember the wandering.</span>
+        </h2>
         <p>
           A collection that sounds like everywhere you’ve been. Search your
           finds, revisit an artist, and watch your own little corner of Meadow
@@ -116,93 +129,17 @@ const questions = [
       </div>
     </section>
 
-    <section id="plans" class="pricing-band" aria-labelledby="plans-title">
-      <div class="section-inner">
-        <div class="pricing-heading">
-          <div class="section-heading">
-            <p class="eyebrow">Room to grow</p>
-            <h2 id="plans-title">
-              Free is for finding.<br /><span>Meadow+ is for planting.</span>
-            </h2>
-          </div>
-          <div
-            class="billing-toggle"
-            role="group"
-            aria-label="Meadow+ billing period"
-          >
-            <button
-              :aria-pressed="billing === 'monthly'"
-              @click="billing = 'monthly'"
-            >
-              Monthly</button
-            ><button
-              :aria-pressed="billing === 'yearly'"
-              @click="billing = 'yearly'"
-            >
-              Yearly <span>Save 48%</span>
-            </button>
-          </div>
-        </div>
-        <div class="home-plans">
-          <article>
-            <p class="plan-name"><Sprout :size="21" /> Meadow</p>
-            <h3>For every explorer.</h3>
-            <div class="plan-price">$0<span> / forever</span></div>
-            <p>Everything you need to find your people through their music.</p>
-            <ul>
-              <li><Check :size="17" />Unlimited discovery and collecting</li>
-              <li><Check :size="17" />5 plants a week, lasting 7 days</li>
-              <li><Check :size="17" />Your permanent garden</li>
-              <li><Check :size="17" />Community, comments, and profiles</li>
-            </ul>
-            <AppStoreLink class="button button-ghost"
-              >Start with a little curiosity <ArrowRight :size="16"
-            /></AppStoreLink>
-          </article>
-          <article class="plus-plan">
-            <p class="plan-name">
-              <TreeDeciduous :size="21" /> Meadow+<span class="plan-tag"
-                >A little more possibility</span
-              >
-            </p>
-            <h3>For the songs you leave.</h3>
-            <div class="plan-price" aria-live="polite">
-              {{ billing === "monthly" ? "$3.99" : "$24.99"
-              }}<span> / {{ billing === "monthly" ? "month" : "year" }}</span>
-            </div>
-            <p>
-              {{
-                billing === "monthly"
-                  ? "$0.99 for your first month, for eligible new subscribers."
-                  : "Billed yearly. About $2.08 per month."
-              }}
-            </p>
-            <ul>
-              <li><Check :size="17" />Unlimited plants, lasting 30 days</li>
-              <li><Check :size="17" />Export your garden to Apple Music</li>
-              <li><Check :size="17" />Month, 6-month, and year stats</li>
-              <li><Check :size="17" />Gold, Neon, and Vinyl markers</li>
-            </ul>
-            <AppStoreLink class="button button-primary"
-              >Leave a little more <ArrowRight :size="16"
-            /></AppStoreLink>
-          </article>
-        </div>
-        <p class="price-disclosure">
-          Subscriptions are purchased in the iOS app. Playlist export requires
-          Apple Music. Monthly introductory offer is subject to eligibility; one
-          per subscription group per Apple Account.
-          <NuxtLink to="/pricing"
-            >All plan details <ArrowRight :size="13"
-          /></NuxtLink>
-        </p>
-      </div>
-    </section>
-
     <section class="faq-section section-inner" aria-labelledby="faq-title">
       <div>
-        <p class="eyebrow">Before you head out</p>
-        <h2 id="faq-title">A few good<br />questions.</h2>
+        <SectionBadge :icon="MessageCircle" class="mb-6">
+          Before you head out
+        </SectionBadge>
+        <h2
+          id="faq-title"
+          class="!text-[clamp(30px,4.2vw,46px)] !font-medium !leading-[1.08] tracking-[-0.03em]"
+        >
+          A few good<br /><span>questions.</span>
+        </h2>
         <p>Something else on your mind?</p>
         <a class="inline-link" href="mailto:admin@plantasong.com"
           >Say hello <ArrowRight :size="16"
@@ -225,16 +162,6 @@ const questions = [
 }
 .song-showcase {
   padding-block: 90px 70px;
-}
-.song-showcase .section-heading {
-  text-align: center;
-}
-.song-showcase .section-heading > p {
-  max-width: 520px;
-  margin: 18px auto 0;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 1.7;
 }
 @media (max-width: 600px) {
   .song-showcase.section-inner {
@@ -753,14 +680,12 @@ blockquote {
   font-size: 12px;
   color: #648458;
 }
-.garden-copy ul,
-.home-plans ul {
+.garden-copy ul {
   list-style: none;
   margin: 24px 0;
   padding: 0;
 }
-.garden-copy li,
-.home-plans li {
+.garden-copy li {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -768,114 +693,10 @@ blockquote {
   line-height: 1.8;
   margin: 12px 0;
 }
-.garden-copy li svg,
-.home-plans li svg {
+.garden-copy li svg {
   color: var(--primary);
   flex-shrink: 0;
   margin-top: 3px;
-}
-.pricing-band {
-  padding-block: 80px;
-  background: #f5f5f1;
-  border-block: 1px solid #e7e8df;
-}
-.pricing-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 28px;
-}
-.billing-toggle {
-  display: flex;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid #dddeda;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-.billing-toggle button {
-  min-height: 40px;
-  padding: 9px 15px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font-size: 12px;
-}
-.billing-toggle button[aria-pressed="true"] {
-  background: #fff;
-  box-shadow: 0 2px 5px #1a25130d;
-}
-.billing-toggle span {
-  font-size: 9px;
-  color: var(--primary);
-  margin-left: 4px;
-}
-.home-plans {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 45px;
-  border-block: 1px solid #dbdfd4;
-}
-.home-plans article {
-  padding: 36px 44px 36px 0;
-  min-width: 0;
-}
-.home-plans article + article {
-  border-left: 1px solid #dbdfd4;
-  padding: 36px 0 36px 44px;
-}
-.plan-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  color: #427634;
-  margin: 0 0 22px;
-}
-.plan-tag {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 400;
-  color: #8c845f;
-}
-.home-plans h3 {
-  font-size: 25px;
-  font-weight: 500;
-  margin: 0;
-}
-.plan-price {
-  font-size: 46px;
-  font-weight: 500;
-  margin: 20px 0 10px;
-  font-variant-numeric: tabular-nums;
-}
-.plan-price span {
-  font-size: 12px;
-  color: var(--muted-foreground);
-  font-weight: 400;
-}
-.home-plans article > p:not(.plan-name) {
-  font-size: 13px;
-  color: var(--muted-foreground);
-  line-height: 1.8;
-  min-height: 47px;
-}
-.home-plans .button {
-  min-height: 46px;
-}
-.price-disclosure {
-  font-size: 10px;
-  line-height: 1.9;
-  color: var(--muted-foreground);
-  max-width: 760px;
-  margin-top: 22px;
-}
-.price-disclosure a {
-  color: #3d783b;
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
 }
 .faq-section {
   display: grid;
@@ -961,13 +782,6 @@ blockquote {
   .faq-section {
     gap: 40px;
   }
-  .pricing-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .plan-tag {
-    display: none;
-  }
 }
 @media (max-width: 767px) {
   .home-sections {
@@ -1040,24 +854,6 @@ blockquote {
   }
   .garden-copy {
     order: -1;
-  }
-  .pricing-band {
-    padding-block: 56px;
-  }
-  .home-plans {
-    grid-template-columns: 1fr;
-    margin-top: 30px;
-  }
-  .home-plans article {
-    padding: 30px 0;
-  }
-  .home-plans article + article {
-    border-left: 0;
-    border-top: 1px solid #dbdfd4;
-    padding: 30px 0;
-  }
-  .home-plans article > p:not(.plan-name) {
-    min-height: 0;
   }
   .faq-section {
     grid-template-columns: 1fr;

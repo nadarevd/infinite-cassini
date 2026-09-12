@@ -1,9 +1,18 @@
+import tailwindcss from '@tailwindcss/vite'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 //
 // Deliberately minimal. This is scaffolding: the folder structure and the
 // deployment target are decided, everything else is open.
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-10',
+
+  css: ['~/assets/css/tailwind.css'],
+
+  vite: {
+    plugins: [tailwindcss()],
+  },
 
   devtools: { enabled: true },
 

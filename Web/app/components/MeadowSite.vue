@@ -7,11 +7,12 @@ import '@fontsource/inter/700.css'
 const mobileMenuOpen = ref(false)
 const route = useRoute()
 const links = [
+  { label: 'Home', to: '/' },
   { label: 'Product', to: '/product' },
   { label: 'Features', to: '/features' },
-  { label: 'Resources', to: '/resources' },
-  { label: 'Examples', to: '/examples' },
   { label: 'Pricing', to: '/pricing' },
+  { label: 'Resources', to: '/resources' },
+  { label: 'Demo', to: '/demo' },
 ]
 watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 </script>
@@ -66,7 +67,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .brand img { display: block; width: 154px; height: auto; filter: brightness(0); opacity: .86; }
 .desktop-nav { display: flex; align-items: center; gap: 28px; }
 .nav-link { padding: 12px 0; color: var(--muted-foreground); font-size: 13px; font-weight: 500; transition: color 150ms; }
-.nav-link:hover, .nav-link.router-link-active { color: var(--primary); }
+.nav-link:hover, .nav-link.router-link-exact-active { color: var(--primary); }
 .desktop-actions, .mobile-actions { display: flex; gap: 10px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 10px 21px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; font-weight: 500; transition: background 150ms; }
 .button-ghost { background: transparent; border-color: #dfe3df; }

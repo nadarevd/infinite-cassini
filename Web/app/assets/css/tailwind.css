@@ -1,0 +1,8 @@
+/* Tailwind v4. Utilities are opt-in per element — the existing pages still
+   use their own scoped CSS, so preflight is left off to avoid restyling them
+   out from under their hand-written rules. Drop the `layer(...)` below (plain
+   `@import "tailwindcss";`) once those pages are converted and the reset is
+   wanted. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
