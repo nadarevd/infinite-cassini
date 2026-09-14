@@ -17,14 +17,12 @@ const questions = [
       <article><ShieldCheck :size="28" /><h2>Your privacy</h2><p>Read how Meadow handles your information and location.</p><a class="text-link" href="https://plantasong.com/privacy">Read the privacy policy</a></article>
       <article><FileText :size="28" /><h2>The essentials</h2><p>Our published terms cover your use of Meadow.</p><a class="text-link" href="https://plantasong.com/terms">Read the terms of use</a></article>
     </section>
-    <section class="questions" aria-labelledby="questions-title"><h2 id="questions-title">Good to know</h2><details v-for="question in questions" :key="question.question"><summary>{{ question.question }}</summary><p class="body-copy">{{ question.answer }}</p></details></section>
+    <section class="questions" aria-labelledby="questions-title"><h2 id="questions-title">Good to know</h2><BaseFAQAccordion :items="questions" /></section>
   </main>
 </template>
 
 <style scoped>
 .questions { max-width: 720px; margin-top: 72px; }
 .questions h2 { margin-bottom: 24px; }
-details { border-top: 1px solid var(--border); padding: 20px 0; }
-summary { cursor: pointer; font-size: 15px; line-height: 1.6; }
 .text-link { font-size: 14px; overflow-wrap: anywhere; }
 </style>

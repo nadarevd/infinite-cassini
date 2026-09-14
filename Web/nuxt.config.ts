@@ -8,7 +8,26 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-10',
 
+  modules: ['@pinia/nuxt'],
+
   css: ['~/assets/css/tailwind.css'],
+
+  runtimeConfig: {
+    public: {
+      // MapTiler powers the demo map. Without a key the demo falls back to a
+      // keyless raster basemap, so this is an upgrade rather than a hard
+      // requirement — see Web/docs/demo.md.
+      maptilerKey: '',
+    },
+  },
+
+  // The demo's components are named in full (DemoMapSeedMarker.vue), so Nuxt
+  // must not prefix them with their folder as well.
+  components: [
+    { path: '~/components/demo', pathPrefix: false },
+    { path: '~/components/product', pathPrefix: false },
+    '~/components',
+  ],
 
   vite: {
     plugins: [tailwindcss()],

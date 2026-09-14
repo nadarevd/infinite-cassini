@@ -8,11 +8,11 @@ const mobileMenuOpen = ref(false)
 const route = useRoute()
 const links = [
   { label: 'Home', to: '/' },
-  { label: 'Product', to: '/product' },
-  { label: 'Features', to: '/features' },
+  { label: 'How does it work?', to: '/product' },
   { label: 'Pricing', to: '/pricing' },
   { label: 'Resources', to: '/resources' },
-  { label: 'Demo', to: '/demo' },
+  { label: 'Team', to: '/team' },
+  { label: 'Try it out now', to: '/demo' },
 ]
 watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 </script>
@@ -20,24 +20,37 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 <template>
   <div class="landing" :class="{ 'immersive-home': route.path === '/' }" @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
-      <nav class="navigation" aria-label="Main navigation">
-        <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="31" /></NuxtLink>
-        <div class="desktop-nav"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink></div>
-        <div class="desktop-actions">
-          <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
-        </div>
-        <button class="mobile-toggle" :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'" :title="mobileMenuOpen ? 'Close menu' : 'Open menu'" :aria-expanded="mobileMenuOpen" aria-controls="mobile-navigation" @click="mobileMenuOpen = !mobileMenuOpen">
-          <X v-if="mobileMenuOpen" :size="24" /><Menu v-else :size="24" />
-        </button>
-      </nav>
+    <div class="header-shell">
+      <BaseLiquidGlass
+        class="site-header"
+        :radius="999"
+        :displacement="12"
+        :blur="0.28"
+        :saturation="140"
+        over-light
+        tint="rgb(255 255 255 / 0.82)"
+      >
+        <nav class="navigation" aria-label="Main navigation">
+          <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="31" /></NuxtLink>
+          <div class="desktop-nav"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink></div>
+          <div class="desktop-actions">
+            <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
+          </div>
+          <button class="mobile-toggle" :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'" :title="mobileMenuOpen ? 'Close menu' : 'Open menu'" :aria-expanded="mobileMenuOpen" aria-controls="mobile-navigation" @click="mobileMenuOpen = !mobileMenuOpen">
+            <X v-if="mobileMenuOpen" :size="24" /><Menu v-else :size="24" />
+          </button>
+        </nav>
+      </BaseLiquidGlass>
+
+      <!-- Outside the pane on purpose: the glass clips its own contents, and
+           the drawer hangs below the pill. -->
       <nav v-if="mobileMenuOpen" id="mobile-navigation" class="mobile-navigation" aria-label="Mobile navigation">
         <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
         <div class="mobile-actions">
           <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
         </div>
       </nav>
-    </header>
+    </div>
     <slot />
     <MeadowFooter />
   </div>
@@ -54,14 +67,25 @@ button { cursor: pointer; color: inherit; }
 a { color: inherit; text-decoration: none; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #6aace2; outline-offset: 5px; }
 .landing { min-height: 100svh; display: flex; flex-direction: column; background: radial-gradient(#389e4b09 .7px, transparent .7px) 0 0 / 7px 7px, var(--background); }
-.site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border); background: var(--background); }
-.immersive-home .site-header { position: fixed; top: 12px; left: 24px; right: 24px; max-width: 1104px; margin-inline: auto; border: 1px solid #ffffffa8; border-radius: 999px; background: #f9fff3e0; backdrop-filter: blur(20px) saturate(1.2); }
-.immersive-home .navigation { min-height: 52px; padding-inline: 22px; }
+/* The floating pill is the header, on every page. It was only ever applied on
+   the home page, which left every other route with a plain bordered bar — the
+   same site wearing two different hats. Sticky rather than fixed here: the
+   header sits in the flow so page content starts below it, then detaches and
+   floats as you scroll. The home page keeps `fixed`, because there it overlays
+   a full-bleed hero.
+
+   The shell owns position and width; the pill itself is Liquid Glass, and the
+   mobile drawer hangs off the shell rather than out of the pane, which clips. */
+.header-shell { position: sticky; top: 12px; z-index: 100; width: calc(100% - 48px); max-width: 1104px; margin: 12px auto 0; flex: 0 0 auto; }
+.site-header { border-radius: 999px; }
+.navigation { min-height: 52px; padding-inline: 22px; }
+.mobile-navigation { border-radius: 20px; top: calc(100% + 10px); background: #f6fbf1; }
+.immersive-home .header-shell { position: fixed; top: 12px; left: 24px; right: 24px; width: auto; margin: 0 auto; }
 .site-header .brand img { width: 120px; }
+.navigation { width: 100%; }
 .site-header .button { min-height: 34px; padding: 7px 17px; font-size: 12px; }
 .immersive-home .nav-link { color: #36503d; }
-.immersive-home .mobile-navigation { border-radius: 8px; top: calc(100% + 12px); background: #f7fcf2f5; }
-@media (max-width: 767px) { .immersive-home .site-header { top: 10px; left: 12px; right: 12px; }.immersive-home .navigation { min-height: 50px; padding-inline: 18px; } }
+@media (max-width: 767px) { .header-shell { top: 10px; width: calc(100% - 24px); } .immersive-home .header-shell { left: 12px; right: 12px; width: auto; } .navigation { min-height: 50px; padding-inline: 18px; } }
 .navigation { max-width: 1248px; min-height: 58px; margin: 0 auto; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; align-items: center; flex-shrink: 0; }
 .brand img { display: block; width: 154px; height: auto; filter: brightness(0); opacity: .86; }
@@ -106,7 +130,10 @@ h2 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 500; }
   .desktop-nav, .desktop-actions { display: none; }
   .mobile-toggle { display: flex; }
   .navigation { min-height: 56px; padding: 0 24px; }
-  .mobile-navigation { display: flex; position: absolute; inset: 100% 0 auto; flex-direction: column; padding: 12px 24px 24px; background: var(--background); border-bottom: 1px solid var(--border); box-shadow: 0 16px 24px #2231260a; max-height: calc(100svh - 76px); overflow-y: auto; }
+  /* Opaque, not glass: this sits inside the header, and a backdrop-filter
+     nested inside another one does not re-sample the page behind it — the
+     blur was a no-op and the page's headings ghosted through the fill. */
+  .mobile-navigation { display: flex; position: absolute; inset: calc(100% + 10px) 0 auto; flex-direction: column; padding: 14px 20px 20px; background: #f6fbf1; border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 18px 34px #22312622; max-height: calc(100svh - 96px); overflow-y: auto; }
   .mobile-navigation .nav-link { min-height: 44px; font-size: 14px; }
   .mobile-actions { margin-top: 18px; }
   .mobile-actions .button { flex: 1; min-height: 44px; }

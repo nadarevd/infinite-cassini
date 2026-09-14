@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, CircleCheck, Plus, Tag } from "@lucide/vue";
+import { ArrowUpRight, CircleCheck, Tag } from "@lucide/vue";
 
 useSeoMeta({
   title: "Pricing — Meadow",
@@ -27,17 +27,17 @@ const freeFeatures = [
 
 const questions = [
   {
-    title: "Is collecting really free?",
+    question: "Is collecting really free?",
     answer:
       "Yes. There is no daily collecting limit and no garden cap. Free accounts also get five plants each week, and those seeds stay in the world for seven days.",
   },
   {
-    title: "Do I need an Apple Music subscription?",
+    question: "Do I need an Apple Music subscription?",
     answer:
       "No. Meadow’s Preview Catalog works without one. An Apple Music subscription is required only to use the Apple Music catalogue provider and to export playlists with Meadow+.",
   },
   {
-    title: "Can I cancel whenever I want?",
+    question: "Can I cancel whenever I want?",
     answer:
       "Yes. Meadow+ is managed in the iOS app through Apple, so you can cancel from your Apple Account at any time. Anything you have already collected stays in your garden.",
   },
@@ -65,28 +65,7 @@ const questions = [
           A little more room to plant, grow, and make a place your own.
         </p>
 
-        <div class="mt-11 flex flex-col gap-2.5">
-          <details
-            v-for="question in questions"
-            :key="question.title"
-            class="group rounded-2xl bg-[#f4f5f1] px-5 py-4"
-          >
-            <summary
-              class="flex cursor-pointer list-none items-start gap-3 text-[15px] [&::-webkit-details-marker]:hidden"
-            >
-              <Plus
-                :size="17"
-                class="mt-0.5 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 group-open:rotate-45"
-              />
-              {{ question.title }}
-            </summary>
-            <p
-              class="mt-3 pl-8 text-[13px] leading-[1.8] text-[var(--muted-foreground)]"
-            >
-              {{ question.answer }}
-            </p>
-          </details>
-        </div>
+        <BaseFAQAccordion :items="questions" class="mt-11" />
       </div>
 
       <div>

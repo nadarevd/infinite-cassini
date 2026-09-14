@@ -1,0 +1,166 @@
+/**
+ * Meadow's app palette, transcribed from `Meadow/Design/DesignSystem.swift`.
+ *
+ * The iOS app resolves every colour per appearance and never hardcodes black
+ * or white — "which read as unfinished". The demo runs the dark appearance,
+ * because that is what the app looks like on a map at street level, so these
+ * are the dark values of the same semantic tokens.
+ *
+ * Scoped to `.meadow-demo` so the app's dark language cannot leak into the
+ * light marketing site around it.
+ */
+
+.meadow-demo {
+  /* Page background: near-black with a green cast. */
+  --m-paper: #0b0f0c;
+  /* Cards, fields, anything raised off the page. */
+  --m-surface: #181d19;
+  /* A second step up — pressed states and nested rows. */
+  --m-surface-raised: #232924;
+  /* Inputs are recessed, not raised: a field is a well you type into. */
+  --m-field: #1d231e;
+  --m-border: #323833;
+  --m-ink: #f6f8f5;
+  --m-ink-2: #a2aaa4;
+  /* The one accent, lifted in dark so it holds against near-black. */
+  --m-accent: #3fd968;
+  --m-on-accent: #06210f;
+  /* Meadow+ has its own colour so the upsell never borrows the accent. */
+  --m-plus: #f2c74d;
+  /* Growth stages, from SeedMarkerView. */
+  --m-bloom: #f2994d;
+  --m-tree: #f2c74d;
+
+  --m-radius-card: 20px;
+  --m-radius-field: 14px;
+
+  color: var(--m-ink);
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/**
+ * Liquid Glass, approximated.
+ *
+ * iOS 26 renders this in the compositor with real refraction. On the web the
+ * honest approximation is a blurred, saturated backdrop plus two highlights:
+ * a bright top edge where light catches the bevel, and a darker bottom edge
+ * where it falls away. Everything floating over the map uses it.
+ */
+.m-glass {
+  background: color-mix(in srgb, var(--m-surface) 62%, transparent);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 rgb(0 0 0 / 0.25),
+    0 12px 32px rgb(0 0 0 / 0.38);
+}
+
+/* Where glass sits directly on artwork rather than on the map. */
+.m-glass-strong {
+  background: color-mix(in srgb, var(--m-paper) 78%, transparent);
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 -8px 40px rgb(0 0 0 / 0.5);
+}
+
+/*
+ * Motion curves from `Meadow.Motion`. SwiftUI's defaults are the same "too
+ * weak" curves the web ships; these are the app's own, and every duration is
+ * under the 300ms ceiling.
+ */
+.meadow-demo {
+  --m-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --m-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* MapLibre's own chrome, dressed to match. */
+.meadow-demo .maplibregl-map {
+  background: #10140f;
+  font-family: inherit;
+}
+
+.meadow-demo .maplibregl-canvas:focus {
+  outline: none;
+}
+
+/*
+ * Attribution is required by the basemap licence, so it stays visible — at the
+ * very bottom of the screen, running the full width under the tab bar. It sits
+ * inside the map's own stacking context, so the tab bar floats over it without
+ * either needing a z-index.
+ *
+ * It was 8px grey on a half-transparent pill and effectively unreadable; a
+ * legal line nobody can read does not discharge the licence.
+ */
+/* Clear of the home indicator, which the bezel draws over the screen at 8px.
+   Lifting the control rather than padding it keeps the band tight around the
+   text instead of trailing a slab of black beneath it. */
+.meadow-demo .maplibregl-ctrl-bottom-right,
+.meadow-demo .maplibregl-ctrl-bottom-left {
+  right: 0;
+  left: 0;
+  bottom: 14px;
+}
+
+@media (max-width: 760px) {
+  .meadow-demo .maplibregl-ctrl-bottom-right,
+  .meadow-demo .maplibregl-ctrl-bottom-left {
+    bottom: 0;
+  }
+}
+
+.meadow-demo .maplibregl-ctrl-bottom-right .maplibregl-ctrl,
+.meadow-demo .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin: 0;
+  float: none;
+}
+
+/*
+ * A thin band, not a footer.
+ *
+ * Padding to clear the home indicator pushed the line up into the tab bar,
+ * which covered it, and left a slab of black underneath. The band is now just
+ * tall enough for the text and sits below everything: indicator above it at
+ * 19px, tab bar well above that.
+ *
+ * MapLibre's stylesheet is imported at runtime, after this file, so it wins
+ * every specificity tie — matching the control's own container as well as the
+ * element is what makes these stick.
+ */
+.meadow-demo .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib,
+.meadow-demo .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib {
+  padding: 2px 12px 3px;
+  background: rgb(6 9 7 / 0.72);
+  text-align: center;
+  color: #c3cbc5;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.meadow-demo .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib a,
+.meadow-demo .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib a {
+  color: #c3cbc5;
+  font-size: 9.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
+
+.meadow-demo .maplibregl-ctrl-attrib-button,
+.meadow-demo .maplibregl-ctrl-logo {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meadow-demo * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

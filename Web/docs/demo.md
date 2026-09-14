@@ -41,3 +41,130 @@ You need to be able to answer "Hell yes!" to the following questions:
 - Would I continue using this iOS app over time?
 - Would I feel confident recommending this iOS app to friends and family?
 - Would I feel that this iOS app provides good value for the time and money invested?
+
+---
+
+## Built — 12 September 2026
+
+The demo is live at `/demo`. What exists, and the calls made along the way.
+
+### Shape
+
+```
+app/pages/demo.vue              page frame: pitch, four steps, CTA, the phone
+app/components/demo/
+  DemoPhone.vue                 the bezel; sets the 390×844 stage
+  DemoStatusBar.vue             iOS status bar, real clock
+  DemoApp.vue                   screens, sheets, and the coach line
+  DemoMap.vue                   Leaflet, radius rings, the walk animation
+  DemoMapSeedMarker.vue         resolved / unresolved seed
+  DemoMapYou.vue                the "you are here" puck
+  DemoTabBar.vue                floating Liquid Glass tab bar
+  DemoSheet.vue                 the sheet every modal is built on
+  DemoSeedSheet.vue             + Header / Stats / Actions / Comments
+  DemoPlantSheet.vue            + Search
+  DemoGarden.vue                picked up / placed by you
+  DemoCoach.vue, DemoToast.vue, DemoAvatar.vue
+app/stores/demo.ts              the fake backend: seeds, reach, likes, comments
+app/data/demoWorld.ts           catalogue, people, the seven planted seeds
+app/assets/css/demo.css         the app's dark palette + the glass treatment
+```
+
+Components are named in full and chained by role, per the convention in
+"Considerations" — `nuxt.config.ts` sets `pathPrefix: false` on the folder so
+the filename *is* the component name.
+
+### Decisions worth arguing with
+
+**MapLibre + MapTiler, with a keyless fallback.** Street names and footpaths
+can only be removed from *vector* tiles — a raster tile has the type burned
+into the image — so the map is MapLibre against MapTiler's `streets-v4-dark`,
+and `simplify()` in `DemoMap.vue` drops every symbol layer plus anything whose
+id matches path/pedestrian/footway/track/cycle.
+
+**MapTiler needs a key**: put one in `NUXT_PUBLIC_MAPTILER_KEY` (free tier,
+cloud.maptiler.com). Without it the map falls back to Esri's Dark Gray Canvas
+raster — dark, nearly label-free, no signup — so a checkout with no environment
+still gets a working demo, just with a few street names on it.
+
+Two tile sources were tried and rejected: CARTO's dark basemap now stamps
+"API KEY REQUIRED" across every tile, and OpenStreetMap's own tiles returned
+`403 Access blocked — app is not following the tile usage policy`, which is a
+launch-day outage waiting to happen on a page that might get real traffic.
+
+**The radius rings are DOM, not map layers.** They started as a GeoJSON source
+with two circle layers. The source never finished loading — `isSourceLoaded()`
+stayed false forever, in dev and in the build, with no error event — because
+MapLibre parses GeoJSON in a worker that never answered. The overlay was
+already projecting the same point for markers, so the rings are two divs sized
+from metres-per-pixel at the current zoom. No worker, no handshake.
+
+**The SwiftUI app is the design reference, not the Ionic one.** The
+`ui-examples/current-app-design` screenshots are the *old* black-and-mono look.
+`Meadow/Design/DesignSystem.swift` is what the app looks like now, and every
+colour in `demo.css` is the dark value of one of its semantic tokens.
+
+**Liquid Glass: `BaseLiquidGlass.vue`, shared by the site.**
+`@wxperia/liquid-glass-vue` refracts what is behind an element through an SVG
+displacement map, which CSS cannot do. One wrapper serves the demo's sheets and
+tab bar *and* the site header (`over-light` + a white `tint` for the light
+site), and works around three things:
+
+1. **It builds the displacement map at `glassSize`, default 270×69, and the
+   filter region is that map.** On anything bigger only a corner frosts — which
+   is exactly the sliver that showed at the top-left of the sheets. It now
+   measures its host with a `ResizeObserver` and feeds the real size back.
+2. It reads `window.navigator` during setup, so it cannot be server rendered:
+   `<ClientOnly>`, with the CSS treatment as the fallback.
+3. Its inner element is hardcoded `display: inline-flex; align-items: center`
+   with its own padding, and nothing in its chain lets a child shrink — it was
+   written for pill buttons.
+
+Toasts and the coach line stay on `.m-glass`: they are small, they move, and a
+displacement filter on each costs more than it shows. The pane clips its own
+contents, so anything that hangs outside it — the header's mobile drawer —
+lives beside the glass, not inside it.
+
+**Rules are mirrored, not reinvented.** 200 m to see, 25 m to take, growth by
+pickup count, five free plants a week, seven-day lifetime, and the settled-vs-
+unsettled `SeedReach` distinction all come from the Swift source. The store is
+the only place they are written down.
+
+**The walk is the product.** Tapping the map walks you there over up to 1.6s;
+seeds resolve from anonymous dots into album art as they enter 200 m, and
+discovery is one-way so walking away never re-hides one.
+
+### Watch out for
+
+**The glass package swallows height constraints.** It nests a wrapper of its
+own between `.glass` and your content, and nothing in that chain lets a child
+shrink — so a sheet taller than the screen gets clipped by `.glass`'s
+`overflow: hidden` and never scrolls. `DemoGlass.vue` forces `min-height: 0`
+and `flex: 1` through every link. Any new scrolling content inside glass
+depends on that.
+
+**Third-party CSS loads after yours.** Both Leaflet's and MapLibre's
+stylesheets are imported at runtime, so they win every specificity tie —
+attribution padding and colours silently computed to their values, not ours,
+until the selectors were lengthened to match the control's own container.
+
+**Class names collide with Tailwind.** A scoped style does not stop Tailwind's
+own utilities from matching the same element. `.ring` on the play button's
+progress circle picked up Tailwind's `ring` utility and painted a green box
+around the button. Renamed to `.progress-ring`. Anything named after a bare
+utility — `ring`, `border`, `shadow`, `blur`, `grid`, `table`, `container` —
+will do the same.
+
+### Still open
+
+1. **Audio.** Previews are silent. The in-app label saying so has been
+   removed at your request; the page's own disclaimer still states it, so the
+   demo is not claiming sound it does not have. `DemoTrack.previewUrl` is the
+   seam — fill it and `DemoSeedSheetHeader` plays for real. Needs a rights
+   answer first.
+2. **No favicon anywhere on the site.** Unrelated to the demo, visible on every
+   tab a Product Hunt visitor opens.
+3. **Real geolocation** as an opt-in toggle, for people who actually are
+   outside.
+4. **A share card** — "here's my garden" is the obvious viral surface and the
+   demo does not have one.

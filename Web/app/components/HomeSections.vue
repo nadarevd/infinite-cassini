@@ -4,7 +4,6 @@ import {
   Check,
   Flower2,
   MessageCircle,
-  Plus,
   Sprout,
 } from "@lucide/vue";
 import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
@@ -12,32 +11,32 @@ import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
 const garden = useState<string[]>("example-garden", () => []);
 const questions = [
   {
-    title: "What is a seed?",
+    question: "What is a seed?",
     answer:
       "A seed is a song someone plants at their real location, with an optional personal note. You can discover it within 200 metres, hear a 30-second preview, and collect it when you are within 25 metres.",
   },
   {
-    title: "Do I need an Apple Music subscription?",
+    question: "Do I need an Apple Music subscription?",
     answer:
       "No. Meadow’s Preview Catalog works without an Apple Music subscription. An Apple Music subscription is required to use the Apple Music catalogue provider and export playlists with Meadow+.",
   },
   {
-    title: "Is collecting really free?",
+    question: "Is collecting really free?",
     answer:
       "Yes. There is no daily collecting limit and no garden cap. Free accounts also get five plants each week, and those seeds stay in the world for seven days.",
   },
   {
-    title: "Can I browse songs in another city?",
+    question: "Can I browse songs in another city?",
     answer:
       "No. You have to be physically nearby to discover a seed. Meadow is made for finding music by going to the places where people left it.",
   },
   {
-    title: "What happens when a seed expires?",
+    question: "What happens when a seed expires?",
     answer:
       "It disappears from the discovery map, but anyone who collected it keeps it in their garden. Free seeds last seven days; seeds planted with Meadow+ last thirty days.",
   },
   {
-    title: "When can I get Meadow?",
+    question: "When can I get Meadow?",
     answer:
       "Meadow is coming to iOS. There is no public App Store listing yet. Request launch updates to hear when it is available. Android is not currently planned.",
   },
@@ -123,7 +122,7 @@ const questions = [
           <li><Check :size="18" />Your collected seeds stay yours.</li>
           <li><Check :size="18" />Search by song, artist, or album.</li>
         </ul>
-        <NuxtLink to="/features#garden" class="inline-link"
+        <NuxtLink to="/product" class="inline-link"
           >Make room for a new favorite <ArrowRight :size="17"
         /></NuxtLink>
       </div>
@@ -145,12 +144,7 @@ const questions = [
           >Say hello <ArrowRight :size="16"
         /></a>
       </div>
-      <div class="faq-list">
-        <details v-for="question in questions" :key="question.title">
-          <summary>{{ question.title }}<Plus :size="18" /></summary>
-          <p>{{ question.answer }}</p>
-        </details>
-      </div>
+      <BaseFAQAccordion :items="questions" />
     </section>
   </div>
 </template>
@@ -708,40 +702,6 @@ blockquote {
   color: var(--muted-foreground);
   font-size: 13px;
   margin-top: 25px;
-}
-.faq-list details {
-  border-bottom: 1px solid var(--border);
-}
-.faq-list details:first-child {
-  border-top: 1px solid var(--border);
-}
-.faq-list summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 0;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.faq-list summary::-webkit-details-marker {
-  display: none;
-}
-.faq-list summary svg {
-  flex-shrink: 0;
-  color: #7b9073;
-  transition: transform 180ms;
-}
-.faq-list details[open] summary svg {
-  transform: rotate(45deg);
-}
-.faq-list details p {
-  margin: 0 24px 22px 0;
-  color: var(--muted-foreground);
-  line-height: 1.9;
-  font-size: 13px;
 }
 .closing-band {
   background: #eaf3e5;
