@@ -25,7 +25,7 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
     <video ref="video" class="hero-backdrop" :src="source" poster="/images/meadow-video-poster.jpg" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" @error="paused = true" />
     <div class="scene-wash" />
     <div class="hero-copy">
-      <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="193" height="39" fetchpriority="high" /></h1>
+      <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="169" height="39" fetchpriority="high" /></h1>
       <p class="hero-promise">Take the scenic route.<br />Find your soundtrack.</p>
       <p class="hero-summary">Songs left by strangers. Found on your next walk.<br class="desktop-break" /> Leave one behind and make someone’s day.</p>
       <AppStoreLink class="button hero-cta">Let’s wander <ArrowRight :size="18" /></AppStoreLink>

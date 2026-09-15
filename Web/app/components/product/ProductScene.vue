@@ -13,26 +13,7 @@
  */
 withDefaults(defineProps<{ loop?: number }>(), { loop: 9 });
 
-const root = ref<HTMLElement>();
-const running = ref(false);
-let observer: IntersectionObserver | undefined;
-
-onMounted(() => {
-  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  if (reduceMotion?.matches) return;
-
-  if (!root.value || typeof IntersectionObserver === "undefined") {
-    running.value = true;
-    return;
-  }
-  observer = new IntersectionObserver(
-    ([entry]) => (running.value = entry?.isIntersecting ?? false),
-    { threshold: 0.35 },
-  );
-  observer.observe(root.value);
-});
-
-onBeforeUnmount(() => observer?.disconnect());
+const { root, running } = useSceneLoop();
 </script>
 
 <template>

@@ -28,10 +28,10 @@ function subscribe() {
     </section>
     <div class="footer-content">
       <div class="footer-columns">
-        <div class="footer-about"><NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="31" /></NuxtLink><p>A song, left in a real place.<br />Music connects us.<br />Places bring us together.</p><a href="mailto:admin@plantasong.com" class="contact-link"><Mail :size="16" /> Say hello</a></div>
+        <div class="footer-about"><NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink><p>A song, left in a real place.<br />Music connects us.<br />Places bring us together.</p><a href="mailto:admin@plantasong.com" class="contact-link"><Mail :size="16" /> Say hello</a></div>
         <nav aria-label="Footer company links"><h3>Meadow</h3><NuxtLink to="/">Home</NuxtLink><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/pricing">Pricing</NuxtLink><NuxtLink to="/team">Team</NuxtLink><NuxtLink to="/resources">Contact</NuxtLink></nav>
         <nav aria-label="Footer product links"><h3>Explore</h3><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/examples">Ways to wander</NuxtLink><NuxtLink to="/resources">Questions & answers</NuxtLink><AppStoreLink>Get Meadow</AppStoreLink></nav>
-        <form class="footer-newsletter" @submit.prevent="subscribe"><h3>Stay in the loop</h3><p>A little news from Meadow.<br />Be first to hear when it’s time to head outside.</p><label for="footer-email" class="visually-hidden">Email address for launch updates</label><div class="newsletter-input"><input id="footer-email" v-model="email" type="email" autocomplete="email" placeholder="Email address" required /><button type="submit">Subscribe <ArrowRight :size="15" /></button></div><small>Opens your email app to request updates.</small></form>
+        <form class="footer-newsletter" @submit.prevent="subscribe"><h3>Stay in the loop</h3><p>A little news from Meadow.<br />Be first to hear when it’s time to head outside.</p><label for="footer-email" class="visually-hidden">Email address for launch updates</label><div class="newsletter-input"><input id="footer-email" v-model="email" type="email" autocomplete="email" placeholder="Email address" required /><button type="submit">Subscribe <ArrowRight :size="15" /></button></div></form>
       </div>
       <div class="footer-legal"><span>Meadow. Made for the world outside.</span><div><a href="https://plantasong.com/privacy">Privacy Policy</a><a href="https://plantasong.com/terms">Terms of Use</a><a href="mailto:admin@plantasong.com">Contact</a></div></div>
     </div>
@@ -55,13 +55,20 @@ h3 { font-size: 16px; font-weight: 500; margin: 0 0 22px; color: #26322a; }
 .footer-newsletter p { margin: 0 0 18px; }
 nav { display: flex; flex-direction: column; align-items: flex-start; gap: 15px; }
 nav h3 { margin-bottom: 7px; }
-nav a, .contact-link { font-size: 12px; color: #6e796b; }
+nav a, nav button, .contact-link { font-size: 12px; color: #6e796b; }
 a:hover { color: #389e4b; }
 .contact-link { display: inline-flex; gap: 9px; align-items: center; }
-.newsletter-input { display: flex; align-items: center; border: 1px solid #dce1d7; border-radius: 999px; padding: 5px; background: #fff; }
+.newsletter-input { display: flex; align-items: center; border: 1px solid #dce1d7; border-radius: 999px; padding: 5px; background: #fff; transition: border-color 150ms; }
+/* The field and the button are one control as far as the eye is concerned, so
+   the focus ring belongs to the container. The input's own ring is removed only
+   because this replaces it — never leave a control with no focus indicator. */
+.newsletter-input:focus-within { border-color: #389e4b; }
+.newsletter-input input:focus-visible { outline: none; }
+/* The button keeps its own indicator, inset and white, so it reads against the
+   green fill instead of spilling outside the pill. */
+.newsletter-input button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 input { width: 100%; min-width: 0; border: 0; background: transparent; padding: 9px 12px; font-size: 14px; color: #263a29; border-radius: 99px; }
 .newsletter-input button { border: 0; border-radius: 99px; background: #389e4b; color: white; display: flex; align-items: center; gap: 8px; padding: 12px 15px; font-size: 12px; flex-shrink: 0; }
-small { display: block; font-size: 10px; color: #7a8475; margin-top: 10px; line-height: 1.6; }
 .footer-legal { margin-top: 56px; padding: 18px 20px; background: #ffffff90; border-radius: 6px; display: flex; justify-content: space-between; gap: 20px; font-size: 10px; color: #838b7e; }
 .footer-legal > div { display: flex; gap: 26px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

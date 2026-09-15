@@ -55,11 +55,6 @@ const steps = [
           >Get Meadow for iOS <ArrowRight :size="16"
         /></AppStoreLink>
 
-        <p class="disclaimer">
-          Nothing here reaches a server. The session lives in this tab and
-          refreshing it starts over. Previews are silent — the real app streams
-          30-second clips from Apple Music.
-        </p>
       </div>
 
       <div class="stage">
@@ -141,14 +136,6 @@ const steps = [
 
 .cta {
   margin-top: 26px;
-}
-
-.disclaimer {
-  max-width: 430px;
-  margin: 20px 0 0;
-  font-size: 11.5px;
-  line-height: 1.8;
-  color: var(--muted-foreground);
 }
 
 .stage {

@@ -31,7 +31,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
         tint="rgb(255 255 255 / 0.82)"
       >
         <nav class="navigation" aria-label="Main navigation">
-          <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="31" /></NuxtLink>
+          <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink>
           <div class="desktop-nav"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink></div>
           <div class="desktop-actions">
             <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
@@ -53,6 +53,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
     </div>
     <slot />
     <MeadowFooter />
+    <BaseToast />
   </div>
 </template>
 

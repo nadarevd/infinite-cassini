@@ -26,6 +26,7 @@ export default defineNuxtConfig({
   components: [
     { path: '~/components/demo', pathPrefix: false },
     { path: '~/components/product', pathPrefix: false },
+    { path: '~/components/home', pathPrefix: false },
     '~/components',
   ],
 

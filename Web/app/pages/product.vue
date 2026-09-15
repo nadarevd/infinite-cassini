@@ -92,8 +92,8 @@ const steps = [
     <section class="closing">
       <h2 class="closing-title">Drive it yourself.</h2>
       <p class="closing-body">
-        The demo runs the whole loop in your browser — walk a map, find what
-        people left, plant one of your own.
+        Try it out here. Walk on a map, find what people left, and plant one of
+        your own seeds.
       </p>
       <NuxtLink to="/demo" class="button button-primary">
         Try the demo <ArrowRight :size="16" />

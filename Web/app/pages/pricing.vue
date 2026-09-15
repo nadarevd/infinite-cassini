@@ -98,7 +98,15 @@ const questions = [
               class="grid gap-9 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] sm:gap-9"
             >
               <div class="min-w-0">
-                <h2 class="!text-[21px] !font-medium">Meadow+</h2>
+                <h2>
+                  <img
+                    src="/meadow-plus-logo-solid.svg"
+                    alt="Meadow+"
+                    width="129"
+                    height="26"
+                    class="block h-[26px] w-auto"
+                  />
+                </h2>
                 <p
                   class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]"
                 >
@@ -153,7 +161,15 @@ const questions = [
             class="grid gap-9 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] sm:gap-9"
           >
             <div>
-              <h2 class="!text-[21px] !font-medium">Meadow</h2>
+              <h2>
+                <img
+                  src="/meadow-logo.svg"
+                  alt="Meadow"
+                  width="113"
+                  height="26"
+                  class="block h-[26px] w-auto opacity-[0.86] [filter:brightness(0)]"
+                />
+              </h2>
               <p
                 class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]"
               >

@@ -1,14 +1,47 @@
 <script setup lang="ts">
-import {
-  ArrowRight,
-  Check,
-  Flower2,
-  MessageCircle,
-  Sprout,
-} from "@lucide/vue";
+import { ArrowRight, Flower2, MessageCircle, Sprout } from "@lucide/vue";
 import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
 
-const garden = useState<string[]>("example-garden", () => []);
+/**
+ * The three claims this page makes about the app, each with a looping scene.
+ *
+ * Deliberately not the same three as the product page's plant/discover/collect
+ * walkthrough: this section sits between the song carousel and the FAQ, so it
+ * answers "what is it like to have this" rather than "how do I use it".
+ *
+ * The loop lengths are staggered on purpose. Three tiles on one clock beat
+ * together like a slideshow; a second apart they read as three separate things
+ * happening, which is what they are.
+ */
+const features = [
+  {
+    scene: "garden",
+    image: "halo-3",
+    loop: 8,
+    title: "A garden that remembers",
+    body: "Every song you collect keeps the place you found it. Search by song, artist, or album, and watch your own corner of Meadow fill up.",
+    link: "See what keeps",
+    to: "/product",
+  },
+  {
+    scene: "nearby",
+    image: "halo-5",
+    loop: 7,
+    title: "Close enough to hear it",
+    body: "A seed stays an anonymous dot until you are within 200 metres. Walk closer and it opens into the song, the note, and who left it.",
+    link: "Try the demo",
+    to: "/demo",
+  },
+  {
+    scene: "note",
+    image: "halo-2",
+    loop: 9,
+    title: "A note comes with it",
+    body: "Every seed can carry a message. That is the whole difference between a playlist and something a stranger left for you to find.",
+    link: "How planting works",
+    to: "/product",
+  },
+];
 const questions = [
   {
     question: "What is a seed?",
@@ -72,59 +105,29 @@ const questions = [
 
 
     <section
-      class="garden-section section-inner"
-      aria-labelledby="garden-title"
+      class="features section-inner"
+      aria-labelledby="features-title"
     >
-      <div class="garden-art" aria-label="Your example music garden">
-        <img
-          class="album album-one"
-          :class="{ 'album-collected': garden.includes('pinkwhite') }"
-          src="/images/pinkwhite.jpg"
-          alt="Blonde by Frank Ocean"
-          width="200"
-          height="200"
-          loading="lazy"
-        /><img
-          class="album album-two"
-          :class="{ 'album-collected': garden.includes('lovemaze') }"
-          src="/images/lovemaze.jpg"
-          alt="Love Yourself: Tear by BTS"
-          width="220"
-          height="220"
-          loading="lazy"
-        /><img
-          class="album album-three"
-          :class="{ 'album-collected': garden.includes('volumealpha') }"
-          src="/images/volumealpha.jpg"
-          alt="Minecraft Volume Alpha by C418"
-          width="200"
-          height="200"
-          loading="lazy"
-        />
-      </div>
-      <div class="garden-copy">
-        <SectionBadge :icon="Flower2" class="mb-6">
-          Your garden, your story
-        </SectionBadge>
-        <h2
-          id="garden-title"
-          class="!text-[clamp(30px,4.2vw,46px)] !font-medium !leading-[1.08] tracking-[-0.03em]"
-        >
+      <div class="features-head">
+        <SectionBadge :icon="Flower2" class="mb-7">Inside Meadow</SectionBadge>
+        <h2 id="features-title">
           Keep the songs.<br /><span>Remember the wandering.</span>
         </h2>
-        <p>
-          A collection that sounds like everywhere you’ve been. Search your
-          finds, revisit an artist, and watch your own little corner of Meadow
-          grow.
-        </p>
-        <ul>
-          <li><Check :size="18" />Unlimited collecting. No garden cap.</li>
-          <li><Check :size="18" />Your collected seeds stay yours.</li>
-          <li><Check :size="18" />Search by song, artist, or album.</li>
-        </ul>
-        <NuxtLink to="/product" class="inline-link"
-          >Make room for a new favorite <ArrowRight :size="17"
-        /></NuxtLink>
+      </div>
+
+      <div class="feature-grid">
+        <article v-for="feature in features" :key="feature.title" class="feature">
+          <HomeFeatureTile :loop="feature.loop" :image="feature.image">
+            <HomeFeatureGarden v-if="feature.scene === 'garden'" />
+            <HomeFeatureNearby v-else-if="feature.scene === 'nearby'" />
+            <HomeFeatureNote v-else />
+          </HomeFeatureTile>
+          <h3>{{ feature.title }}</h3>
+          <p>{{ feature.body }}</p>
+          <NuxtLink :to="feature.to" class="inline-link">
+            {{ feature.link }} <ArrowRight :size="16" />
+          </NuxtLink>
+        </article>
       </div>
     </section>
 
@@ -277,8 +280,7 @@ h2 span {
   font-size: 11px;
 }
 .showcase-copy > p,
-.planting-copy > p:not(.eyebrow),
-.garden-copy > p:not(.eyebrow) {
+.planting-copy > p:not(.eyebrow) {
   font-size: 15px;
   line-height: 1.9;
   color: var(--muted-foreground);
@@ -578,49 +580,6 @@ blockquote {
   margin: 0;
   color: #788370;
 }
-.garden-section {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 64px;
-  padding-block: 110px;
-}
-.garden-art {
-  height: 380px;
-  position: relative;
-  min-width: 0;
-}
-.album {
-  position: absolute;
-  width: 43%;
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
-  box-shadow: 0 16px 28px #1d2c231f;
-  border-radius: 5px;
-  transform: rotate(var(--album-tilt));
-  animation: album-float 6s ease-in-out infinite;
-  animation-delay: var(--album-phase);
-  will-change: transform;
-}
-@keyframes album-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(var(--album-tilt));
-  }
-  50% {
-    transform: translateY(-14px) rotate(var(--album-tilt));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .album {
-    animation: none;
-  }
-}
-.album-collected {
-  outline: 3px solid #75ad67;
-  outline-offset: 5px;
-}
 @media (min-width: 1024px) and (min-height: 850px) and (prefers-reduced-motion: no-preference) {
   .showcase {
     height: 2200px;
@@ -643,55 +602,73 @@ blockquote {
     height: 620px;
   }
 }
-.album-one {
-  --album-tilt: -12deg;
-  --album-phase: 0s;
-  left: 0;
-  top: 50px;
+/*
+ * The three-up feature block.
+ *
+ * Centred heading, then equal columns that each stack tile -> title -> body ->
+ * link. `align-content: start` on the article keeps the three links from
+ * drifting to different heights when one body wraps to an extra line.
+ */
+.features {
+  padding-block: 40px 100px;
 }
-.album-two {
-  --album-tilt: 5deg;
-  --album-phase: -2s;
-  width: 48%;
-  left: 27%;
-  top: 22px;
-  z-index: 2;
-}
-.album-three {
-  --album-tilt: 14deg;
-  --album-phase: -4s;
-  right: 0;
-  top: 115px;
-  z-index: 3;
-}
-.garden-label {
-  position: absolute;
+
+.features-head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
-  bottom: 8px;
-  left: 15%;
-  font-size: 12px;
-  color: #648458;
+  text-align: center;
+  margin-bottom: 56px;
 }
-.garden-copy ul {
-  list-style: none;
-  margin: 24px 0;
-  padding: 0;
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
 }
-.garden-copy li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 13px;
-  line-height: 1.8;
-  margin: 12px 0;
+
+.feature {
+  display: grid;
+  align-content: start;
+  min-width: 0;
 }
-.garden-copy li svg {
-  color: var(--primary);
-  flex-shrink: 0;
-  margin-top: 3px;
+
+.feature h3 {
+  margin: 26px 0 0;
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
+
+.feature p {
+  margin: 12px 0 18px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--muted-foreground);
+}
+
+.feature .inline-link {
+  justify-self: start;
+}
+
+@media (max-width: 899px) {
+  .features {
+    padding-block: 24px 72px;
+  }
+  .features-head {
+    margin-bottom: 40px;
+  }
+  .feature-grid {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  .feature h3 {
+    font-size: 21px;
+  }
+}
+
 .faq-section {
   display: grid;
   grid-template-columns: 1fr 1.5fr;
@@ -734,8 +711,8 @@ blockquote {
     flex-direction: column;
     gap: 15px;
   }
-  .showcase-content,
-  .garden-section {
+
+  .showcase-content {
     gap: 32px;
   }
   .planting-inner,
@@ -798,23 +775,6 @@ blockquote {
     gap: 30px;
     padding-block: 56px;
   }
-  .garden-section {
-    grid-template-columns: 1fr;
-    gap: 20px;
-    padding-block: 60px;
-  }
-  .garden-art {
-    width: 100%;
-    max-width: 390px;
-    height: 330px;
-    margin-inline: auto;
-  }
-  .garden-label {
-    bottom: 0;
-  }
-  .garden-copy {
-    order: -1;
-  }
   .faq-section {
     grid-template-columns: 1fr;
     gap: 30px;
@@ -842,9 +802,6 @@ blockquote {
   }
   .showcase-copy h3 {
     font-size: 25px;
-  }
-  .garden-art {
-    height: 290px;
   }
 }
 </style>
