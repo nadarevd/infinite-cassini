@@ -33,7 +33,7 @@ function subscribe() {
         <nav aria-label="Footer product links"><h3>Explore</h3><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/examples">Ways to wander</NuxtLink><NuxtLink to="/resources">Questions & answers</NuxtLink><AppStoreLink>Get Meadow</AppStoreLink></nav>
         <form class="footer-newsletter" @submit.prevent="subscribe"><h3>Stay in the loop</h3><p>A little news from Meadow.<br />Be first to hear when it’s time to head outside.</p><label for="footer-email" class="visually-hidden">Email address for launch updates</label><div class="newsletter-input"><input id="footer-email" v-model="email" type="email" autocomplete="email" placeholder="Email address" required /><button type="submit">Subscribe <ArrowRight :size="15" /></button></div></form>
       </div>
-      <div class="footer-legal"><span>Meadow. Made for the world outside.</span><div><a href="https://plantasong.com/privacy">Privacy Policy</a><a href="https://plantasong.com/terms">Terms of Use</a><a href="mailto:admin@plantasong.com">Contact</a></div></div>
+      <div class="footer-legal"><span>Meadow. Made for the world outside.</span><div><NuxtLink to="/privacy">Privacy Policy</NuxtLink><NuxtLink to="/terms">Terms of Use</NuxtLink><a href="mailto:admin@plantasong.com">Contact</a></div></div>
     </div>
   </footer>
 </template>

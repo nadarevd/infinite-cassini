@@ -14,8 +14,8 @@ const questions = [
     <header class="page-intro"><p class="eyebrow">A little help along the way</p><h1>Resources & support</h1><p class="page-description">Questions, feedback, or a story worth sharing? We would love to hear from you.</p></header>
     <section class="editorial-grid" aria-label="Support and policies">
       <article><Mail :size="28" /><h2>Say hello</h2><p>Reach the Meadow team with questions or feedback.</p><a class="text-link" href="mailto:admin@plantasong.com">admin@plantasong.com</a></article>
-      <article><ShieldCheck :size="28" /><h2>Your privacy</h2><p>Read how Meadow handles your information and location.</p><a class="text-link" href="https://plantasong.com/privacy">Read the privacy policy</a></article>
-      <article><FileText :size="28" /><h2>The essentials</h2><p>Our published terms cover your use of Meadow.</p><a class="text-link" href="https://plantasong.com/terms">Read the terms of use</a></article>
+      <article><ShieldCheck :size="28" /><h2>Your privacy</h2><p>Read how Meadow handles your information and location.</p><NuxtLink class="text-link" to="/privacy">Read the privacy policy</NuxtLink></article>
+      <article><FileText :size="28" /><h2>The essentials</h2><p>Our published terms cover your use of Meadow.</p><NuxtLink class="text-link" to="/terms">Read the terms of use</NuxtLink></article>
     </section>
     <section class="questions" aria-labelledby="questions-title"><h2 id="questions-title">Good to know</h2><BaseFAQAccordion :items="questions" /></section>
   </main>

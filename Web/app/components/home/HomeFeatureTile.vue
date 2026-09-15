@@ -79,8 +79,8 @@ onBeforeUnmount(() => resize?.disconnect());
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.95;
-  filter: saturate(0.82);
+  opacity: 0.75;
+  filter: saturate(1.5);
 }
 
 .tile-art {
