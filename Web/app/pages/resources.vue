@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Mail, ShieldCheck, FileText } from '@lucide/vue'
-useSeoMeta({ title: 'Resources & support — Meadow', description: 'Get in touch with Meadow, read our privacy policy, and find answers to common questions.' })
+useMeadowSeo({ title: 'Resources & support — Meadow', description: 'Get in touch with Meadow, read our privacy policy, and find answers to common questions.' })
 const questions = [
   { question: 'Do I need Apple Music?', answer: 'No. The Preview Catalog works without an Apple Music subscription. An Apple Music subscription is needed for the Apple Music catalogue provider and playlist export.' },
   { question: 'Can I listen to full songs?', answer: 'Meadow plays 30-second previews, not full recordings. It does not host or sell music.' },

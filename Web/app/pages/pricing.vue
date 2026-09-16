@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, CircleCheck, Tag } from "@lucide/vue";
 
-useSeoMeta({
+useMeadowSeo({
   title: "Pricing — Meadow",
   description:
     "Collecting is free forever. Meadow+ is $3.99 per month or $24.99 per year, for the people who leave the songs.",

@@ -11,7 +11,7 @@ import "~/assets/css/demo.css";
  * screen just does it. The demo is still the place to drive it yourself, and
  * every section points there.
  */
-useSeoMeta({
+useMeadowSeo({
   title: "The product — Meadow",
   description:
     "Plant a track in a real place. Walk nearby to discover what someone left for you. Collect it and keep it for good.",

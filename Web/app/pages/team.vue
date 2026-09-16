@@ -9,7 +9,7 @@ import { TEAM } from "~/data/team";
  * stranded in the left column of a four-up layout, and a fifth name later
  * needs no layout work.
  */
-useSeoMeta({
+useMeadowSeo({
   title: "The team — Meadow",
   description: "The people who design and build Meadow.",
 });

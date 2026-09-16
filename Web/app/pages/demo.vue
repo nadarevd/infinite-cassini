@@ -8,7 +8,7 @@ import "~/assets/css/demo.css";
  * The page is deliberately quiet. Everything interesting happens inside the
  * phone, and a busy page competes with it.
  */
-useSeoMeta({
+useMeadowSeo({
   title: "Try Meadow — Demo",
   description:
     "Walk a map, find songs people left behind, and plant one of your own. The whole Meadow loop, running in your browser.",

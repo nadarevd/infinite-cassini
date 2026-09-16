@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Coffee, Sunrise, TrainFront, ArrowRight } from '@lucide/vue'
-useSeoMeta({ title: 'A few ways to wander — Meadow', description: 'Imagine the songs you might leave on a morning walk, at a favorite cafe, or along your daily commute.' })
+useMeadowSeo({ title: 'A few ways to wander — Meadow', description: 'Imagine the songs you might leave on a morning walk, at a favorite cafe, or along your daily commute.' })
 </script>
 
 <template>

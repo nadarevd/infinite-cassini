@@ -13,7 +13,7 @@ import type { LegalSection } from "~/components/BaseLegalPage.vue";
  * nothing in the stack defines it yet and inventing a number here would be a
  * claim we cannot keep. Decide it, then write it in.
  */
-useSeoMeta({
+useMeadowSeo({
   title: "Privacy Policy — Meadow",
   description:
     "How Meadow handles your account, your location, and the songs you leave behind. No ad tracking, no third-party analytics, no selling your data.",

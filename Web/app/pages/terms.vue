@@ -12,7 +12,7 @@ import type { LegalSection } from "~/components/BaseLegalPage.vue";
  *
  * NOT LEGALLY REVIEWED.
  */
-useSeoMeta({
+useMeadowSeo({
   title: "Terms of Use — Meadow",
   description:
     "The agreement covering your Meadow account, Meadow+ subscriptions, what you plant, and how you treat other people.",

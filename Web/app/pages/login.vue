@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
-useSeoMeta({ title: 'Login — Meadow', description: 'Sign in to your Meadow account in the iOS app.' })
+useMeadowSeo({ title: 'Login — Meadow', description: 'Sign in to your Meadow account in the iOS app.', noindex: true })
 </script>
 
 <template>

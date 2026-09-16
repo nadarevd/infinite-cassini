@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
-useSeoMeta({ title: 'Get early access — Meadow', description: 'Request launch updates for Meadow on iOS.' })
+useMeadowSeo({ title: 'Get early access — Meadow', description: 'Request launch updates for Meadow on iOS.' })
 const email = ref('')
 function requestAccess() {
   const subject = encodeURIComponent('Meadow launch updates')
