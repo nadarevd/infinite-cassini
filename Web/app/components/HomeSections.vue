@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Flower2, MessageCircle, Sprout } from "@lucide/vue";
+import { ArrowRight, MessageCircle, Sprout } from "@lucide/vue";
 import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
 
 /**
@@ -17,7 +17,7 @@ const features = [
   {
     scene: "garden",
     image: "halo-3",
-    loop: 8,
+    loop: 3.5,
     title: "A garden that remembers",
     body: "Every song you collect keeps the place you found it. Search by song, artist, or album, and watch your own corner of Meadow fill up.",
     link: "See what keeps",
@@ -26,7 +26,7 @@ const features = [
   {
     scene: "nearby",
     image: "halo-5",
-    loop: 7,
+    loop: 3,
     title: "Close enough to hear it",
     body: "A seed stays an anonymous dot until you are within 200 metres. Walk closer and it opens into the song, the note, and who left it.",
     link: "Try the demo",
@@ -35,7 +35,7 @@ const features = [
   {
     scene: "note",
     image: "halo-2",
-    loop: 9,
+    loop: 3,
     title: "A note comes with it",
     body: "Every seed can carry a message. That is the whole difference between a playlist and something a stranger left for you to find.",
     link: "How planting works",
@@ -106,15 +106,8 @@ const questions = [
 
     <section
       class="features section-inner"
-      aria-labelledby="features-title"
+      aria-label="Inside Meadow"
     >
-      <div class="features-head">
-        <SectionBadge :icon="Flower2" class="mb-7">Inside Meadow</SectionBadge>
-        <h2 id="features-title">
-          Keep the songs.<br /><span>Remember the wandering.</span>
-        </h2>
-      </div>
-
       <div class="feature-grid">
         <article v-for="feature in features" :key="feature.title" class="feature">
           <HomeFeatureTile :loop="feature.loop" :image="feature.image">
@@ -605,20 +598,11 @@ blockquote {
 /*
  * The three-up feature block.
  *
- * Centred heading, then equal columns that each stack tile -> title -> body ->
- * link. `align-content: start` on the article keeps the three links from
+ * Equal columns that each stack tile -> title -> body -> link. `align-content: start` on the article keeps the three links from
  * drifting to different heights when one body wraps to an extra line.
  */
 .features {
   padding-block: 40px 100px;
-}
-
-.features-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-bottom: 56px;
 }
 
 .feature-grid {
@@ -656,9 +640,6 @@ blockquote {
 @media (max-width: 899px) {
   .features {
     padding-block: 24px 72px;
-  }
-  .features-head {
-    margin-bottom: 40px;
   }
   .feature-grid {
     grid-template-columns: 1fr;

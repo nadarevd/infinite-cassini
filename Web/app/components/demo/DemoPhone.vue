@@ -97,9 +97,10 @@
   .phone-body {
     /* Tall enough to be a real screen, short enough to leave the page
        obviously scrollable underneath. `svh` so a mobile browser's collapsing
-       toolbar cannot crop the tab bar. */
+       toolbar cannot crop the tab bar. The header floats over this rather than
+       sitting above it, so the map can take the height the header used to. */
     aspect-ratio: auto;
-    height: min(78svh, 720px);
+    height: min(88svh, 820px);
     padding: 0;
     border-radius: 0;
     background: none;

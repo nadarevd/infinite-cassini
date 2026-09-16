@@ -26,13 +26,24 @@ import { GlassContainer } from "@wxperia/liquid-glass-vue";
  * On Firefox the package drops the SVG filter itself and leaves the blur, so it
  * degrades the same way the fallback does.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     radius?: number;
     /** How hard the backdrop bends. Low: this sits under readable text. */
     displacement?: number;
     blur?: number;
     saturation?: number;
+    /** Chromatic fringing at the rim. 0 is a clean, colourless edge. */
+    aberration?: number;
+    /**
+     * How far the pane stretches toward the pointer as it comes near, 0 to 1.
+     * The package only offers this on its `LiquidGlass` wrapper, which
+     * positions itself with `translate(-50%, -50%)` and so cannot be a sticky
+     * full-width header — so the effect is reproduced here, with the
+     * package's own numbers, on top of the container we can lay out.
+     * 0 disables it, as does prefers-reduced-motion.
+     */
+    elasticity?: number;
     /**
      * Glass over a light background. The package lifts its own blur for this,
      * and the pane's highlights have to invert with it: on white, a bright top
@@ -47,6 +58,8 @@ withDefaults(
     displacement: 16,
     blur: 0.42,
     saturation: 170,
+    aberration: 1,
+    elasticity: 0,
     overLight: false,
     tint: "",
   },
@@ -57,8 +70,71 @@ const host = ref<HTMLElement>();
 const size = ref({ width: 360, height: 640 });
 let observer: ResizeObserver | undefined;
 
+/**
+ * The elastic stretch, lifted from the package's `LiquidGlass`.
+ *
+ * Same constants it uses: nothing happens until the pointer is within 200px of
+ * the pane's edge, the pull ramps in over that distance, and the pane stretches
+ * along the axis the pointer is on while narrowing slightly on the other — glass
+ * being drawn toward a finger rather than a box growing.
+ */
+const stretch = ref("");
+
+function applyStretch(event: MouseEvent) {
+  const rect = host.value?.getBoundingClientRect();
+  if (!rect) return;
+
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const deltaX = event.clientX - centerX;
+  const deltaY = event.clientY - centerY;
+
+  const edgeX = Math.max(0, Math.abs(deltaX) - rect.width / 2);
+  const edgeY = Math.max(0, Math.abs(deltaY) - rect.height / 2);
+  const edgeDistance = Math.hypot(edgeX, edgeY);
+  const ACTIVATION_ZONE = 200;
+  if (edgeDistance > ACTIVATION_ZONE) {
+    stretch.value = "";
+    return;
+  }
+
+  const fade = 1 - edgeDistance / ACTIVATION_ZONE;
+  const centerDistance = Math.hypot(deltaX, deltaY);
+  if (centerDistance === 0) {
+    stretch.value = "";
+    return;
+  }
+
+  const normalX = Math.abs(deltaX / centerDistance);
+  const normalY = Math.abs(deltaY / centerDistance);
+  const intensity = Math.min(centerDistance / 300, 1) * props.elasticity * fade;
+  const scaleX = 1 + normalX * intensity * 0.3 - normalY * intensity * 0.15;
+  const scaleY = 1 + normalY * intensity * 0.3 - normalX * intensity * 0.15;
+  const shiftX = deltaX * props.elasticity * 0.1 * fade;
+  const shiftY = deltaY * props.elasticity * 0.1 * fade;
+
+  stretch.value = `translate(${shiftX.toFixed(2)}px, ${shiftY.toFixed(2)}px) scaleX(${Math.max(0.8, scaleX).toFixed(4)}) scaleY(${Math.max(0.8, scaleY).toFixed(4)})`;
+}
+
+// One rAF per frame at most: mousemove fires far faster than the page paints.
+let frame = 0;
+function onPointerMove(event: MouseEvent) {
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    applyStretch(event);
+  });
+}
+
 onMounted(() => {
   if (!host.value) return;
+
+  if (props.elasticity > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // On window, not on the pane: the pull has to begin before the pointer
+    // arrives, which is the whole point of it.
+    window.addEventListener("mousemove", onPointerMove, { passive: true });
+  }
+
   observer = new ResizeObserver(([entry]) => {
     const box = entry?.contentRect;
     if (!box?.width || !box?.height) return;
@@ -73,7 +149,11 @@ onMounted(() => {
   observer.observe(host.value);
 });
 
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener("mousemove", onPointerMove);
+  if (frame) cancelAnimationFrame(frame);
+});
 </script>
 
 <template>
@@ -81,7 +161,11 @@ onBeforeUnmount(() => observer?.disconnect());
     ref="host"
     class="glass-host"
     :class="{ 'over-light': overLight }"
-    :style="tint ? { '--glass-tint': tint } : undefined"
+    :style="{
+      ...(tint ? { '--glass-tint': tint } : {}),
+      '--glass-fallback-blur': `${(blur * 24).toFixed(2)}px`,
+      '--glass-stretch': stretch || 'none',
+    }"
   >
     <ClientOnly>
       <GlassContainer
@@ -89,7 +173,7 @@ onBeforeUnmount(() => observer?.disconnect());
         :displacement-scale="displacement"
         :blur-amount="blur"
         :saturation="saturation"
-        :aberration-intensity="1"
+        :aberration-intensity="aberration"
         :glass-size="size"
         :over-light="overLight"
         padding="0"
@@ -131,6 +215,20 @@ onBeforeUnmount(() => observer?.disconnect());
   min-height: 0;
 }
 
+/*
+ * The stretch lands on the pane, not on the host.
+ *
+ * The host carries whatever positioning its owner gave it — the demo's tab bar
+ * centres itself with `translateX(-50%)` — and an inline transform here would
+ * replace that and throw the element across the screen. Matches the package's
+ * own easing.
+ */
+.glass-host :deep(.demo-glass),
+.glass-host > .fallback {
+  transform: var(--glass-stretch, none);
+  transition: transform 200ms ease-out;
+}
+
 .glass-child {
   display: flex;
   flex-direction: column;
@@ -148,12 +246,15 @@ onBeforeUnmount(() => observer?.disconnect());
 }
 
 .fallback-light {
-  background: var(--glass-tint, rgb(255 255 255 / 0.78));
-  backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid rgb(255 255 255 / 0.9);
+  background: var(--glass-tint, rgb(255 255 255 / 0.45));
+  /* Light blur on purpose: this is the pre-hydration and Firefox paint, and a
+     heavy frost here is exactly the look the refraction replaces. */
+  backdrop-filter: blur(var(--glass-fallback-blur, 7px)) saturate(1.7);
+  border: 1px solid rgb(255 255 255 / 0.55);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 6px 22px rgb(29 44 35 / 0.1);
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 -1px 1px rgb(255 255 255 / 0.4),
+    0 8px 26px rgb(29 44 35 / 0.13);
 }
 
 .glass-host :deep(.demo-glass) {
@@ -195,11 +296,22 @@ onBeforeUnmount(() => observer?.disconnect());
     0 -10px 44px rgb(0 0 0 / 0.45) !important;
 }
 
-/* On white, the highlights invert: the edge is a shadow, not a shine. */
+/*
+ * Over light, the pane is read from its edges rather than its fill.
+ *
+ * With the tint down at ~0.2-0.5 alpha there is almost no milk left to see, so
+ * what says "glass" is the rim: a lit top bevel, a second lit line along the
+ * bottom inside edge where light bounces back up through the body, a hairline
+ * of the page's own green in the border, and a close contact shadow so the
+ * pill sits above the page instead of being printed on it.
+ */
 .glass-host.over-light :deep(.glass) {
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
-    inset 0 0 0 1px rgb(29 44 35 / 0.07),
-    0 6px 22px rgb(29 44 35 / 0.1) !important;
+    inset 0 1.5px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1.5px 1px rgb(255 255 255 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35),
+    inset 0 0 22px rgb(255 255 255 / 0.18),
+    0 1px 1px rgb(29 44 35 / 0.06),
+    0 10px 30px rgb(29 44 35 / 0.14) !important;
 }
 </style>

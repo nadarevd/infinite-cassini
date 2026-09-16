@@ -56,7 +56,7 @@ export const useGeneralStore = defineStore("general", () => {
       window.location.href = APP_STORE_URL;
       return;
     }
-    showToast("Meadow is coming soon — thanks for your patience.");
+    showToast("Meadow is coming soon.");
   }
 
   return { toast, showToast, dismissToast, onCTAClick };

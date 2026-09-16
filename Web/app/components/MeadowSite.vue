@@ -18,17 +18,19 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 </script>
 
 <template>
-  <div class="landing" :class="{ 'immersive-home': route.path === '/' }" @keydown.esc="mobileMenuOpen = false">
+  <div class="landing" :class="{ 'immersive-home': route.path === '/', 'immersive-demo': route.path === '/demo' }" @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="header-shell">
       <BaseLiquidGlass
         class="site-header"
         :radius="999"
-        :displacement="12"
-        :blur="0.28"
-        :saturation="140"
+        :displacement="41"
+        :blur="0"
+        :saturation="150"
+        :aberration="0"
+        :elasticity="0.1"
         over-light
-        tint="rgb(255 255 255 / 0.82)"
+        tint="linear-gradient(176deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.44) 46%, rgb(255 255 255 / 0.44))"
       >
         <nav class="navigation" aria-label="Main navigation">
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink>
@@ -42,14 +44,30 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
         </nav>
       </BaseLiquidGlass>
 
-      <!-- Outside the pane on purpose: the glass clips its own contents, and
-           the drawer hangs below the pill. -->
-      <nav v-if="mobileMenuOpen" id="mobile-navigation" class="mobile-navigation" aria-label="Mobile navigation">
-        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
-        <div class="mobile-actions">
-          <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
-        </div>
-      </nav>
+      <!-- A sibling of the pill, not a child of it: the glass clips its own
+           contents, and the drawer hangs below the pill. Same glass settings as
+           the pill, but a much denser tint: this is a tall panel laid over body
+           copy rather than a 52px bar, and at the pill's ~0.6 tint the page's
+           own headings read straight through the menu labels. -->
+      <BaseLiquidGlass
+        v-if="mobileMenuOpen"
+        class="mobile-navigation"
+        :radius="20"
+        :displacement="41"
+        :blur="0"
+        :saturation="150"
+        :aberration="0"
+        :elasticity="0.1"
+        over-light
+        tint="linear-gradient(176deg, rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.91) 46%, rgb(255 255 255 / 0.94))"
+      >
+        <nav id="mobile-navigation" class="mobile-nav-body" aria-label="Mobile navigation">
+          <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
+          <div class="mobile-actions">
+            <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
+          </div>
+        </nav>
+      </BaseLiquidGlass>
     </div>
     <slot />
     <MeadowFooter />
@@ -61,6 +79,13 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 :root { --primary: #389e4b; --primary-foreground: #fff; --background: #fefefd; --foreground: #222a25; --muted-foreground: #737a75; --border: #e7eae6; font-family: 'Inter', sans-serif; color: var(--foreground); background: var(--background); font-synthesis: none; letter-spacing: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; }
+/* The hero's down arrow is an in-page anchor, and a jump cut from a full-bleed
+   hero to the next section reads as a page change rather than a scroll. The
+   offset keeps the target clear of the floating header. Anyone who has asked
+   for less motion gets the jump back. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+:target { scroll-margin-top: 88px; }
 button, input, a { -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; }
 button, a { touch-action: manipulation; }
@@ -80,12 +105,16 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .header-shell { position: sticky; top: 12px; z-index: 100; width: calc(100% - 48px); max-width: 1104px; margin: 12px auto 0; flex: 0 0 auto; }
 .site-header { border-radius: 999px; }
 .navigation { min-height: 52px; padding-inline: 22px; }
-.mobile-navigation { border-radius: 20px; top: calc(100% + 10px); background: #f6fbf1; }
+.mobile-navigation { border-radius: 20px; top: calc(100% + 10px); }
 .immersive-home .header-shell { position: fixed; top: 12px; left: 24px; right: 24px; width: auto; margin: 0 auto; }
 .site-header .brand img { width: 120px; }
 .navigation { width: 100%; }
 .site-header .button { min-height: 34px; padding: 7px 17px; font-size: 12px; }
 .immersive-home .nav-link { color: #36503d; }
+/* On a phone the demo runs edge to edge with no bezel, so the header floats
+   over the map the way it does over the hero — in the flow it left a band of
+   page above the map and cost the demo that much height. */
+@media (max-width: 760px) { .immersive-demo .header-shell { position: fixed; top: 10px; left: 12px; right: 12px; width: auto; margin: 0; } }
 @media (max-width: 767px) { .header-shell { top: 10px; width: calc(100% - 24px); } .immersive-home .header-shell { left: 12px; right: 12px; width: auto; } .navigation { min-height: 50px; padding-inline: 18px; } }
 .navigation { max-width: 1248px; min-height: 58px; margin: 0 auto; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; align-items: center; flex-shrink: 0; }
@@ -101,6 +130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .button-primary:hover { background: #2d853e; }
 .mobile-toggle { display: none; width: 44px; height: 44px; align-items: center; justify-content: center; background: transparent; border: 0; }
 .mobile-navigation { display: none; }
+.mobile-nav-body { display: flex; flex-direction: column; padding: 14px 20px 20px; overflow-y: auto; }
 .site-footer { width: 100%; max-width: 1104px; padding: 55px 40px 26px; margin: auto auto 0; color: var(--muted-foreground); font-size: 11px; }
 .footer-top { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px; padding-bottom: 40px; }
 .footer-brand p { font-size: 12px; line-height: 1.8; margin: 18px 0 0; }
@@ -131,10 +161,10 @@ h2 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 500; }
   .desktop-nav, .desktop-actions { display: none; }
   .mobile-toggle { display: flex; }
   .navigation { min-height: 56px; padding: 0 24px; }
-  /* Opaque, not glass: this sits inside the header, and a backdrop-filter
-     nested inside another one does not re-sample the page behind it — the
-     blur was a no-op and the page's headings ghosted through the fill. */
-  .mobile-navigation { display: flex; position: absolute; inset: calc(100% + 10px) 0 auto; flex-direction: column; padding: 14px 20px 20px; background: #f6fbf1; border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 18px 34px #22312622; max-height: calc(100svh - 96px); overflow-y: auto; }
+  /* The drawer is glass now. It sits outside the pill rather than inside it,
+     so its own backdrop sampling is not nested in the header's — the earlier
+     plain fill was there because a nested backdrop-filter is a no-op. */
+  .mobile-navigation { display: flex; position: absolute; inset: calc(100% + 10px) 0 auto; max-height: calc(100svh - 96px); }
   .mobile-navigation .nav-link { min-height: 44px; font-size: 14px; }
   .mobile-actions { margin-top: 18px; }
   .mobile-actions .button { flex: 1; min-height: 44px; }

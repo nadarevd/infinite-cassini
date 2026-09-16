@@ -81,7 +81,7 @@ const steps = [
       </div>
 
       <div class="step-stage">
-        <ProductScene :loop="step.scene === 'garden' ? 10 : 9">
+        <ProductScene :loop="step.scene === 'garden' ? 6.5 : 5.5">
           <ProductScenePlant v-if="step.scene === 'plant'" />
           <ProductSceneWalk v-else-if="step.scene === 'walk'" />
           <ProductSceneGarden v-else />

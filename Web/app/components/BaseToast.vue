@@ -53,6 +53,14 @@ const general = useGeneralStore();
   box-shadow: 0 8px 30px #1d2c2333;
 }
 
+/* One line, always. "Meadow is coming soon." broke across two lines inside a
+   pill, which reads as a paragraph in a bubble rather than a toast. Every
+   message the store sends is this short; a long one would push the pill past
+   the viewport rather than wrap. */
+.site-toast span {
+  white-space: nowrap;
+}
+
 .site-toast-close {
   display: grid;
   place-items: center;

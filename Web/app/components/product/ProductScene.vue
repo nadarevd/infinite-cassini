@@ -11,7 +11,7 @@
  * timeline can be stopped by toggling `animation-play-state` in one place:
  * when the phone is off screen, and when the visitor asked for less motion.
  */
-withDefaults(defineProps<{ loop?: number }>(), { loop: 9 });
+withDefaults(defineProps<{ loop?: number }>(), { loop: 6 });
 
 const { root, running } = useSceneLoop();
 </script>

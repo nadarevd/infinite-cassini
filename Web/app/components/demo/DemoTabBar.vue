@@ -18,7 +18,15 @@ defineProps<{ gardenCount: number; canPlant: boolean }>();
 </script>
 
 <template>
-  <BaseLiquidGlass :radius="999" :displacement="10" :blur="0.3" class="bar">
+  <BaseLiquidGlass
+    class="bar"
+    :radius="999"
+    :displacement="41"
+    :blur="0"
+    :saturation="150"
+    :aberration="0"
+    :elasticity="0.1"
+  >
     <nav class="bar-inner" aria-label="Demo navigation">
       <button
         class="tab"

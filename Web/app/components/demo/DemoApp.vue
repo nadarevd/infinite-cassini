@@ -293,10 +293,12 @@ function restart() {
   opacity: 0.6;
 }
 
-/* Bare mode: no status bar above, so the stack starts at the top. */
+/* Bare mode: no status bar above, but the site's own header floats over the
+   map here, so the stack clears that instead — 10px of offset plus a 56px pill
+   plus the same 12px breathing room the rest of the stack uses. */
 @media (max-width: 760px) {
   .top-stack {
-    inset: 14px 12px auto;
+    inset: 78px 12px auto;
   }
 }
 </style>
