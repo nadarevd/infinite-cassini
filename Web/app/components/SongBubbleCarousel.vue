@@ -118,6 +118,8 @@ onBeforeUnmount(() => {
           width="360"
           height="460"
           draggable="false"
+          loading="lazy"
+          decoding="async"
         />
       </figure>
     </div>

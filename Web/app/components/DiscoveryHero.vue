@@ -22,7 +22,36 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
 
 <template>
   <section class="discovery-hero" aria-labelledby="hero-title">
-    <video ref="video" class="hero-backdrop" :src="source" poster="/images/meadow-video-poster.jpg" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" @error="paused = true" />
+    <!--
+      The still is its own <img>, not the video's `poster`.
+
+      A poster attribute takes one fixed file, so every visitor was downloading
+      the 3828px, 1.9MB original — it was the Largest Contentful Paint on the
+      home page and most of a 3s LCP. As an image it can carry a srcset, so a
+      phone takes 57KB and a desktop 203KB, and WebP with a JPEG fallback does
+      the rest. The video sits on top and is transparent until its first frame,
+      so the still shows through until the motion actually starts.
+    -->
+    <picture>
+      <source
+        type="image/webp"
+        srcset="/images/meadow-hero-800.webp 800w, /images/meadow-hero-1280.webp 1280w, /images/meadow-hero-1920.webp 1920w"
+        sizes="100vw"
+      />
+      <img
+        class="hero-backdrop hero-still"
+        src="/images/meadow-hero-1280.jpg"
+        srcset="/images/meadow-hero-800.jpg 800w, /images/meadow-hero-1280.jpg 1280w, /images/meadow-hero-1920.jpg 1920w"
+        sizes="100vw"
+        width="1920"
+        height="1085"
+        alt=""
+        aria-hidden="true"
+        fetchpriority="high"
+        decoding="async"
+      />
+    </picture>
+    <video ref="video" class="hero-backdrop hero-motion" :src="source" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" @error="paused = true" />
     <div class="scene-wash" />
     <div class="hero-copy">
       <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="169" height="39" fetchpriority="high" /></h1>
@@ -38,6 +67,8 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
 <style scoped>
 .discovery-hero { position: relative; isolation: isolate; display: grid; place-items: center; height: 92svh; min-height: 650px; max-height: 1080px; overflow: hidden; background: #368bba; color: white; }
 .hero-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; z-index: -3; }
+/* The still sits under the video, which is transparent until it paints. */
+.hero-still { z-index: -4; }
 .scene-wash { position: absolute; inset: 0; z-index: -2; background: linear-gradient(180deg, #163d5920, #18384b55 35%, #18384b45 65%, #12352466); }
 .hero-copy { padding: 108px 24px 118px; text-align: center; text-shadow: 0 2px 20px #16344760; }
 h1 { margin: 0 auto 34px; width: min(460px, 78%); }

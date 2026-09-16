@@ -2,17 +2,44 @@
 import { ArrowRight, Mail, Pause, Play } from '@lucide/vue'
 const email = ref('')
 const video = ref<HTMLVideoElement | null>(null)
+const section = ref<HTMLElement | null>(null)
 const paused = ref(true)
 const source = ref<string>()
+/**
+ * Nothing here loads until the footer is nearly on screen.
+ *
+ * This sits at the very bottom of every page, and both the still and the
+ * CloudFront mp4 were being fetched during the first paint — competing for
+ * bandwidth with the hero image the visitor is actually looking at.
+ */
+const near = ref(false)
 let motion: MediaQueryList | undefined
+let observer: IntersectionObserver | undefined
 async function play() {
   source.value = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260328_083109_283f3553-e28f-428b-a723-d639c617eb2b.mp4'
   await nextTick()
   try { await video.value?.play() } catch { paused.value = true }
 }
-function updateMotion() { if (motion?.matches) video.value?.pause(); else void play() }
-onMounted(() => { motion = matchMedia('(prefers-reduced-motion: reduce)'); updateMotion(); motion.addEventListener('change', updateMotion) })
-onBeforeUnmount(() => motion?.removeEventListener('change', updateMotion))
+function updateMotion() { if (!near.value) return; if (motion?.matches) video.value?.pause(); else void play() }
+onMounted(() => {
+  motion = matchMedia('(prefers-reduced-motion: reduce)')
+  motion.addEventListener('change', updateMotion)
+  // No observer (or no section yet) is not a reason to show nothing: fall back
+  // to the old eager behaviour rather than a permanently blank panel.
+  if (!section.value || typeof IntersectionObserver === 'undefined') {
+    near.value = true
+    updateMotion()
+    return
+  }
+  observer = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return
+    near.value = true
+    observer?.disconnect()
+    updateMotion()
+  }, { rootMargin: '300px' })
+  observer.observe(section.value)
+})
+onBeforeUnmount(() => { motion?.removeEventListener('change', updateMotion); observer?.disconnect() })
 function subscribe() {
   const body = encodeURIComponent(`Hi Meadow,\n\nPlease send me launch updates at ${email.value}.`)
   window.location.href = `mailto:admin@plantasong.com?subject=Meadow%20launch%20updates&body=${body}`
@@ -21,8 +48,8 @@ function subscribe() {
 
 <template>
   <footer class="meadow-footer">
-    <section class="footer-invitation" aria-labelledby="footer-invitation-title">
-      <video ref="video" :src="source" poster="/images/footer-poster.jpg" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" />
+    <section ref="section" class="footer-invitation" aria-labelledby="footer-invitation-title">
+      <video ref="video" :src="source" :poster="near ? '/images/footer-poster-1280.jpg' : undefined" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" />
       <div class="invitation-copy"><h2 id="footer-invitation-title">Your next favorite is<br />somewhere out there.</h2><p>Take a walk. Find a song. Leave one for someone else.<br />A little music can change the way you see a place.</p><AppStoreLink class="button invitation-button">Find your soundtrack <ArrowRight :size="16" /></AppStoreLink></div>
       <button class="footer-motion" :aria-label="paused ? 'Play footer video' : 'Pause footer video'" :title="paused ? 'Play footer video' : 'Pause footer video'" @click="paused ? play() : video?.pause()"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button>
     </section>
