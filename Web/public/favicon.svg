@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Meadow">
+  <!-- Solid green tile so the mark stays visible on both light and dark tab
+       bars: a bare white glyph disappears on light Chrome, a bare green one
+       muddies on dark Safari. Same mark as the wordmark in meadow-logo.svg. -->
+  <rect width="64" height="64" rx="14" fill="#389E4B"/>
+  <g transform="translate(16.7 14) scale(0.923)" fill="#fff">
+    <path d="M17.9163 0.02037C23.6233 2.01715 28.4291 4.91247 30.9321 9.10571C33.235 12.9994 33.1348 17.5921 30.3314 21.5855C29.8308 17.0928 27.528 13.6983 24.0238 11.6016C22.4218 10.6033 20.8199 10.0043 19.318 9.70474V28.2748C19.318 33.1669 16.2142 37.0606 11.6087 38.4584C6.90289 39.956 2.39741 37.9591 1.39619 34.2651C0.394968 30.571 3.2985 26.9769 7.90411 25.4793C11.2082 24.381 14.4121 24.8803 16.3144 26.5775V2.61618C16.3144 1.1186 17.1154 -0.179307 17.9163 0.02037Z"/>
+    <path d="M16.8938 18.9818C15.0993 15.6371 13.0839 14.0266 9.7917 12.9321C5.92057 11.6289 3.28293 7.77088 2.15723 2.34204C6.29493 3.13679 10.0812 5.10699 12.8037 8.29805C15.1799 11.0386 16.427 14.7207 16.8938 18.9818Z"/>
+  </g>
+</svg>

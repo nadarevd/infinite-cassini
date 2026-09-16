@@ -58,6 +58,14 @@ export default defineNuxtConfig({
         // App Store id exists. Replace the placeholder before shipping.
         // { name: 'apple-itunes-app', content: 'app-id=REPLACE_ME' },
       ],
+      link: [
+        // The SVG is the one modern browsers use; the 32px PNG covers Safari
+        // and anything older. Both are the green tile, so the mark reads on a
+        // light and a dark tab bar without a second, inverted file.
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+      ],
     },
   },
 
