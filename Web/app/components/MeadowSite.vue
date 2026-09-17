@@ -213,10 +213,15 @@ input:focus-visible {
   font-size: 12px;
 }
 
-.immersive-home .nav-link {
-  color: #fdfffd;
-  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
-}
+/*
+ * No home-page exception for the nav ink.
+ *
+ * This used to force white over the hero, from when the pill was a dense white
+ * pane on a darker wash. With today's 40%-white glass the photo comes through
+ * lightened — the sky under the links composites to around rgb(124,191,244),
+ * where white text measures 1.6–2.0:1 and the standard dark ink measures
+ * 7.3–13.5:1. So the hero gets the same ink as every other page.
+ */
 
 /* On a phone the demo runs edge to edge with no bezel, so the header floats
    over the map the way it does over the hero — in the flow it left a band of
@@ -291,7 +296,6 @@ input:focus-visible {
 
 .nav-link:hover{
   color: var(--primary);
-  text-shadow: 0 1px 5px rgba(22, 166, 48, 0.4) !important;
 }
 
 .nav-link.router-link-exact-active {
