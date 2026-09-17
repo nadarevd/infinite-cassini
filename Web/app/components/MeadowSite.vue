@@ -36,6 +36,9 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink>
           <div class="desktop-nav"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink></div>
           <div class="desktop-actions">
+            <a class="discord-icon" v-bind="DISCORD_LINK_ATTRS" title="Meadow on Discord" aria-label="Meadow on Discord">
+              <BaseDiscordIcon :size="17" />
+            </a>
             <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
           </div>
           <button class="mobile-toggle" :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'" :title="mobileMenuOpen ? 'Close menu' : 'Open menu'" :aria-expanded="mobileMenuOpen" aria-controls="mobile-navigation" @click="mobileMenuOpen = !mobileMenuOpen">
@@ -64,6 +67,9 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
         <nav id="mobile-navigation" class="mobile-nav-body" aria-label="Mobile navigation">
           <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
           <div class="mobile-actions">
+            <a class="discord-icon" v-bind="DISCORD_LINK_ATTRS" title="Meadow on Discord" aria-label="Meadow on Discord">
+              <BaseDiscordIcon :size="18" />
+            </a>
             <AppStoreLink class="button button-primary">Get Meadow <ArrowRight :size="15" /></AppStoreLink>
           </div>
         </nav>
@@ -122,7 +128,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .desktop-nav { display: flex; align-items: center; gap: 28px; }
 .nav-link { padding: 12px 0; color: var(--muted-foreground); font-size: 13px; font-weight: 500; transition: color 150ms; }
 .nav-link:hover, .nav-link.router-link-exact-active { color: var(--primary); }
-.desktop-actions, .mobile-actions { display: flex; gap: 10px; }
+.desktop-actions, .mobile-actions { display: flex; align-items: center; gap: 10px; }
+/* Sized to the CTA beside it rather than to the glyph, so the two read as one
+   pair of controls rather than a button with something stuck to it. */
+.discord-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--border); background: #fff; color: #5a6b5e; transition: color 150ms, border-color 150ms, background 150ms; }
+.discord-icon:hover { color: var(--primary); border-color: #389e4b55; background: #f3f9f1; }
+.immersive-home .discord-icon { border-color: #ffffff80; background: #ffffff5c; color: #36503d; }
+.immersive-home .discord-icon:hover { background: #ffffff9e; color: var(--primary); }
+.mobile-actions .discord-icon { width: 44px; height: 44px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 10px 21px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; font-weight: 500; transition: background 150ms; }
 .button-ghost { background: transparent; border-color: #dfe3df; }
 .button-ghost:hover { background: #f1f5ef; }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, MessageCircle, Sprout } from "@lucide/vue";
+import { ArrowRight, MessageCircle, MessagesSquare, Sprout } from "@lucide/vue";
 import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
 
 /**
@@ -69,6 +69,18 @@ const questions = [
       <SongBubbleCarousel />
     </section>
 
+
+    <section class="community-band section-inner" aria-labelledby="community-title">
+      <SectionBadge :icon="MessagesSquare" class="mb-6">The Meadow Discord</SectionBadge>
+      <h2 id="community-title">Wander with other people.</h2>
+      <p>
+        Swap finds, argue about what belongs where, and hear what is being
+        planted before anyone else does.
+      </p>
+      <a class="button button-primary community-cta" v-bind="DISCORD_LINK_ATTRS">
+        <BaseDiscordIcon :size="17" /> Join the Discord
+      </a>
+    </section>
 
     <section class="faq-section section-inner" aria-labelledby="faq-title">
       <div>
@@ -541,6 +553,46 @@ blockquote {
     height: 620px;
   }
 }
+/*
+ * The Discord band.
+ *
+ * One claim, one button, no card. It sits between the tour and the FAQ as a
+ * breath rather than another thing to read, so it is centred, short, and the
+ * only place on the page where the green fill is the whole point.
+ */
+.community-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-block: 20px 90px;
+}
+
+.community-band h2 {
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.community-band p {
+  max-width: 460px;
+  margin: 20px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+}
+
+.community-cta {
+  margin-top: 28px;
+  gap: 10px;
+}
+
+@media (max-width: 899px) {
+  .community-band { padding-block: 8px 64px; }
+}
+
 .faq-section {
   display: grid;
   grid-template-columns: 1fr 1.5fr;
