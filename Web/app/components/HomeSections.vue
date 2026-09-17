@@ -3,45 +3,10 @@ import { ArrowRight, MessageCircle, Sprout } from "@lucide/vue";
 import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
 
 /**
- * The three claims this page makes about the app, each with a looping scene.
- *
- * Deliberately not the same three as the product page's plant/discover/collect
- * walkthrough: this section sits between the song carousel and the FAQ, so it
- * answers "what is it like to have this" rather than "how do I use it".
- *
- * The loop lengths are staggered on purpose. Three tiles on one clock beat
- * together like a slideshow; a second apart they read as three separate things
- * happening, which is what they are.
+ * The claims this page makes about the app now live in HomeAppTour, beside the
+ * screenshot each one is visible in — a tile that says "a garden that
+ * remembers" next to the actual garden screen argues its own case.
  */
-const features = [
-  {
-    scene: "garden",
-    image: "halo-3",
-    loop: 3.5,
-    title: "A garden that remembers",
-    body: "Every song you collect keeps the place you found it. Search by song, artist, or album, and watch your own corner of Meadow fill up.",
-    link: "See what keeps",
-    to: "/product",
-  },
-  {
-    scene: "nearby",
-    image: "halo-5",
-    loop: 3,
-    title: "Close enough to hear it",
-    body: "A seed stays an anonymous dot until you are within 200 metres. Walk closer and it opens into the song, the note, and who left it.",
-    link: "Try the demo",
-    to: "/demo",
-  },
-  {
-    scene: "note",
-    image: "halo-2",
-    loop: 3,
-    title: "A note comes with it",
-    body: "Every seed can carry a message. That is the whole difference between a playlist and something a stranger left for you to find.",
-    link: "How planting works",
-    to: "/product",
-  },
-];
 const questions = [
   {
     question: "What is a seed?",
@@ -79,8 +44,9 @@ const questions = [
 <template>
   <div class="home-sections">
 
+    <HomeAppTour id="inside-meadow" />
+
     <section
-      id="inside-meadow"
       class="song-showcase section-inner"
       aria-labelledby="showcase-title"
     >
@@ -103,26 +69,6 @@ const questions = [
       <SongBubbleCarousel />
     </section>
 
-
-    <section
-      class="features section-inner"
-      aria-label="Inside Meadow"
-    >
-      <div class="feature-grid">
-        <article v-for="feature in features" :key="feature.title" class="feature">
-          <HomeFeatureTile :loop="feature.loop" :image="feature.image">
-            <HomeFeatureGarden v-if="feature.scene === 'garden'" />
-            <HomeFeatureNearby v-else-if="feature.scene === 'nearby'" />
-            <HomeFeatureNote v-else />
-          </HomeFeatureTile>
-          <h3>{{ feature.title }}</h3>
-          <p>{{ feature.body }}</p>
-          <NuxtLink :to="feature.to" class="inline-link">
-            {{ feature.link }} <ArrowRight :size="16" />
-          </NuxtLink>
-        </article>
-      </div>
-    </section>
 
     <section class="faq-section section-inner" aria-labelledby="faq-title">
       <div>
@@ -595,61 +541,6 @@ blockquote {
     height: 620px;
   }
 }
-/*
- * The three-up feature block.
- *
- * Equal columns that each stack tile -> title -> body -> link. `align-content: start` on the article keeps the three links from
- * drifting to different heights when one body wraps to an extra line.
- */
-.features {
-  padding-block: 40px 100px;
-}
-
-.feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
-}
-
-.feature {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-}
-
-.feature h3 {
-  margin: 26px 0 0;
-  font-size: 23px;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-.feature p {
-  margin: 12px 0 18px;
-  font-size: 14px;
-  line-height: 1.75;
-  color: var(--muted-foreground);
-}
-
-.feature .inline-link {
-  justify-self: start;
-}
-
-@media (max-width: 899px) {
-  .features {
-    padding-block: 24px 72px;
-  }
-  .feature-grid {
-    grid-template-columns: 1fr;
-    gap: 48px;
-  }
-  .feature h3 {
-    font-size: 21px;
-  }
-}
-
 .faq-section {
   display: grid;
   grid-template-columns: 1fr 1.5fr;

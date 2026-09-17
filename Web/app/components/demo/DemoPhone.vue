@@ -9,11 +9,16 @@
  * On a phone it is removed entirely. Drawing a phone inside a phone wastes the
  * screen and reads as a toy; below 760px the app simply fills the section, at
  * which point the visitor is holding the bezel.
+ *
+ * `framed` opts out of that. The app tour is the opposite case: it is a gallery
+ * of screenshots rather than something you drive, and bare on a narrow screen
+ * it reads as the website having turned into the app.
  */
+withDefaults(defineProps<{ framed?: boolean }>(), { framed: false })
 </script>
 
 <template>
-  <div class="phone-frame">
+  <div class="phone-frame" :class="{ framed }">
     <div class="phone-body">
       <div class="phone-screen">
         <slot />
@@ -88,13 +93,13 @@
   pointer-events: none;
 }
 
-/* Bare mode: the device is the device. */
+/* Bare mode: the device is the device. Skipped when `framed`. */
 @media (max-width: 760px) {
-  .phone-frame {
+  .phone-frame:not(.framed) {
     width: 100%;
   }
 
-  .phone-body {
+  .phone-frame:not(.framed) .phone-body {
     /* Tall enough to be a real screen, short enough to leave the page
        obviously scrollable underneath. `svh` so a mobile browser's collapsing
        toolbar cannot crop the tab bar. The header floats over this rather than
@@ -107,12 +112,12 @@
     box-shadow: none;
   }
 
-  .phone-screen {
+  .phone-frame:not(.framed) .phone-screen {
     border-radius: 0;
   }
 
-  .phone-island,
-  .phone-indicator {
+  .phone-frame:not(.framed) .phone-island,
+  .phone-frame:not(.framed) .phone-indicator {
     display: none;
   }
 }

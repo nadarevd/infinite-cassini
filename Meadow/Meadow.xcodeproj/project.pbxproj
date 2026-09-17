@@ -8,6 +8,7 @@
 
 /* Begin PBXFileReference section */
 		5EED00000000000000000004 /* Meadow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Meadow.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EED00000000000000000020 /* Meadow.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Meadow.storekit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +34,7 @@
 			isa = PBXGroup;
 			children = (
 				5EED00000000000000000005 /* Meadow */,
+				5EED00000000000000000020 /* Meadow.storekit */,
 				5EED00000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";

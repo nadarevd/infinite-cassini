@@ -29,8 +29,8 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
         :saturation="150"
         :aberration="0"
         :elasticity="0.1"
-        over-light
-        tint="linear-gradient(176deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.44) 46%, rgb(255 255 255 / 0.44))"
+
+        tint="rgba(0, 0, 0, 0.14)"
       >
         <nav class="navigation" aria-label="Main navigation">
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink>
@@ -110,7 +110,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .site-header .brand img { width: 120px; }
 .navigation { width: 100%; }
 .site-header .button { min-height: 34px; padding: 7px 17px; font-size: 12px; }
-.immersive-home .nav-link { color: #36503d; }
+.immersive-home .nav-link { color: #fdfdfd; }
 /* On a phone the demo runs edge to edge with no bezel, so the header floats
    over the map the way it does over the hero — in the flow it left a band of
    page above the map and cost the demo that much height. */
