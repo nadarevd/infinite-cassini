@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Flower2 } from "@lucide/vue";
+import { ArrowRight, Flower2, MousePointerClick } from "@lucide/vue";
 import DemoPhone from "~/components/demo/DemoPhone.vue";
 
 /**
@@ -18,32 +18,32 @@ const chapters = [
   {
     key: "nearby",
     side: "left",
-    title: "Close enough to hear it",
-    body: "A seed stays an anonymous dot until you are within 200 metres of it.",
+    title: "Find songs hidden around you",
+    body: "A seed stays an anonymous dot until you walk within 200 metres of it.",
     shot: "map-seed-selected",
     alt: "The Meadow map with song markers nearby and one seed opened, showing pickups, likes, time left and distance.",
   },
   {
     key: "note",
     side: "left",
-    title: "A note comes with it",
-    body: "Every seed can carry a message from whoever left it there.",
+    title: "Read the note left with it",
+    body: "Every seed can carry a message from whoever planted it there.",
     shot: "seed-detail-note-comments",
     alt: "A seed in Meadow showing the song, the note left with it, and comments from other people.",
   },
   {
     key: "garden",
     side: "right",
-    title: "A garden that remembers",
-    body: "Everything you collect keeps the place you found it.",
+    title: "Keep every song you collect",
+    body: "Your garden remembers each song and the place you found it.",
     shot: "garden-collection",
     alt: "The Meadow garden screen listing collected songs with a map of where they were found.",
   },
   {
     key: "community",
     side: "right",
-    title: "The meadow answers back",
-    body: "Other people are already out there, planting and picking things up.",
+    title: "See what people plant nearby",
+    body: "A running feed of what is being planted and picked up around you.",
     shot: "community-feed",
     alt: "The Meadow community feed showing what nearby people have planted recently.",
   },
@@ -115,18 +115,8 @@ function position(index: number) {
     <div class="tour-stage">
       <div class="tour-column column-left">
         <div v-for="{ chapter, index } in columns.left" :key="chapter.key" class="tour-slot">
-          <BaseLiquidGlass
-            class="tour-card"
-            :class="{ 'is-active': index === active }"
-            :radius="24"
-            :displacement="41"
-            :blur="1"
-            :saturation="100"
-            :aberration="0"
-            :elasticity="0.8"
-          >
             <button class="card-inner" type="button" @click="show(index)">
-              <HomeFeatureTile class="card-art" :loop="5.5" :image="`halo-${index % 2 ? 5 : 3}`">
+              <HomeFeatureTile class="card-art" :loop="3.5" :image="`halo-${index % 2 ? 5 : 3}`">
                 <HomeFeatureNearby v-if="chapter.key === 'nearby'" />
                 <HomeFeatureNote v-else-if="chapter.key === 'note'" />
                 <HomeFeatureGarden v-else-if="chapter.key === 'garden'" />
@@ -135,7 +125,6 @@ function position(index: number) {
               <h3>{{ chapter.title }}</h3>
               <p>{{ chapter.body }}</p>
             </button>
-          </BaseLiquidGlass>
 
           <!--
             The leaves that tie a card to the phone.
@@ -199,16 +188,6 @@ function position(index: number) {
 
       <div class="tour-column column-right">
         <div v-for="{ chapter, index } in columns.right" :key="chapter.key" class="tour-slot">
-          <BaseLiquidGlass
-            class="tour-card"
-            :class="{ 'is-active': index === active }"
-            :radius="24"
-            :displacement="41"
-            :blur="1"
-            :saturation="100"
-            :aberration="0"
-            :elasticity="0.8"
-          >
             <button class="card-inner" type="button" @click="show(index)">
               <HomeFeatureTile class="card-art" :loop="5.5" :image="`halo-${index % 2 ? 5 : 3}`">
                 <HomeFeatureNearby v-if="chapter.key === 'nearby'" />
@@ -219,7 +198,6 @@ function position(index: number) {
               <h3>{{ chapter.title }}</h3>
               <p>{{ chapter.body }}</p>
             </button>
-          </BaseLiquidGlass>
 
           <!--
             The leaves that tie a card to the phone.
@@ -248,6 +226,26 @@ function position(index: number) {
             </span>
           </span>
         </div>
+      </div>
+    </div>
+
+    <!--
+      Where the tour lets out.
+
+      Four cards make a case and then stop; without this the only next move on
+      the page is to keep scrolling. Meadow is not on the App Store yet, so the
+      primary button cannot be "download". It is the walkthrough, with the
+      playable demo beside it for anyone who would rather try than read.
+    -->
+    <div class="tour-cta">
+      <p class="tour-cta-line">Meadow is not out yet. Here is the whole idea, in two minutes.</p>
+      <div class="tour-cta-actions">
+        <NuxtLink to="/product" class="button button-primary">
+          See how Meadow works <ArrowRight :size="15" />
+        </NuxtLink>
+        <NuxtLink to="/demo" class="button button-ghost">
+          Try the demo <MousePointerClick :size="15" />
+        </NuxtLink>
       </div>
     </div>
 
@@ -326,7 +324,7 @@ function position(index: number) {
   /* Above its own connector: a leaf crossing the corner of the card it came
      from reads as a glitch rather than as depth. */
   z-index: 1;
-  border-radius: 24px;
+  border-radius: 0px;
   opacity: 0.35;
   transition: opacity 320ms ease-in-out, transform 320ms ease-in-out;
 }
@@ -337,15 +335,15 @@ function position(index: number) {
 
 .tour-card :deep(.glass),
 .tour-card :deep(.glass__warp) {
-  border-radius: 24px !important;
+  border-radius: 0px !important;
 }
 
 .card-inner {
   display: block;
   width: 100%;
-  padding: 16px 18px 20px;
-  border: 0;
   background: transparent;
+  padding: 0;
+  border: 0;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -534,6 +532,49 @@ function position(index: number) {
   .shot { transition: opacity 120ms ease; }
   .tour-link.is-active .link-line path { animation: none; }
   .tour-link.is-active .leaf { animation: none; opacity: 0.8; }
+}
+
+/*
+ * The tour's exit.
+ *
+ * Centred under the three-column stage rather than tucked into a card, so it
+ * reads as the end of the section's argument instead of a fifth claim.
+ */
+.tour-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-top: 64px;
+  text-align: center;
+}
+
+.tour-cta-line {
+  max-width: 420px;
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+  text-wrap: balance;
+}
+
+.tour-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 599px) {
+  .tour-cta {
+    margin-top: 44px;
+  }
+  /* Full-width stacked buttons: side by side at this width they wrap into two
+     half-empty pills that no longer read as a primary and a secondary. */
+  .tour-cta-actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
 }
 
 /* One column: the leaves have nothing to span, so they go rather than bend. */

@@ -22,8 +22,8 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
     @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="header-shell">
-      <BaseLiquidGlass class="site-header" :radius="999" :displacement="51" :blur="0.2" :saturation="150" :aberration="0"
-        :elasticity="0.1" tint="rgba(255,255,255,0.4)">
+      <BaseLiquidGlass class="site-header" :radius="999" :displacement="51" :blur="0.7" :saturation="150" :aberration="0"
+        :elasticity="0.1" tint="rgba(255,255,255,1)">
         <nav class="navigation" aria-label="Main navigation">
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154"
               height="36" /></NuxtLink>
@@ -99,6 +99,25 @@ body {
   margin: 0;
 }
 
+/*
+ * Nothing on this site scrolls sideways.
+ *
+ * Several sections deliberately break out of the content column: the album
+ * carousel is `100vw` wide and the app tour paints a glow `-10vw` past each
+ * edge. On desktop `100vw` also counts the scrollbar, so the page ends up a
+ * scrollbar's width too wide; on a phone the glow does the same. Either way
+ * the visitor can drag the whole layout off-centre into empty space.
+ *
+ * `clip` rather than `hidden` on purpose: `overflow: hidden` on the root turns
+ * <html> into a scroll container, which silently kills `position: sticky` and
+ * smooth anchor scrolling. `clip` simply refuses the overflow.
+ */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 /* The hero's down arrow is an in-page anchor, and a jump cut from a full-bleed
    hero to the next section reads as a page change rather than a scroll. The
    offset keeps the target clear of the floating header. Anyone who has asked
@@ -152,6 +171,9 @@ input:focus-visible {
 
 .landing {
   min-height: 100svh;
+  /* A second line of defence, scoped to the app shell: a child that bleeds
+     past the edge is clipped here even if the document root is overridden. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   background: radial-gradient(#389e4b09 .7px, transparent .7px) 0 0 / 7px 7px, var(--background);
@@ -178,6 +200,36 @@ input:focus-visible {
 
 .site-header {
   border-radius: 999px;
+}
+
+/*
+ * No text shadow on the header pill.
+ *
+ * The glass package hard-codes `text-shadow: 0 2px 12px rgba(0,0,0,0.4)` as an
+ * inline style on the element it wraps the slot in, on the assumption that
+ * glass floats over something dark. This pill does not: it is 40% white over a
+ * near-white page, and the shadow smeared a grey halo under 13px nav labels.
+ *
+ * The package's own way out is `over-light`, but that prop does much more than
+ * drop the shadow. It also lays two black fills over the pane (one of them at
+ * full opacity in `mix-blend-overlay`) and halves the displacement, so the pill
+ * would come out visibly darker and flatter. Overriding the one declaration is
+ * the smaller change.
+ *
+ * Everything in the pill, rather than the one element the package puts it on.
+ * An earlier version matched that element by its position in the package's own
+ * DOM, which is a structure this repo does not control and cannot test against;
+ * nothing in a header wants a text shadow, so the blunt rule is both safer and
+ * a truer statement of the intent.
+ *
+ * `!important` is not a preference here. An inline style cannot be outranked
+ * any other way. And no `:deep()`: this style block is global, so there is no
+ * scope to reach through, and `:deep()` would be written out verbatim into an
+ * invalid selector that the browser drops along with the declaration inside it.
+ */
+.site-header,
+.site-header * {
+  text-shadow: none !important;
 }
 
 .navigation {

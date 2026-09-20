@@ -1,20 +1,77 @@
 <script setup lang="ts">
-import { ArrowUpRight, CircleCheck, Tag } from "@lucide/vue";
+import { ArrowUpRight, BadgeCheck, CircleCheck, Clock, Hammer, MapPin, Sparkles, Sprout, Tag } from "@lucide/vue";
 
 useMeadowSeo({
   title: "Pricing — Meadow",
   description:
-    "Collecting is free forever. Meadow+ is $3.99 per month or $24.99 per year, for the people who leave the songs.",
+    "Meadow is in beta, starting in Toronto, and nothing is charged for yet. Collecting will be free forever; Meadow+ is planned at $3.99 per month or $24.99 per year.",
 });
 
 const annually = ref(false);
 
+/**
+ * Beta first, pricing second.
+ *
+ * Nothing on this page can be bought yet: Meadow launches as a beta in Toronto
+ * and there is no App Store listing. So the page leads with what is true today
+ * (free, unfinished, one city) and presents the plans below it as the shape
+ * of things once the beta ends, clearly labelled. The alternative is a pricing
+ * table that quietly implies a product you can pay for, which is the fastest
+ * way to lose the people who would have stuck around for the beta.
+ *
+ * These three lists are the honest version of "limitations". Keep them
+ * accurate; a beta page that oversells is worse than no beta page.
+ */
+const betaTruths = [
+  {
+    icon: Sparkles,
+    title: "Nothing is charged for",
+    body: "Every Meadow+ feature is switched on for everyone during the beta. There is no paywall, no trial clock, and no card to enter.",
+  },
+  {
+    icon: Hammer,
+    title: "Still being built",
+    body: "Expect rough edges. Playlist export, long-range stats and the rarer marker styles are landing during the beta rather than at the start of it.",
+  },
+  {
+    icon: Clock,
+    title: "Your garden is kept",
+    body: "Anything you collect in the beta stays yours when the beta ends. Pricing starts on a later build, not retroactively.",
+  },
+];
+
+/*
+ * `soon` marks a feature that is not in the beta build yet.
+ *
+ * Listed anyway, and labelled, rather than hidden until it ships: the plan is
+ * what the plan is, and a feature that quietly appears later looks less like
+ * progress than one that was promised and then delivered.
+ */
+/** The three things a beta planter keeps. Terms, so they are worded as terms. */
+const foundingPerks = [
+  {
+    icon: BadgeCheck,
+    title: "Founding planter badge,",
+    body: " kept on your profile for good.",
+  },
+  {
+    icon: Sparkles,
+    title: "Meadow+ free",
+    body: " for the whole beta, and for three months after it ends.",
+  },
+  {
+    icon: Tag,
+    title: "$0.99 first month",
+    body: " still yours if you decide to subscribe later.",
+  },
+];
+
 const plusFeatures = [
-  "Unlimited planting",
-  "Seeds live for 30 days",
-  "Apple Music playlist export",
-  "Month, 6-month, and year stats",
-  "Gold, Neon, and Vinyl markers",
+  { label: "Unlimited planting" },
+  { label: "Seeds live for 30 days" },
+  { label: "Apple Music playlist export", soon: true },
+  { label: "Month, 6-month, and year stats", soon: true },
+  { label: "Gold, Neon, and Vinyl markers", soon: true },
 ];
 
 const freeFeatures = [
@@ -26,6 +83,16 @@ const freeFeatures = [
 ];
 
 const questions = [
+  {
+    question: "Meadow is in beta. What does that actually cost me?",
+    answer:
+      "Nothing. There is no App Store listing yet, and during the beta every Meadow+ feature is on for everyone at no charge. The plans on this page are what pricing will look like once the beta ends, published early so nothing about it is a surprise.",
+  },
+  {
+    question: "What do I get for joining during the beta?",
+    answer:
+      "Founding planters keep a permanent badge on their profile, get Meadow+ free for the whole beta plus three months after it ends, and keep the $0.99 first month on top of that if they choose to subscribe.",
+  },
   {
     question: "Is collecting really free?",
     answer:
@@ -56,19 +123,132 @@ const questions = [
         <h1
           class="!text-[clamp(34px,3.9vw,50px)] !font-medium !leading-[1.04] tracking-[-0.035em]"
         >
-          Collecting is free.<br />Forever.
+          Free while<br />we are in beta.
         </h1>
-        <p class="mt-7 max-w-[430px] text-[17px] leading-[1.6]">
-          <span class="text-[var(--muted-foreground)]"
-            >Meadow+ is for the people who leave the songs.</span
-          >
-          A little more room to plant, grow, and make a place your own.
+        <p class="mt-7 max-w-[440px] text-[17px] leading-[1.6]">
+          
+          This app is still in <span class="text-[var(--primary)]">beta</span> but, don't worry, collecting stays free forever.
         </p>
+
+        <!--
+          What the beta actually is.
+
+          Above the fold on the copy side rather than tucked under the plans:
+          someone landing on a pricing page assumes there is something to buy,
+          and the first correction to that should not require a scroll.
+        -->
+        <ul class="mt-10 grid list-none gap-5 p-0 sm:grid-cols-2">
+          <li v-for="truth in betaTruths" :key="truth.title" class="min-w-0">
+            <span
+              class="flex items-center gap-2 text-[13.5px] font-medium text-[var(--foreground)]"
+            >
+              <component
+                :is="truth.icon"
+                :size="15"
+                class="shrink-0 text-[var(--primary)]"
+              />{{ truth.title }}
+            </span>
+            <p
+              class="mt-1.5 text-[13px] leading-[1.65] text-[var(--muted-foreground)]"
+            >
+              {{ truth.body }}
+            </p>
+          </li>
+        </ul>
 
         <BaseFAQAccordion :items="questions" class="mt-11" />
       </div>
 
       <div>
+        <!--
+          The early-adopter offer.
+
+          The only thing on this side of the page a visitor can act on today,
+          so it goes first and the plans that follow are framed as the future.
+
+          Drawn as a white card with one soft green light in the corner, not as
+          a filled green panel. A solid tinted block at this size reads as a
+          notice bar bolted onto the page; the rest of the site makes its cards
+          out of a white surface, a hairline and a shadow, and this is a card
+          like the others with a warmer light on it.
+
+          Sizes carry `!` because the site's global `h2` rule is unlayered and
+          so outranks every Tailwind utility, including an arbitrary one.
+        -->
+        <article
+          class="relative overflow-hidden bg-white "
+        >
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full opacity-[0.09] blur-3xl"
+          />
+
+          <div class="relative">
+            <span
+              class="inline-flex items-center gap-2 rounded-full border border-[#d4e6d1] bg-[#f3f9f1] px-3 py-1 text-[12px] font-medium text-[#2f7a3c]"
+            >
+              <Sprout :size="14" /> Beta offer
+            </span>
+
+            <h2
+              class="!mt-5 !text-[clamp(22px,2.2vw,27px)] !font-medium !leading-[1.15] tracking-[-0.025em]"
+            >
+              One song a day =<br />A better future for the app.
+            </h2>
+            <p
+              class="mt-3.5 max-w-[430px] text-[14px] leading-[1.7] text-[var(--muted-foreground)]"
+            >
+              Establish yourself in the community and contribute to its growth. The team really believes in this app, and we hope you can too.
+            </p>
+
+            <!-- An inset grouped list, hairline-separated: the same shape the
+                 app uses for a settings group, so the perks read as terms
+                 rather than as marketing bullets. -->
+            <ul
+              class="mt-7 grid list-none gap-px overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--border)] p-0"
+            >
+              <li
+                v-for="perk in foundingPerks"
+                :key="perk.title"
+                class="flex items-start gap-3 bg-white px-4 py-3.5 text-[13.5px] leading-[1.55]"
+              >
+                <component
+                  :is="perk.icon"
+                  :size="16"
+                  class="mt-[3px] shrink-0 text-[var(--primary)]"
+                />
+                <span
+                  ><span class="font-medium">{{ perk.title }}</span>
+                  <span class="text-[var(--muted-foreground)]">{{
+                    perk.body
+                  }}</span></span
+                >
+              </li>
+            </ul>
+
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <a class="button button-primary" v-bind="DISCORD_LINK_ATTRS">
+                <BaseDiscordIcon :size="16" /> Join the Community
+              </a>
+              <NuxtLink class="button button-ghost" to="/demo"
+                >Try the demo <ArrowUpRight :size="16"
+              /></NuxtLink>
+            </div>
+          </div>
+        </article>
+
+        <!-- A quiet rule with a label on it, rather than a heading: what
+             follows is not a new section of the page, it is the same offer
+             seen at a later date. -->
+        <div class="mb-5 mt-12 flex items-center gap-4">
+          <h2
+            class="!text-[12px] !font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]"
+          >
+            After the beta
+          </h2>
+          <span class="h-px flex-1 bg-[var(--border)]" />
+        </div>
+
         <div class="rounded-[26px] bg-[#f4f5f1] p-2">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
             <button
@@ -87,7 +267,7 @@ const questions = [
             <span class="text-[15px]">Annually</span>
             <span
               class="rounded-lg bg-[#e4f1e2] px-2.5 py-1 text-[12px] font-medium text-[#2f7a3c]"
-              >Billed annually — save 48%</span
+              >Billed annually, save 48%</span
             >
           </div>
 
@@ -131,23 +311,25 @@ const questions = [
                     }}
                   </p>
                 </div>
-                <AppStoreLink
-                  class="button button-primary mt-8 whitespace-nowrap"
-                  >Get Meadow+ <ArrowUpRight :size="16"
-                /></AppStoreLink>
+
               </div>
               <ul
                 class="flex list-none flex-col gap-4 p-0 sm:border-l sm:border-[var(--border)] sm:pl-9"
               >
                 <li
                   v-for="feature in plusFeatures"
-                  :key="feature"
+                  :key="feature.label"
                   class="flex items-start gap-2.5 text-[14px] leading-[1.45]"
                 >
                   <CircleCheck
                     :size="18"
-                    class="mt-px shrink-0 text-[var(--primary)]"
-                  />{{ feature }}
+                    class="mt-px shrink-0"
+                    :class="
+                      feature.soon
+                        ? 'text-[#b6bfb3]'
+                        : 'text-[var(--primary)]'
+                    "
+                  /><span>{{ feature.label }}</span>
                 </li>
               </ul>
             </div>
@@ -175,9 +357,11 @@ const questions = [
               >
                 All the joy of finding something unexpected. Free, forever.
               </p>
-              <AppStoreLink class="button button-ghost mt-8 whitespace-nowrap"
-                >Get Meadow <ArrowUpRight :size="16"
-              /></AppStoreLink>
+              <p
+                class="mt-8 text-[12.5px] leading-[1.6] text-[var(--muted-foreground)]"
+              >
+                Free during the beta, and free after it.
+              </p>
             </div>
             <ul
               class="flex list-none flex-col gap-4 p-0 sm:border-l sm:border-[var(--border)] sm:pl-9"
@@ -201,6 +385,9 @@ const questions = [
     <p
       class="mt-12 max-w-[460px] text-[11px] leading-[1.9] text-[var(--muted-foreground)]"
     >
+      Meadow is in beta and is not yet on the App Store; nothing on this page is
+      billed today. Prices shown are the planned pricing once the beta ends and
+      may change before then. The founding-planter terms above will not.
       Introductory offer is for eligible new subscribers on the monthly plan;
       one offer per subscription group per Apple Account. Playlist export
       requires an Apple Music subscription. Subscriptions are managed in the iOS

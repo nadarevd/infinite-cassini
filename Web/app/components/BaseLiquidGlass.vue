@@ -251,10 +251,7 @@ onBeforeUnmount(() => {
      heavy frost here is exactly the look the refraction replaces. */
   backdrop-filter: blur(var(--glass-fallback-blur, 7px)) saturate(1.7);
   border: 1px solid rgb(255 255 255 / 0.55);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.8),
-    inset 0 -1px 1px rgb(255 255 255 / 0.4),
-    0 8px 26px rgb(29 44 35 / 0.13);
+
 }
 
 .glass-host :deep(.demo-glass) {
@@ -287,13 +284,7 @@ onBeforeUnmount(() => {
   align-items: stretch !important;
   flex-direction: column;
   background: var(--glass-tint, transparent);
-  /* A lit top bevel and a dark lower edge: without them the refraction reads
-     as a smudge rather than as a pane with thickness. */
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.16),
-    inset 0 0 0 1px rgb(255 255 255 / 0.08),
-    inset 0 -1px 0 rgb(0 0 0 / 0.3),
-    0 -10px 44px rgb(0 0 0 / 0.45) !important;
+
 }
 
 /*

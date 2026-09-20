@@ -31,6 +31,16 @@ const demo = useDemoStore();
 const config = useRuntimeConfig();
 
 const START_ZOOM = 15.4;
+/*
+ * Zoom range.
+ *
+ * The floor is where the 200 m discovery ring is still bigger than the puck
+ * drawn at its centre; the ceiling is where the basemap's own tiles run out
+ * and MapLibre starts upscaling. Both radius rings are drawn from
+ * `metresPerPixel`, so they follow the zoom for free.
+ */
+const MIN_ZOOM = 13.5;
+const MAX_ZOOM = 18.5;
 
 /** Label layers, and the footpath layers that clutter a park at this zoom. */
 const DROP_LAYER = /label|place|poi|housenumber|path|pedestrian|footway|track|cycle/i;
@@ -53,6 +63,10 @@ const youPoint = ref({ x: 0, y: 0 });
  * same point anyway. Two divs beat a background thread that may not answer.
  */
 const metresPerPixel = ref(1);
+/** The live zoom, mirrored out of MapLibre so the app's chrome can grey out a
+ *  zoom button that has nowhere left to go. Kept up to date by `project()`,
+ *  which already runs on every `move`, and a zoom is a move. */
+const zoom = ref(START_ZOOM);
 
 /** Esri's dark canvas: no key, no signup, and dark out of the box. */
 const fallbackStyle: StyleSpecification = {
@@ -86,6 +100,7 @@ function project() {
   metresPerPixel.value =
     (40_075_016.686 * Math.cos((latitude * Math.PI) / 180)) /
     (512 * 2 ** map.getZoom());
+  zoom.value = map.getZoom();
 }
 
 /**
@@ -148,6 +163,21 @@ function keepInView() {
   if (outside) map.easeTo({ center: [demo.you.lng, demo.you.lat], duration: 500 });
 }
 
+/**
+ * One step in or out, from the buttons.
+ *
+ * Zooms about the centre of the map rather than about you: you may have
+ * dragged the map away to look at something, and pulling the view back to the
+ * puck on a zoom would take that look away mid-gesture.
+ */
+function zoomBy(delta: number) {
+  if (!map) return;
+  map.easeTo({
+    zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, map.getZoom() + delta)),
+    duration: 260,
+  });
+}
+
 function centreOnYou() {
   if (!map) return;
   map.easeTo({
@@ -182,16 +212,23 @@ onMounted(async () => {
       : fallbackStyle,
     center: [demo.you.lng, demo.you.lat],
     zoom: START_ZOOM,
-    minZoom: 14,
-    maxZoom: 17.5,
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
     attributionControl: { compact: false },
-    // The phone is the viewport: scroll should scroll the page, not zoom.
+    // The phone is the viewport: a wheel over the map should scroll the page,
+    // not zoom it. The buttons and pinch are the way in. See `zoomBy`.
     scrollZoom: false,
+    // Off because a click is how you walk: the two clicks of a double-click
+    // would send you somewhere before the zoom resolved.
     doubleClickZoom: false,
     dragRotate: false,
     pitchWithRotate: false,
-    touchZoomRotate: false,
+    // Pinch to zoom, but never twist: a rotated map would leave the compass-
+    // less markers and the radius key pointing the wrong way.
+    touchZoomRotate: true,
   });
+
+  map.touchZoomRotate.disableRotation();
 
   map.on("load", () => {
     if (!map) return;
@@ -221,7 +258,7 @@ onBeforeUnmount(() => {
   map = undefined;
 });
 
-defineExpose({ walkTo, centreOnYou });
+defineExpose({ walkTo, centreOnYou, zoomBy, zoom, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM });
 </script>
 
 <template>

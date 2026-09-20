@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Crosshair, RotateCcw } from "@lucide/vue";
+import { Crosshair, Minus, Plus, RotateCcw } from "@lucide/vue";
 import { GAME_RULES } from "~/data/demoWorld";
 import { useDemoStore } from "~/stores/demo";
 import { distanceLabel, type DemoSeed } from "~/stores/demo";
@@ -18,7 +18,20 @@ const selected = ref<DemoSeed | null>(null);
 const plantOpen = ref(false);
 const toast = ref<string | null>(null);
 
-const map = ref<{ walkTo: (lat: number, lng: number) => void; centreOnYou: () => void }>();
+const map = ref<{
+  walkTo: (lat: number, lng: number) => void;
+  centreOnYou: () => void;
+  zoomBy: (delta: number) => void;
+  zoom: number;
+  minZoom: number;
+  maxZoom: number;
+}>();
+
+/** A zoom button with nowhere left to go is disabled rather than silently
+ *  inert, because a map stopping dead under a working-looking button reads as a
+ *  broken demo. The 0.01 slack absorbs MapLibre's own float drift at a stop. */
+const canZoomIn = computed(() => !map.value || map.value.zoom < map.value.maxZoom - 0.01);
+const canZoomOut = computed(() => !map.value || map.value.zoom > map.value.minZoom + 0.01);
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 function say(message: string) {
@@ -109,6 +122,23 @@ function onCollect(seed: DemoSeed) {
   }
 }
 
+/*
+ * Walk far enough away and the seed you had open closes.
+ *
+ * Discovery runs on distance in both directions now, so a sheet left open
+ * after you have left the radius would be showing the title, artist and note
+ * of a seed the map has gone back to drawing as an anonymous dot. The sheet is
+ * the detail view of something you can no longer make out, so it goes.
+ */
+watch(
+  () => (selected.value ? demo.isRevealed(selected.value) : true),
+  (stillThere) => {
+    if (stillThere) return;
+    selected.value = null;
+    say("Out of range. It's just a dot again.");
+  },
+);
+
 function onWalkToSelected(seed: DemoSeed) {
   selected.value = null;
   walkToSeed(seed);
@@ -161,6 +191,18 @@ function restart() {
         />
 
         <div class="map-controls">
+          <!-- A pair, joined into one pill the way the app draws them: two
+               separate round buttons at this size read as two unrelated tools. -->
+          <div class="zoom-pair m-glass">
+            <button aria-label="Zoom in" :disabled="!canZoomIn" @click="map?.zoomBy(1)">
+              <Plus :size="16" />
+            </button>
+            <span class="zoom-split" aria-hidden="true" />
+            <button aria-label="Zoom out" :disabled="!canZoomOut" @click="map?.zoomBy(-1)">
+              <Minus :size="16" />
+            </button>
+          </div>
+
           <button class="control m-glass" aria-label="Centre on me" @click="map?.centreOnYou()">
             <Crosshair :size="16" />
           </button>
@@ -244,6 +286,42 @@ function restart() {
   align-self: flex-end;
   flex-direction: column;
   gap: 8px;
+}
+
+/*
+ * The zoom pair.
+ *
+ * One rounded column with a hairline between the halves, rather than two
+ * pills: it is a single control with two directions, and spacing them apart
+ * made the map look like it had four unrelated buttons stacked down its edge.
+ */
+.zoom-pair {
+  display: flex;
+  flex-direction: column;
+  border-radius: 19px;
+  overflow: hidden;
+}
+
+.zoom-pair button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 36px;
+  background: transparent;
+  border: 0;
+  color: var(--m-ink);
+  cursor: pointer;
+}
+
+.zoom-pair button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.zoom-split {
+  height: 1px;
+  margin-inline: 8px;
+  background: rgb(246 248 245 / 0.14);
 }
 
 .control {

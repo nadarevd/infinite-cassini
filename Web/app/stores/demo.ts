@@ -139,8 +139,12 @@ export const useDemoStore = defineStore("demo", () => {
   const you = ref({ ...DEMO_CENTRE });
   /** Set while the walk animation is running, so the UI can wait for arrival. */
   const isWalking = ref(false);
-  /** Seeds whose artwork has resolved at least once — discovery is one-way. */
-  const revealed = ref(new Set<string>());
+  /**
+   * Seeds that stay resolved wherever you stand: the ones you planted and the
+   * ones you collected. Everything else resolves purely from distance. See
+   * `isRevealed`.
+   */
+  const alwaysKnown = ref(new Set<string>());
   const plantsUsedThisWeek = ref(0);
 
   const people = new Map<string, DemoPerson>(PEOPLE.map((p) => [p.id, p]));
@@ -178,10 +182,9 @@ export const useDemoStore = defineStore("demo", () => {
       };
     });
     you.value = { ...DEMO_CENTRE };
-    revealed.value = new Set();
+    alwaysKnown.value = new Set();
     plantsUsedThisWeek.value = 0;
     started.value = true;
-    refreshRevealed();
   }
 
   function reset() {
@@ -194,18 +197,22 @@ export const useDemoStore = defineStore("demo", () => {
   const distanceTo = (seed: DemoSeed) => metresBetween(you.value, seed);
 
   /**
-   * Discovery is one-way: once a seed has resolved, walking away leaves it
-   * resolved. Re-hiding it would punish exploring, and the app does not do it.
+   * Discovery follows the radius in both directions.
+   *
+   * A seed resolves when you are inside 200 m of it and goes back to being an
+   * anonymous dot when you leave. The radius is the whole mechanic, and a map
+   * that accumulated permanently-open seeds stopped demonstrating it after the
+   * first minute of walking. It also made the 200 m ring look decorative:
+   * everything inside it and everything you had ever passed looked the same.
+   *
+   * Two exceptions, both because the knowledge is yours rather than the map's:
+   * a seed you planted and a seed you have collected stay resolved anywhere.
    */
-  function refreshRevealed() {
-    for (const seed of seeds.value) {
-      if (distanceTo(seed) <= GAME_RULES.discoveryRadius) revealed.value.add(seed.id);
-    }
-    // `Set` is not deeply reactive; replacing it is what notifies watchers.
-    revealed.value = new Set(revealed.value);
-  }
-
-  const isRevealed = (seed: DemoSeed) => revealed.value.has(seed.id);
+  const isRevealed = (seed: DemoSeed) =>
+    seed.planterId === "you" ||
+    seed.isCollectedByMe ||
+    alwaysKnown.value.has(seed.id) ||
+    distanceTo(seed) <= GAME_RULES.discoveryRadius;
 
   /** The single source of truth for what you may do with a seed. */
   function reach(seed: DemoSeed): SeedReach {
@@ -270,7 +277,6 @@ export const useDemoStore = defineStore("demo", () => {
 
   function moveTo(lat: number, lng: number) {
     you.value = { lat, lng };
-    refreshRevealed();
   }
 
   function toggleLike(seedId: string) {
@@ -326,7 +332,8 @@ export const useDemoStore = defineStore("demo", () => {
       placeName: DEMO_PLACE_NAME,
     };
     seeds.value.push(seed);
-    revealed.value = new Set(revealed.value).add(seed.id);
+    // `Set` is not deeply reactive; replacing it is what notifies watchers.
+    alwaysKnown.value = new Set(alwaysKnown.value).add(seed.id);
     plantsUsedThisWeek.value += 1;
     return seed;
   }
@@ -356,7 +363,6 @@ export const useDemoStore = defineStore("demo", () => {
     start,
     reset,
     moveTo,
-    refreshRevealed,
     toggleLike,
     addComment,
     collect,

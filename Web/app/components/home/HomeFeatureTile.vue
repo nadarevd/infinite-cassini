@@ -59,10 +59,10 @@ onBeforeUnmount(() => resize?.disconnect());
 .tile {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 22px;
+  border-radius: 8px;
   overflow: hidden;
   background: #eef1ec;
-  box-shadow: inset 0 0 0 1px #1d2c2310;
+  /* box-shadow: inset 0 0 0 1px #1d2c2310; */
 }
 
 /* An <img> rather than a background-image so it gets `loading="lazy"` and the
@@ -79,7 +79,7 @@ onBeforeUnmount(() => resize?.disconnect());
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.75;
+  opacity: 0.95;
   filter: saturate(1.5);
 }
 
