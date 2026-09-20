@@ -62,7 +62,7 @@ onBeforeUnmount(() => resize?.disconnect());
   border-radius: 8px;
   overflow: hidden;
   background: #eef1ec;
-  /* box-shadow: inset 0 0 0 1px #1d2c2310; */
+  box-shadow: inset 0 0 0 1px #1d2c2310;
 }
 
 /* An <img> rather than a background-image so it gets `loading="lazy"` and the
