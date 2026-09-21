@@ -145,7 +145,11 @@ struct GardenView: View {
             }
             .navigationTitle("Garden")
             .toolbar {
-                if mode == .collected && !model.collectedSeeds.isEmpty {
+                // Export is a paid feature and is not in the beta. Removed
+                // rather than gated: the free build previously showed this
+                // button with no entitlement check at all, so a free user
+                // could take a paid feature from this screen.
+                if BetaMode.showsPaidFeatures, mode == .collected, !model.collectedSeeds.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             Task {

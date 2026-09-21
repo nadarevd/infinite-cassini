@@ -170,8 +170,10 @@ struct ExploreMapView: View {
 
                     toolsMenu
 
-                    mapButton("music.note.list", label: "Import to Apple Music") {
-                        showAppleMusic = true
+                    if BetaMode.showsPaidFeatures {
+                        mapButton("music.note.list", label: "Import to Apple Music") {
+                            showAppleMusic = true
+                        }
                     }
 
                     questsButton
@@ -225,6 +227,7 @@ struct ExploreMapView: View {
                     ForEach(model.nearbyGenres, id: \.self) { genre in
                         Button {
                             model.activeGenreFilter = genre
+                            model.analytics.log(.genreFilterUsed)
                         } label: {
                             if model.activeGenreFilter == genre {
                                 Label(genre, systemImage: "checkmark")
@@ -302,6 +305,7 @@ struct ExploreMapView: View {
 
         return Button {
             showQuests = true
+            model.analytics.log(.questsOpened)
         } label: {
             Image(systemName: "trophy.fill")
                 .font(.title3)

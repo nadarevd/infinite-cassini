@@ -24,6 +24,9 @@ final class AppModel {
     private(set) var media: ProfileMediaStore = LocalProfileMediaStore()
     let distance = DistanceLog()
     let subscriptions = SubscriptionStore()
+    /// Which features get used. Reports to Meadow's own server and nowhere
+    /// else; see `Analytics` for the list of what it refuses to record.
+    let analytics: Analytics
     let placeResolver: PlaceResolving = GeocoderPlaceResolver()
     /// The one container above the tab bar — now playing *and* seed detail.
     let seedPlayer = SeedPlayer()
@@ -71,6 +74,10 @@ final class AppModel {
         /// has never been any Supabase in this app; the real backend is
         /// Postgres + PostGIS + PostgREST + Better Auth on sheepjet.
         var usesMeadowServer = true
+        /// Send anonymous usage events to Meadow's own server. See
+        /// `Analytics` for exactly what is and is not recorded, and Settings
+        /// for how this is explained to the person choosing.
+        var analyticsEnabled = true
 
         init() {}
 
@@ -93,6 +100,7 @@ final class AppModel {
             notificationsEnabled = value(.notificationsEnabled, false)
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])
+            analyticsEnabled     = value(.analyticsEnabled, true)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
@@ -104,7 +112,10 @@ final class AppModel {
     }
 
     var settings: Settings {
-        didSet { persistSettings() }
+        didSet {
+            persistSettings()
+            analytics.isEnabled = settings.analyticsEnabled
+        }
     }
 
     /// Session-only genre filter for the Explore map (nil = show everything).
@@ -151,11 +162,16 @@ final class AppModel {
 
     /// The single entitlement check. Reads the live StoreKit entitlement, with
     /// a debug override so premium paths stay testable before enrolment.
+    ///
+    /// Hard `false` for the whole of the free beta. Everyone is on the free
+    /// tier, which means the free limits are the real limits and the beta
+    /// actually measures them. See `BetaMode`.
     var isPremium: Bool {
+        guard BetaMode.plusEnabled else { return false }
         #if DEBUG
-        subscriptions.isSubscribed || settings.devPremiumOverride
+        return subscriptions.isSubscribed || settings.devPremiumOverride
         #else
-        subscriptions.isSubscribed
+        return subscriptions.isSubscribed
         #endif
     }
 
@@ -168,6 +184,9 @@ final class AppModel {
     /// anybody's profile or posts — including a subscriber's own, as seen by
     /// everyone else — because those copies are drawn from the server.
     private func mirrorEntitlement(_ entitled: Bool) async {
+        // Nothing to mirror while the tier does not exist, and no reason to
+        // write a column the beta never reads.
+        guard BetaMode.plusEnabled else { return }
         guard auth?.isSignedIn == true else { return }
         // Nothing to say if the account already agrees. Skips a write on every
         // launch, which is the common case.
@@ -183,6 +202,10 @@ final class AppModel {
     }
 
     func presentPaywall(_ reason: PaywallReason) {
+        // The backstop. Paid surfaces are removed from the UI one by one, but
+        // this is the only door onto the paywall, so closing it here means a
+        // call site missed anywhere else still cannot put it on screen.
+        guard BetaMode.sellsSubscription else { return }
         paywall = reason
     }
 
@@ -190,6 +213,11 @@ final class AppModel {
     /// user isn't entitled.
     @discardableResult
     func requirePremium(_ reason: PaywallReason) -> Bool {
+        // In the beta the answer is always no, silently: the feature behind
+        // this gate is not in the build, so the action simply does not happen.
+        // Deliberately not an `assertionFailure` — a missed call site should
+        // decline, not crash the app it is meant to be protecting.
+        guard BetaMode.plusEnabled else { return false }
         guard isPremium else {
             presentPaywall(reason)
             return false
@@ -236,10 +264,15 @@ final class AppModel {
         #endif
 
         let resolvedBackend: MeadowBackend
+        // Held in a local as well as on `self`: the analytics sink below is
+        // built before every stored property is assigned, and until then Swift
+        // will not let the initialiser read `self.auth`.
+        var resolvedAuth: BetterAuthClient?
         if wantsServer,
            let client = try? BetterAuthClient(),
            let remote = try? PostgRESTBackend(auth: client) {
             auth = client
+            resolvedAuth = client
             resolvedBackend = remote
             // Captured as a closure rather than the client itself: the store
             // is Sendable and the client is main-actor bound.
@@ -256,6 +289,25 @@ final class AppModel {
             resolvedBackend = MockBackend()
         }
         backend = resolvedBackend
+
+        // The sink follows the backend: a mock world has no server to report
+        // to, and inventing analytics for invented seeds would poison the one
+        // dataset that is supposed to describe real behaviour.
+        let sink: any AnalyticsSink
+        if let client = resolvedAuth,
+           APIConfig.isConfigured, let apiURL = URL(string: APIConfig.apiURL) {
+            sink = PostgRESTAnalyticsSink(baseURL: apiURL,
+                                          token: { [weak client] in try? await client?.postgrestToken() })
+        } else {
+            #if DEBUG
+            sink = ConsoleAnalyticsSink()
+            #else
+            sink = NullAnalyticsSink()
+            #endif
+        }
+        analytics = Analytics(sink: sink)
+        analytics.isEnabled = loadedSettings.analyticsEnabled
+
         notifications = NotificationInbox(backend: resolvedBackend)
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
 
@@ -329,8 +381,13 @@ final class AppModel {
             Task { await self.handleLocationChange(coordinate) }
         }
 
+        analytics.startSession()
+        analytics.log(.appOpened)
+        analytics.start()
+
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
+        analytics.userID = auth?.userID
         // Only now does the app know which of the two screens is right. On a
         // fresh install `restore()` returns immediately, so this costs a
         // single frame rather than a visible wait.
@@ -340,10 +397,15 @@ final class AppModel {
         // on another device — arrives through the StoreKit listener and lands
         // here, so the account follows the subscription without the person
         // having to open the paywall again.
-        subscriptions.onEntitlementChange = { [weak self] entitled in
-            Task { await self?.mirrorEntitlement(entitled) }
+        //
+        // Skipped entirely for the free beta: no product fetch, no entitlement
+        // listener, no purchase path anywhere in the process.
+        if BetaMode.plusEnabled {
+            subscriptions.onEntitlementChange = { [weak self] entitled in
+                Task { await self?.mirrorEntitlement(entitled) }
+            }
+            await subscriptions.load()
         }
-        await subscriptions.load()
 
         // Don't ask for location over the sign-in screen: a permission prompt
         // with no context behind it is the one most people decline. It's
@@ -448,7 +510,8 @@ final class AppModel {
             return false
         }
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
-            toasts.error("Weekly drop limit reached. Meadow+ plants unlimited seeds.")
+            analytics.log(.plantBlockedNoDrops)
+            toasts.error("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.")
             return false
         }
         do {
@@ -489,6 +552,14 @@ final class AppModel {
     /// 400 m away" from "the network failed" is the caller this whole type
     /// exists to stop us writing.
     func collect(_ seed: Seed) async -> CollectResult {
+        let outcome = await collecting(seed)
+        // A successful collect is already a row in `collections`; what that
+        // table cannot show is the attempts that failed and why.
+        analytics.log(.collectAttempt, ["outcome": .string(String(describing: outcome))])
+        return outcome
+    }
+
+    private func collecting(_ seed: Seed) async -> CollectResult {
         switch reach(to: seed) {
         case .collectable:
             return await performCollect(seed)

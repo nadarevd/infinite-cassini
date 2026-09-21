@@ -66,7 +66,7 @@ struct FollowListView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if profile.isPremium {
+                    if profile.isPremium, BetaMode.showsPaidFeatures {
                         Image(systemName: "sparkles")
                             .font(.caption2)
                             .foregroundStyle(Meadow.plus)

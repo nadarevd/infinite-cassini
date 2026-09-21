@@ -118,7 +118,11 @@ struct EditProfileSheet: View {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(MarkerSkin.allCases) { skin in
+                            // Paid skins are left out of the row entirely.
+                            // They were selectable, locked and sold here, and
+                            // nothing in the app renders them on a map yet, so
+                            // in the beta they are neither shown nor promised.
+                            ForEach(MarkerSkin.allCases.filter { BetaMode.showsPaidFeatures || !$0.requiresPremium }) { skin in
                                 cosmeticSwatch(
                                     isSelected: markerSkin == skin,
                                     isLocked: skin.requiresPremium && !model.isPremium,

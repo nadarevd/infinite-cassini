@@ -20,3 +20,6 @@ node_modules
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# Marketing captures from scripts/capture-preview.mjs
+preview

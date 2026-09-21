@@ -33,10 +33,10 @@ const rows = [
       <div class="head">
         <p class="head-title">Your garden</p>
         <span class="tally">
-          <em class="tally-1">1</em>
-          <em class="tally-2">2</em>
-          <em class="tally-3">3</em>
-          <i>kept</i>
+          <span class="tally-window">
+            <span class="tally-strip"><i></i><i>1</i><i>2</i><i>3</i></span>
+          </span>
+          kept
         </span>
       </div>
 
@@ -82,61 +82,63 @@ const rows = [
 }
 
 /*
- * The count.
+ * The count, as an odometer.
  *
- * The digits are stacked absolutely inside a fixed-width box so the word
- * "kept" beside them never moves, and each digit's window matches exactly one
- * row's. Same timeline, same file. See the note at the top.
+ * Four cells (blank, 1, 2, 3) on a strip inside a one-cell window, stepped
+ * down as each row lands. One element, one animation, one digit on screen.
+ *
+ * It began as three digits stacked in the same box, crossfading. Two things
+ * were wrong with that. Every digit needed its own keyframes keyed to its own
+ * row, which is three chances to drift apart and one silent CSS trap (the
+ * `animation` shorthand resets `animation-name`, so the rule naming each
+ * keyframe set has to outrank it, and a bare class does not). And during a
+ * crossfade two numerals overlap in the same 9px box, which does not read as a
+ * number changing; it reads as a font failing to load.
+ *
+ * The blank first cell matters: before the first row lands the garden really
+ * is empty, and a "1" sitting above no songs is the mismatch this whole
+ * counter was almost left out to avoid.
  */
 .tally {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   color: #7b8878;
 }
 
-.tally em {
-  position: absolute;
+.tally-window {
+  width: 9px;
+  height: 14px;
+  overflow: hidden;
+}
+
+.tally-strip {
+  display: block;
+  animation: tally var(--loop) cubic-bezier(0.32, 0, 0.2, 1) infinite;
+}
+
+.tally-strip i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 14px;
   font-style: normal;
   font-size: 12px;
   font-weight: 600;
   color: #389e4b;
 }
 
-.tally i {
-  /* Reserves the digit's width; the digits themselves are taken out of flow. */
-  margin-left: 9px;
-  font-style: normal;
+/* Each stop holds while its row is the newest one, then ticks. The 70% frame
+   reduced motion freezes on lands on 3, with all three rows down. */
+@keyframes tally {
+  0%, 12% { transform: translateY(0); }
+  16%, 36% { transform: translateY(-25%); }
+  40%, 60% { transform: translateY(-50%); }
+  64%, 92% { transform: translateY(-75%); }
+  97%, 100% { transform: translateY(0); }
 }
 
-.tally em {
-  opacity: 0;
-  animation: var(--loop) ease-out infinite;
-}
-
-.tally-1 { animation-name: tally-one; }
-.tally-2 { animation-name: tally-two; }
-.tally-3 { animation-name: tally-three; }
-
-@keyframes tally-one {
-  0%, 12% { opacity: 0; transform: translateY(5px); }
-  16%, 34% { opacity: 1; transform: none; }
-  38%, 100% { opacity: 0; transform: translateY(-5px); }
-}
-
-@keyframes tally-two {
-  0%, 36% { opacity: 0; transform: translateY(5px); }
-  40%, 58% { opacity: 1; transform: none; }
-  62%, 100% { opacity: 0; transform: translateY(-5px); }
-}
-
-@keyframes tally-three {
-  0%, 60% { opacity: 0; transform: translateY(5px); }
-  64%, 90% { opacity: 1; transform: none; }
-  95%, 100% { opacity: 0; transform: translateY(-5px); }
-}
 
 .row {
   position: relative;

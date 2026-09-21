@@ -1,0 +1,191 @@
+- generic [ref=e1]:
+  - generic [ref=e3]:
+    - link "Skip to content" [ref=e4] [cursor=pointer]:
+      - /url: "#main"
+    - generic [ref=e5]:
+      - navigation "Main navigation" [ref=e241]:
+        - link "Meadow home" [ref=e242] [cursor=pointer]:
+          - /url: /
+          - img "Meadow" [ref=e243]
+        - button "Close menu" [expanded] [active] [ref=e244] [cursor=pointer]
+      - navigation "Mobile navigation" [ref=e255]:
+        - link "Home" [ref=e256] [cursor=pointer]:
+          - /url: /
+        - link "How does it work?" [ref=e257] [cursor=pointer]:
+          - /url: /product
+        - link "Pricing" [ref=e258] [cursor=pointer]:
+          - /url: /pricing
+        - link "Resources" [ref=e259] [cursor=pointer]:
+          - /url: /resources
+        - link "Team" [ref=e260] [cursor=pointer]:
+          - /url: /team
+        - link "Try it out now" [ref=e261] [cursor=pointer]:
+          - /url: /demo
+        - generic [ref=e262]:
+          - link "Meadow on Discord" [ref=e263] [cursor=pointer]:
+            - /url: https://discord.gg/3eS82jc6uR
+          - button "Get Meadow" [ref=e266] [cursor=pointer]
+    - main [ref=e14]:
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic [ref=e17]: Plans & pricing
+          - heading "Free while we are in beta." [level=1] [ref=e21]: Free whilewe are in beta.
+          - paragraph [ref=e22]: This app is still in beta but, don't worry, collecting stays free forever.
+          - list [ref=e23]:
+            - listitem [ref=e24]:
+              - generic [ref=e25]: Nothing to buy, nothing to cancel
+              - paragraph [ref=e29]: "The beta is the free version of Meadow, and that is the whole app for now. There is no subscription in it: no paywall, no trial clock, no card to enter."
+            - listitem [ref=e30]:
+              - generic [ref=e31]: Free-tier limits apply
+              - paragraph [ref=e36]: Five seeds a week, each living seven days. Collecting stays unlimited. The paid extras are not switched on for anyone yet, including us.
+            - listitem [ref=e37]:
+              - generic [ref=e38]: Your garden is kept
+              - paragraph [ref=e42]: Anything you collect in the beta stays yours when the beta ends. Pricing starts on a later build, not retroactively.
+          - generic [ref=e43]:
+            - generic [ref=e44]:
+              - heading [level=3] [ref=e45]:
+                - button "Meadow is in beta. What does that actually cost me?" [ref=e46] [cursor=pointer]
+              - region "Meadow is in beta. What does that actually cost me?":
+                - paragraph [ref=e49]: "Nothing, and there is nothing in the app to buy. The beta is the free version of Meadow: five seeds a week, unlimited collecting, and the whole social side. The plans on this page are what pricing will look like once the beta ends, published early so none of it is a surprise later."
+            - generic [ref=e50]:
+              - heading [level=3] [ref=e51]:
+                - button "What do I get for joining during the beta?" [ref=e52] [cursor=pointer]
+              - region "What do I get for joining during the beta?":
+                - paragraph [ref=e55]: "Founding planters keep a permanent badge on their profile, and get three months of Meadow+ free whenever the paid tier launches. Nothing to claim and no card to enter: planting a seed during the beta is the whole qualification."
+            - generic [ref=e56]:
+              - heading [level=3] [ref=e57]:
+                - button "Is collecting really free?" [ref=e58] [cursor=pointer]
+              - region "Is collecting really free?":
+                - paragraph [ref=e61]: Yes. There is no daily collecting limit and no garden cap. Free accounts also get five plants each week, and those seeds stay in the world for seven days.
+            - generic [ref=e62]:
+              - heading [level=3] [ref=e63]:
+                - button "Do I need an Apple Music subscription?" [ref=e64] [cursor=pointer]
+              - region "Do I need an Apple Music subscription?":
+                - paragraph [ref=e67]: No. Meadow’s Preview Catalog works without one. An Apple Music subscription is required only to use the Apple Music catalogue provider and to export playlists with Meadow+.
+            - generic [ref=e68]:
+              - heading [level=3] [ref=e69]:
+                - button "Can I cancel whenever I want?" [ref=e70] [cursor=pointer]
+              - region "Can I cancel whenever I want?":
+                - paragraph [ref=e73]: Yes. Meadow+ is managed in the iOS app through Apple, so you can cancel from your Apple Account at any time. Anything you have already collected stays in your garden.
+        - generic [ref=e74]:
+          - article [ref=e75]:
+            - generic [ref=e76]:
+              - generic [ref=e77]: Beta offer
+              - heading "One song a day = A better future for the app." [level=2] [ref=e81]: One song a day =A better future for the app.
+              - paragraph [ref=e82]: Establish yourself in the community and contribute to its growth. The team really believes in this app, and we hope you can too.
+              - list [ref=e83]:
+                - listitem [ref=e84]:
+                  - generic [ref=e88]: A founding planter badge, kept on your profile for good.
+                - listitem [ref=e89]:
+                  - generic [ref=e93]: Three months of Meadow+ free when the paid tier eventually launches. No card, no reminder to cancel.
+                - listitem [ref=e94]:
+                  - generic [ref=e98]: Your seeds stay yours. Everything you collect in the beta is still in your garden afterwards.
+              - generic [ref=e99]:
+                - link "Join the Community" [ref=e100] [cursor=pointer]:
+                  - /url: https://discord.gg/3eS82jc6uR
+                - link "Try the demo" [ref=e103] [cursor=pointer]:
+                  - /url: /demo
+          - heading "After the beta" [level=2] [ref=e108]
+          - generic [ref=e110]:
+            - generic [ref=e111]:
+              - switch "Bill annually" [ref=e112] [cursor=pointer]
+              - generic [ref=e114]: Annually
+              - generic [ref=e115]: Billed annually, save 48%
+            - article [ref=e116]:
+              - generic [ref=e117]:
+                - generic [ref=e118]:
+                  - heading [level=2] [ref=e119]:
+                    - img "Meadow+" [ref=e120]
+                  - paragraph [ref=e121]: For the people who leave the songs, and want them to last.
+                  - generic [ref=e122]:
+                    - generic [ref=e123]:
+                      - generic [ref=e124]: $3.99
+                      - generic [ref=e125]: monthly
+                    - paragraph [ref=e126]: $0.99 first month
+                - list [ref=e127]:
+                  - listitem [ref=e128]:
+                    - generic [ref=e132]: Unlimited planting
+                  - listitem [ref=e133]:
+                    - generic [ref=e137]: Seeds live for 30 days
+                  - listitem [ref=e138]:
+                    - generic [ref=e142]: Apple Music playlist export
+                  - listitem [ref=e143]:
+                    - generic [ref=e147]: Month, 6-month, and year stats
+                  - listitem [ref=e148]:
+                    - generic [ref=e152]: Gold, Neon, and Vinyl markers
+          - article [ref=e153]:
+            - generic [ref=e154]:
+              - generic [ref=e155]:
+                - heading [level=2] [ref=e156]:
+                  - img "Meadow" [ref=e157]
+                - paragraph [ref=e158]: All the joy of finding something unexpected. Free, forever.
+                - paragraph [ref=e159]: This is what the beta is. Free now, and free after it.
+              - list [ref=e160]:
+                - listitem [ref=e161]: Unlimited collecting
+                - listitem [ref=e165]: Nearby discovery and 30-second previews
+                - listitem [ref=e169]: A weekly planting allowance
+                - listitem [ref=e173]: Seeds live for 7 days
+                - listitem [ref=e177]: Your garden and community feed
+      - paragraph [ref=e181]: Meadow is in beta and is not yet on the App Store. The beta contains no subscription at all, so nothing on this page can be bought today. Prices shown are the planned pricing once the beta ends and may change before then. The founding-planter terms above will not. Introductory offer is for eligible new subscribers on the monthly plan; one offer per subscription group per Apple Account. Playlist export requires an Apple Music subscription. Subscriptions are managed in the iOS app through Apple.
+    - contentinfo [ref=e182]:
+      - region [ref=e183]:
+        - generic [ref=e185]:
+          - heading "Your next favorite is somewhere out there." [level=2] [ref=e186]: Your next favorite issomewhere out there.
+          - paragraph [ref=e187]: Take a walk. Find a song. Leave one for someone else.A little music can change the way you see a place.
+          - button "Find your soundtrack" [ref=e188] [cursor=pointer]
+        - button "Play footer video" [ref=e191] [cursor=pointer]
+      - generic [ref=e194]:
+        - generic [ref=e195]:
+          - generic [ref=e196]:
+            - link "Meadow home" [ref=e197] [cursor=pointer]:
+              - /url: /
+              - img "Meadow" [ref=e198]
+            - paragraph [ref=e199]: A song, left in a real place.Music connects us.Places bring us together.
+            - link "Say hello" [ref=e200] [cursor=pointer]:
+              - /url: mailto:admin@plantasong.com
+          - navigation "Footer company links" [ref=e204]:
+            - heading "Meadow" [level=3] [ref=e205]
+            - link "Home" [ref=e206] [cursor=pointer]:
+              - /url: /
+            - link "The app" [ref=e207] [cursor=pointer]:
+              - /url: /product
+            - link "Pricing" [ref=e208] [cursor=pointer]:
+              - /url: /pricing
+            - link "Team" [ref=e209] [cursor=pointer]:
+              - /url: /team
+            - link "Contact" [ref=e210] [cursor=pointer]:
+              - /url: /resources
+          - navigation "Footer product links" [ref=e211]:
+            - heading "Explore" [level=3] [ref=e212]
+            - link "The app" [ref=e213] [cursor=pointer]:
+              - /url: /product
+            - link "Ways to wander" [ref=e214] [cursor=pointer]:
+              - /url: /examples
+            - link "Questions & answers" [ref=e215] [cursor=pointer]:
+              - /url: /resources
+            - button "Get Meadow" [ref=e216] [cursor=pointer]
+            - link "Discord community" [ref=e217] [cursor=pointer]:
+              - /url: https://discord.gg/3eS82jc6uR
+          - generic [ref=e220]:
+            - heading "Stay in the loop" [level=3] [ref=e221]
+            - paragraph [ref=e222]: A little news from Meadow.Be first to hear when it’s time to head outside.
+            - generic [ref=e223]: Email address for launch updates
+            - generic [ref=e224]:
+              - textbox "Email address for launch updates" [ref=e225]:
+                - /placeholder: Email address
+              - button "Subscribe" [ref=e226] [cursor=pointer]
+        - generic [ref=e229]:
+          - generic [ref=e230]: Meadow. Made for the world outside.
+          - generic [ref=e231]:
+            - link "Privacy Policy" [ref=e232] [cursor=pointer]:
+              - /url: /privacy
+            - link "Terms of Use" [ref=e233] [cursor=pointer]:
+              - /url: /terms
+            - link "Contact" [ref=e234] [cursor=pointer]:
+              - /url: mailto:admin@plantasong.com
+  - generic [ref=e269]:
+    - button "Toggle Nuxt DevTools" [ref=e270] [cursor=pointer]
+    - generic "Page load time" [ref=e274]:
+      - generic [ref=e275]: "23"
+      - generic [ref=e276]: ms
+    - button "Toggle Component Inspector" [ref=e278] [cursor=pointer]

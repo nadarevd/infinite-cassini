@@ -32,6 +32,9 @@ struct RootView: View {
         // One presentation point for the whole app: any blocked action just
         // sets `model.paywall` and this picks it up.
         .sheet(item: $model.paywall) { reason in
+            // `presentPaywall` refuses to set this during the beta, so the
+            // sheet has nothing to present. Left wired up so restoring the
+            // tier is one constant rather than a re-integration.
             PaywallView(reason: reason)
         }
         .task {
@@ -141,11 +144,23 @@ struct MainTabView: View {
                 // Check the allowance before the search sheet, so nobody picks
                 // a song only to be blocked at the final step.
                 if model.remainingDropsThisWeek.map({ $0 <= 0 }) == true {
-                    model.presentPaywall(.dropLimit)
+                    if BetaMode.sellsSubscription {
+                        model.presentPaywall(.dropLimit)
+                    } else {
+                        // Still refuse to open the search sheet: picking a
+                        // song and being blocked at the final step is the
+                        // thing this check exists to prevent.
+                        model.toasts.show("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.",
+                                          symbol: "clock.badge.checkmark")
+                    }
                 } else {
                     showPlant = true
                 }
             } else {
+                if newValue != selection {
+                    model.analytics.log(.screenViewed,
+                                        ["screen": .string(String(describing: newValue))])
+                }
                 model.selectedTab = newValue
             }
         }

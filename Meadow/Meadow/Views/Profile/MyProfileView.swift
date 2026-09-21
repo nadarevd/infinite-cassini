@@ -21,7 +21,7 @@ struct MyProfileView: View {
                             profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
                             onFollowing: { followList = .init(direction: .following, userID: me.id) },
-                            badge: model.isPremium ? nil : AnyView(upsellPill)) {
+                            badge: profileBadge) {
                             EmptyView()
                         }
 
@@ -89,6 +89,12 @@ struct MyProfileView: View {
                     }
     }
 
+    /// Nothing to offer during the beta, so the name stands on its own.
+    private var profileBadge: AnyView? {
+        guard BetaMode.sellsSubscription, !model.isPremium else { return nil }
+        return AnyView(upsellPill)
+    }
+
     /// The tier, offered once and quietly.
     private var upsellPill: some View {
         MeadowUpsell(style: .pill,
@@ -107,7 +113,7 @@ struct MyProfileView: View {
     /// you came back for is your numbers.
     private var profileActions: some View {
         HStack(spacing: 12) {
-            NavigationLink { StatsView() } label: {
+            NavigationLink { StatsView().onAppear { model.analytics.log(.statsOpened) } } label: {
                 Text("Your Stats").frame(maxWidth: .infinity)
             }
             .buttonStyle(.profileAction)

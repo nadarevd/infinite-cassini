@@ -92,7 +92,7 @@ const reel = [...posts.map((post) => ({ post, copy: 0 })), ...posts.map((post) =
    * an overlay would have to guess a flat colour to fade into and would sit as
    * a visible band across it.
    */
-  mask-image: linear-gradient(transparent, #000 13%, #000 87%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 84%, transparent);
 }
 
 /*

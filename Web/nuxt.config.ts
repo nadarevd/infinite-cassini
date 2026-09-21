@@ -8,7 +8,20 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-10',
 
-  modules: ['@pinia/nuxt'],
+  // Vercel Web Analytics. The module registers the client plugin and the
+  // route tracking itself; there is nothing to add to a layout.
+  //
+  // It only reports from a Vercel deployment. The script it injects posts to
+  // `/_vercel/insights/*`, which Vercel's edge adds to the deployment, so on
+  // any other host the requests 404 and the dashboard stays empty. See the
+  // deploy note at the bottom of this file.
+  //
+  // `package.json` carries an `overrides` entry pinning this package's
+  // optional `vue-router` peer to ours: it still declares `^4`, and Nuxt 4.5
+  // ships vue-router 5, so npm refuses the install without it. Scoped to this
+  // one peer rather than `--legacy-peer-deps`, which would switch peer
+  // resolution off for every package in the tree.
+  modules: ['@pinia/nuxt', '@vercel/analytics'],
 
   css: ['~/assets/css/tailwind.css'],
 
@@ -36,11 +49,15 @@ export default defineNuxtConfig({
 
   devtools: { enabled: true },
 
-  // No nitro preset set on purpose. `nuxt generate` already produces the
-  // static output Cloudflare Pages wants, and Pages detects Nuxt on its own.
-  // Pin a preset only if the deploy actually needs one — I have not verified
-  // the exact preset name against the installed Nitro, and a wrong one fails
-  // at deploy time rather than at build time.
+  // No nitro preset set on purpose: Vercel detects Nuxt and picks its own.
+  // Pin one only if a deploy actually needs it, since a wrong preset fails at
+  // deploy time rather than at build time.
+  //
+  // The host matters to more than the build. Web Analytics reports through
+  // `/_vercel/insights/*`, which exists because Vercel's edge adds it to the
+  // deployment, so moving off Vercel silently stops the reporting rather than
+  // breaking anything visible. Verified live: plantasong.com answers from
+  // Vercel and that route returns 200.
 
   app: {
     head: {

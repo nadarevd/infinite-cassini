@@ -44,6 +44,7 @@ const sections: LegalSection[] = [
   { id: "who-we-are", title: "Who we are" },
   { id: "what-we-collect", title: "What Meadow collects" },
   { id: "location", title: "How location works" },
+  { id: "usage-data", title: "Usage data" },
   { id: "what-we-dont-do", title: "What Meadow does not do" },
   { id: "visibility", title: "Who can see what" },
   { id: "sharing", title: "Who we share it with" },
@@ -75,9 +76,10 @@ const sections: LegalSection[] = [
         </p>
         <p>
           We do not sell your data, we run no advertising, and there is no
-          third-party analytics or tracking SDK in the app. Your exact
-          coordinates are never shown to other people: the social feed names a
-          neighbourhood and nothing finer.
+          third-party analytics or tracking SDK in the app. We do count which
+          features get used, on our own server, and you can switch that off in
+          Settings. Your exact coordinates are never shown to other people: the
+          social feed names a neighbourhood and nothing finer.
         </p>
       </div>
       <p>
@@ -209,6 +211,72 @@ const sections: LegalSection[] = [
       </p>
     </template>
 
+    <!--
+      First-party analytics, disclosed.
+
+      The "what we don't do" section below is still accurate: there is no
+      third-party SDK. But accurate is not the same as complete, and the policy
+      promises to be updated when the app starts collecting something new, so
+      this section exists the moment the events do.
+    -->
+    <template #usage-data>
+      <p>
+        <strong>Meadow records which of its own features get used.</strong> Not
+        to advertise to you and not to build a profile of you: to find out
+        which parts of the app people actually use, so the parts nobody touches
+        can be fixed or removed.
+      </p>
+      <p>
+        This goes to Meadow&rsquo;s own server and nowhere else. There is no
+        analytics company involved, no SDK, and nothing is shared with anyone.
+      </p>
+      <h3>What a usage record contains</h3>
+      <ul>
+        <li>
+          The name of the thing that happened, from a fixed list, such as
+          &ldquo;opened the garden&rdquo; or &ldquo;used the genre filter&rdquo;.
+        </li>
+        <li>
+          A small number of plain values attached to it, such as which tab or
+          whether a search returned anything.
+        </li>
+        <li>Your account id, the time, the app version, and the iOS version.</li>
+        <li>
+          A session id that is generated fresh each time you open the app and
+          is not stored anywhere else.
+        </li>
+      </ul>
+      <h3>What a usage record never contains</h3>
+      <ul>
+        <li>
+          <strong>Your location.</strong> Not a coordinate, not a place name,
+          not a neighbourhood. Our database rejects the record outright if it
+          contains anything that looks like one.
+        </li>
+        <li>
+          <strong>Anything you typed.</strong> No notes, no posts, no comments,
+          no search terms, no song or artist names. Values are limited to 64
+          characters so a sentence cannot fit in one.
+        </li>
+        <li>
+          <strong>Any advertising identifier.</strong> No IDFA, and nothing
+          that can follow you into another app or website.
+        </li>
+      </ul>
+      <h3>Turning it off</h3>
+      <p>
+        <strong>Settings &rsaquo; Privacy &rsaquo; Share anonymous usage
+        data.</strong> Turning it off stops it immediately and discards
+        anything the app had not yet sent. The app works exactly the same
+        either way.
+      </p>
+      <p>
+        We keep these records for <strong>180 days</strong> and then delete
+        them automatically. Deleting your account deletes yours straight away,
+        along with everything else.
+      </p>
+    </template>
+
     <template #what-we-dont-do>
       <p>As of the date above, Meadow contains:</p>
       <ul>
@@ -216,7 +284,10 @@ const sections: LegalSection[] = [
         <li>
           <strong>No third-party analytics or tracking SDKs.</strong> There is no
           Firebase, Google Analytics, Facebook SDK, Mixpanel, Amplitude, or
-          attribution framework in the app.
+          attribution framework in the app. Meadow does keep its own record of
+          which features get used, on its own server; see
+          <a href="#usage-data">Usage data</a> above for exactly what that is
+          and how to switch it off.
         </li>
         <li><strong>No cross-app or cross-site tracking</strong>, and no IDFA.</li>
         <li><strong>No sale or sharing of personal information</strong> as those terms are defined under the CCPA and similar laws.</li>

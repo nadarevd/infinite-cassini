@@ -1,6 +1,15 @@
 import SwiftUI
 
 struct SettingsView: View {
+
+    /// Read from the bundle, not typed in. It was hardcoded to "0.1.0", which
+    /// stopped being true at the first release and now also disagrees with the
+    /// version every analytics event carries.
+    private static let version: String = {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        return build.map { "\(short) (\($0))" } ?? short
+    }()
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
 
@@ -59,6 +68,19 @@ struct SettingsView: View {
                 Text("Auto-collect grabs any seed you walk within \(Int(GameRules.collectRadius))m of.")
             }
 
+            // Stated plainly and switchable off, in the app rather than only
+            // in a policy page. The footer names the two things people
+            // actually worry about — where it goes, and whether it includes
+            // location — because those are the questions a location app has
+            // to answer before it is believed.
+            Section {
+                Toggle("Share anonymous usage data", isOn: $model.settings.analyticsEnabled)
+            } header: {
+                Text("Privacy")
+            } footer: {
+                Text("Counts which features get used, so the ones nobody uses can be fixed or removed. It goes to Meadow's own server and no one else's. It never includes your location, your notes, what you search for, or the songs you plant.")
+            }
+
             Section {
                 ForEach(model.settings.genrePriorities, id: \.self) { genre in
                     Label(genre, systemImage: "line.3.horizontal")
@@ -106,19 +128,32 @@ struct SettingsView: View {
                 }
             }
 
-            Section {
-                NavigationLink {
-                    SubscriptionSettingsView()
-                } label: {
-                    HStack {
-                        Label("Subscription", systemImage: "sparkles")
-                        Spacer()
-                        Text(model.isPremium ? "Meadow+" : "Free")
-                            .foregroundStyle(.secondary)
+            // During the beta this section says what the build is instead of
+            // offering a plan. Leaving a "Subscription — Free" row in place
+            // would imply there is a paid row it could become.
+            if BetaMode.sellsSubscription {
+                Section {
+                    NavigationLink {
+                        SubscriptionSettingsView()
+                    } label: {
+                        HStack {
+                            Label("Subscription", systemImage: "sparkles")
+                            Spacer()
+                            Text(model.isPremium ? "Meadow+" : "Free")
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                } header: {
+                    Text("Membership")
                 }
-            } header: {
-                Text("Membership")
+            } else {
+                Section {
+                    Label("Free beta", systemImage: "leaf.fill")
+                } header: {
+                    Text("Membership")
+                } footer: {
+                    Text(BetaMode.freeNotice)
+                }
             }
 
             Section {
@@ -179,8 +214,24 @@ struct SettingsView: View {
             }
             #endif
 
+            // Terms and Privacy used to be reachable only from the paywall's
+            // footer, which Guideline 3.1.2 requires there. Taking the paywall
+            // out of the beta took the only in-app route to either document
+            // with it, so they live here now: this is where somebody looks for
+            // them, and it does not depend on a screen that may not exist.
             Section {
-                LabeledContent("Version", value: "0.1.0")
+                Link(destination: URL(string: "\(APIConfig.webURL)/privacy")!) {
+                    Label("Privacy Policy", systemImage: "hand.raised")
+                }
+                Link(destination: URL(string: "\(APIConfig.webURL)/terms")!) {
+                    Label("Terms of Use", systemImage: "doc.text")
+                }
+            } header: {
+                Text("Legal")
+            }
+
+            Section {
+                LabeledContent("Version", value: Self.version)
                 LabeledContent("Made for", value: "wandering 🌱")
             } header: {
                 Text("About")

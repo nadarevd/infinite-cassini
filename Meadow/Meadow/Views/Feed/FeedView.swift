@@ -381,7 +381,7 @@ struct ActivityRow: View {
             Text(activity.actor.displayName)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
-if activity.actor.isPremium {
+if activity.actor.isPremium, BetaMode.showsPaidFeatures {
     // Small enough to sit on the name's own line without
     // pushing the handle and the timestamp off the end.
     MemberBadge(size: 14)

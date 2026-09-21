@@ -15,15 +15,27 @@ const links = [
   { label: 'Try it out now', to: '/demo' },
 ]
 watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
+
+/* The shell wraps both the toggle and the drawer, so a pointerdown anywhere
+   inside it is menu business and left alone — that also stops an outside-close
+   from racing the toggle's own click and reopening the menu. */
+const headerShell = ref<HTMLElement | null>(null)
+function closeOnOutsidePointer(event: PointerEvent) {
+  if (!mobileMenuOpen.value) return
+  if (headerShell.value?.contains(event.target as Node)) return
+  mobileMenuOpen.value = false
+}
+onMounted(() => document.addEventListener('pointerdown', closeOnOutsidePointer))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutsidePointer))
 </script>
 
 <template>
   <div class="landing" :class="{ 'immersive-home': route.path === '/', 'immersive-demo': route.path === '/demo' }"
     @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
-    <div class="header-shell">
+    <div ref="headerShell" class="header-shell">
       <BaseLiquidGlass class="site-header" :radius="999" :displacement="51" :blur="0.7" :saturation="150" :aberration="0"
-        :elasticity="0.1" tint="rgba(255,255,255,1)">
+        >
         <nav class="navigation" aria-label="Main navigation">
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154"
               height="36" /></NuxtLink>
@@ -53,12 +65,14 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
            the pill, but a much denser tint: this is a tall panel laid over body
            copy rather than a 52px bar, and at the pill's ~0.6 tint the page's
            own headings read straight through the menu labels. -->
+      <Transition name="slingshot">
       <BaseLiquidGlass v-if="mobileMenuOpen" class="mobile-navigation" :radius="20" :displacement="41" :blur="0"
-        :saturation="150" :aberration="0" :elasticity="0.1" over-light
+        :saturation="150" :aberration="0" over-light
         tint="linear-gradient(176deg, rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.91) 46%, rgb(255 255 255 / 0.94))">
         <nav id="mobile-navigation" class="mobile-nav-body" aria-label="Mobile navigation">
-          <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
-          <div class="mobile-actions">
+          <NuxtLink v-for="(link, index) in links" :key="link.to" :to="link.to" class="nav-link"
+            :style="{ '--payload-index': index }">{{ link.label }}</NuxtLink>
+          <div class="mobile-actions" :style="{ '--payload-index': links.length }">
             <a class="discord-icon" v-bind="DISCORD_LINK_ATTRS" title="Meadow on Discord"
               aria-label="Meadow on Discord">
               <BaseDiscordIcon :size="18" />
@@ -69,6 +83,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
           </div>
         </nav>
       </BaseLiquidGlass>
+      </Transition>
     </div>
     <slot />
     <MeadowFooter />
@@ -455,6 +470,91 @@ input:focus-visible {
   overflow-y: auto;
 }
 
+/* Slingshot: the drawer is loaded against the pill, fired past its resting
+   place, then pulled back into it. Closing winds up the same way — it dips a
+   little further open before snapping back under the header. Transform origin
+   is the top edge so the whole thing reads as hanging off the pill. */
+.slingshot-enter-active {
+  animation: slingshot-fire 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.slingshot-leave-active {
+  animation: slingshot-recoil 300ms cubic-bezier(0.55, 0, 0.75, 0.2);
+}
+
+.slingshot-enter-active,
+.slingshot-leave-active {
+  transform-origin: top center;
+  will-change: transform, opacity;
+}
+
+@keyframes slingshot-fire {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scaleY(0.34) scaleX(0.9);
+  }
+
+  45% {
+    opacity: 1;
+    transform: translateY(10px) scaleY(1.06) scaleX(1.01);
+  }
+
+  72% {
+    transform: translateY(-4px) scaleY(0.98) scaleX(1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1) scaleX(1);
+  }
+}
+
+@keyframes slingshot-recoil {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1) scaleX(1);
+  }
+
+  28% {
+    opacity: 1;
+    transform: translateY(8px) scaleY(1.04) scaleX(1.01);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scaleY(0.3) scaleX(0.9);
+  }
+}
+
+/* The stagger is the payload arriving after the launch, so it is cut along
+   with the launch rather than left running on its own. */
+.slingshot-enter-active .mobile-nav-body > * {
+  animation: slingshot-payload 340ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(90ms + var(--payload-index, 0) * 34ms);
+}
+
+@keyframes slingshot-payload {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .slingshot-enter-active,
+  .slingshot-leave-active,
+  .slingshot-enter-active .mobile-nav-body > * {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+}
+
 .site-footer {
   width: 100%;
   max-width: 1104px;
@@ -650,8 +750,22 @@ h2 {
   }
 
   .mobile-navigation .nav-link {
+    display: flex;
+    align-items: center;
     min-height: 44px;
     font-size: 14px;
+  }
+
+  /* The desktop active state is a filled pill, which in a full-width drawer
+     stretches edge to edge and reads as a second CTA next to "Get Meadow",
+     and its horizontal padding pushes the label out of line with the rest.
+     In the drawer the current page is marked with ink instead. */
+  .mobile-navigation .nav-link.router-link-exact-active {
+    background: none;
+    padding: 12px 0;
+    border-radius: 0;
+    color: var(--primary);
+    font-weight: 600;
   }
 
   .mobile-actions {

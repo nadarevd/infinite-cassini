@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
   background: var(--glass-tint, rgb(255 255 255 / 0.45));
   /* Light blur on purpose: this is the pre-hydration and Firefox paint, and a
      heavy frost here is exactly the look the refraction replaces. */
-  backdrop-filter: blur(var(--glass-fallback-blur, 7px)) saturate(1.7);
+
   border: 1px solid rgb(255 255 255 / 0.55);
 
 }

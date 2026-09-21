@@ -58,6 +58,13 @@ final class SubscriptionStore {
     var onEntitlementChange: ((Bool) -> Void)?
 
     init() {
+        // No subscription in this build, so nothing observes the App Store.
+        // AppModel already skips `load()`, but the listener starts from the
+        // initialiser, and AppModel holds this store as a stored property —
+        // so without this guard a build that sells nothing would still open a
+        // StoreKit transaction observer on every launch.
+        guard BetaMode.plusEnabled else { return }
+
         // Transactions can arrive at any time (renewals, Ask to Buy approvals,
         // purchases made on another device), so this listener runs for the
         // lifetime of the app rather than only during a purchase.
@@ -75,6 +82,10 @@ final class SubscriptionStore {
     // MARK: - Loading
 
     func load() async {
+        // Belt and braces: `load()` is reachable from anywhere that holds the
+        // store, and fetching products is the call that actually contacts the
+        // App Store.
+        guard BetaMode.plusEnabled else { return }
         isLoading = true
         defer { isLoading = false }
 

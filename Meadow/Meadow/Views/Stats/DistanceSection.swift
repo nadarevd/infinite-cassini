@@ -44,7 +44,10 @@ struct DistanceSection: View {
 
     private var timeframeStrip: some View {
         HStack(spacing: 4) {
-            ForEach(StatsTimeframe.allCases) { option in
+            // Paid ranges are dropped from the strip rather than shown with a
+            // padlock: there is no way to unlock them in this build, and a
+            // control that can only ever refuse is worse than no control.
+            ForEach(StatsTimeframe.allCases.filter { BetaMode.showsPaidFeatures || !$0.requiresPremium }) { option in
                 let locked = option.requiresPremium && !model.isPremium
 
                 Button {

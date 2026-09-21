@@ -13,6 +13,17 @@ struct DropSeedSheet: View {
 
     private var outOfDrops: Bool { (model.remainingDropsThisWeek ?? 1) <= 0 }
 
+    /// What to say when the week's drops are gone.
+    ///
+    /// With nothing to sell, the honest line is when they come back. Worded
+    /// once here because it appears on the footer label, in the toast from the
+    /// plant button, and again from the tab bar.
+    private var outOfDropsMessage: String {
+        BetaMode.sellsSubscription
+            ? "Weekly drop limit reached — upgrade for unlimited"
+            : "That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday."
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
@@ -61,21 +72,26 @@ struct DropSeedSheet: View {
                 if let remaining = model.remainingDropsThisWeek {
                     Label(remaining > 0
                           ? "\(remaining) of \(GameRules.freeWeeklyDropLimit) weekly drops remaining"
-                          : "Weekly drop limit reached — upgrade for unlimited",
-                          systemImage: remaining > 0 ? "leaf.circle" : "lock.fill")
+                          : outOfDropsMessage,
+                          systemImage: remaining > 0 ? "leaf.circle" : "clock.badge.checkmark")
                         .font(.footnote)
                         .foregroundStyle(remaining > 0 ? .secondary : Color.orange)
                 } else {
-                    Label("Meadow+ · unlimited drops", systemImage: "infinity")
+                    Label("Unlimited drops", systemImage: "infinity")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
 
                 Button {
-                    // Out of free drops: offer the upgrade rather than leaving
-                    // a dead, disabled button the user can't act on.
+                    // Out of free drops. With nothing to sell, the button
+                    // says so and stops, rather than opening a paywall that
+                    // does not exist in this build.
                     guard !outOfDrops else {
-                        model.presentPaywall(.dropLimit)
+                        if BetaMode.sellsSubscription {
+                            model.presentPaywall(.dropLimit)
+                        } else {
+                            model.toasts.show(outOfDropsMessage, symbol: "clock.badge.checkmark")
+                        }
                         return
                     }
                     Task {
@@ -100,7 +116,7 @@ struct DropSeedSheet: View {
                 .disabled(isPlanting)
                 .padding(.horizontal, 20)
 
-                Text("Planted at your current location · visible to anyone within \(Int(GameRules.discoveryRadius))m · lives for \(model.isPremium ? 30 : 7) days")
+                Text("Planted at your current location · visible to anyone within \(Int(GameRules.discoveryRadius))m · lives for \(Int(GameRules.freeSeedLifetime / 86400)) days")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)

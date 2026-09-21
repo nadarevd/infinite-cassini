@@ -25,13 +25,13 @@ const annually = ref(false);
 const betaTruths = [
   {
     icon: Sparkles,
-    title: "Nothing is charged for",
-    body: "Every Meadow+ feature is switched on for everyone during the beta. There is no paywall, no trial clock, and no card to enter.",
+    title: "Nothing to buy, nothing to cancel",
+    body: "The beta is the free version of Meadow, and that is the whole app for now. There is no subscription in it: no paywall, no trial clock, no card to enter.",
   },
   {
     icon: Hammer,
-    title: "Still being built",
-    body: "Expect rough edges. Playlist export, long-range stats and the rarer marker styles are landing during the beta rather than at the start of it.",
+    title: "Free-tier limits apply",
+    body: "Five seeds a week, each living seven days. Collecting stays unlimited. The paid extras are not switched on for anyone yet, including us.",
   },
   {
     icon: Clock,
@@ -48,21 +48,32 @@ const betaTruths = [
  * progress than one that was promised and then delivered.
  */
 /** The three things a beta planter keeps. Terms, so they are worded as terms. */
+/*
+ * What a beta planter gets.
+ *
+ * Every line here has to be something the shipped build can actually honour.
+ * An earlier version of this page promised "Meadow+ free for the whole beta
+ * and three months after", written when the plan was to unlock the paid tier
+ * for beta users. The plan changed: the beta ships as the free tier only, with
+ * no subscription in the binary at all. A promise the app cannot keep is worse
+ * than a smaller promise it can, so these three are deferred benefits and a
+ * badge, all of which are settled after the beta rather than during it.
+ */
 const foundingPerks = [
   {
     icon: BadgeCheck,
-    title: "Founding planter badge,",
+    title: "A founding planter badge,",
     body: " kept on your profile for good.",
   },
   {
     icon: Sparkles,
-    title: "Meadow+ free",
-    body: " for the whole beta, and for three months after it ends.",
+    title: "Three months of Meadow+ free",
+    body: " when the paid tier eventually launches. No card, no reminder to cancel.",
   },
   {
     icon: Tag,
-    title: "$0.99 first month",
-    body: " still yours if you decide to subscribe later.",
+    title: "Your seeds stay yours.",
+    body: " Everything you collect in the beta is still in your garden afterwards.",
   },
 ];
 
@@ -86,12 +97,12 @@ const questions = [
   {
     question: "Meadow is in beta. What does that actually cost me?",
     answer:
-      "Nothing. There is no App Store listing yet, and during the beta every Meadow+ feature is on for everyone at no charge. The plans on this page are what pricing will look like once the beta ends, published early so nothing about it is a surprise.",
+      "Nothing, and there is nothing in the app to buy. The beta is the free version of Meadow: five seeds a week, unlimited collecting, and the whole social side. The plans on this page are what pricing will look like once the beta ends, published early so none of it is a surprise later.",
   },
   {
     question: "What do I get for joining during the beta?",
     answer:
-      "Founding planters keep a permanent badge on their profile, get Meadow+ free for the whole beta plus three months after it ends, and keep the $0.99 first month on top of that if they choose to subscribe.",
+      "Founding planters keep a permanent badge on their profile, and get three months of Meadow+ free whenever the paid tier launches. Nothing to claim and no card to enter: planting a seed during the beta is the whole qualification.",
   },
   {
     question: "Is collecting really free?",
@@ -360,7 +371,7 @@ const questions = [
               <p
                 class="mt-8 text-[12.5px] leading-[1.6] text-[var(--muted-foreground)]"
               >
-                Free during the beta, and free after it.
+                This is what the beta is. Free now, and free after it.
               </p>
             </div>
             <ul
@@ -385,8 +396,8 @@ const questions = [
     <p
       class="mt-12 max-w-[460px] text-[11px] leading-[1.9] text-[var(--muted-foreground)]"
     >
-      Meadow is in beta and is not yet on the App Store; nothing on this page is
-      billed today. Prices shown are the planned pricing once the beta ends and
+      Meadow is in beta and is not yet on the App Store. The beta contains no
+      subscription at all, so nothing on this page can be bought today. Prices shown are the planned pricing once the beta ends and
       may change before then. The founding-planter terms above will not.
       Introductory offer is for eligible new subscribers on the monthly plan;
       one offer per subscription group per Apple Account. Playlist export
