@@ -11,6 +11,7 @@ struct PostDetailView: View {
     var activity: Activity
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var live: Activity
     @State private var comments: [SeedComment] = []
     @State private var draft = ""
@@ -62,6 +63,14 @@ struct PostDetailView: View {
     // MARK: - The post
 
     private var author: some View {
+        HStack(spacing: 4) {
+            authorButton
+            ModerationMenu(subject: live.reportSubject, author: live.actor,
+                           onHidden: { dismiss() })
+        }
+    }
+
+    private var authorButton: some View {
         Button { openProfile = live.actor.id } label: {
             HStack(spacing: 12) {
                 avatar
@@ -252,6 +261,9 @@ struct PostDetailView: View {
                                 .font(.subheadline)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        Spacer(minLength: 0)
+                        ModerationMenu(subject: .comment(comment.id), author: comment.author,
+                                       onHidden: { comments.removeAll { $0.authorID == comment.authorID } })
                     }
                 }
             }

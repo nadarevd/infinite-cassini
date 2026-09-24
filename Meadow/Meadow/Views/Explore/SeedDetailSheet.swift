@@ -47,6 +47,12 @@ struct SeedDetailSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
                 }
+                if let planter {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ModerationMenu(subject: .seed(liveSeed.id), author: planter.actor,
+                                       onHidden: { dismiss() })
+                    }
+                }
             }
             .task {
                 planter = try? await model.backend.profile(liveSeed.planterID)
@@ -210,6 +216,8 @@ struct SeedDetailSheet: View {
                             .font(.callout)
                     }
                     Spacer(minLength: 0)
+                    ModerationMenu(subject: .comment(comment.id), author: comment.author,
+                                   onHidden: { comments.removeAll { $0.authorID == comment.authorID } })
                 }
             }
 

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { ArrowRight, Mail, Pause, Play } from '@lucide/vue'
+import { ArrowRight, Check, Mail, Pause, Play } from '@lucide/vue'
+import { useGeneralStore } from '~/stores/general'
+
+const general = useGeneralStore()
 const email = ref('')
 const video = ref<HTMLVideoElement | null>(null)
 const section = ref<HTMLElement | null>(null)
@@ -40,9 +43,38 @@ onMounted(() => {
   observer.observe(section.value)
 })
 onBeforeUnmount(() => { motion?.removeEventListener('change', updateMotion); observer?.disconnect() })
-function subscribe() {
-  const body = encodeURIComponent(`Hi Meadow,\n\nPlease send me launch updates at ${email.value}.`)
-  window.location.href = `mailto:admin@plantasong.com?subject=Meadow%20launch%20updates&body=${body}`
+/**
+ * Newsletter signup.
+ *
+ * Posts to our own `/api/subscribe`, which talks to Mailchimp with a key that
+ * never leaves the server. This used to open a `mailto:` addressed to
+ * admin@plantasong.com, which meant a signup only counted if the visitor had
+ * a mail client configured, went through with sending it, and somebody then
+ * copied the address into Mailchimp by hand.
+ *
+ * Contacts are added as `pending`, so what arrives next is Mailchimp's
+ * confirmation email rather than the welcome. The success copy says so,
+ * because an unexplained "check your email" is how people conclude a form is
+ * broken and sign up three more times.
+ */
+const pending = ref(false)
+const done = ref(false)
+
+async function subscribe() {
+  if (pending.value) return
+  pending.value = true
+  try {
+    await $fetch('/api/subscribe', { method: 'POST', body: { email: email.value } })
+    done.value = true
+    email.value = ''
+  } catch (error: unknown) {
+    // `statusMessage` is written for the person; see the server route. Only
+    // the generic fallback is ours.
+    const message = (error as { data?: { statusMessage?: string } })?.data?.statusMessage
+    general.showToast(message ?? "Couldn't sign you up just now. Try again in a minute.")
+  } finally {
+    pending.value = false
+  }
 }
 </script>
 
@@ -58,7 +90,7 @@ function subscribe() {
         <div class="footer-about"><NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink><p>A song, left in a real place.<br />Music connects us.<br />Places bring us together.</p><a href="mailto:admin@plantasong.com" class="contact-link"><Mail :size="16" /> Say hello</a></div>
         <nav aria-label="Footer company links"><h3>Meadow</h3><NuxtLink to="/">Home</NuxtLink><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/pricing">Pricing</NuxtLink><NuxtLink to="/team">Team</NuxtLink><NuxtLink to="/resources">Contact</NuxtLink></nav>
         <nav aria-label="Footer product links"><h3>Explore</h3><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/examples">Ways to wander</NuxtLink><NuxtLink to="/resources">Questions & answers</NuxtLink><AppStoreLink>Get Meadow</AppStoreLink><a class="discord-link" v-bind="DISCORD_LINK_ATTRS"><BaseDiscordIcon :size="15" /> Discord community</a></nav>
-        <form class="footer-newsletter" @submit.prevent="subscribe"><h3>Stay in the loop</h3><p>A little news from Meadow.<br />Be first to hear when it’s time to head outside.</p><label for="footer-email" class="visually-hidden">Email address for launch updates</label><div class="newsletter-input"><input id="footer-email" v-model="email" type="email" autocomplete="email" placeholder="Email address" required /><button type="submit">Subscribe <ArrowRight :size="15" /></button></div></form>
+        <form class="footer-newsletter" @submit.prevent="subscribe"><h3>Stay in the loop</h3><p>A little news from Meadow.<br />Be first to hear when it’s time to head outside.</p><label for="footer-email" class="visually-hidden">Email address for launch updates</label><div v-if="done" class="newsletter-done" role="status"><Check :size="16" /> <span>Check your inbox and confirm, and you’re on the list.</span></div><div v-else class="newsletter-input"><input id="footer-email" v-model="email" type="email" autocomplete="email" placeholder="Email address" required :disabled="pending" /><button type="submit" :disabled="pending">{{ pending ? 'Signing up…' : 'Subscribe' }} <ArrowRight v-if="!pending" :size="15" /></button></div></form>
       </div>
       <div class="footer-legal"><span>Meadow. Made for the world outside.</span><div><NuxtLink to="/privacy">Privacy Policy</NuxtLink><NuxtLink to="/terms">Terms of Use</NuxtLink><a href="mailto:admin@plantasong.com">Contact</a></div></div>
     </div>
@@ -85,6 +117,10 @@ nav h3 { margin-bottom: 7px; }
 nav a, nav button, .contact-link { font-size: 12px; color: #6e796b; }
 a:hover { color: #389e4b; }
 .contact-link, .discord-link { display: inline-flex; gap: 9px; align-items: center; }
+.newsletter-done { display: flex; align-items: flex-start; gap: 9px; padding: 11px 14px; border: 1px solid #cfe3cd; border-radius: 16px; background: #f3f9f1; color: #2f7a3c; font-size: 13px; line-height: 1.5; }
+.newsletter-done svg { flex-shrink: 0; margin-top: 1px; }
+.newsletter-input button:disabled { opacity: 0.6; cursor: default; }
+.newsletter-input input:disabled { color: #98a399; }
 .newsletter-input { display: flex; align-items: center; border: 1px solid #dce1d7; border-radius: 999px; padding: 5px; background: #fff; transition: border-color 150ms; }
 /* The field and the button are one control as far as the eye is concerned, so
    the focus ring belongs to the container. The input's own ring is removed only

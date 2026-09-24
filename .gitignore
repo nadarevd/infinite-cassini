@@ -9,3 +9,9 @@ DerivedData/
 
 # Node (the web workspaces carry their own, this catches stray installs)
 node_modules/
+
+# Secrets. The web app reads its own Web/.env; this catches a stray one left
+# at the root, which is the easy mistake because that is where the repo opens.
+.env
+.env.*
+!.env.example

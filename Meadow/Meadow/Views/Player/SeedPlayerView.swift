@@ -21,6 +21,8 @@ struct SeedPlayerView: View {
     @State private var draft = ""
     @State private var isSending = false
     @State private var loadedCommentsFor: UUID?
+    /// Loaded with the comments so the seed can be reported by name.
+    @State private var planterProfile: UserProfile?
     @State private var openProfile: ProfileRoute?
 
     /// `UUID` is not `Identifiable`, and `.sheet(item:)` needs one.
@@ -343,31 +345,41 @@ struct SeedPlayerView: View {
 
     @ViewBuilder
     private func planter(_ seed: Seed) -> some View {
-        Button { openProfile = ProfileRoute(id: seed.planterID) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Planted \(seed.createdAt.relativeShort)")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.primary)
-                    if let place = seed.placeName {
-                        Text(place).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 4) {
+            Button { openProfile = ProfileRoute(id: seed.planterID) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Planted \(seed.createdAt.relativeShort)")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        if let place = seed.placeName {
+                            Text(place).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                .contentShape(.rect)
             }
-            .padding(10)
-            .background(Meadow.onGlass,
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Meadow.onGlassEdge, lineWidth: 1))
+            .buttonStyle(.plain)
+
+            // Beside the row rather than inside it: a menu in a button's
+            // label loses its taps to the button.
+            if let planterProfile, planterProfile.id == seed.planterID {
+                ModerationMenu(subject: .seed(seed.id), author: planterProfile.actor,
+                               onHidden: { player.dismiss() })
+            }
         }
-        .buttonStyle(.plain)
+        .padding(10)
+        .background(Meadow.onGlass,
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Meadow.onGlassEdge, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -389,6 +401,9 @@ struct SeedPlayerView: View {
                                 .foregroundStyle(.secondary)
                             Text(comment.text).font(.subheadline)
                         }
+                        Spacer(minLength: 0)
+                        ModerationMenu(subject: .comment(comment.id), author: comment.author,
+                                       onHidden: { comments.removeAll { $0.authorID == comment.authorID } })
                     }
                 }
             }
@@ -507,6 +522,7 @@ struct SeedPlayerView: View {
         guard let seed = player.seed, loadedCommentsFor != seed.id else { return }
         loadedCommentsFor = seed.id
         comments = (try? await model.backend.comments(for: seed.id)) ?? []
+        planterProfile = try? await model.backend.profile(seed.planterID)
     }
 
     private func send(to seed: Seed) async {

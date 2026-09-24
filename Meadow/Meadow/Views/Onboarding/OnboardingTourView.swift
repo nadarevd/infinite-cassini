@@ -11,6 +11,9 @@ import SwiftUI
 struct OnboardingTourView: View {
     var onFinish: () -> Void
     var onSignIn: () -> Void
+    /// "Create account" in onboarding; "Done" when replayed from Settings by
+    /// someone who already has one.
+    var finishTitle = "Create account"
 
     @State private var director = TourDirector()
     /// Heights of the two blocks of chrome, measured where they are laid out —
@@ -122,7 +125,7 @@ struct OnboardingTourView: View {
                     .transition(.move(edge: .bottom))
                 } else {
                     MeadowPrimaryButton(
-                        title: director.isLast ? "Create account" : "Next",
+                        title: director.isLast ? finishTitle : "Next",
                         systemImage: director.isLast ? nil : "play.fill"
                     ) {
                         if director.isLast { onFinish() } else { director.advance() }

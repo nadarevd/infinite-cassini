@@ -43,6 +43,9 @@ struct OnboardingFlow: View {
     /// rather than demanding a decision.
     @State private var catalogProvider: MusicProviderKind = .previewCatalog
     @State private var failure: String?
+    /// Guideline 1.2: an app with user content must have people accept terms
+    /// that forbid objectionable content before they can post any.
+    @State private var acceptedTerms = false
 
     /// Advances to whatever comes next in `OnboardingStep.order`, or creates
     /// the account when the sequence runs out — so adding a final step needs
@@ -132,7 +135,7 @@ struct OnboardingFlow: View {
     private func isSatisfied(_ step: OnboardingStep) -> Bool {
         switch step {
         case .account:
-            return email.contains("@") && email.contains(".") && password.count >= 8
+            return email.contains("@") && email.contains(".") && password.count >= 8 && acceptedTerms
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
         case .song, .catalog, .permissions, .launch:
@@ -188,6 +191,31 @@ struct OnboardingFlow: View {
         }
         MeadowReassurance(text: "At least 8 characters. Your email is never shown to other planters.")
             .staggered(2)
+        termsAgreement
+            .staggered(3)
+    }
+
+    private var termsAgreement: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button {
+                acceptedTerms.toggle()
+            } label: {
+                Image(systemName: acceptedTerms ? "checkmark.square.fill" : "square")
+                    .font(.title3)
+                    .foregroundStyle(acceptedTerms ? Color.accentColor : .secondary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("I agree to the Terms of Use and Privacy Policy")
+            .accessibilityAddTraits(acceptedTerms ? [.isSelected, .isButton] : .isButton)
+
+            Text(TermsAgreement.text(prefix: "I agree to the"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .tint(Color.accentColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Account creation
@@ -307,5 +335,18 @@ struct OnboardingCreatingView: View {
             }
         }
         .onAppear { pulse = true }
+    }
+}
+
+/// The terms line shown wherever an account can be created.
+///
+/// Built as an `AttributedString` because `Text` does not parse a markdown
+/// link whose URL arrives through string interpolation.
+enum TermsAgreement {
+    static func text(prefix: String) -> AttributedString {
+        let markdown = "\(prefix) [Terms of Use](\(APIConfig.webURL)/terms) and "
+            + "[Privacy Policy](\(APIConfig.webURL)/privacy). "
+            + "Meadow has no tolerance for abusive people or objectionable content."
+        return (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
     }
 }

@@ -88,6 +88,13 @@ struct OnboardingHeroView: View {
 
             if AppConfig.appleSignInEnabled {
                 AppleSignInButton(onFinished: onSignedIn)
+                // Apple sign-in skips the account step and its checkbox, so
+                // the agreement is stated where the tap happens.
+                Text(TermsAgreement.text(prefix: "By continuing, you agree to the"))
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .tint(.white)
+                    .multilineTextAlignment(.center)
             } else {
                 // Sign in with Apple needs the paid programme; the dark slot
                 // keeps the composition and still gets people in.

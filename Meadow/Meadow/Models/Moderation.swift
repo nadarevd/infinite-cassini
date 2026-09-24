@@ -120,3 +120,30 @@ struct ModerationState: Hashable, Sendable {
     var isBlocked = false
     var isMuted = false
 }
+
+/// The person a moderation menu acts on, for surfaces that hold a comment or
+/// a profile rather than an activity row.
+extension SeedComment {
+    var author: ActivityActor {
+        ActivityActor(id: authorID, displayName: authorDisplayName,
+                      handle: authorHandle, avatarURL: authorAvatarURL)
+    }
+}
+
+extension UserProfile {
+    var actor: ActivityActor {
+        ActivityActor(id: id, displayName: displayName, handle: handle, avatarURL: avatarURL)
+    }
+}
+
+extension Activity {
+    /// A planting is reported as the seed it is, not as the activity wrapping
+    /// it — the seed is what a moderator has to look at and take off the map.
+    var reportSubject: ReportSubject {
+        switch payload {
+        case .planted(let seed), .collected(let seed): return .seed(seed.id)
+        case .reply:                                   return .comment(id)
+        default:                                       return .activity(id)
+        }
+    }
+}

@@ -278,16 +278,6 @@ struct ActivityRow: View {
     /// rather than leaving a row that vanishes on the next refresh.
     var onHidden: () -> Void = {}
 
-    /// A planting is reported as the seed it is, not as the activity wrapping
-    /// it — the seed is what a moderator has to look at and take off the map.
-    private var moderationSubject: ReportSubject {
-        switch activity.payload {
-        case .planted(let seed), .collected(let seed): return .seed(seed.id)
-        case .reply:                                   return .comment(activity.id)
-        default:                                       return .activity(activity.id)
-        }
-    }
-
     private var isReply: Bool {
         if case .reply = activity.payload { return true }
         return false
@@ -329,7 +319,7 @@ struct ActivityRow: View {
                 // remove. That was the loose gap between the handle and the
                 // post's own words.
                 .overlay(alignment: .topTrailing) {
-                    ModerationMenu(subject: moderationSubject,
+                    ModerationMenu(subject: activity.reportSubject,
                                    author: activity.actor,
                                    onHidden: onHidden)
                         .offset(y: -5)

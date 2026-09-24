@@ -1,0 +1,368 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!--
+  Meadow — newsletter welcome email
+  ============================================================================
+  Sent once, when somebody subscribes. Mailchimp: Campaigns > Email > Code your
+  own > Paste in code, or Content > Email templates > Create > Code your own.
+
+  HOW TO USE IT
+  ---------------------------------------------------------------------------
+  - `mc:edit="..."` marks the regions Mailchimp lets you edit without touching
+    HTML. They only work when this is saved as a *template*; pasted straight
+    into a campaign they are ignored, harmlessly.
+  - Mailchimp rewrites the <style> block when it saves: it reformats the rules
+    and drops any @import. That is why no webfont is imported here and every
+    font-family names a full system stack.
+
+  BEFORE THE FIRST SEND
+  ---------------------------------------------------------------------------
+  1. **Deploy the site.** The logo is at /email/meadow-logo-email.png and
+     404s until plantasong.com is redeployed.
+  2. **Set a mailing address in Mailchimp.** `*|LIST:ADDRESS|*` below pulls
+     from Audience > Settings > Required email footer content. It is not
+     decoration: CASL applies to you in Canada, CAN-SPAM to anyone you mail
+     in the US, and Mailchimp blocks the send outright without one.
+
+     It does **not** have to be where you live. A P.O. box satisfies both
+     laws and is what Mailchimp itself recommends for people working from
+     home. Anywhere you can actually receive mail works: a studio, a space
+     you rent, somewhere that will take mail for you.
+  3. Send a test to Gmail, Outlook and an iPhone, each in dark mode.
+
+  ============================================================================
+  DARK MODE — READ THIS BEFORE CHANGING ANY COLOUR
+  ============================================================================
+  Mail clients do not ask permission before restyling an email for dark mode,
+  and they do not all do it the same way:
+
+  - **Apple Mail / iOS** respect the `color-scheme` meta and the
+    `prefers-color-scheme` media query. They behave.
+  - **Gmail** (app and web) ignores the meta tags and force-inverts. It
+    changes backgrounds it thinks are light and often leaves declared text
+    colours alone, which is how you end up with dark grey text on a dark grey
+    card.
+  - **Outlook.com** rewrites the DOM instead, tagging elements it recoloured
+    with `data-ogsc` (text) and `data-ogsb` (background). Media queries never
+    fire there, so those attributes are the only hook.
+
+  Three rules follow from that, and breaking any one of them brings the
+  unreadable version back:
+
+  1. **Declare `light dark`, not `light`.** Announcing light-only support is
+     what makes a client decide it has to do the adapting for you. Declaring
+     both, and then actually supplying dark styles, is what makes it stop.
+  2. **Every cell holding text carries its own `bgcolor`.** A partial inverter
+     can only reason about a background it can see. A transparent cell over an
+     inverted parent is exactly how text ends up on top of its own colour.
+  3. **The logo is green, and there is only one of it.** A near-black mark
+     disappears the moment Gmail darkens the card behind it, and Gmail does
+     not support `prefers-color-scheme`, so no media query can swap it out
+     there. Brand green clears contrast on both grounds (3.4:1 on the light
+     card, 4.9:1 on the dark one) and needs no swap at all. Not an SVG and
+     not a CSS `filter`: Outlook renders neither.
+-->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <!-- Both schemes, deliberately. See the dark mode note above: claiming
+       light-only is what invites a client to invert the email itself. -->
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>Welcome to Meadow</title>
+
+  <!--[if mso]>
+  <noscript><xml><o:OfficeDocumentSettings>
+    <o:PixelsPerInch>96</o:PixelsPerInch>
+  </o:OfficeDocumentSettings></xml></noscript>
+  <![endif]-->
+
+  <style type="text/css">
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+
+    body, table, td, a {
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+    }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
+    body { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+
+    /* Stops iOS turning dates, addresses and the like into blue links. */
+    a[x-apple-data-detectors] {
+      color: inherit !important;
+      text-decoration: none !important;
+      font-size: inherit !important;
+      font-family: inherit !important;
+      font-weight: inherit !important;
+      line-height: inherit !important;
+    }
+
+    /* Phones. Media queries do not reach Gmail on Android, so the desktop
+       layout has to be tolerable at 320px on its own: hence a single column
+       everywhere and no fixed-width side-by-side content. */
+    @media screen and (max-width: 600px) {
+      .container { width: 100% !important; }
+      .gutter { padding-left: 24px !important; padding-right: 24px !important; }
+      .h1 { font-size: 28px !important; line-height: 1.15 !important; }
+      .spacer-40 { height: 28px !important; }
+    }
+
+    /* ---------------------------------------------------------------------
+       Dark mode, as a design rather than as damage control.
+       Honoured by Apple Mail and iOS. Gmail ignores it and does its own
+       thing, which the explicit bgcolor on every cell keeps survivable.
+       --------------------------------------------------------------------- */
+    @media (prefers-color-scheme: dark) {
+      .page-bg      { background-color: #12160f !important; }
+      .card-bg      { background-color: #191f1a !important; }
+      .note-bg      { background-color: #1c2a1f !important; }
+      .rule         { border-top-color: #2b332d !important; }
+
+      .t-head       { color: #f4f7f2 !important; }
+      .t-body       { color: #c3cdc4 !important; }
+      .t-muted      { color: #8d968f !important; }
+      .t-note       { color: #d5e2d7 !important; }
+      .t-note-quiet { color: #93a795 !important; }
+      /* #389e4b is too dark to read on a dark ground; this is the same hue
+         lifted until it clears 4.5:1 against #191f1a. */
+      .t-green      { color: #5cc472 !important; }
+      .t-strong     { color: #ffffff !important; }
+      .btn-ghost a  { color: #d5e2d7 !important; border-color: #3a453c !important; }
+    }
+
+    /* Outlook.com. It rewrites the DOM instead of running media queries, and
+       tags what it touched. Without these the same unreadable combination
+       comes back in that one client only. */
+    [data-ogsc] .t-head       { color: #f4f7f2 !important; }
+    [data-ogsc] .t-body       { color: #c3cdc4 !important; }
+    [data-ogsc] .t-muted      { color: #8d968f !important; }
+    [data-ogsc] .t-note       { color: #d5e2d7 !important; }
+    [data-ogsc] .t-note-quiet { color: #93a795 !important; }
+    [data-ogsc] .t-green      { color: #5cc472 !important; }
+    [data-ogsc] .t-strong     { color: #ffffff !important; }
+    [data-ogsb] .page-bg      { background-color: #12160f !important; }
+    [data-ogsb] .card-bg      { background-color: #191f1a !important; }
+    [data-ogsb] .note-bg      { background-color: #1c2a1f !important; }
+  </style>
+</head>
+
+<body class="page-bg" style="margin:0; padding:0; background-color:#f4f5f1;">
+
+  <!-- Preheader: the grey line of text next to the subject in an inbox list.
+       Left unset it gets filled with whatever text comes first, which would be
+       the logo's alt text. The trailing entities stop Gmail pulling the body
+       copy in after it. -->
+  <div style="display:none; font-size:1px; color:#f4f5f1; line-height:1px; max-height:0; max-width:0; opacity:0; overflow:hidden; mso-hide:all;">
+    A song, left in a real place. Here is what happens next.
+    &#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;&#8199;&#65279;
+  </div>
+
+  <table role="presentation" class="page-bg" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f4f5f1" style="background-color:#f4f5f1;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+
+        <table role="presentation" class="container card-bg" cellpadding="0" cellspacing="0" border="0" width="600" bgcolor="#fefefd" style="width:600px; max-width:600px; background-color:#fefefd; border-radius:20px; overflow:hidden;">
+
+          <!-- ── Logo ─────────────────────────────────────────────────────
+               One PNG, in brand green, on purpose. See the dark mode note at
+               the top: Gmail darkens the card but leaves images alone and
+               supports no media query, so a near-black mark would simply
+               vanish there and nothing in CSS could rescue it. Green is the
+               one colour that reads on both grounds.
+          -->
+          <tr>
+            <td class="gutter card-bg" align="center" bgcolor="#fefefd" style="padding:36px 40px 0 40px; background-color:#fefefd;">
+              <a href="https://www.plantasong.com" target="_blank" style="text-decoration:none;">
+                <img src="https://www.plantasong.com/email/meadow-logo-email.png"
+                     width="132" height="30" alt="Meadow"
+                     style="display:block; width:132px; height:30px; border:0;" />
+              </a>
+            </td>
+          </tr>
+
+          <!-- ── Hero ─────────────────────────────────────────────────── -->
+          <tr>
+            <td class="gutter card-bg" bgcolor="#fefefd" style="padding:28px 40px 0 40px; background-color:#fefefd;">
+              <!-- Served at 800px for a 520px slot so it stays sharp on a
+                   retina screen. The alt text is a sentence rather than a
+                   label, because with images off this is what gets read. -->
+              <img src="https://www.plantasong.com/images/meadow-hero-800.jpg"
+                   width="520" alt="A wide green meadow under a bright sky, with mountains behind it."
+                   style="display:block; width:100%; max-width:520px; height:auto;" />
+            </td>
+          </tr>
+
+          <!-- ── Headline ─────────────────────────────────────────────── -->
+          <tr>
+            <td class="gutter card-bg" bgcolor="#fefefd" style="padding:8px 40px 0 40px; background-color:#fefefd;">
+              <h1 class="h1 t-head" mc:edit="headline" style="margin:20px 0 0 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:34px; line-height:1.1; font-weight:500; letter-spacing:-0.9px; color:#222a25;">
+                Thanks for joining <span class="t-green" style="color:#389e4b;">Meadow!</span>
+              </h1>
+
+              <p class="t-muted" mc:edit="intro" style="margin:18px 0 0 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:16px; line-height:1.7; color:#737a75;">
+                You'll be among the first to hear when Meadow opens up. No weekly newsletter, no marketing drip. Just a short note when there is something real to tell you.
+              </p>
+            </td>
+          </tr>
+
+          <!-- ── The personal note ────────────────────────────────────────
+               The point of the whole email. Kept in its own tinted card so it
+               reads as a person writing rather than as another paragraph of
+               marketing copy, and signed.
+          -->
+          <tr>
+            <td class="gutter card-bg" bgcolor="#fefefd" style="padding:28px 40px 0 40px; background-color:#fefefd;">
+              <table role="presentation" class="note-bg" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f3f9f1" style="background-color:#f3f9f1;">
+                <tr>
+                  <td class="note-bg t-note" mc:edit="note" bgcolor="#f3f9f1" style="padding:24px 24px 20px 24px; background-color:#f3f9f1; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.75; color:#2c4232;">
+                    <p style="margin:0 0 14px 0;">
+                      Hey, this is Denis, the creator of Meadow!
+                    </p>
+                    <p style="margin:0 0 14px 0;">
+                      I wanted to say thank you for subscribing, it really means a lot. This has always been a huge goal for me, and I hope I can continue to work hard to make this a reality. I hope this app helps you to discover and share great music.
+                    </p>
+                    <p style="margin:0;">
+                      I'll write again when you can actually walk outside and try it.
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="note-bg t-note" bgcolor="#f3f9f1" style="padding:0 24px 24px 24px; background-color:#f3f9f1; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:14px; line-height:1.6; color:#2c4232;">
+                    <span style="font-weight:600;">Denis N.</span><br />
+                    <span class="t-note-quiet" style="color:#6c8272;">Making Meadow in Toronto.</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- ── What happens next ────────────────────────────────────── -->
+          <tr>
+            <td class="gutter card-bg" bgcolor="#fefefd" style="padding:32px 40px 0 40px; background-color:#fefefd;">
+              <p class="t-muted" style="margin:0 0 4px 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:12px; font-weight:600; letter-spacing:1.2px; text-transform:uppercase; color:#98a399;">
+                What happens next
+              </p>
+
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" mc:edit="next">
+                <!-- A table per row, not a <ul>: list bullets and their
+                     indentation are one of the least consistent things across
+                     email clients. -->
+                <tr>
+                  <td class="t-green card-bg" width="26" valign="top" bgcolor="#fefefd" style="padding:14px 0 0 0; background-color:#fefefd; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.6; color:#389e4b; font-weight:600;">1.</td>
+                  <td class="t-body card-bg" valign="top" bgcolor="#fefefd" style="padding:14px 0 0 0; background-color:#fefefd; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.6; color:#3f4a43;">
+                    <strong class="t-strong" style="color:#222a25; font-weight:600;">Toronto is my testing ground.</strong> If you're in the 6IX, you may find my seeds lying around the city! I'll be tackling a lot of your feedback and requests here.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="t-green card-bg" width="26" valign="top" bgcolor="#fefefd" style="padding:14px 0 0 0; background-color:#fefefd; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.6; color:#389e4b; font-weight:600;">2.</td>
+                  <td class="t-body card-bg" valign="top" bgcolor="#fefefd" style="padding:14px 0 0 0; background-color:#fefefd; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.6; color:#3f4a43;">
+                    <strong class="t-strong" style="color:#222a25; font-weight:600;">It opens as a free beta.</strong> Nothing to buy and nothing to cancel. You get an invite here before it is announced anywhere else.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="t-green card-bg" width="26" valign="top" bgcolor="#fefefd" style="padding:14px 0 0 0; background-color:#fefefd; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.6; color:#389e4b; font-weight:600;">3.</td>
+                  <td class="t-body card-bg" valign="top" bgcolor="#fefefd" style="padding:14px 0 0 0; background-color:#fefefd; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; line-height:1.6; color:#3f4a43;">
+                    <strong class="t-strong" style="color:#222a25; font-weight:600;">Plant a seed and you keep a badge.</strong> Anyone who leaves a song during the beta keeps a founding planter mark on their profile for good.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- ── Buttons ──────────────────────────────────────────────────
+               Bulletproof: a table cell with a background and a radius, plus a
+               VML rectangle for Outlook, which ignores border-radius and
+               padding on an anchor. The link is repeated in the VML, so both
+               have to change together.
+
+               The green button keeps its colour in dark mode on purpose. It is
+               a solid fill with white text, which reads on either ground, and
+               a call to action that changes colour with the theme stops
+               looking like the brand.
+          -->
+          <tr>
+            <td class="gutter card-bg" align="center" bgcolor="#fefefd" style="padding:34px 40px 0 40px; background-color:#fefefd;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr>
+                  <td align="center" style="padding-bottom:12px;">
+                    <!--[if mso]>
+                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"
+                      href="https://www.plantasong.com/demo" style="height:46px;v-text-anchor:middle;width:230px;"
+                      arcsize="50%" stroke="f" fillcolor="#389e4b">
+                      <w:anchorlock/>
+                      <center style="color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:500;">Try the demo</center>
+                    </v:roundrect>
+                    <![endif]-->
+                    <!--[if !mso]><!-- -->
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="#389e4b" style="border-radius:999px; background-color:#389e4b;">
+                          <a href="https://www.plantasong.com/demo" target="_blank"
+                             style="display:inline-block; padding:14px 34px; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; font-weight:500; color:#ffffff; text-decoration:none; border-radius:999px;">
+                            Try the demo
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                    <!--<![endif]-->
+                  </td>
+                </tr>
+                <tr>
+                  <td class="btn-ghost" align="center">
+                    <!-- Kept in sync by hand with DISCORD_INVITE in
+                         app/utils/discord.ts, which is the source of truth.
+                         An invite link gets revoked and reissued, and this is
+                         the copy nobody thinks to update. -->
+                    <a href="https://discord.gg/3eS82jc6uR" target="_blank"
+                       style="display:inline-block; padding:13px 30px; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:15px; font-weight:500; color:#3f4a43; text-decoration:none; border:1px solid #dfe3df; border-radius:999px;">
+                      Join the Discord
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p class="t-muted" style="margin:16px 0 0 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:13px; line-height:1.6; color:#98a399;">
+                The demo runs in your browser. No download, no account.
+              </p>
+            </td>
+          </tr>
+
+          <tr><td class="spacer-40 card-bg" bgcolor="#fefefd" style="height:40px; line-height:40px; font-size:0; background-color:#fefefd;">&nbsp;</td></tr>
+
+          <!-- ── Footer ───────────────────────────────────────────────── -->
+          <tr>
+            <td class="gutter card-bg rule" bgcolor="#fefefd" style="padding:28px 40px 36px 40px; background-color:#fefefd; border-top:1px solid #e7eae6;">
+              <p class="t-muted" style="margin:0 0 12px 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:12px; line-height:1.7; color:#98a399;">
+                You are getting this because you asked for launch updates at plantasong.com. That is the only reason, and the list is not shared with anyone.
+              </p>
+              <p class="t-muted" style="margin:0 0 12px 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:12px; line-height:1.7; color:#98a399;">
+                <a href="*|UNSUB|*" class="t-muted" style="color:#737a75; text-decoration:underline;">Unsubscribe</a>
+                &nbsp;&middot;&nbsp;
+                <a href="*|UPDATE_PROFILE|*" class="t-muted" style="color:#737a75; text-decoration:underline;">Update your preferences</a>
+                &nbsp;&middot;&nbsp;
+                <a href="https://www.plantasong.com/privacy" class="t-muted" style="color:#737a75; text-decoration:underline;">Privacy</a>
+              </p>
+              <!-- Required by CASL and CAN-SPAM, and Mailchimp blocks the
+                   send without it. Pulls from Audience > Settings > Required
+                   email footer content. A P.O. box counts, so this never has
+                   to be a home address. Do not delete the tag. -->
+              <p class="t-muted" style="margin:0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:12px; line-height:1.7; color:#b0b8b2;">
+                *|LIST:ADDRESS|*
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+        <p class="t-muted" style="margin:20px 0 0 0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; font-size:12px; line-height:1.6; color:#a4aca6;">
+          Meadow &middot; Good music grows here
+        </p>
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

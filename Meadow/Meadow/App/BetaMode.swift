@@ -52,7 +52,10 @@ enum BetaMode {
 
     /// One line for the places that should say what the build is.
     ///
+    /// Never the word "beta": Guideline 2.2 sends betas to TestFlight, and a
+    /// reviewer who reads it in the app can reject the build on that alone.
+    ///
     /// Held here rather than typed into each screen so the wording cannot
     /// drift, and so there is one thing to delete when the beta ends.
-    static let freeNotice = "Meadow is in free beta. Every feature in the app is free, and there is nothing to subscribe to."
+    static let freeNotice = "Every feature in Meadow is free, and there is nothing to subscribe to."
 }

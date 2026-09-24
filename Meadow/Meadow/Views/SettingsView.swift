@@ -12,6 +12,7 @@ struct SettingsView: View {
     }()
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
+    @State private var showTour = false
 
     private let genreOptions = [
         "Alternative", "Hip-Hop/Rap", "R&B/Soul", "Pop", "Rock", "Electronic",
@@ -148,7 +149,7 @@ struct SettingsView: View {
                 }
             } else {
                 Section {
-                    Label("Free beta", systemImage: "leaf.fill")
+                    Label("Free", systemImage: "leaf.fill")
                 } header: {
                     Text("Membership")
                 } footer: {
@@ -178,7 +179,7 @@ struct SettingsView: View {
             } header: {
                 Text("Safety")
             } footer: {
-                Text("Report anything from the ••• on a post or a profile. Reported content disappears from your Meadow straight away.")
+                Text("Report anything from the ••• on a post, seed, comment or profile. Reported content disappears from your Meadow straight away.")
             }
 
             // Debug only. A release build has no backend switch — it always
@@ -214,6 +215,19 @@ struct SettingsView: View {
             }
             #endif
 
+            // The tour shows the whole loop without any seeds nearby, which is
+            // what App Review sees from Cupertino. Onboarding was the only way
+            // in, so anyone past it — a reviewer included — had lost it.
+            Section {
+                Button {
+                    showTour = true
+                } label: {
+                    Label("How Meadow works", systemImage: "play.circle")
+                }
+            } header: {
+                Text("Help")
+            }
+
             // Terms and Privacy used to be reachable only from the paywall's
             // footer, which Guideline 3.1.2 requires there. Taking the paywall
             // out of the beta took the only in-app route to either document
@@ -238,6 +252,9 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .fullScreenCover(isPresented: $showTour) {
+            OnboardingTourView(onFinish: { showTour = false }, onSignIn: {}, finishTitle: "Done")
+        }
         .confirmationDialog("Reset everything?", isPresented: $showResetConfirm, titleVisibility: .visible) {
             Button("Reset all data", role: .destructive) {
                 Task { await model.resetAllData() }
