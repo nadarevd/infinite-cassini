@@ -26,14 +26,6 @@ export default defineNuxtConfig({
   css: ['~/assets/css/tailwind.css'],
 
   runtimeConfig: {
-    // Server-only. Nuxt reads these from NUXT_MAILCHIMP_API_KEY and
-    // NUXT_MAILCHIMP_AUDIENCE_ID at runtime, and never sends them to the
-    // browser: anything outside `public` stays on the server. The API key is
-    // full-access, so that distinction is the whole reason the signup goes
-    // through a server route instead of posting from the footer component.
-    mailchimpApiKey: '',
-    mailchimpAudienceId: '',
-
     public: {
       // MapTiler powers the demo map. Without a key the demo falls back to a
       // keyless raster basemap, so this is an upgrade rather than a hard
