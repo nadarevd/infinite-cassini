@@ -166,7 +166,7 @@ final class PostgRESTBackend: MeadowBackend {
                     previewURL: preview_url.flatMap(URL.init(string:)),
                     genre: genre,
                     durationMillis: nil,
-                    externalURL: nil),
+                    externalURL: MusicTrack.storeURL(provider: provider, trackID: provider_track_id)),
                 message: message,
                 latitude: lat,
                 longitude: lng,

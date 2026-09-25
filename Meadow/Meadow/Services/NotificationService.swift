@@ -30,6 +30,7 @@ enum NotificationService {
     }
 
     static func notifyQuestComplete(_ quest: Quest) {
-        notify(title: "Quest complete: \(quest.title) 🏆", body: "\(quest.detail) — reward: \(quest.reward)")
+        let body = QuestFactory.rewardsAreGranted ? "\(quest.detail) — reward: \(quest.reward)" : quest.detail
+        notify(title: "Quest complete: \(quest.title) 🏆", body: body)
     }
 }

@@ -112,7 +112,9 @@ struct PostDetailView: View {
             seedCard(seed)
         case .questCompleted(let title, let reward):
             verb("finished “\(title)”", symbol: "trophy.fill")
-            Text(reward).font(.callout).foregroundStyle(.secondary)
+            if QuestFactory.rewardsAreGranted {
+                Text(reward).font(.callout).foregroundStyle(.secondary)
+            }
         case .text(let body, let media, let seed):
             if !body.isEmpty {
                 // Bigger than in the feed. This is the post itself now, not a

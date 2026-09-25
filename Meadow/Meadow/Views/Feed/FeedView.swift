@@ -404,7 +404,9 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
             trackCard(seed).padding(.top, 8)
         case .questCompleted(let title, let reward):
             verb("finished “\(title)”", symbol: "trophy.fill")
-            Text(reward).font(.footnote).foregroundStyle(.secondary)
+            if QuestFactory.rewardsAreGranted {
+                Text(reward).font(.footnote).foregroundStyle(.secondary)
+            }
         case .text(let text, let media, let seed):
             if !text.isEmpty {
                 // No line limit: paragraphs are the point, and a post that

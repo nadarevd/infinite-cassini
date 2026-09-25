@@ -46,6 +46,22 @@ enum MusicProviderKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+extension MusicTrack {
+    /// The Apple Music page for a catalogue track, rebuilt from its id.
+    ///
+    /// The seeds table keeps no link, so without this a seed loaded from the
+    /// server had no way to the full song. iTunes preview clips are licensed on
+    /// condition that they link back to the store, and both catalogues share
+    /// Apple's song ids. `music.apple.com/song/<id>` redirects to the viewer's
+    /// own storefront.
+    static func storeURL(provider: String?, trackID: String) -> URL? {
+        let kind = MusicProviderKind(rawValue: provider ?? "") ?? .previewCatalog
+        guard kind == .previewCatalog || kind == .appleMusic,
+              !trackID.isEmpty, trackID.allSatisfy(\.isNumber) else { return nil }
+        return URL(string: "https://music.apple.com/song/\(trackID)")
+    }
+}
+
 /// Provider-agnostic track payload. This is the *only* track shape the app
 /// understands — every catalog adapter maps its native response into this.
 struct MusicTrack: Identifiable, Codable, Hashable, Sendable {

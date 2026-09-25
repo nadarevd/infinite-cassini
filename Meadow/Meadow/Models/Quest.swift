@@ -16,6 +16,11 @@ struct Quest: Identifiable, Codable, Hashable {
 }
 
 enum QuestFactory {
+    /// Nothing grants a quest's reward yet, so no screen may name one: an app
+    /// that promises a prize it never gives fails App Review (Guideline 2.1)
+    /// and disappoints the people who earn it. Flip this when rewards exist.
+    static let rewardsAreGranted = false
+
     /// The current quest week's start (Monday 00:00 local time).
     static var currentWeekStart: Date {
         var calendar = Calendar.current

@@ -73,9 +73,11 @@ struct QuestsView: View {
                 ProgressView(value: quest.fraction)
                     .tint(quest.isComplete ? Color.accentColor : Color.accentColor.opacity(0.7))
 
-                Label(quest.reward, systemImage: "gift.fill")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                if QuestFactory.rewardsAreGranted {
+                    Label(quest.reward, systemImage: "gift.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
             }
         }
         .padding(14)

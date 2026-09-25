@@ -24,23 +24,19 @@ struct SettingsView: View {
 
         Form {
             Section {
-                ForEach(MusicProviderKind.allCases) { kind in
+                // Only providers that work. A "Soon" row is a placeholder
+                // feature, which App Review rejects under Guideline 2.1.
+                ForEach(MusicProviderKind.allCases.filter(\.isAvailable)) { kind in
                     Button {
                         model.setProvider(kind)
                     } label: {
                         HStack {
                             Label(kind.displayName, systemImage: kind.symbolName)
-                                .foregroundStyle(kind.isAvailable ? Color.primary : Color.secondary)
+                                .foregroundStyle(Color.primary)
                             Spacer()
                             if model.settings.provider == kind {
                                 Image(systemName: "checkmark")
                                     .foregroundStyle(Color.accentColor)
-                            } else if !kind.isAvailable {
-                                Text("Soon")
-                                    .font(.caption2.weight(.semibold))
-                                    .padding(.horizontal, 8).padding(.vertical, 3)
-                                    .background(Color(.tertiarySystemFill), in: Capsule())
-                                    .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -49,7 +45,7 @@ struct SettingsView: View {
             } header: {
                 Text("Music provider")
             } footer: {
-                Text("Seeds are provider-agnostic — switching providers never loses data. Apple Music needs a paid developer membership + subscription; the free Preview Catalog works everywhere.")
+                Text("Switching never changes your seeds or your garden. The free Preview Catalog works for everyone; Apple Music needs your own subscription and lets you save songs to your playlists.")
             }
 
             Section {
