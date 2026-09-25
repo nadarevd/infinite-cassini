@@ -24,7 +24,7 @@ const { root, running } = useSceneLoop();
     :style="{ '--loop': `${loop}s` }"
     aria-hidden="true"
   >
-    <DemoPhone>
+    <DemoPhone framed>
       <div class="scene-screen">
         <slot />
       </div>
