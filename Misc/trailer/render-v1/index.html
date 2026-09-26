@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Meadow Trailer</title>
+<style>
+  :root { --ink: #1d2c23; --green: #389e4b; --paper: #fefefd; }
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f3e7c9; }
+  body { font-family: "SF Pro Display", -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  #c { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; }
+  #ui { position: absolute; inset: 0; pointer-events: none; }
+  .abs { position: absolute; }
+
+  .glass {
+    position: absolute;
+    background: rgba(255,255,255,0.18);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.85),
+      inset 0 0 0 1px rgba(255,255,255,0.38),
+      inset 0 -10px 24px rgba(255,255,255,0.10),
+      0 24px 60px rgba(29,44,35,0.20),
+      0 4px 14px rgba(29,44,35,0.10);
+    overflow: hidden;
+    --sheen: -150%;
+  }
+  .glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.12));
+  }
+  .glass::after {
+    content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 60%;
+    background: linear-gradient(100deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.55) 50%, rgba(255,255,255,0) 80%);
+    transform: translateX(var(--sheen)) skewX(-12deg);
+    mix-blend-mode: soft-light;
+  }
+  .glass > * { position: relative; z-index: 1; }
+
+  .pill { border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  #logoPill { left: 50%; top: 50%; width: 560px; height: 150px; margin-left: -280px; margin-top: -75px; }
+  #logoPill svg, #endPill svg { width: 380px; height: auto; display: block; }
+  #endPill { left: 50%; top: 50%; width: 600px; height: 160px; margin-left: -300px; margin-top: -130px; }
+  #endSub { left: 0; right: 0; top: 590px; text-align: center; font-size: 44px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+
+  .title { position: absolute; font-size: 84px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.04; color: var(--ink);
+           text-shadow: 0 2px 30px rgba(255,248,230,0.55); white-space: nowrap; }
+  .title .w { display: inline-block; will-change: transform, filter, opacity; }
+  .title.left { left: 150px; top: 270px; }
+  .title.top { left: 0; right: 0; top: 96px; text-align: center; }
+  .title.stack { white-space: normal; width: 720px; }
+
+  .chip { border-radius: 999px; height: 76px; padding: 0 30px 0 22px; display: flex; align-items: center; gap: 14px;
+          font-size: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; transform-origin: 0% 50%; }
+  .chip .ic { width: 44px; height: 44px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; }
+  .chip .ic svg { width: 24px; height: 24px; }
+
+  .flower { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; }
+  #fade { position: absolute; inset: 0; background: var(--paper); opacity: 0; }
+  #flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(255,250,235,0.9), rgba(255,250,235,0) 60%); opacity: 0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="ui">
+  <div id="flash"></div>
+  <div id="flowers"></div>
+  <div id="logoPill" class="glass pill"></div>
+  <div id="titles"></div>
+  <div id="chips"></div>
+  <div id="endPill" class="glass pill"></div>
+  <div id="endSub" class="abs">Coming soon to iOS</div>
+  <div id="fade"></div>
+</div>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>

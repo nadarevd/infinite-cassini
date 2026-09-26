@@ -118,6 +118,9 @@ struct MainTabView: View {
         .sheet(isPresented: $showPlant) {
             MusicSearchSheet()
         }
+        #if DEBUG
+        .task { await runAutopilot() }
+        #endif
         .sheet(isPresented: $showCompose) {
             ComposePostView { text, media, seed in
                 // A post belongs to the room it was written in. Optional, so a
@@ -131,6 +134,27 @@ struct MainTabView: View {
             }
         }
     }
+
+    #if DEBUG
+    /// Opens the screen a recording needs, once the demo world has loaded.
+    private func runAutopilot() async {
+        guard let scene = Autopilot.scene else { return }
+        try? await Task.sleep(for: .seconds(2.5))
+        switch scene {
+        case .explore: break
+        case .garden: model.selectedTab = .garden
+        case .feed: model.selectedTab = .feed
+        case .profile: model.selectedTab = .profile
+        case .plant: showPlant = true
+        case .seed:
+            // The busiest seed with a note, so the sheet has something to say.
+            let seed = model.nearbySeeds
+                .filter { $0.message != nil }
+                .max { $0.likeCount < $1.likeCount }
+            if let seed { model.open(seed) }
+        }
+    }
+    #endif
 
     /// Picking the plant "tab" presents a sheet and leaves you where you were,
     /// rather than navigating to an empty destination.

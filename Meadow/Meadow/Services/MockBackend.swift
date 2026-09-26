@@ -137,7 +137,7 @@ final class MockBackend: MeadowBackend {
                     handle: "wanderer",
                     displayName: "Wanderer",
                     bio: "Just planted my first seed 🌱",
-                    avatarURL: nil,
+                    avatarURL: MockFixtures.demoPhoto("1534528741775-53994a69daeb", width: 320),
                     markerSkin: .classic,
                     joinedAt: .now),
                 profiles: MockFixtures.personas,
@@ -478,10 +478,10 @@ final class MockBackend: MeadowBackend {
     /// A handful of written posts so the feed opens on a conversation rather
     /// than a list of plantings.
     ///
-    /// Pictures are drawn rather than bundled: the point is to exercise the one,
-    /// two, three and four-up grids and the video and GIF badges, and a
-    /// generated gradient does that without shipping megabytes of stock photos
-    /// that would only ever be seen by us.
+    /// Pictures are real photos hotlinked rather than bundled: the point is to
+    /// exercise the one, two, three and four-up grids and the video and GIF
+    /// badges with something that looks like a real post, without shipping
+    /// megabytes of stock photos inside the app.
     private func seedConversation(places: [Place]) {
         let voices = allProfiles.filter { $0.id != db.me.id }.prefix(6)
         guard !voices.isEmpty else { return }
@@ -497,8 +497,8 @@ final class MockBackend: MeadowBackend {
 
         for (index, script) in scripts.enumerated() {
             let author = Array(voices)[index % voices.count]
-            let media = (0..<script.1).compactMap { slot in
-                Self.drawMedia(kind: slot == 0 ? script.2 : .photo, seed: index * 10 + slot)
+            let media = (0..<script.1).map { slot in
+                Self.demoMedia(kind: slot == 0 ? script.2 : .photo, seed: index * 10 + slot)
             }
             db.posts.append(StoredPost(
                 id: UUID(),
@@ -514,32 +514,15 @@ final class MockBackend: MeadowBackend {
         }
     }
 
-    /// One generated picture, written to the app container so it behaves in
-    /// every way like an uploaded one — same URL plumbing, same cache.
-    private static func drawMedia(kind: PostMedia.Kind, seed: Int) -> StoredMedia? {
-        let size = CGSize(width: 900, height: seed.isMultiple(of: 3) ? 1200 : 600)
-        let format = UIGraphicsImageRendererFormat.default()
-        format.opaque = true
-        let hue = Double((seed * 47) % 360) / 360
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let colors = [
-                UIColor(hue: hue, saturation: 0.55, brightness: 0.75, alpha: 1).cgColor,
-                UIColor(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1),
-                        saturation: 0.7, brightness: 0.35, alpha: 1).cgColor,
-            ] as CFArray
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                         colors: colors, locations: [0, 1]) {
-                context.cgContext.drawLinearGradient(
-                    gradient, start: .zero,
-                    end: CGPoint(x: size.width, y: size.height), options: [])
-            }
-        }
-        guard let data = image.jpegData(compressionQuality: 0.85),
-              let directory = try? ProfileMediaFiles.directory() else { return nil }
-        let url = directory.appendingPathComponent("mock-post-\(seed).jpg")
-        try? data.write(to: url, options: .atomic)
-        return StoredMedia(id: UUID(), kind: kind.rawValue, url: url,
-                           aspectRatio: size.width / size.height)
+    /// One real photograph from the demo set, cropped to the same one-of-three
+    /// portrait rhythm the generated pictures used so every grid layout shows.
+    private static func demoMedia(kind: PostMedia.Kind, seed: Int) -> StoredMedia {
+        let photos = MockFixtures.postPhotos
+        let id = photos[(seed + seed / 10) % photos.count]
+        let portrait = seed.isMultiple(of: 3)
+        return StoredMedia(id: UUID(), kind: kind.rawValue,
+                           url: MockFixtures.demoPhoto(id, width: 900, height: portrait ? 1200 : 600),
+                           aspectRatio: portrait ? 0.75 : 1.5)
     }
 
     private static func media(_ stored: StoredMedia) -> PostMedia {

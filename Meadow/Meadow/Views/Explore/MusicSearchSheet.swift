@@ -60,6 +60,17 @@ struct MusicSearchSheet: View {
                 // Best effort: a shortcut that fails is a shortcut that is not
                 // there, never an error over a working search field.
                 recent = (try? await model.catalog.recentlyPlayed(limit: 10)) ?? []
+                #if DEBUG
+                if Autopilot.scene == .plant {
+                    try? await Task.sleep(for: .seconds(0.8))
+                    for character in Autopilot.plantQuery {
+                        query.append(character)
+                        try? await Task.sleep(for: .milliseconds(90))
+                    }
+                    try? await Task.sleep(for: .seconds(2.2))
+                    trackToPlant = sortedResults.first
+                }
+                #endif
             }
             .onChange(of: query) { _, newValue in
                 searchTask?.cancel()

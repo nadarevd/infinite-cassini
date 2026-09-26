@@ -1,0 +1,9 @@
+music.wav: original cue, D major, 96 BPM, 8 bars 4/4 (2.5 s/bar), 20.0 s, 48 kHz 16-bit stereo, ~-14 LUFS.
+Regenerate: node synth.js raw.wav, then two-pass linear loudnorm (see report), trimmed to 960000 samples.
+Progression: | D | A/C# | Bm | G | D | A | Bm  A(2nd half) | Dadd9 (from 17.5 s) |
+Bar 1     : pad (detuned saws + sine, LP swell) + kalimba FM hook alone; chime 1.25 s
+Bars 2-6  : + soft kick on beats (pad ducked), 16th shaker, root bass; chime 4.4 s, 9.375 s; octave-doubled hook from bar 5
+Bar 7     : noise + pitch riser 15.0-17.5 s, kick drops beat 4 for lift
+Bar 8     : big Dadd9 chord + kick + arpeggiated pluck at 17.5 s, chime 18.125 s, cos fade 18.6-19.98 s
+Hook (original): F#5 A5 D6 A5 B5 A5 F#5 E5 / F#5 A5 E6 D6 C#6 A5 E5 (rest), Bm-coloured variant in bars 3 and 7.
+Reverb: Freeverb-style 8 comb + 4 allpass per channel, 25 ms predelay. Gentle LP blend on master.
