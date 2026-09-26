@@ -61,14 +61,20 @@ struct MusicSearchSheet: View {
                 // there, never an error over a working search field.
                 recent = (try? await model.catalog.recentlyPlayed(limit: 10)) ?? []
                 #if DEBUG
-                if Autopilot.scene == .plant {
+                if (Autopilot.scene == .plant || Autopilot.scene == .reel), !model.settings.usesMeadowServer {
                     try? await Task.sleep(for: .seconds(0.8))
                     for character in Autopilot.plantQuery {
                         query.append(character)
-                        try? await Task.sleep(for: .milliseconds(90))
+                        try? await Task.sleep(for: .milliseconds(65))
                     }
-                    try? await Task.sleep(for: .seconds(2.2))
-                    trackToPlant = sortedResults.first
+                    for _ in 0..<60 {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        guard !Task.isCancelled else { return }
+                        if !isSearching && !sortedResults.isEmpty { break }
+                    }
+                    try? await Task.sleep(for: .seconds(0.5))
+                    trackToPlant = sortedResults.first { $0.artistName.localizedCaseInsensitiveContains("Dua Lipa") }
+                        ?? sortedResults.first
                 }
                 #endif
             }

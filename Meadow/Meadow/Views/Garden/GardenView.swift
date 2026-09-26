@@ -98,6 +98,7 @@ struct GardenView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
                     gardenMap
@@ -136,12 +137,27 @@ struct GardenView: View {
                                         .padding(.horizontal, 16)
                                 }
                                 .buttonStyle(.plain)
+                                .id(seed.id)
                                 Divider().padding(.leading, 80)
                             }
                         }
                     }
                 }
                 .padding(.bottom, 24)
+            }
+            #if DEBUG
+            .task(id: model.selectedTab) {
+                guard Autopilot.scene == .reel, model.selectedTab == .garden,
+                      !model.settings.usesMeadowServer else { return }
+                try? await Task.sleep(for: .seconds(0.8))
+                guard !Task.isCancelled, let last = seeds.last else { return }
+                withAnimation(.smooth(duration: 0.85)) { proxy.scrollTo(last.id, anchor: .bottom) }
+                Autopilot.mark("gardenScroll")
+                try? await Task.sleep(for: .seconds(1.3))
+                guard !Task.isCancelled, let first = seeds.first else { return }
+                withAnimation(.smooth(duration: 0.7)) { proxy.scrollTo(first.id, anchor: .center) }
+            }
+            #endif
             }
             .navigationTitle("Garden")
             .toolbar {

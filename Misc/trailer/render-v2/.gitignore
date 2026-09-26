@@ -1,0 +1,5 @@
+# Reproducible, large local media; preserved on disk for review and re-rendering.
+raw/
+clips/
+output/
+__pycache__/

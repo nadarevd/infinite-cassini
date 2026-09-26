@@ -1,0 +1,16 @@
+{
+  "landscape": {
+    "frames": 1200,
+    "seconds": 20,
+    "resolution": "1920x1080",
+    "fps": 60,
+    "bytes": 17643526
+  },
+  "-vertical": {
+    "frames": 1200,
+    "seconds": 20,
+    "resolution": "1080x1920",
+    "fps": 60,
+    "bytes": 16147173
+  }
+}

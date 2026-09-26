@@ -126,5 +126,32 @@ struct DropSeedSheet: View {
         }
         .navigationTitle("Confirm")
         .navigationBarTitleDisplayMode(.inline)
+        #if DEBUG
+        .task {
+            guard (Autopilot.scene == .plant || Autopilot.scene == .reel), !model.settings.usesMeadowServer else { return }
+            Autopilot.mark("confirm")
+            if Autopilot.scene == .reel {
+                try? await Task.sleep(for: .seconds(0.3))
+                for character in "For your next adventure ✨" {
+                    guard !Task.isCancelled else { return }
+                    message.append(character)
+                    try? await Task.sleep(for: .milliseconds(30))
+                }
+                try? await Task.sleep(for: .seconds(0.75))
+            } else {
+                message = "A little sunshine for your walk."
+                try? await Task.sleep(for: .seconds(3))
+            }
+            guard !Task.isCancelled, !outOfDrops, !isPlanting else { return }
+            isPlanting = true
+            let planted = await model.plantSeed(track: track, message: message)
+            isPlanting = false
+            if planted {
+                Autopilot.didPlant = true
+                Autopilot.mark("planted")
+                onPlanted()
+            }
+        }
+        #endif
     }
 }

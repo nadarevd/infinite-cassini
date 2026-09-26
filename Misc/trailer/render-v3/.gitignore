@@ -1,0 +1,5 @@
+raw/
+frames/
+output/
+__pycache__/
+original-raw.wav

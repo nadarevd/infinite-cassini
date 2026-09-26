@@ -23,7 +23,7 @@ struct MediaViewer: View {
     var body: some View {
         ZStack {
             Color.black
-                .opacity(1 - dismissProgress * 0.6)
+                .opacity(1 - Double(dismissProgress) * 0.6)
                 .ignoresSafeArea()
 
             TabView(selection: $index) {
@@ -64,7 +64,7 @@ struct MediaViewer: View {
                 .background(.black.opacity(0.45), in: Circle())
         }
         .padding(16)
-        .opacity(1 - dismissProgress)
+        .opacity(1 - Double(dismissProgress))
         .accessibilityLabel("Close")
     }
 
@@ -78,7 +78,7 @@ struct MediaViewer: View {
                 .padding(.vertical, 5)
                 .background(.black.opacity(0.4), in: Capsule())
                 .padding(.top, 16)
-                .opacity(1 - dismissProgress)
+                .opacity(1 - Double(dismissProgress))
                 .accessibilityHidden(true)
         }
     }

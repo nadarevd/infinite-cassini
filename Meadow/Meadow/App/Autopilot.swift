@@ -3,18 +3,33 @@ import Foundation
 
 /// Drives the app through one scene on its own, for screen recordings.
 ///
-/// The simulator can record the screen but cannot tap it, and a hand-driven
-/// take is never the same twice. Launching with `MEADOW_AUTOPILOT=<scene>`
+/// A hand-driven take is never the same twice. This debug driver exercises
+/// the actual app's actions and native animations reproducibly. Launching with `MEADOW_AUTOPILOT=<scene>`
 /// (via `SIMCTL_CHILD_MEADOW_AUTOPILOT` for `simctl launch`) plays that scene
 /// the same way every time. Debug builds only; nothing reads it otherwise.
 enum Autopilot {
     enum Scene: String {
-        case explore, seed, plant, garden, feed, profile
+        case explore, seed, plant, garden, feed, profile, reel
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)
 
     /// What the plant scene types into search, one character at a time.
-    static let plantQuery = "Golden Hour"
+    static let plantQuery = scene == .reel ? "Levitating Dua Lipa" : "Sunflower Post Malone"
+
+    @MainActor static var didPlant = false
+    static let orbit = Notification.Name("meadow.trailer.orbit")
+
+    /// Timing markers let the compositor cut the recorded actions, not guessed delays.
+    static func mark(_ name: String) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("trailer-events.jsonl")
+        let line = "{\"event\":\"\(name)\",\"uptime\":\(ProcessInfo.processInfo.systemUptime)}\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else { try? data.write(to: url) }
+    }
 }
 #endif

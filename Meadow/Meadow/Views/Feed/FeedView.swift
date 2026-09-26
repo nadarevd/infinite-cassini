@@ -235,6 +235,7 @@ struct FeedView: View {
     }
 
     private func list(_ feed: ActivityFeed) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(feed.items, id: \.timelineID) { activity in
@@ -245,6 +246,7 @@ struct FeedView: View {
                             onOpen: { openPost = activity },
                             onOpenProfile: { openProfile = activity.actor.id },
                             onHidden: { feed.hide(activity) })
+                        .id(activity.timelineID)
                         .onAppear { feed.loadMoreIfNeeded(currentItem: activity) }
 
                         Divider().padding(.leading, 68)
@@ -261,6 +263,32 @@ struct FeedView: View {
                 }
         }
         .refreshable { await feed.refresh() }
+        #if DEBUG
+        .task(id: model.selectedTab) {
+            guard Autopilot.scene == .reel, model.selectedTab == .feed,
+                  !model.settings.usesMeadowServer else { return }
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled else { return }
+            let photos = feed.items.filter {
+                if case .text(_, let media, _) = $0.payload { return !media.isEmpty }
+                return false
+            }
+            guard let post = photos.first else { return }
+            if post.isLikedByMe { feed.toggleLike(post) }
+            withAnimation(.smooth(duration: 0.9)) { proxy.scrollTo(post.timelineID, anchor: .top) }
+            Autopilot.mark("feedScroll")
+            try? await Task.sleep(for: .seconds(1.1))
+            guard !Task.isCancelled else { return }
+            if let current = feed.items.first(where: { $0.id == post.id }), !current.isLikedByMe {
+                feed.toggleLike(current)
+            }
+            Autopilot.mark("feedLike")
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled, photos.count > 1 else { return }
+            withAnimation(.smooth(duration: 0.8)) { proxy.scrollTo(photos[1].timelineID, anchor: .center) }
+        }
+        #endif
+        }
     }
 }
 

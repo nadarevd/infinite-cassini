@@ -118,6 +118,23 @@ struct ExploreMapView: View {
                 }
             }
         }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: Autopilot.orbit)) { _ in
+            guard Autopilot.scene == .reel, !model.settings.usesMeadowServer,
+                  let center = model.location.currentCoordinate else { return }
+            isFollowing = false
+            withAnimation(.easeInOut(duration: 1.15)) {
+                camera = .camera(MapCamera(centerCoordinate: center, distance: 650, heading: 24, pitch: 38))
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.25))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 1.05)) {
+                    camera = .camera(MapCamera(centerCoordinate: center, distance: 920, heading: 0, pitch: 0))
+                }
+            }
+        }
+        #endif
         // Everything lives in the top bar now: the seed player owns the bottom
         // of this screen, and it kept covering whatever was down there.
         .overlay(alignment: .top) { topBar }

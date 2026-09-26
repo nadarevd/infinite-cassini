@@ -141,6 +141,54 @@ struct MainTabView: View {
         guard let scene = Autopilot.scene else { return }
         try? await Task.sleep(for: .seconds(2.5))
         switch scene {
+        case .reel:
+            guard !model.settings.usesMeadowServer else { return }
+            Autopilot.didPlant = false
+            if let seed = model.nearbySeeds.first(where: { $0.track.artistName == "M83" }), seed.isLikedByMe {
+                await model.toggleLike(seed)
+            }
+            // Preload catalog results while the map is on screen.
+            _ = try? await model.catalog.search(Autopilot.plantQuery, limit: 20)
+            try? await Task.sleep(for: .seconds(1.5))
+            Autopilot.mark("explore")
+            NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
+            try? await Task.sleep(for: .seconds(2.7))
+            guard !Task.isCancelled else { return }
+            let hero = model.nearbySeeds.first { $0.track.artistName == "M83" }
+                ?? model.nearbySeeds.first { $0.message != nil && !$0.track.artistName.localizedCaseInsensitiveContains("BTS") }
+            if let hero {
+                Autopilot.mark("seed")
+                model.open(hero)
+                try? await Task.sleep(for: .seconds(0.45))
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { model.seedPlayer.set(.full) }
+                try? await Task.sleep(for: .seconds(1.1))
+                if !hero.isLikedByMe { await model.toggleLike(hero) }
+                Autopilot.mark("like")
+                try? await Task.sleep(for: .seconds(0.9))
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { model.seedPlayer.dismiss() }
+            }
+            try? await Task.sleep(for: .seconds(0.45))
+            Autopilot.mark("search")
+            showPlant = true
+            for _ in 0..<120 {
+                guard !Task.isCancelled else { return }
+                if Autopilot.didPlant { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard Autopilot.didPlant, !Task.isCancelled else { return }
+            try? await Task.sleep(for: .seconds(0.9))
+            Autopilot.mark("garden")
+            model.selectedTab = .garden
+            try? await Task.sleep(for: .seconds(3.6))
+            Autopilot.mark("feed")
+            model.selectedTab = .feed
+            try? await Task.sleep(for: .seconds(4.7))
+            Autopilot.mark("return")
+            model.selectedTab = .explore
+            try? await Task.sleep(for: .seconds(0.5))
+            NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
+            try? await Task.sleep(for: .seconds(2.4))
+            Autopilot.mark("end")
         case .explore: break
         case .garden: model.selectedTab = .garden
         case .feed: model.selectedTab = .feed
@@ -151,7 +199,11 @@ struct MainTabView: View {
             let seed = model.nearbySeeds
                 .filter { $0.message != nil }
                 .max { $0.likeCount < $1.likeCount }
-            if let seed { model.open(seed) }
+            if let seed {
+                model.open(seed)
+                try? await Task.sleep(for: .seconds(0.7))
+                model.seedPlayer.set(.full)
+            }
         }
     }
     #endif
