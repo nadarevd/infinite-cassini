@@ -113,8 +113,10 @@ struct SeedPlayerView: View {
         let reach = min(max(restingReach(full: fullReach, expanded: expandedReach)
                             + (grows ? drag : 0), 0), limit)
         let expansion = min(max((reach - fullReach) / (expandedReach - fullReach), 0), 1)
-        let radius: CGFloat = player.detent == .pill && reach <= pillHeight + 1
-            ? 25 : 20 + expansion * (Self.screenCornerRadius - 20)
+        // Pill 25 → card 20 → the display's corners, each blended by the same
+        // drag that sizes the panel, so the corners never snap.
+        let toCard = min(max((reach - pillHeight) / (cardHeight - pillHeight), 0), 1)
+        let radius = 25 - 5 * toCard + expansion * (Self.screenCornerRadius - 20)
 
         return Geometry(reach: reach, fullReach: fullReach, expandedReach: expandedReach,
                         expansion: expansion,
@@ -367,7 +369,8 @@ struct SeedPlayerView: View {
                                       send: { await send($0, to: seed) },
                                       hideAuthor: { author in comments.removeAll { $0.authorID == author } },
                                       hideSeed: { player.dismiss() },
-                                      onScrollOffset: scrolled)
+                                      onScrollOffset: scrolled,
+                                      expansion: g.expansion)
                         // Clear of the status bar and home indicator as the
                         // panel grows under them.
                         .padding(.top, insets.top * g.expansion)

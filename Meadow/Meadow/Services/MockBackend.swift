@@ -268,6 +268,10 @@ final class MockBackend: MeadowBackend {
         db.seeds
             .filter { !$0.isExpired() && $0.distance(from: coordinate) <= radius && !isHidden($0) }
             .map(decorated)
+            // What `nearby_seeds` does on the server (005_seed_distance.sql):
+            // beyond 80 m the song never leaves the backend. `visibility`
+            // already exempts your own and collected seeds.
+            .map { $0.visibility(from: coordinate, viewer: db.me.id).isRevealed ? $0 : $0.withholdingTrack() }
     }
 
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed]) {
@@ -305,20 +309,22 @@ final class MockBackend: MeadowBackend {
         return decorated(seed)
     }
 
-    func collect(_ seedID: UUID) async throws -> CollectResult {
+    func collect(seedID: UUID, at coordinate: CLLocationCoordinate2D) async throws -> CollectResult {
         guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
             throw BackendError.notFound
         }
         // The same rule the client uses, from the same function, in the same
         // order. A fake server that disagrees with the app about *why* a
         // collect failed teaches us the wrong thing in exactly the cases we
-        // are least likely to test against the real one. Distance is not asked
-        // here — a server has no fix on the phone, which is what `nil` says.
-        switch decorated(db.seeds[index]).reach(from: nil, viewer: db.me.id) {
+        // are least likely to test against the real one. Distance included:
+        // `collect_seed` checks the reported position too.
+        switch decorated(db.seeds[index]).reach(from: coordinate, viewer: db.me.id) {
         case .alreadyCollected: return .alreadyCollected
         case .ownSeed:          return .ownSeed
         case .expired:          return .expired
-        case .collectable, .tooFar, .locationUnknown: break
+        case .tooFar:           return .tooFar
+        case .locationUnknown:  return .locationUnknown
+        case .collectable:      break
         }
 
         db.myCollections[seedID] = .now
@@ -882,7 +888,12 @@ final class MockBackend: MeadowBackend {
     /// Occasionally another "user" interacts with one of your seeds, so
     /// notifications and pickup milestones can be experienced in mock mode.
     /// Returns a human-readable event when something happened.
-    func simulateCommunityActivity() -> (message: String, seed: Seed)? {
+    ///
+    /// `notifies` is false for a like that did not land on a rung of
+    /// `Milestone.thresholds`: the count still moves, but nothing is filed and
+    /// nothing should be said, mirroring `meadow_on_activity_reaction` in
+    /// `docs/sql/004_milestones.sql`.
+    func simulateCommunityActivity() -> (title: String, message: String, seed: Seed, notifies: Bool)? {
         let mySeeds = db.seeds.enumerated().filter { $0.element.planterID == db.me.id && !$0.element.isExpired() }
         guard let (index, _) = mySeeds.randomElement(), Bool.random() else { return nil }
 
@@ -910,15 +921,21 @@ final class MockBackend: MeadowBackend {
 
             let milestone = [5, 10, 25, 50].contains(seed.pickUpCount)
                 ? " — that's \(seed.pickUpCount) pickups! 🎉" : ""
-            return ("\(persona.displayName) picked up “\(seed.track.title)”\(milestone)", seed)
+            return ("Your seed was picked up! 🌱",
+                    "\(persona.displayName) picked up “\(seed.track.title)”\(milestone)", seed, true)
         } else {
             db.seeds[index].likeCount += 1
             save()
             let seed = decorated(db.seeds[index])
+            // Between milestones the like counts but files nothing, so the
+            // collapsed row only resurfaces on a rung, as it does on the server.
+            guard let title = Milestone.title(for: .like, count: seed.likeCount) else {
+                return ("", "", seed, false)
+            }
             record(.liked,
                    about: .seed(id: seed.id, title: seed.track.title),
                    by: actor(persona))
-            return ("\(persona.displayName) liked “\(seed.track.title)”", seed)
+            return (title, "\(persona.displayName) liked “\(seed.track.title)”", seed, true)
         }
     }
 

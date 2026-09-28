@@ -87,6 +87,81 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingLocation()
     }
 
+    // MARK: - Background session
+
+    /// Holds background delivery open while an auto-collect session runs, and
+    /// is what shows the system's location indicator while it does.
+    private var backgroundActivity: CLBackgroundActivitySession?
+    private var liveUpdates: Task<Void, Never>?
+    /// When the stream last said the phone stopped moving. Cleared on the
+    /// next moving fix.
+    private var stationarySince: Date?
+
+    /// Whether a background session is open.
+    var isInBackgroundSession: Bool { backgroundActivity != nil }
+
+    /// How long the phone may sit still before the session gives up. iOS
+    /// pauses the stream on its own when you stop; this is the point where a
+    /// pause becomes "the walk is over".
+    static let stationaryLimit: TimeInterval = 30 * 60
+
+    /// Called once when a background session has been still for
+    /// `stationaryLimit`. The session owner ends things from there.
+    var onBackgroundStall: (() -> Void)?
+
+    /// Starts background location for an auto-collect session.
+    ///
+    /// `CLLocationUpdate.liveUpdates(.otherNavigation)` rather than the
+    /// manager's `startUpdatingLocation`: it pauses itself when you stand
+    /// still and resumes when you move, so an hour on a bench costs almost
+    /// nothing. Fixes go through `ingest`, the same path as every other fix,
+    /// so collecting needs nothing new.
+    func beginBackgroundSession() {
+        guard backgroundActivity == nil else { return }
+        backgroundActivity = CLBackgroundActivitySession()
+        stationarySince = nil
+        applyBackgroundAllowance()
+        liveUpdates = Task { [weak self] in
+            do {
+                for try await update in CLLocationUpdate.liveUpdates(.otherNavigation) {
+                    guard let self, !Task.isCancelled else { return }
+                    if update.stationary {
+                        let since = self.stationarySince ?? .now
+                        self.stationarySince = since
+                        if Date.now.timeIntervalSince(since) >= Self.stationaryLimit {
+                            self.onBackgroundStall?()
+                            return
+                        }
+                    } else {
+                        self.stationarySince = nil
+                    }
+                    if let location = update.location { self.ingest(location) }
+                }
+            } catch {
+                // The stream ends on its own when authorization goes away; the
+                // session carries on in the foreground regardless.
+            }
+        }
+    }
+
+    /// Stops background location. Foreground tracking carries on as before.
+    func endBackgroundSession() {
+        liveUpdates?.cancel()
+        liveUpdates = nil
+        backgroundActivity?.invalidate()
+        backgroundActivity = nil
+        stationarySince = nil
+        applyBackgroundAllowance()
+    }
+
+    /// The manager keeps delivering in the background only during a session,
+    /// with "Always", and when the bundle declares the mode.
+    private func applyBackgroundAllowance() {
+        manager.allowsBackgroundLocationUpdates = isInBackgroundSession
+            && authorizationStatus == .authorizedAlways
+            && Self.declaresBackgroundLocation
+    }
+
     // MARK: - CLLocationManagerDelegate
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -98,8 +173,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             // when the mode is missing, and since authorization is re-reported
             // on every launch, that exception made the app unopenable — so this
             // asks the bundle rather than assuming the build is configured.
-            manager.allowsBackgroundLocationUpdates =
-                status == .authorizedAlways && Self.declaresBackgroundLocation
+            //
+            // Only while an auto-collect session runs, though. Outside one,
+            // Meadow stops hearing about you the moment it leaves the screen.
+            self.applyBackgroundAllowance()
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 self.startTracking()
             }
@@ -108,22 +185,26 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        Task { @MainActor in
-            self.gpsCoordinate = location.coordinate
-            if !self.isSimulating { self.onFix?(location.coordinate) }
-            if !self.isSimulating {
-                if let last = self.lastOdometerLocation {
-                    let delta = location.distance(from: last)
-                    // Ignore GPS jitter and vehicle-speed jumps.
-                    if delta > 2 && delta < 120 {
-                        self.odometerMeters += delta
-                        UserDefaults.standard.set(self.odometerMeters, forKey: "meadow.odometer")
-                        self.distanceLog?.record(delta)
-                    }
-                }
-                self.lastOdometerLocation = location
+        Task { @MainActor in self.ingest(location) }
+    }
+
+    /// One real fix, from whichever source delivered it: the manager in the
+    /// foreground, or the live-updates stream during a background session.
+    /// Both can report the same fix; the odometer's jitter floor absorbs that.
+    private func ingest(_ location: CLLocation) {
+        gpsCoordinate = location.coordinate
+        guard !isSimulating else { return }
+        onFix?(location.coordinate)
+        if let last = lastOdometerLocation {
+            let delta = location.distance(from: last)
+            // Ignore GPS jitter and vehicle-speed jumps.
+            if delta > 2 && delta < 120 {
+                odometerMeters += delta
+                UserDefaults.standard.set(odometerMeters, forKey: "meadow.odometer")
+                distanceLog?.record(delta)
             }
         }
+        lastOdometerLocation = location
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

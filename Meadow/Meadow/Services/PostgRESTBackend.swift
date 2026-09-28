@@ -131,9 +131,10 @@ final class PostgRESTBackend: MeadowBackend {
         var id: UUID
         var user_id: UUID
         var provider: String?
-        var provider_track_id: String
-        var track_name: String
-        var artist_name: String
+        /// Null for a seed `nearby_seeds` is withholding; see `asSeed`.
+        var provider_track_id: String?
+        var track_name: String?
+        var artist_name: String?
         var album_name: String?
         var album_art_url: String?
         var preview_url: String?
@@ -153,20 +154,26 @@ final class PostgRESTBackend: MeadowBackend {
         var planter_marker_skin: String?
 
         func asSeed() -> Seed {
-            var seed = Seed(
-                id: id,
-                planterID: user_id,
-                track: MusicTrack(
+            // No track id means the server held the song back (beyond 80 m).
+            // The placeholder keeps the model whole and tells the client to
+            // refetch once it is close enough.
+            let track = provider_track_id.map { trackID in
+                MusicTrack(
                     provider: MusicProviderKind(rawValue: provider ?? "") ?? .previewCatalog,
-                    providerTrackID: provider_track_id,
-                    title: track_name,
-                    artistName: artist_name,
+                    providerTrackID: trackID,
+                    title: track_name ?? "",
+                    artistName: artist_name ?? "",
                     albumName: album_name,
                     artworkURL: album_art_url.flatMap(URL.init(string:)),
                     previewURL: preview_url.flatMap(URL.init(string:)),
                     genre: genre,
                     durationMillis: nil,
-                    externalURL: MusicTrack.storeURL(provider: provider, trackID: provider_track_id)),
+                    externalURL: MusicTrack.storeURL(provider: provider, trackID: trackID))
+            } ?? .withheld
+            var seed = Seed(
+                id: id,
+                planterID: user_id,
+                track: track,
                 message: message,
                 latitude: lat,
                 longitude: lng,
@@ -259,11 +266,14 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
-        let rows: [SeedRow] = try await rpc("nearby_seeds_v2", params: [
-            "in_lat": coordinate.latitude,
-            "in_lng": coordinate.longitude,
-            "in_radius_meters": radius,
-            "in_user_id": currentUserID.uuidString,
+        // `nearby_seeds` (005_seed_distance.sql) wraps `nearby_seeds_v2` and
+        // nulls the track columns beyond 80 m, so a mystery seed's song is not
+        // in this response to be read. The caller comes from the JWT, not a
+        // parameter.
+        let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
+            "lat": coordinate.latitude,
+            "lon": coordinate.longitude,
+            "radius": radius,
         ])
         return rows.map { $0.asSeed() }
     }
@@ -305,14 +315,27 @@ final class PostgRESTBackend: MeadowBackend {
         return row.asSeed()
     }
 
-    func collect(_ seedID: UUID) async throws -> CollectResult {
-        let payload = ["user_id": currentUserID.uuidString, "seed_id": seedID.uuidString]
-        let body = try JSONSerialization.data(withJSONObject: payload)
+    /// Goes through `collect_seed` (005_seed_distance.sql) rather than a plain
+    /// insert into `collections`, so the 50 m and expiry rules are the
+    /// server's to enforce. Its refusals arrive as SQLSTATEs and map back onto
+    /// the verdicts the app already has copy for.
+    func collect(seedID: UUID, at coordinate: CLLocationCoordinate2D) async throws -> CollectResult {
         do {
-            _ = try await request("collections", method: "POST", body: body)
-            return .collected
-        } catch BackendError.constraint(code: "23505", _) {
-            return .alreadyCollected // unique(user_id, seed_id) violation
+            let outcome: String = try await rpc("collect_seed", params: [
+                "seed_id": seedID.uuidString,
+                "lat": coordinate.latitude,
+                "lon": coordinate.longitude,
+            ])
+            return outcome == "already_collected" ? .alreadyCollected : .collected
+        } catch BackendError.constraint(let code, _) {
+            switch code {
+            case "MW001": return .tooFar
+            case "MW002": return .expired
+            case "MW003": return .ownSeed
+            case "23505": return .alreadyCollected // unique(user_id, seed_id)
+            case "P0002": throw BackendError.notFound
+            default:      throw BackendError.constraint(code: code, message: "Couldn't collect that seed.")
+            }
         }
     }
 

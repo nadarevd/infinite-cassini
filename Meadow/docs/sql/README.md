@@ -47,3 +47,20 @@ erroring.
 **Not covered here:** push. These notifications are in-app only. APNs needs
 the paid Apple Developer Program and a fan-out job that reads the same
 `notification_events` rows.
+
+## 005_seed_distance.sql
+
+The distance tiers on the server: `nearby_seeds(lat, lon, radius)` wraps
+`nearby_seeds_v2` and nulls the track and message beyond 80 m (yours and
+collected seeds excepted), and `collect_seed(seed_id, lat, lon)` replaces the
+plain insert into `collections`, refusing beyond 50 m (`MW001`), expired
+(`MW002`) and your own seed (`MW003`). The radii mirror `GameRules`.
+
+Verified against a scratch `postgis/postgis:16-3.4` with a stand-in
+`nearby_seeds_v2`: rows at 100 m come back with no track, a collected one at
+100 m keeps its track, collects at 0 m and 30 m succeed, a repeat returns
+`already_collected`, and far, expired, own and missing seeds raise their codes.
+Applying twice is clean.
+
+**Follow-up:** once old builds are gone, `revoke insert on public.collections`
+from the PostgREST role so the checks cannot be walked around.

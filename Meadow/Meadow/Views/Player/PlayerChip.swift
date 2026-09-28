@@ -105,18 +105,28 @@ struct PlayerLoveChip: View {
     var count: Int
     var isLiked: Bool
     var variant: Variant = .iconAndCount
+    /// False when liking is not allowed from here — on the map, a seed you
+    /// are too far away to see. The chip dims and a tap runs `explainDisabled`
+    /// instead of `action`, because a heart that silently ignores you reads as
+    /// broken. Unliking is always allowed.
+    var canLike: Bool = true
+    var explainDisabled: () -> Void = {}
     var action: () -> Void
 
+    private var isBlocked: Bool { !canLike && !isLiked }
+
     var body: some View {
-        Button(action: action) {
+        Button(action: isBlocked ? explainDisabled : action) {
             PlayerChip(icon: variant == .countOnly ? nil : heart,
                        text: variant == .iconOnly ? nil : count.compactCount,
                        iconTint: isLiked ? .pink : .white,
                        iconInset: isLiked ? 1.5 : 0)
+                .opacity(isBlocked ? 0.45 : 1)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: isLiked)
         .accessibilityLabel(isLiked ? "Unlike" : "Like")
+        .accessibilityHint(isBlocked ? "Get closer to like" : "")
         .accessibilityValue(count == 1 ? "1 like" : "\(count) likes")
     }
 
@@ -163,7 +173,14 @@ struct PlayerChipRow: View {
 
     private var buttons: some View {
         HStack(spacing: 3) {
-            PlayerLoveChip(count: seed.likeCount, isLiked: seed.isLikedByMe, action: toggleLike)
+            // Map likes are for seeds you can see (80 m); the feed's heart has
+            // no such rule. A design choice, not a security boundary.
+            PlayerLoveChip(count: seed.likeCount, isLiked: seed.isLikedByMe,
+                           canLike: model.visibility(of: seed).isRevealed,
+                           explainDisabled: {
+                               model.toasts.show("Get closer to like", symbol: "figure.walk")
+                           },
+                           action: toggleLike)
 
             if let appleMusicURL {
                 Link(destination: appleMusicURL) {

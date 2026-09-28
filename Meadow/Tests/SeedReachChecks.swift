@@ -3,7 +3,7 @@ import CoreLocation
 
 /// Standalone checks for the collect rule: no app bundle, server, or simulator.
 ///
-/// This is the rule the product rests on — "you must be within 25 m" — and
+/// This is the rule the product rests on — "you must be within 50 m" — and
 /// until `SeedReach` existed there was nowhere to point a check at, because
 /// every caller decided it for itself.
 @main
@@ -21,16 +21,16 @@ struct SeedReachChecks {
         check(seed().reach(from: here, viewer: me, now: now) == .collectable,
               "standing on it is collectable")
 
-        check(seed(metresAway: 24).reach(from: here, viewer: me, now: now) == .collectable,
-              "inside 25 m is collectable")
+        check(seed(metresAway: 49).reach(from: here, viewer: me, now: now) == .collectable,
+              "inside 50 m is collectable")
 
         // The boundary itself, from both sides. The fixture's metres-per-degree
-        // is an approximation, so these sit just clear of 25 rather than on it.
-        check(seed(metresAway: 24.5).reach(from: here, viewer: me, now: now) == .collectable,
-              "just inside 25 m is collectable")
+        // is an approximation, so these sit just clear of 50 rather than on it.
+        check(seed(metresAway: 49.5).reach(from: here, viewer: me, now: now) == .collectable,
+              "just inside 50 m is collectable")
 
-        check(seed(metresAway: 25.5).reach(from: here, viewer: me, now: now).isCollectable == false,
-              "just outside 25 m is not collectable")
+        check(seed(metresAway: 50.5).reach(from: here, viewer: me, now: now).isCollectable == false,
+              "just outside 50 m is not collectable")
 
         check(seed(metresAway: 400).reach(from: here, viewer: me, now: now).isCollectable == false,
               "far away is not collectable")
@@ -112,6 +112,40 @@ struct SeedReachChecks {
         check(seed(expiresIn: -1).isExpired(at: now), "isExpired agrees with reach, after")
         check(seed(expiresIn: 1).isExpired(at: now) == false, "isExpired agrees with reach, before")
         check(seed(expiresIn: 0).isExpired(at: now) == false, "isExpired shares the exclusive boundary")
+
+        // MARK: Visibility tiers — 150 m mystery, 80 m revealed, 50 m collect
+
+        check(GameRules.discoveryRadius == 150, "discovery radius is 150 m")
+        check(GameRules.revealRadius == 80, "reveal radius is 80 m")
+        check(GameRules.collectRadius == 50, "collect radius is 50 m")
+        check(GameRules.collectRadius < GameRules.revealRadius
+              && GameRules.revealRadius < GameRules.discoveryRadius,
+              "you see a seed before you can collect it, and find it before you see it")
+        check(GameRules.refetchDistance < GameRules.discoveryRadius, "refetch sooner than the map runs out")
+
+        check(seed().visibility(from: here, viewer: me) == .revealed, "underfoot is revealed")
+        check(seed(metresAway: 79.5).visibility(from: here, viewer: me) == .revealed, "just inside 80 m is revealed")
+        check(seed(metresAway: 80.5).visibility(from: here, viewer: me) == .mystery, "just outside 80 m is a mystery")
+        check(seed(metresAway: 140).visibility(from: here, viewer: me) == .mystery, "inside discovery is still a mystery")
+        check(seed(metresAway: 60).visibility(from: here, viewer: me) == .revealed
+              && seed(metresAway: 60).reach(from: here, viewer: me, now: now).isCollectable == false,
+              "60 m: revealed but not collectable — the two tiers are separate")
+        check(seed().visibility(from: nil, viewer: me) == .mystery, "no fix keeps others' seeds a mystery")
+        check(seed(metresAway: 140, planter: me).visibility(from: here, viewer: me) == .revealed,
+              "your own seed is always revealed")
+        check(seed(planter: me).visibility(from: nil, viewer: me) == .revealed,
+              "your own seed is revealed without a fix")
+        check(seed(metresAway: 140, collected: true).visibility(from: here, viewer: me) == .revealed,
+              "a collected seed is always revealed")
+
+        // MARK: Withheld tracks — what a backend sends beyond 80 m
+
+        let stripped = seed(metresAway: 140).withholdingTrack()
+        check(stripped.isTrackWithheld, "a withheld copy knows it is withheld")
+        check(stripped.track.title != "Test" && stripped.message == nil, "a withheld copy carries no song or message")
+        check(seed().isTrackWithheld == false, "a normal seed is not withheld")
+        check(seed().withholdingTrack().visibility(from: here, viewer: me) == .mystery,
+              "a withheld copy stays a mystery even underfoot, until it is refetched")
 
         print("Passed \(passed) seed reach checks.")
     }

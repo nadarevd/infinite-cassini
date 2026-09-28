@@ -108,3 +108,67 @@ extension Seed {
         return metres <= GameRules.collectRadius ? .collectable : .tooFar(metres)
     }
 }
+
+/// How much of a seed you are allowed to see from where you stand.
+///
+/// Deliberately separate from `SeedReach`: "can I see the song" and "can I
+/// pick it up" are two questions with two radii, and folding them into one
+/// verdict is how a 60 m seed would end up either hidden or collectable.
+enum SeedVisibility: Equatable {
+    /// On the map, but song and artwork are withheld. Between
+    /// `GameRules.revealRadius` and `GameRules.discoveryRadius`, or position
+    /// unknown.
+    case mystery
+    /// Song, artwork and the player are available.
+    case revealed
+
+    var isRevealed: Bool { self == .revealed }
+}
+
+extension Seed {
+
+    /// Whether this seed shows its song from `coordinate`.
+    ///
+    /// Your own seeds and seeds already in your garden are always revealed —
+    /// you know what they are, and hiding them would only read as a bug. A
+    /// copy that arrived without its song stays `.mystery` regardless. With
+    /// no fix, everything else stays a mystery: guessing "close" is the one
+    /// mistake that leaks something.
+    func visibility(from coordinate: CLLocationCoordinate2D?,
+                    viewer: UUID) -> SeedVisibility {
+        // A copy with no song cannot show one, however close you are; the map
+        // keeps it a mystery until the refetch that crossing 80 m triggers.
+        if isTrackWithheld { return .mystery }
+        if isCollectedByMe || planterID == viewer { return .revealed }
+        guard let coordinate else { return .mystery }
+        return distance(from: coordinate) <= GameRules.revealRadius ? .revealed : .mystery
+    }
+}
+
+extension MusicTrack {
+    /// What a backend sends in place of the song for a seed you are too far
+    /// away to see. A real, valid track — every screen can still render a
+    /// `Seed` — that says nothing about the one actually planted. The id is
+    /// how the client recognises it and knows to refetch once it is close.
+    static let withheld = MusicTrack(provider: .previewCatalog,
+                                     providerTrackID: "meadow.withheld",
+                                     title: "Something's planted here",
+                                     artistName: "Get closer")
+
+    var isWithheld: Bool { providerTrackID == Self.withheld.providerTrackID }
+}
+
+extension Seed {
+    /// This copy of the seed was fetched from outside `GameRules.revealRadius`
+    /// and carries `MusicTrack.withheld` rather than its song.
+    var isTrackWithheld: Bool { track.isWithheld }
+
+    /// A copy with the song, artwork and message removed, as a backend sends
+    /// it to somebody standing outside `GameRules.revealRadius`.
+    func withholdingTrack() -> Seed {
+        var copy = self
+        copy.track = .withheld
+        copy.message = nil
+        return copy
+    }
+}

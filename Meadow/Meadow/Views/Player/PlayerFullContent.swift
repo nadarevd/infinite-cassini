@@ -27,6 +27,9 @@ struct PlayerFullContent<Handle: Gesture>: View {
     /// How far the thread is scrolled, 0 at rest and negative when pulled
     /// down past the top. The panel expands and collapses on it.
     var onScrollOffset: (CGFloat) -> Void = { _ in }
+    /// 0 at the full panel, 1 at full screen. The track row follows it into
+    /// the hero layout, which only the expanded size has.
+    var expansion: CGFloat = 0
 
     private static var planted: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
 
@@ -40,7 +43,8 @@ struct PlayerFullContent<Handle: Gesture>: View {
             // between them so the stats read as the song's and the planter as
             // the start of the conversation.
             VStack(alignment: .leading, spacing: 9) {
-                PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top)
+                PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top,
+                               expansion: expansion)
                 PlaybackProgressBar(elapsed: elapsed, duration: duration)
                     .padding(.horizontal, 4)
                     .padding(.top, 7)

@@ -2,7 +2,8 @@ import SwiftUI
 import MapKit
 
 /// The exploration map — Meadow's home screen. Seeds appear within the
-/// discovery radius; walk up to one (25m) to collect it.
+/// discovery radius as a mystery, show their song inside 80m, and are
+/// collected inside 50m.
 struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
 
@@ -16,6 +17,8 @@ struct ExploreMapView: View {
     @State private var cameraCenter: CLLocationCoordinate2D?
     @State private var isFollowing = true
     @State private var selectedCluster: SeedCluster?
+    /// Bumped on every tap on a mystery marker, for the light haptic.
+    @State private var mysteryTaps = 0
     /// Set while a stack sheet is closing, then opened once it's gone —
     /// presenting a second sheet during dismissal drops it.
     @State private var pendingSeed: Seed?
@@ -54,14 +57,21 @@ struct ExploreMapView: View {
                 Annotation("", coordinate: cluster.coordinate, anchor: .bottom) {
                     Group {
                         if cluster.isSingle {
-                            SeedMarkerView(seed: cluster.representative)
+                            SeedMarkerView(seed: cluster.representative,
+                                           visibility: model.visibility(of: cluster.representative))
                         } else {
-                            ClusterMarkerView(cluster: cluster)
+                            ClusterMarkerView(cluster: cluster) { !model.visibility(of: $0).isRevealed }
                         }
                     }
                     .onTapGesture {
-                        if cluster.isSingle {
-                            model.open(cluster.representative)
+                        // A mystery seed opens nothing: the player would be
+                        // the song you are not close enough to hear yet.
+                        let revealed = cluster.seeds.filter { model.visibility(of: $0).isRevealed }
+                        if revealed.isEmpty {
+                            mysteryTaps += 1
+                            model.toasts.show("Get closer to see what's planted", symbol: "questionmark.circle")
+                        } else if revealed.count == 1 {
+                            model.open(revealed[0])
                         } else {
                             selectedCluster = cluster
                         }
@@ -72,6 +82,7 @@ struct ExploreMapView: View {
         }
         .mapStyle(model.settings.mapLook.style(elevation: .realistic))
         .mapControlVisibility(.hidden)
+        .sensoryFeedback(.impact(weight: .light), trigger: mysteryTaps)
         .ignoresSafeArea(edges: .bottom)
         // Tapping the map dismisses an open seed; panning, zooming and rotating
         // leave it alone.
@@ -149,7 +160,7 @@ struct ExploreMapView: View {
                 self.pendingSeed = nil
             }
         }) { cluster in
-            SeedStackSheet(seeds: cluster.seeds) { seed in
+            SeedStackSheet(seeds: cluster.seeds.filter { model.visibility(of: $0).isRevealed }) { seed in
                 pendingSeed = seed
                 selectedCluster = nil
             }
@@ -187,6 +198,8 @@ struct ExploreMapView: View {
                     .accessibilityLabel("Your profile")
 
                     Spacer(minLength: 0)
+
+                    CollectSessionButton()
 
                     toolsMenu
 

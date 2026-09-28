@@ -25,12 +25,17 @@ xcrun swiftc Meadow/Meadow/Models/Seed.swift Meadow/Meadow/Models/SeedReach.swif
 /tmp/meadow-seed-reach-checks
 ```
 
-34 checks over `Seed.reach(from:viewer:now:)`: the 25 m radius from both
+52 checks over `Seed.reach(from:viewer:now:)` and
+`Seed.visibility(from:viewer:)`: the 50 m radius from both
 sides, the expiry boundary either side of the second, a missing GPS fix, your
 own seed, an already-collected seed, and the precedence between them when
 several apply. Also `isSettled` (which verdicts a screen must state rather
 than offer as a button), the distance a verdict is allowed to quote, and that
 `Seed.isExpired(at:)` draws the boundary in the same place `reach` does.
+The distance tiers (150 m mystery, 80 m revealed, 50 m collect) and their
+order, the 80 m boundary from both sides, own and collected seeds always
+revealed, and a withheld copy (`MusicTrack.withheld`) staying a mystery until
+it is refetched.
 
 `now` is a parameter of `reach` and of `isExpired(at:)`, which is what makes
 the expiry cases constructible; nothing here reads the wall clock.
@@ -67,6 +72,26 @@ repeat actor, and the sentence each row produces — including the singular
 The collapse rule is "one row per subject, not per event", so the row's `id`
 is derived from `kind` + `subject` and nothing else. Anything that varies per
 event leaking into it would silently turn the inbox back into a log.
+
+## Like and comment milestones (macOS, no simulator)
+
+From the repository root:
+
+```sh
+xcrun swiftc Meadow/Meadow/Models/Milestone.swift Meadow/Tests/MilestoneChecks.swift -o /tmp/meadow-milestone-checks
+/tmp/meadow-milestone-checks
+```
+
+333 checks over `Milestone`: the ladder is 1, 2, 3, 5, 10, 20, 50, 100, 250
+and ascending, `shouldNotify(count:)` for every count from 0 to 300, likes 1
+to 25 notifying only at 1, 2, 3, 5, 10 and 20, and the copy at each rung
+(the 20 "picking up traction" case, "hit N likes" from 50 up, nothing off the
+ladder).
+
+The server's copy of the ladder is the `-- milestone-ladder` line in
+`docs/sql/004_milestones.sql`, and it is the one that decides what a real
+inbox gets. The check reads that line and fails if it differs from
+`Milestone.thresholds`, so moving one without the other breaks here.
 
 ## Artwork palette (macOS, no simulator)
 

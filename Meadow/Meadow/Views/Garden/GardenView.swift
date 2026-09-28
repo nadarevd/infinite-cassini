@@ -161,6 +161,25 @@ struct GardenView: View {
             }
             .navigationTitle("Garden")
             .toolbar {
+                // The free, rolling counterpart to export: one playlist that
+                // new finds are appended to. Shown only when there is
+                // something to add, with the count, so it reads as news.
+                if mode == .collected, model.pendingBufferFindsCount > 0 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            Task {
+                                isExporting = true
+                                await model.addNewFindsToBuffer()
+                                isExporting = false
+                            }
+                        } label: {
+                            Label("Add \(model.pendingBufferFindsCount) new finds to \(AppModel.bufferPlaylistName)",
+                                  systemImage: "text.badge.plus")
+                        }
+                        .badge(model.pendingBufferFindsCount)
+                        .disabled(isExporting)
+                    }
+                }
                 // Export is a paid feature and is not in the beta. Removed
                 // rather than gated: the free build previously showed this
                 // button with no entitlement check at all, so a free user

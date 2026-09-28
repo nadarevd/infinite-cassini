@@ -4,6 +4,10 @@ import SwiftUI
 /// collection state, with a little stem so it feels planted.
 struct SeedMarkerView: View {
     var seed: Seed
+    /// Beyond `GameRules.revealRadius` the marker says a seed is here and
+    /// nothing about what it is. The model usually has no artwork to leak by
+    /// then anyway; this keeps the look right even when it does.
+    var visibility: SeedVisibility = .revealed
 
     private var ringColor: Color {
         if seed.isCollectedByMe { return .green }
@@ -36,7 +40,7 @@ struct SeedMarkerView: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                ArtworkView(url: seed.track.artworkURL, size: artworkSize, cornerRadius: artworkSize / 2)
+                artwork
                     .overlay(Circle().stroke(ringColor, lineWidth: 3))
                     .overlay {
                         if let skin {
@@ -48,7 +52,10 @@ struct SeedMarkerView: View {
                     }
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
 
-                if seed.isCollectedByMe {
+                if visibility == .mystery {
+                    // Growth is still shown: how popular a seed is was never
+                    // the secret, the song is.
+                } else if seed.isCollectedByMe {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.caption)
                         .symbolRenderingMode(.palette)
@@ -73,5 +80,35 @@ struct SeedMarkerView: View {
                 .frame(width: 8, height: 4)
                 .scaleEffect(x: 1.4)
         }
+        .accessibilityLabel(visibility == .mystery ? "Something's planted here. Get closer to see what." : seed.track.title)
+    }
+
+    @ViewBuilder private var artwork: some View {
+        if visibility == .mystery {
+            MysterySeedDisc(size: artworkSize, tint: ringColor)
+        } else {
+            ArtworkView(url: seed.track.artworkURL, size: artworkSize, cornerRadius: artworkSize / 2)
+        }
+    }
+}
+
+/// The face of a seed you are not close enough to see: a frosted, tinted disc
+/// with a question mark. No artwork is loaded behind it, so nothing can show
+/// through the blur.
+struct MysterySeedDisc: View {
+    var size: CGFloat
+    var tint: Color
+
+    var body: some View {
+        Circle()
+            .fill(tint.gradient.opacity(0.55))
+            .background(.ultraThinMaterial, in: Circle())
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: "questionmark")
+                    .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 1)
+            }
     }
 }

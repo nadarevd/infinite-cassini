@@ -29,6 +29,15 @@ enum NotificationService {
         notify(title: "Your seed was picked up! 🌱", body: message)
     }
 
+    /// A like or comment total reaching a rung of `Milestone.thresholds`.
+    /// Returns without a sound between rungs, so a caller can report every
+    /// reaction and let the ladder decide — the same rule the server applies
+    /// in `docs/sql/004_milestones.sql`.
+    static func notifyReactionMilestone(_ reaction: Milestone.Reaction, count: Int, trackTitle: String) {
+        guard let title = Milestone.title(for: reaction, count: count) else { return }
+        notify(title: title, body: "“\(trackTitle)”")
+    }
+
     static func notifyQuestComplete(_ quest: Quest) {
         let body = QuestFactory.rewardsAreGranted ? "\(quest.detail) — reward: \(quest.reward)" : quest.detail
         notify(title: "Quest complete: \(quest.title) 🏆", body: body)

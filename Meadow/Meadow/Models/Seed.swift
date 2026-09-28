@@ -144,11 +144,17 @@ extension Seed {
 
 /// Discovery + gameplay tuning knobs, in one place.
 enum GameRules {
-    /// Seeds within this many meters of the user are visible on the map.
-    static let discoveryRadius: CLLocationDistance = 200
-    /// Seeds within this many meters can be collected (auto or manual).
-    static let collectRadius: CLLocationDistance = 25
-    /// Re-fetch nearby seeds after moving this far from the last fetch.
+    /// Seeds within this many meters of the user appear on the map — as a
+    /// mystery until you are inside `revealRadius`.
+    static let discoveryRadius: CLLocationDistance = 150
+    /// Inside this radius a seed shows its song. Outside it the backend sends
+    /// no track at all, so there is nothing to peek at in a network log.
+    static let revealRadius: CLLocationDistance = 80
+    /// Seeds within this many meters can be collected (auto or manual). The
+    /// server checks the same number in `collect_seed` (005_seed_distance.sql).
+    static let collectRadius: CLLocationDistance = 50
+    /// Re-fetch nearby seeds after moving this far from the last fetch. Kept
+    /// below `discoveryRadius`; reveals crossing 80 m trigger their own refetch.
     static let refetchDistance: CLLocationDistance = 60
     /// Free-tier weekly seed drop allowance. Meadow+ is unlimited.
     static let freeWeeklyDropLimit = 5

@@ -4,6 +4,9 @@ import SwiftUI
 /// others peeking out behind it, plus a count.
 struct ClusterMarkerView: View {
     var cluster: SeedCluster
+    /// Which seeds in the cluster are still a mystery from here. Those show a
+    /// `MysterySeedDisc` rather than their artwork, card for card.
+    var isMystery: (Seed) -> Bool = { _ in false }
 
     private var ringColor: Color {
         cluster.containsCollected ? .green : .accentColor
@@ -15,13 +18,13 @@ struct ClusterMarkerView: View {
                 ZStack {
                     // Two hints of depth behind the top card.
                     ForEach(Array(cluster.seeds.dropFirst().prefix(2).enumerated()), id: \.element.id) { index, seed in
-                        ArtworkView(url: seed.track.artworkURL, size: 42, cornerRadius: 21)
+                        face(of: seed, size: 42)
                             .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: 1.5))
                             .offset(x: CGFloat(index + 1) * 5, y: CGFloat(index + 1) * -4)
                             .opacity(0.85 - Double(index) * 0.25)
                     }
 
-                    ArtworkView(url: cluster.representative.track.artworkURL, size: 46, cornerRadius: 23)
+                    face(of: cluster.representative, size: 46)
                         .overlay(Circle().stroke(ringColor, lineWidth: 3))
                         .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
                 }
@@ -46,5 +49,13 @@ struct ClusterMarkerView: View {
                 .scaleEffect(x: 1.4)
         }
         .accessibilityLabel("\(cluster.seeds.count) seeds planted here")
+    }
+
+    @ViewBuilder private func face(of seed: Seed, size: CGFloat) -> some View {
+        if isMystery(seed) {
+            MysterySeedDisc(size: size, tint: ringColor)
+        } else {
+            ArtworkView(url: seed.track.artworkURL, size: size, cornerRadius: size / 2)
+        }
     }
 }

@@ -68,6 +68,7 @@ struct SettingsView: View {
 
             Section {
                 Toggle("Auto-collect nearby seeds", isOn: $model.settings.autoCollectEnabled)
+                CollectSessionSettingsRow()
                 Toggle("Notifications", isOn: $model.settings.notificationsEnabled)
                     .onChange(of: model.settings.notificationsEnabled) { _, enabled in
                         if enabled {
@@ -80,7 +81,7 @@ struct SettingsView: View {
             } header: {
                 Text("Gameplay")
             } footer: {
-                Text("Auto-collect grabs any seed you walk within \(Int(GameRules.collectRadius))m of.")
+                Text("Auto-collect grabs any seed you walk within \(Int(GameRules.collectRadius))m of. A session keeps collecting with Meadow closed, for as long as you choose, and uses more battery while on.")
             }
 
             // Stated plainly and switchable off, in the app rather than only

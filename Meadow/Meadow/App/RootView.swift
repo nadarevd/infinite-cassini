@@ -189,6 +189,9 @@ struct MainTabView: View {
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
         case .explore: break
+        case .collect:
+            model.location.startSimulation()
+            model.collectSession.start(.oneHour)
         case .garden: model.selectedTab = .garden
         case .feed: model.selectedTab = .feed
         case .profile: model.selectedTab = .profile

@@ -14,6 +14,8 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
+    /// The timed auto-collect session, and its Live Activity.
+    let collectSession: CollectSession
     /// Where profile photos go.
     ///
     /// Local while there is no server to hold them, remote otherwise — and the
@@ -84,6 +86,13 @@ final class AppModel {
         /// for: it needs Media Library permission, and reading someone's
         /// listening is not something to start doing by default.
         var showsAppleMusic = false
+        /// The Apple Music library playlist "Meadow Finds", once it exists.
+        /// Nil until the first append creates it, and again if it was deleted
+        /// in the Music app, in which case the next append makes a new one.
+        var bufferPlaylistID: String?
+        /// When finds were last appended to Meadow Finds. Seeds collected
+        /// after this are the pending ones; nil means everything is pending.
+        var lastBufferExportAt: Date?
 
         init() {}
 
@@ -108,6 +117,8 @@ final class AppModel {
             genrePriorities      = value(.genrePriorities, [])
             analyticsEnabled     = value(.analyticsEnabled, true)
             showsAppleMusic      = value(.showsAppleMusic, false)
+            bufferPlaylistID     = value(.bufferPlaylistID, nil)
+            lastBufferExportAt   = value(.lastBufferExportAt, nil)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
@@ -409,6 +420,7 @@ final class AppModel {
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
         location.distanceLog = distance
+        collectSession = CollectSession(location: location, toasts: toasts)
         // Charts need history to be worth looking at; only the mock world is
         // allowed to invent it — and the moment we are on a real server, any
         // invented history it left behind is thrown away rather than shown.
@@ -537,6 +549,8 @@ final class AppModel {
 
     /// Called whenever the user's position changes (GPS or simulator).
     func handleLocationChange(_ coordinate: CLLocationCoordinate2D) async {
+        // First, so a session past its end time never collects one more seed.
+        collectSession.checkExpiry()
         if !bootstrapped {
             bootstrapped = true
             // Before the world is scattered, so the demo seeds land in the room
@@ -556,7 +570,10 @@ final class AppModel {
         if let last = lastFetchCoordinate {
             let moved = CLLocation(latitude: last.latitude, longitude: last.longitude)
                 .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
-            if moved >= GameRules.refetchDistance {
+            // Moving far is one reason to refetch; walking a mystery seed
+            // inside 80 m is the other, because its song only arrives with a
+            // fetch made from close enough.
+            if moved >= GameRules.refetchDistance || crossedIntoReveal(at: coordinate) {
                 await refreshNearby(force: true)
             }
         } else {
@@ -579,6 +596,19 @@ final class AppModel {
         } catch {
             toasts.error(error.localizedDescription)
         }
+    }
+
+    /// Whether a seed held as a mystery is now inside `GameRules.revealRadius`,
+    /// so a fresh fetch would carry its song.
+    private func crossedIntoReveal(at coordinate: CLLocationCoordinate2D) -> Bool {
+        nearbySeeds.contains {
+            $0.isTrackWithheld && $0.distance(from: coordinate) <= GameRules.revealRadius
+        }
+    }
+
+    /// How much of `seed` the map may show from where you are standing.
+    func visibility(of seed: Seed) -> SeedVisibility {
+        seed.visibility(from: location.currentCoordinate, viewer: backend.currentUserID)
     }
 
     /// Seeds to draw on the map, honoring the genre filter.
@@ -641,9 +671,9 @@ final class AppModel {
     /// Manual collect from the seed detail sheet or the player.
     ///
     /// Every refusal is decided here rather than round-tripping to the backend
-    /// to be told no. That matters beyond politeness: `PostgRESTBackend.collect`
-    /// cannot actually refuse — its one guard is unreachable — so an expired or
-    /// already-collected seed used to be written and silently accepted.
+    /// to be told no. The server now refuses the same cases itself
+    /// (`collect_seed`, 005_seed_distance.sql); asking first is about saying
+    /// why without a round trip, not about being the only guard.
     ///
     /// Each `SeedReach` maps to its own `CollectResult`. They stay distinct all
     /// the way out: a caller that cannot tell "we have no fix" from "you are
@@ -682,9 +712,11 @@ final class AppModel {
 
     private func performCollect(_ seed: Seed) async -> CollectResult {
         do {
-            let result = try await backend.collect(seed.id)
+            guard let coordinate = location.currentCoordinate else { return .locationUnknown }
+            let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
                 markCollected(seed.id)
+                collectSession.recordCollect(title: seed.track.title, artist: seed.track.artistName)
                 toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
                 await loadGarden()
                 refreshQuests()
@@ -923,6 +955,59 @@ final class AppModel {
         }
     }
 
+    // MARK: - Meadow Finds
+
+    /// The name of the one rolling playlist new finds are appended to.
+    static let bufferPlaylistName = "Meadow Finds"
+
+    /// Collected seeds that have not been appended to Meadow Finds yet,
+    /// oldest first so the playlist reads in the order they were found.
+    var pendingBufferFinds: [Seed] {
+        let marker = settings.lastBufferExportAt ?? .distantPast
+        return collectedSeeds
+            .filter { ($0.collectedAt ?? .distantPast) > marker }
+            .sorted { ($0.collectedAt ?? .distantPast) < ($1.collectedAt ?? .distantPast) }
+    }
+
+    /// How many finds the next append would add. The hook a session's end
+    /// uses to ask "Add 7 new finds to Meadow Finds?"; zero means don't ask.
+    var pendingBufferFindsCount: Int { pendingBufferFinds.count }
+
+    /// Appends every seed collected since the last append to Meadow Finds,
+    /// creating the playlist on first use.
+    ///
+    /// Not behind Meadow+, unlike `exportCollectedToPlaylist`: one rolling
+    /// playlist is the free way to keep what you found. Songs already in the
+    /// playlist are skipped, so running it twice, or after a failure halfway
+    /// through, doesn't double anything up. The marker only moves on success:
+    /// a failed append leaves the same finds pending for the next try.
+    ///
+    /// Until the MusicKit service is enabled for the bundle, the exporter
+    /// throws its "not available" message and that is what the toast shows.
+    func addNewFindsToBuffer() async {
+        let finds = pendingBufferFinds
+        guard !finds.isEmpty else {
+            toasts.show("No new finds since the last time 🌱", symbol: "basket")
+            return
+        }
+        // Captured before the await, so a seed collected mid-append is still
+        // pending afterwards rather than skipped by the moved marker.
+        let marker = finds.compactMap(\.collectedAt).max() ?? .now
+        do {
+            let result = try await AppleMusicPlaylistExporter.appendToBuffer(
+                tracks: finds.map(\.track),
+                playlistID: settings.bufferPlaylistID,
+                name: Self.bufferPlaylistName)
+            settings.bufferPlaylistID = result.playlistID
+            settings.lastBufferExportAt = marker
+            let songs = result.summary.added == 1 ? "song" : "songs"
+            toasts.show("Added \(result.summary.added) \(songs) to “\(result.summary.playlistName)”",
+                        symbol: "music.note.list")
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
     // MARK: - Quests
 
     private var walkedThisWeekMeters: Double {
@@ -1001,9 +1086,11 @@ final class AppModel {
             Task { @MainActor in
                 guard let self, let mock = self.backend as? MockBackend else { return }
                 if let event = mock.simulateCommunityActivity() {
-                    self.toasts.show(event.message, symbol: "bell.fill", tint: .pink)
-                    if self.settings.notificationsEnabled {
-                        NotificationService.notifySeedPickedUp(event.message)
+                    if event.notifies {
+                        self.toasts.show(event.message, symbol: "bell.fill", tint: .pink)
+                        if self.settings.notificationsEnabled {
+                            NotificationService.notify(title: event.title, body: event.message)
+                        }
                     }
                     await self.loadGarden()
                 }

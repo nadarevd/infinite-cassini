@@ -10,6 +10,9 @@ import Foundation
 enum Autopilot {
     enum Scene: String {
         case explore, seed, expanded, plant, garden, feed, profile, reel
+        /// Starts a one-hour auto-collect session on the simulated walk, for
+        /// the Live Activity.
+        case collect
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)

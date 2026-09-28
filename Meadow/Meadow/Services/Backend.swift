@@ -16,10 +16,18 @@ protocol MeadowBackend: AnyObject {
     func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async
 
     // Seeds
+    /// Seeds within `radius`. Any seed further than `GameRules.revealRadius`
+    /// comes back with `MusicTrack.withheld` in place of its song, unless it
+    /// is yours or already collected — the rule `Seed.visibility(from:viewer:)`
+    /// draws on the map, applied before the data leaves the server.
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed]
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
-    func collect(_ seedID: UUID) async throws -> CollectResult
+    /// Picks a seed up. `coordinate` is where the phone is: the server checks
+    /// it against `GameRules.collectRadius` itself rather than taking the
+    /// client's word for it, which matters once collecting runs in the
+    /// background with nobody watching.
+    func collect(seedID: UUID, at coordinate: CLLocationCoordinate2D) async throws -> CollectResult
     func plantsThisWeek() async throws -> Int
     /// One seed by id. Needed wherever something refers to a seed it does not
     /// carry — a notification row holds an id and a song title, which is
