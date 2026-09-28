@@ -30,16 +30,33 @@ struct ArtworkView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: url) { await load() }
+        .task(id: "\(url?.absoluteString ?? "")|\(pixels)") { await load() }
     }
 
     private func load() async {
-        guard let url else { image = nil; return }
+        guard let url = url.map({ Self.sized($0, pixels: pixels) }) else { image = nil; return }
         if let hit = ArtworkStore.shared.cached(url, maxPixel: pixels) {
             image = hit
             return
         }
         image = await ArtworkStore.shared.image(for: url, maxPixel: pixels)
+    }
+
+    /// Asks Apple's artwork server for a cover at the size it is drawn at.
+    ///
+    /// Catalogue covers are stored as `…/300x300bb.jpg`, and that fixed 300px
+    /// was upscaled everywhere a cover is bigger than 100pt on a 3x screen:
+    /// the garden grid and the player's hero cover were visibly soft. The
+    /// server renders any size named in the last path component, so the URL
+    /// is rewritten per use, rounded up to a few sizes so the cache still hits.
+    /// URLs from anywhere else pass through untouched.
+    static func sized(_ url: URL, pixels: CGFloat) -> URL {
+        guard url.host()?.hasSuffix("mzstatic.com") == true,
+              url.lastPathComponent.range(of: #"^\d+x\d+bb\.(jpg|png|webp)$"#, options: .regularExpression) != nil
+        else { return url }
+        let side = [300, 600, 1200, 2000].first { CGFloat($0) >= pixels } ?? 2000
+        let ext = url.pathExtension
+        return url.deletingLastPathComponent().appendingPathComponent("\(side)x\(side)bb.\(ext)")
     }
 }
 

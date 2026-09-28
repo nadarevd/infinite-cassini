@@ -270,13 +270,36 @@ final class PostgRESTBackend: MeadowBackend {
         // nulls the track columns beyond 80 m, so a mystery seed's song is not
         // in this response to be read. The caller comes from the JWT, not a
         // parameter.
-        let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
-            "lat": coordinate.latitude,
-            "lon": coordinate.longitude,
-            "radius": radius,
-        ])
-        return rows.map { $0.asSeed() }
+        do {
+            let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
+                "lat": coordinate.latitude,
+                "lon": coordinate.longitude,
+                "radius": radius,
+            ])
+            return rows.map { $0.asSeed() }
+        } catch BackendError.constraint(code: Self.functionMissing, _) {
+            // A server that has not had 005_seed_distance.sql applied yet.
+            // The old call still answers, and the song is withheld here
+            // instead, so the map works and still shows mystery seeds. It is
+            // the weaker guarantee (the song did cross the network), which is
+            // why this is only the fallback.
+            let rows: [SeedRow] = try await rpc("nearby_seeds_v2", params: [
+                "in_lat": coordinate.latitude,
+                "in_lng": coordinate.longitude,
+                "in_radius_meters": radius,
+                "in_user_id": currentUserID.uuidString,
+            ])
+            return rows.map { row in
+                let seed = row.asSeed()
+                return seed.visibility(from: coordinate, viewer: currentUserID) == .revealed
+                    ? seed : seed.withholdingTrack()
+            }
+        }
     }
+
+    /// PostgREST's "no such function" error. Seen when the app is newer than
+    /// the database's migrations.
+    private static let functionMissing = "PGRST202"
 
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed]) {
         let plantedRows: [SeedRow] = try await rpc("garden_planted", params: ["in_user_id": currentUserID.uuidString])
@@ -327,6 +350,18 @@ final class PostgRESTBackend: MeadowBackend {
                 "lon": coordinate.longitude,
             ])
             return outcome == "already_collected" ? .alreadyCollected : .collected
+        } catch BackendError.constraint(code: Self.functionMissing, _) {
+            // No `collect_seed` yet (005_seed_distance.sql not applied): the
+            // old direct insert. The range was already checked on this device
+            // before the call; the server check arrives with the migration.
+            let payload = ["user_id": currentUserID.uuidString, "seed_id": seedID.uuidString]
+            let body = try JSONSerialization.data(withJSONObject: payload)
+            do {
+                _ = try await request("collections", method: "POST", body: body)
+                return .collected
+            } catch BackendError.constraint(code: "23505", _) {
+                return .alreadyCollected // unique(user_id, seed_id)
+            }
         } catch BackendError.constraint(let code, _) {
             switch code {
             case "MW001": return .tooFar

@@ -309,7 +309,7 @@ struct ExploreMapView: View {
                 }
             }
 
-            #if DEBUG
+            if FeatureFlags.simulateWalk {
             Divider()
             Button {
                 if model.location.isSimulating {
@@ -322,7 +322,7 @@ struct ExploreMapView: View {
                 Label(model.location.isSimulating ? "Stop simulated walk" : "Simulate a walk",
                       systemImage: model.location.isSimulating ? "figure.walk.motion" : "testtube.2")
             }
-            #endif
+            }
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.title3)

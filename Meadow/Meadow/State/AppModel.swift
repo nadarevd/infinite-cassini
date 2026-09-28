@@ -364,11 +364,7 @@ final class AppModel {
         // app offline or against a server mid-migration — but a shipped build
         // quietly serving invented seeds and invented walking history would be
         // worse than one that fails loudly.
-        #if DEBUG
-        let wantsServer = loadedSettings.usesMeadowServer
-        #else
-        let wantsServer = true
-        #endif
+        let wantsServer = FeatureFlags.backendSwitch ? loadedSettings.usesMeadowServer : true
 
         let resolvedBackend: MeadowBackend
         // Held in a local as well as on `self`: the analytics sink below is

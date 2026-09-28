@@ -1,8 +1,8 @@
 import SwiftUI
-import MapKit
 
-/// Your garden: every seed you've planted and collected, on a map and in a
-/// list. Export collected seeds straight into an Apple Music playlist.
+/// Your garden: every seed you've planted and collected, as a pinchable grid
+/// of covers or as the list. Export collected seeds straight into an Apple
+/// Music playlist.
 struct GardenView: View {
     @Environment(AppModel.self) private var model
 
@@ -12,20 +12,22 @@ struct GardenView: View {
         var id: String { rawValue }
     }
 
+    /// Grid or list. The grid is how the garden looks; the list is still the
+    /// better way to scan titles, so it is one tap away and remembered.
+    enum Layout: String { case grid, list }
+
     @State private var mode: Mode = .collected
-    /// The garden map's camera, held here rather than left to `initialPosition`
-    /// so switching modes can *move* the map. It used to be re-framed by giving
-    /// the map a new `.id`, which threw away the whole `MKMapView` and built
-    /// another one to accomplish what a camera assignment does.
-    @State private var camera: MapCameraPosition = .automatic
+    @AppStorage("garden.layout") private var layout: Layout = .grid
     @State private var filter = GardenFilter()
     @State private var showFilters = false
-    /// Whether the search field has the keyboard. Used to tell a burst of
-    /// changes (typing) from a single deliberate one (a mode switch, the
-    /// filter sheet, a refresh), which is the only thing worth waiting out.
+    /// Whether the search field has the keyboard.
     @FocusState private var isSearching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExporting = false
+    /// Driven by the photo grid when a pinch settles, so the cover under the
+    /// fingers can stay under them.
+    @State private var scrollPosition = ScrollPosition()
+    @State private var scrollOffset: CGFloat = 0
 
     /// Everything in this half of the garden, before narrowing.
     private var allSeeds: [Seed] {
@@ -33,14 +35,6 @@ struct GardenView: View {
     }
 
     private var seeds: [Seed] { filter.apply(to: allSeeds) }
-
-    /// What the map is framing, by identity and unordered.
-    ///
-    /// A `Set` on purpose: re-sorting the list moves no pins, so it must not
-    /// move the camera, and a pickup count ticking over on a seed that never
-    /// left is not news to a map either. Only seeds actually arriving or
-    /// leaving the frame should cost a re-frame.
-    private var framedSeedIDs: Set<Seed.ID> { Set(seeds.map(\.id)) }
 
     private var genres: [String] {
         Set(allSeeds.compactMap(\.track.genre)).sorted()
@@ -92,6 +86,21 @@ struct GardenView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(filter.activeCount > 0
                 ? "Filters, \(filter.activeCount) active" : "Filter garden")
+
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy) {
+                    layout = layout == .grid ? .list : .grid
+                }
+            } label: {
+                // Shows where a tap takes you, the way Files and Photos do.
+                Image(systemName: layout == .grid ? "list.bullet" : "square.grid.3x3")
+                    .font(.body.weight(.semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 40, height: 40)
+                    .background(Color(.secondarySystemBackground), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(layout == .grid ? "Show as list" : "Show as grid")
         }
         .padding(.horizontal, 16)
     }
@@ -101,8 +110,6 @@ struct GardenView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
-                    gardenMap
-
                     Picker("Garden mode", selection: $mode) {
                         ForEach(Mode.allCases) { mode in
                             Text(mode.rawValue).tag(mode)
@@ -127,7 +134,7 @@ struct GardenView: View {
                             message: mode == .planted
                                 ? "Plant a seed from the Explore map and it will grow here."
                                 : "Walk within \(Int(GameRules.collectRadius))m of a seed to collect it.")
-                    } else {
+                    } else if layout == .list {
                         LazyVStack(spacing: 0) {
                             ForEach(seeds) { seed in
                                 Button {
@@ -141,9 +148,21 @@ struct GardenView: View {
                                 Divider().padding(.leading, 80)
                             }
                         }
+                    } else {
+                        GardenPhotoGrid(seeds: seeds, open: { model.open($0) }) { distance in
+                            let target = max(0, scrollOffset + distance)
+                            scrollPosition.scrollTo(y: target)
+                            return target - scrollOffset
+                        }
                     }
                 }
                 .padding(.bottom, 24)
+            }
+            .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, offset in
+                scrollOffset = offset
             }
             #if DEBUG
             .task(id: model.selectedTab) {
@@ -205,50 +224,9 @@ struct GardenView: View {
             .task {
                 await model.loadGarden()
             }
-            // Frame whatever is on the map now, wherever the person had panned
-            // to — after switching modes, after narrowing with the search field
-            // or the filter sheet, and after a refresh brings in a seed that
-            // would otherwise sit off-screen. Watching the seeds rather than
-            // `mode` and `filter` separately means the trigger is the thing it
-            // is actually about: the pins changed, so re-fit them.
-            //
-            // Typing narrows the set on every keystroke, and a camera chasing
-            // each letter is unreadable — so that one case waits for the
-            // typing to settle. Everything else is a single deliberate act and
-            // lands at once; a map lagging behind the segmented picker would
-            // read as the app being slow.
-            //
-            // Outside `gardenMap`'s `if` on purpose: an empty mode hides the
-            // map, and the camera still has to be right when it comes back.
-            .onChange(of: framedSeedIDs,
-                      debouncedBy: isSearching ? .milliseconds(350) : .zero) {
-                // A camera flying across a map is exactly the large, sustained
-                // motion Reduce Motion is asked to suppress — so it cuts.
-                withAnimation(reduceMotion ? nil : .easeInOut) { camera = .automatic }
-            }
             .sheet(isPresented: $showFilters) {
                 GardenFilterSheet(filter: $filter, genres: genres)
             }
-        }
-    }
-
-    @ViewBuilder
-    private var gardenMap: some View {
-        if !seeds.isEmpty {
-            Map(position: $camera) {
-                ForEach(seeds) { seed in
-                    Annotation("", coordinate: seed.coordinate, anchor: .bottom) {
-                        SeedMarkerView(seed: seed)
-                            .scaleEffect(0.8)
-                            .onTapGesture { model.open(seed) }
-                    }
-                    .annotationTitles(.hidden)
-                }
-            }
-            .mapStyle(.standard(pointsOfInterest: .excludingAll))
-            .frame(height: 230)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(.horizontal, 16)
         }
     }
 }

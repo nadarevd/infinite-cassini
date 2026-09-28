@@ -197,25 +197,26 @@ struct SettingsView: View {
                 Text("Report anything from the ••• on a post, seed, comment or profile. Reported content disappears from your Meadow straight away.")
             }
 
-            // Debug only. A release build has no backend switch — it always
-            // talks to the real server — and this section used to ship
-            // instructions to edit a Swift file to end users.
-            #if DEBUG
+            // Development only (`FeatureFlags.backendSwitch`). A release build
+            // has no backend switch — it always talks to the real server — and
+            // this section used to ship instructions to edit a Swift file to
+            // end users.
+            if FeatureFlags.backendSwitch {
             Section {
                 LabeledContent("Active backend",
                                value: model.backend is MockBackend ? "Local demo world" : "Meadow server")
                 Toggle("Use Meadow server", isOn: $model.settings.usesMeadowServer)
                 LabeledContent("Signed in",
                                value: model.auth?.isSignedIn == true ? "Yes" : "No")
-                Text("Debug builds only. Restart the app to apply.")
+                Text("Development builds only. Restart the app to apply.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
                 Text("Backend")
             }
-            #endif
+            }
 
-            #if DEBUG
+            if FeatureFlags.developerTools {
             Section("Developer") {
                 Button {
                     Task { await model.rescatterDemoSeeds() }
@@ -228,7 +229,7 @@ struct SettingsView: View {
                     Label("Reset all data", systemImage: "trash")
                 }
             }
-            #endif
+            }
 
             // The tour shows the whole loop without any seeds nearby, which is
             // what App Review sees from Cupertino. Onboarding was the only way
