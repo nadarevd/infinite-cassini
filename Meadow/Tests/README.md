@@ -35,6 +35,21 @@ than offer as a button), the distance a verdict is allowed to quote, and that
 `now` is a parameter of `reach` and of `isExpired(at:)`, which is what makes
 the expiry cases constructible; nothing here reads the wall clock.
 
+## Apple Music planting match (macOS, no simulator)
+
+From the repository root:
+
+```sh
+xcrun swiftc Meadow/Meadow/Models/Seed.swift Meadow/Meadow/Models/SeedReach.swift Meadow/Meadow/Models/MusicTrack.swift Meadow/Meadow/Models/UserProfile.swift Meadow/Meadow/Models/PlantingMatch.swift Meadow/Tests/PlantingMatchChecks.swift -o /tmp/meadow-planting-match-checks
+/tmp/meadow-planting-match-checks
+```
+
+11 checks over `Seed.nearestPlanting(of:in:from:now:)`, which decides whether
+a song playing in the Music app opens one of your seeds (three sizes) or offers
+to plant it (two): the store id must match exactly, expired plantings are
+skipped even when nearest, the nearest live planting wins, and with no GPS fix
+the newest one does. `AppModel.nearestPlanting(of:)` is a thin call into it.
+
 ## Notification collapse (macOS, no simulator)
 
 From the repository root:
@@ -52,6 +67,26 @@ repeat actor, and the sentence each row produces — including the singular
 The collapse rule is "one row per subject, not per event", so the row's `id`
 is derived from `kind` + `subject` and nothing else. Anything that varies per
 event leaking into it would silently turn the inbox back into a log.
+
+## Artwork palette (macOS, no simulator)
+
+From the repository root:
+
+```sh
+xcrun swiftc Meadow/Meadow/Design/PaletteExtractor.swift Meadow/Tests/ArtworkPaletteChecks.swift -o /tmp/meadow-palette-checks
+/tmp/meadow-palette-checks
+```
+
+32 checks over `PaletteExtractor`: the sRGB/OKLab round trip and gamut
+mapping, that the same image (and the same k-means run) gives exactly the same
+answer twice, that half red and half blue yields both, that a small vivid logo
+on a grey field still makes the cut, that flat grey, black and white covers
+come out as distinct tinted colours inside the lightness band white text reads
+on, and that near-transparent pixels are ignored.
+
+The extractor is compiled on its own because it is pure arithmetic over a
+`CGImage`. `ArtworkPalette.swift` (SwiftUI colours, the cache, the artwork
+fetch) is a thin layer over it and is not part of this check.
 
 ## Native UI regression
 

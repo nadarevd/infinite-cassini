@@ -261,7 +261,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Meadow adds songs you collect to your Apple Music playlists.";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Meadow shows the song Apple Music is playing, if you turn that on, and adds songs you collect to your Apple Music playlists.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Meadow collects seeds you walk past even when the app is closed, so a walk still fills your garden.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Meadow uses your location to show song seeds planted nearby and to let you plant your own.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -292,7 +292,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Meadow adds songs you collect to your Apple Music playlists.";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Meadow shows the song Apple Music is playing, if you turn that on, and adds songs you collect to your Apple Music playlists.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Meadow collects seeds you walk past even when the app is closed, so a walk still fills your garden.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Meadow uses your location to show song seeds planted nearby and to let you plant your own.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

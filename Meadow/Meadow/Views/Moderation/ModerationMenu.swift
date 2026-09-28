@@ -15,6 +15,11 @@ struct ModerationMenu: View {
     /// Called once the person is gone from this screen's data, so the list can
     /// drop the row instead of leaving a ghost that reappears on scroll.
     var onHidden: () -> Void = {}
+    /// The "…" glyph for rows in a list, or a labelled row for places with room
+    /// to say what it is, such as the player's Info popover.
+    var appearance: Appearance = .ellipsis
+
+    enum Appearance { case ellipsis, row }
 
     @Environment(AppModel.self) private var model
     @State private var state = ModerationState()
@@ -56,14 +61,22 @@ struct ModerationMenu: View {
                 Text("This is yours")
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 30, height: 30)
-                .contentShape(.rect)
+            switch appearance {
+            case .ellipsis:
+                Image(systemName: "ellipsis")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, height: 30)
+                    .contentShape(.rect)
+                    .accessibilityLabel("More options")
+            case .row:
+                Label("Report or block", systemImage: "flag")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .contentShape(.rect)
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("More options")
         .task(id: author.id) {
             state = (try? await model.backend.moderationState(for: author.id)) ?? ModerationState()
         }

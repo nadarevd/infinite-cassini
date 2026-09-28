@@ -69,23 +69,23 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: tabSelection) {
-            Tab("Explore", systemImage: "map.fill", value: AppTab.explore) {
+            Tab("Explore", image: "map", value: AppTab.explore) {
                 ExploreMapView()
                     .background(TabBarInsetProbe())
             }
-            Tab("Garden", systemImage: "leaf.fill", value: AppTab.garden) {
+            Tab("Garden", image: "leaf", value: AppTab.garden) {
                 GardenView()
             }
-            Tab("Meadow", systemImage: "sparkles", value: AppTab.feed) {
+            Tab("Feed", image: "account-tie-voice", value: AppTab.feed) {
                 FeedView()
             }
-            Tab("Profile", systemImage: "person.crop.circle.fill", value: AppTab.profile) {
+            Tab("Profile", image: "bxs-user-circle", value: AppTab.profile) {
                 MyProfileView()
             }
 
             // The detached button belongs to whichever tab has something to
             // create, and every tab does: a seed from the map or the garden, a
-            // post from the Meadow or your own profile. `.search` is the only
+            // post from the feed or your own profile. `.search` is the only
             // role iOS 26 renders detached from the bar, and the selection
             // interception below turns it into the right action.
             Tab(value: AppTab.plant, role: .search) {
@@ -100,11 +100,10 @@ struct MainTabView: View {
         // way to drag it open. The player has to grow to three sizes over a map
         // that stays visible and interactive, so it is an overlay we own.
         .overlay(alignment: .bottom) {
+            // Spans the whole screen: the player keeps itself 8pt above the
+            // measured tab bar (`model.tabBarInset`), and lets go of that gap
+            // when it grows over the bar to its expanded size.
             SeedPlayerView()
-                // Spans to the screen edge and sits exactly 8pt above the
-                // measured tab bar, rather than relying on the overlay's own
-                // safe-area inset, which is the *screen's* and not the bar's.
-                .padding(.bottom, model.tabBarInset + 8)
                 .ignoresSafeArea()
                 .ignoresSafeArea(.keyboard)
         }
@@ -194,7 +193,7 @@ struct MainTabView: View {
         case .feed: model.selectedTab = .feed
         case .profile: model.selectedTab = .profile
         case .plant: showPlant = true
-        case .seed:
+        case .seed, .expanded:
             // The busiest seed with a note, so the sheet has something to say.
             let seed = model.nearbySeeds
                 .filter { $0.message != nil }
@@ -202,7 +201,7 @@ struct MainTabView: View {
             if let seed {
                 model.open(seed)
                 try? await Task.sleep(for: .seconds(0.7))
-                model.seedPlayer.set(.full)
+                model.seedPlayer.set(scene == .expanded ? .expanded : .full)
             }
         }
     }

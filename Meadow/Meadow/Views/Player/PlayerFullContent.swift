@@ -1,0 +1,162 @@
+import SwiftUI
+
+/// Everything about the seed: the track and its row, then who planted it and
+/// the conversation, with the planter's note pinned at its head.
+///
+/// Generic over the drag handle so the panel can hand its own gesture to the
+/// part that should carry it — see `handle`.
+struct PlayerFullContent<Handle: Gesture>: View {
+    var seed: Seed
+    /// Loaded alongside the comments; nil until then, and the row waits.
+    var planter: UserProfile?
+    var comments: [SeedComment]
+    var elapsed: TimeInterval
+    var duration: TimeInterval
+    /// Attached to everything above the comments, and only that. On the whole
+    /// panel the comments' scroll view won every swipe; this way the top half
+    /// drags and the bottom half scrolls.
+    var handle: Handle
+    var openPlanter: () -> Void
+    var toggleLike: () -> Void
+    var collect: () async -> Void
+    var send: (String) async -> Bool
+    /// Someone was muted or blocked from a comment; drop what they wrote.
+    var hideAuthor: (UUID) -> Void
+    /// The seed itself was reported or its planter blocked.
+    var hideSeed: () -> Void
+    /// How far the thread is scrolled, 0 at rest and negative when pulled
+    /// down past the top. The panel expands and collapses on it.
+    var onScrollOffset: (CGFloat) -> Void = { _ in }
+
+    private static var planted: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
+
+    /// Room the floating composer takes over the end of the list: its 46pt,
+    /// the 17pt under it, and a little air so the last comment clears it.
+    private static var composerClearance: CGFloat { 46 + 17 + 10 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The song on top and the people below, apart: Figma sets 34pt
+            // between them so the stats read as the song's and the planter as
+            // the start of the conversation.
+            VStack(alignment: .leading, spacing: 9) {
+                PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top)
+                PlaybackProgressBar(elapsed: elapsed, duration: duration)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 7)
+                // Reporting lives in Info rather than as a "…" on the
+                // planter row, which reads as the profile link's twin.
+                PlayerChipRow(seed: seed,
+                              toggleLike: toggleLike, collect: collect,
+                              moderation: planter.flatMap { $0.id == seed.planterID ? $0.actor : nil },
+                              hideSeed: hideSeed,
+                              appleMusicURL: seed.track.externalURL)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 30)
+            .contentShape(.rect)
+            .gesture(handle)
+
+            commentList
+                .padding(.top, 24)
+        }
+        .overlay(alignment: .bottom) {
+            PlayerComposer(send: send)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 17)
+        }
+    }
+
+    // MARK: - Planter
+
+    private var planterRow: some View {
+        HStack(spacing: 4) {
+            Button(action: openPlanter) {
+                HStack(spacing: 4) {
+                    AvatarView(profile: planter, size: 31)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 10) {
+                            Text(planter?.displayName ?? " ")
+                                .font(.system(size: 15))
+                                .foregroundStyle(.white)
+                                .layoutPriority(1)
+                            if let planter {
+                                Text(planter.handleFormatted)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.white.opacity(0.5))
+                            }
+                        }
+                        .tracking(0.2)
+                        .frame(height: 18)
+                        Text("Planted \(seed.createdAt, format: .relative(presentation: .named))")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Self.planted)
+                            .frame(height: 16)
+                    }
+                    .lineLimit(1)
+                    .padding(.leading, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 14, height: 20)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens their profile")
+
+        }
+    }
+
+    // MARK: - Comments
+
+    private var note: String? {
+        seed.message.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private var commentList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 9) {
+                planterRow
+                Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
+                    .font(.system(size: 17, weight: .semibold))
+                    .tracking(-0.43)
+                    .foregroundStyle(.white)
+                    .frame(height: 22)
+
+                if note == nil && comments.isEmpty {
+                    Text("No comments yet — say something nice.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.5))
+                } else {
+                    VStack(spacing: 10) {
+                        // The note leads the thread rather than sitting under
+                        // the planter's name, but it is not a comment, so the
+                        // count above leaves it out.
+                        if let note {
+                            PlayerPinnedNote(message: note, planter: planter)
+                        }
+                        ForEach(comments) { comment in
+                            PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
+                        }
+                    }
+                    .padding(.vertical, 10)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .contentMargins(.bottom, Self.composerClearance, for: .scrollContent)
+        // Always bounces, so a short thread can still be pulled on to expand
+        // or collapse the panel.
+        .scrollBounceBehavior(.always)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            onScrollOffset(offset)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+}

@@ -45,6 +45,23 @@ extension Date {
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: self, relativeTo: .now)
     }
+
+    /// "now", "2m", "15m", "1h", "3d", "2w" — the age beside a comment.
+    ///
+    /// Narrower than `relativeShort` on purpose: it sits in a trailing column
+    /// beside the comment, where "15 min. ago" would take the room the comment
+    /// itself needs. No formatter offers this width — the narrowest unit style
+    /// still spells out "min" — so it is counted by hand, like `expiryCompact`.
+    var ageCompact: String {
+        let seconds = max(0, Int(Date.now.timeIntervalSince(self)))
+        switch seconds {
+        case ..<60:         return "now"
+        case ..<3600:       return "\(seconds / 60)m"
+        case ..<86_400:     return "\(seconds / 3600)h"
+        case ..<604_800:    return "\(seconds / 86_400)d"
+        default:            return "\(seconds / 604_800)w"
+        }
+    }
 }
 
 extension TimeInterval {

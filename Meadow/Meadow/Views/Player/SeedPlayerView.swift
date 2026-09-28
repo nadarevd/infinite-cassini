@@ -3,14 +3,18 @@ import SwiftUI
 /// The seed player: one container above the tab bar that plays a song and
 /// tells you everything about the seed it came from.
 ///
-/// Three sizes, one object. A pill while music plays, a card once you ask about
-/// a seed, and a full sheet-sized panel when you drag it up. It grows in place
-/// rather than presenting — so the map you are standing on stays visible and
-/// stays interactive underneath, which is the whole reason the seed sheet was
-/// wrong for this.
+/// Four sizes, one object: a pill while music plays, a card once you ask about
+/// a seed, a full panel with the conversation, and that same panel grown to the
+/// whole screen. It grows in place rather than presenting, so it never becomes
+/// two things: the glass you drag is the glass you end up in.
+///
+/// This file owns the container: its shape at every size, the drag between
+/// sizes, and the glass. What each size shows lives in `PlayerPillContent`,
+/// `PlayerCardContent` and `PlayerFullContent`.
 struct SeedPlayerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Live drag, added to the resting height.
     @State private var drag: CGFloat = 0
@@ -18,41 +22,128 @@ struct SeedPlayerView: View {
     /// morphs it rather than cross-fading two different views.
     @Namespace private var glass
     @State private var comments: [SeedComment] = []
-    @State private var draft = ""
-    @State private var isSending = false
     @State private var loadedCommentsFor: UUID?
-    /// Loaded with the comments so the seed can be reported by name.
+    /// Loaded with the comments: the full panel's planter row, and the name a
+    /// seed is reported by.
     @State private var planterProfile: UserProfile?
     @State private var openProfile: ProfileRoute?
+    /// The colours of the cover on show, for the wash behind the glass.
+    @State private var palette = ArtworkPalette.fallback
+
+    /// The Music app song being planted from the plant card.
+    @State private var plantTrack: MusicTrack?
 
     /// `UUID` is not `Identifiable`, and `.sheet(item:)` needs one.
     private struct ProfileRoute: Identifiable { let id: UUID }
-    @FocusState private var writing: Bool
 
     private var player: SeedPlayer { model.seedPlayer }
-    private var track: MusicTrack? { model.player.nowPlaying ?? player.seed?.track }
+
+    /// The track on show. Once a seed is open it is the seed's own: a card
+    /// describing one seed under the title of whatever else happens to be
+    /// playing described neither.
+    private var track: MusicTrack? {
+        if player.detent > .pill, let seed = player.seed { return seed.track }
+        return appleTrack ?? model.player.nowPlaying ?? player.seed?.track
+    }
+
+    /// The Music app's song, while it has the pill rather than a preview.
+    private var appleTrack: MusicTrack? { model.appleMusicTrack }
 
     /// The seed the player *could* open, whether or not it has been opened yet.
     /// A track played from a list carries its seed on the audio player rather
-    /// than here, and dragging up should still work in that case.
-    private var openableSeed: Seed? { player.seed ?? model.player.nowPlayingSeed }
+    /// than here, and dragging up should still work in that case. A Music app
+    /// song carries your nearest planting of it, if you have one.
+    private var openableSeed: Seed? {
+        player.seed ?? appleTrack.flatMap(model.nearestPlanting) ?? model.player.nowPlayingSeed
+    }
 
-    /// How far the panel may grow. Deliberately not the whole screen — the map
-    /// staying visible above it is what makes this different from a sheet.
-    private func maxHeight(_ available: CGFloat) -> CGFloat { available * 0.74 }
+    /// A Music app song with no seed behind it: two sizes, and the card offers
+    /// to plant it instead of describing a seed that does not exist.
+    private var isUnplanted: Bool { appleTrack != nil && openableSeed == nil }
 
-    private func restingHeight(_ available: CGFloat) -> CGFloat {
-        player.detent.height ?? maxHeight(available)
+    /// The system player posts nothing as a song plays, so its position is
+    /// read on a timer, and only while there is a bar on screen to show it.
+    private var pollsAppleMusic: Bool {
+        appleTrack != nil && player.detent != .hidden && scenePhase == .active
+    }
+
+    // MARK: - Geometry
+
+    /// Everything the container's shape depends on, worked out once per frame
+    /// from the live drag, so the sizes blend into each other instead of
+    /// switching.
+    ///
+    /// `reach` is how far the top edge sits above the gap over the tab bar;
+    /// up to the full size that is simply the panel's height. Past it the same
+    /// drag keeps raising the top edge while `expansion` runs 0 → 1 and takes
+    /// the panel out to the screen edges, down over the tab bar, and round to
+    /// the display's corners, so the expanded size is the panel grown, not a
+    /// new surface on top of it.
+    private struct Geometry {
+        var reach: CGFloat
+        var fullReach: CGFloat
+        var expandedReach: CGFloat
+        var expansion: CGFloat
+        var height: CGFloat
+        var bottomInset: CGFloat
+        var sideInset: CGFloat
+        var cornerRadius: CGFloat
+    }
+
+    /// The full panel's share of the space above the tab bar. Deliberately not
+    /// all of it, so the map stays in view until you ask for more.
+    private static let fullShare: CGFloat = 0.74
+    /// Close to the display's own corners on current Pro phones, so the
+    /// expanded panel reads as the screen rather than a card inside it.
+    private static let screenCornerRadius: CGFloat = 55
+    /// Figma's 367 of 402: the tab bar's own margins.
+    private static let sideMargin: CGFloat = 17.5
+
+    private func geometry(screen: CGFloat) -> Geometry {
+        let gap = model.tabBarInset + 8
+        let above = max(screen - gap, cardHeight)
+        let fullReach = above * Self.fullShare
+        let expandedReach = above
+
+        // Down on the pill has nowhere smaller to go: it slides away instead.
+        let grows = !(player.detent == .pill && drag < 0)
+        // Only a little past the card when the card is the largest size, so
+        // a flick up gives rather than opening onto an empty panel.
+        let limit = player.allowsFull ? expandedReach : cardHeight + 24
+        let reach = min(max(restingReach(full: fullReach, expanded: expandedReach)
+                            + (grows ? drag : 0), 0), limit)
+        let expansion = min(max((reach - fullReach) / (expandedReach - fullReach), 0), 1)
+        let radius: CGFloat = player.detent == .pill && reach <= pillHeight + 1
+            ? 25 : 20 + expansion * (Self.screenCornerRadius - 20)
+
+        return Geometry(reach: reach, fullReach: fullReach, expandedReach: expandedReach,
+                        expansion: expansion,
+                        height: reach + gap * expansion,
+                        bottomInset: gap * (1 - expansion),
+                        sideInset: Self.sideMargin * (1 - expansion),
+                        cornerRadius: radius)
+    }
+
+    private func restingReach(full: CGFloat, expanded: CGFloat) -> CGFloat {
+        switch player.detent {
+        case .full: return full
+        case .expanded: return expanded
+        default: return player.detent.height ?? full
+        }
+    }
+
+    /// The status bar and home indicator, which the expanded panel runs under
+    /// and its content has to clear. The player is laid out ignoring the safe
+    /// area, so it reads them from the window.
+    private var windowInsets: UIEdgeInsets {
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?
+            .keyWindow?.safeAreaInsets ?? UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
     }
 
     var body: some View {
         GeometryReader { geo in
-            let resting = restingHeight(geo.size.height)
-            // `drag` is positive upward, and upward *grows* the panel. This
-            // read `resting - drag`, so dragging up shrank the container to
-            // nothing while the release still committed the right size — hence
-            // "flies down, then pops up".
-            let height = min(max(resting + drag, 0), maxHeight(geo.size.height))
+            let g = geometry(screen: geo.size.height)
+            let grows = !(player.detent == .pill && drag < 0)
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -67,15 +158,9 @@ struct SeedPlayerView: View {
                 // to a plain fade — which is exactly what it looked like.
                 GlassEffectContainer(spacing: 12) {
                     if player.detent != .hidden {
-                        panel(height: height, available: geo.size.height)
-                            // `.center` as a pill, `.top` once it opens. This
-                            // is the frame that owns the height, so aligning
-                            // the inner stack did nothing while this said
-                            // `.top` — the content sat at the top of the box
-                            // and left the gap underneath.
-                            .frame(height: height,
-                                   alignment: player.detent == .pill ? .center : .top)
-                            .glassEffect(material, in: shape)
+                        surface(g)
+                            .frame(height: g.height, alignment: .top)
+                            .glassEffect(.regular.interactive(), in: shape(g))
                             .glassEffectID("seed-player", in: glass)
                             // The glass forming into existence, rather than a
                             // fade. `.matchedGeometry` cannot work here: it
@@ -83,11 +168,17 @@ struct SeedPlayerView: View {
                             // container*, and on first appearance there is no
                             // source to morph from.
                             .glassEffectTransition(.materialize)
+                            // Outside the glass, not just the content: glass
+                            // resolved in light mode brightens toward white,
+                            // and that washed the cover's colours to grey.
+                            .environment(\.colorScheme, .dark)
+                            .offset(y: grows ? 0 : -drag)
+                            .opacity(grows ? 1 : max(0.3, 1 + drag / 120))
+                            .accessibilityAction(named: "Close") { close() }
                     }
                 }
-                .padding(.horizontal, player.detent == .pill ? 16 : 12)
-                // Clearance is owned by `RootView`, which measures the tab bar
-                // rather than guessing at it.
+                .padding(.horizontal, g.sideInset)
+                .padding(.bottom, g.bottomInset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
@@ -112,228 +203,254 @@ struct SeedPlayerView: View {
                     }
             }
         }
+        .sheet(item: $plantTrack) { track in
+            NavigationStack {
+                DropSeedSheet(track: track) { plantTrack = nil }
+            }
+        }
         .task(id: player.seed?.id) { await loadComments() }
+        // Planting the song makes a seed, and the third size comes back.
+        .onChange(of: isUnplanted, initial: true) { _, unplanted in
+            player.allowsFull = !unplanted
+        }
+        // The Music app moved on to another song. A card still describing the
+        // last one, planted or not, would be describing the wrong song; a seed
+        // opened from the map is left alone, since it never was about the music.
+        .onChange(of: appleTrack?.id) { old, new in
+            guard new != nil, player.detent > .pill,
+                  player.seed == nil || player.seed?.track.id == old else { return }
+            player.closeSeed(isPlaying: true)
+        }
+        .task(id: pollsAppleMusic) {
+            guard pollsAppleMusic else { return }
+            while !Task.isCancelled {
+                model.systemMusic.refreshElapsed()
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+        // The cached palette first and synchronously, so reopening a seed paints
+        // its own colours on the first frame instead of flashing green.
+        .onChange(of: track?.artworkURL, initial: true) { _, url in
+            if let hit = ArtworkPaletteStore.shared.cached(url) { palette = hit }
+        }
+        .task(id: track?.artworkURL) {
+            palette = await ArtworkPaletteStore.shared.palette(for: track?.artworkURL)
+        }
     }
 
-    /// The container's material — the one knob for how transparent it reads.
-    ///
-    /// It changes with size, on purpose: **the clearer the glass, the less
-    /// content it can carry.**
-    ///
-    /// As a pill it is `.clear`, which is the closest match to the tab bar
-    /// directly underneath — `.regular` there is visibly darker and frostier
-    /// than the bar. Opened, it covers most of the screen and has to hold a
-    /// note, a stats row and a conversation, and `.clear` at that size put the
-    /// planter's message on top of album art.
-    ///
-    /// `.interactive()` throughout is what makes it Liquid Glass rather than a
-    /// flat material: the specular highlight and the lensing that responds to
-    /// what is behind it and to touch.
-    ///
-    /// Note this cannot be made *identical* to the tab bar: that bar is drawn
-    /// by UIKit with the system's own material, and `glassEffect` is the
-    /// closest SwiftUI equivalent rather than the same thing.
-    private var material: Glass {
-        player.detent == .pill ? .clear.interactive() : .regular.interactive()
+    /// A capsule while it is a pill, a rounded rect once it opens, and the
+    /// display's own corners once expanded. One shape type throughout, so the
+    /// glass interpolates the radius rather than swapping shapes.
+    private func shape(_ g: Geometry) -> some Shape {
+        RoundedRectangle(cornerRadius: g.cornerRadius, style: .continuous)
     }
 
-    /// A capsule while it is a pill, a rounded rect once it opens. The glass
-    /// interpolates between the two rather than swapping them.
-    private var shape: some Shape {
-        RoundedRectangle(cornerRadius: player.detent == .pill ? 32 : 28, style: .continuous)
+    // MARK: - Surface
+
+    /// Glass, then the cover's colours, then a black dimming layer, then
+    /// content. Strengths live in `NowPlayingWash`.
+    ///
+    /// The wash is what makes each seed look like its own song rather than the
+    /// same green panel every time. The black over it is what keeps white type
+    /// legible on a pale cover — which is also why the panel is dark in light
+    /// mode: its text is white by design, not by appearance.
+    private func surface(_ g: Geometry) -> some View {
+        ZStack(alignment: .top) {
+            LavaLampBackground(palette: palette,
+                               isAnimating: player.detent != .hidden && scenePhase == .active)
+                .opacity(NowPlayingWash.opacity)
+            Color.black.opacity(NowPlayingWash.dimming)
+            content(g)
+        }
+        .clipShape(shape(g))
     }
 
-    // MARK: - Panel
+    /// How visible each state's content is at the panel's live height.
+    ///
+    /// Content used to switch on the committed detent, so a drag grew an empty
+    /// panel and the next state only appeared on release. Instead every state
+    /// is keyed to how far the live height has travelled between two resting
+    /// heights: the pill fades out over the first half of the way to the card,
+    /// the card fades in over the last two thirds, and the same again between
+    /// the card and the full panel. At each resting size exactly one state is
+    /// fully visible. Past the full size nothing fades: the expanded panel is
+    /// the full one with more room.
+    private struct StageOpacity { var pill: Double; var card: Double; var full: Double }
 
+    private func stageOpacity(_ g: Geometry) -> StageOpacity {
+        func progress(from low: CGFloat, to high: CGFloat) -> Double {
+            high > low ? Double(min(max((g.reach - low) / (high - low), 0), 1)) : 0
+        }
+        func ramp(_ value: Double, from start: Double, to end: Double) -> Double {
+            min(max((value - start) / (end - start), 0), 1)
+        }
+        let toCard = progress(from: pillHeight, to: cardHeight)
+        // Nothing to grow into without a seed, so the card never fades.
+        let toFull = player.allowsFull ? progress(from: cardHeight, to: g.fullReach) : 0
+        return StageOpacity(
+            pill: 1 - ramp(toCard, from: 0, to: 0.5),
+            card: toFull > 0 ? 1 - ramp(toFull, from: 0, to: 0.5) : ramp(toCard, from: 0.3, to: 1),
+            full: ramp(toFull, from: 0.2, to: 1))
+    }
+
+    private var pillHeight: CGFloat { SeedPlayer.Detent.pill.height ?? 50 }
+    private var cardHeight: CGFloat { SeedPlayer.Detent.card.height ?? 186 }
+
+    /// Every state that is at all visible, stacked and pinned to the top.
+    ///
+    /// Each is laid out at its own resting size, not the live one, so growing
+    /// the panel reveals the next state from the top down, the way pulling a
+    /// sheet up does, instead of squashing it. Only the committed state takes
+    /// touches; the one fading in cannot be tapped half-drawn, and the one
+    /// that started the drag stays in the hierarchy so its gesture is never
+    /// torn out from under the finger.
     @ViewBuilder
-    private func panel(height: CGFloat, available: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                if player.detent > .pill {
-                    Capsule()
-                        .fill(.white.opacity(0.35))
-                        .frame(width: 44, height: 5)
-                        .padding(.top, 8)
-                        .padding(.bottom, 6)
-                        .accessibilityHidden(true)
+    private func content(_ g: Geometry) -> some View {
+        if player.detent != .hidden {
+            let handle = dragGesture(g)
+            let stage = stageOpacity(g)
+            let insets = windowInsets
+
+            ZStack(alignment: .top) {
+                if stage.pill > 0 || player.detent == .pill {
+                    PlayerPillContent(track: track, seed: openableSeed,
+                                      isPreviewOnly: player.seed == nil && appleTrack == nil)
+                        .frame(height: pillHeight)
+                        .contentShape(.rect)
+                        .onTapGesture(perform: openFromPill)
+                        .gesture(handle)
+                        .opacity(stage.pill)
+                        .allowsHitTesting(player.detent == .pill)
                 }
 
-                header
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, player.detent == .pill ? 0 : 4)
-            }
-            // The grab area, and only this. Attaching the drag to the whole
-            // container meant the comments' scroll view won every swipe in the
-            // full size — and the handle, being inside that container, had no
-            // gesture of its own at all.
-            .contentShape(.rect)
-            .gesture(dragGesture(available: available))
-
-            if player.detent > .pill, let seed = player.seed {
-                statsRow(seed)
-                    .padding(.horizontal, 14)
-                    .padding(.top, 12)
-            }
-
-            if player.detent == .full, let seed = player.seed {
-                Divider().padding(.top, 14)
-                detail(seed)
-                composer(for: seed)
-            }
-
-            // Only the open sizes push their content to the top. As a pill the
-            // header *is* the whole content, so a trailing spacer just left
-            // dead space under the text and threw it off centre.
-            if player.detent > .pill { Spacer(minLength: 0) }
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-    }
-
-    /// Artwork, title, play, close. Identical at every size — the thing that
-    /// makes this feel like one container rather than three is that this row
-    /// never moves.
-    private var header: some View {
-        HStack(spacing: 12) {
-            artwork
-            VStack(alignment: .leading, spacing: 2) {
-                Text(track?.title ?? "Nothing playing")
-                    .font(player.detent == .pill
-                          ? .subheadline.weight(.semibold)
-                          : .title3.weight(.bold))
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(player.detent == .pill ? .caption : .subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-
-            if let track, track.previewURL != nil {
-                TrackPlayButton(track: track, seed: player.seed, size: 22)
-            }
-
-            Button {
-                if player.seed != nil, player.detent > .pill {
-                    player.closeSeed(isPlaying: model.player.isPlaying)
-                } else {
-                    model.player.stop()
-                    player.dismiss()
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40, height: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(player.seed != nil ? "Close seed" : "Stop playback")
-        }
-        .contentShape(.rect)
-        .onTapGesture {
-            // The pill is the way in; above it the header is a drag handle, not
-            // a second control.
-            guard player.detent == .pill else { return }
-            if player.seed != nil {
-                player.tapped()
-            } else if let seed = model.player.nowPlayingSeed {
-                // Played from a row rather than opened from the map — the seed
-                // is known, it just was not what started the interaction.
-                player.open(seed)
-            }
-        }
-    }
-
-    private var artwork: some View {
-        ArtworkView(url: track?.artworkURL,
-                    size: player.detent == .pill ? 40 : 64,
-                    cornerRadius: player.detent == .pill ? 8 : 12)
-    }
-
-    private var subtitle: String {
-        guard let track else { return "" }
-        if player.detent == .pill, player.seed == nil {
-            return "\(track.artistName) · preview"
-        }
-        return track.artistName
-    }
-
-    // MARK: - Stats
-
-    /// The four numbers that decide whether a seed is worth walking to.
-    private func statsRow(_ seed: Seed) -> some View {
-        HStack(spacing: 10) {
-            StatChip(symbol: "basket.fill", value: "\(seed.pickUpCount)", label: "pickups")
-            StatChip(symbol: "heart.fill", value: "\(seed.likeCount)", label: "likes")
-            StatChip(symbol: "hourglass", value: seed.timeRemaining.expiryCompact, label: "left")
-            if let here = model.location.currentCoordinate {
-                StatChip(symbol: "figure.walk",
-                         value: seed.distance(from: here).walkLabel, label: "away")
-            }
-        }
-    }
-
-    // MARK: - Full detail
-
-    @ViewBuilder
-    private func detail(_ seed: Seed) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let message = seed.message, !message.isEmpty {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "quote.opening")
-                            .font(.caption)
-                            .foregroundStyle(Meadow.accent)
-                        Text(message)
-                            .font(.callout)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Meadow.onGlass,
-                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Meadow.onGlassEdge, lineWidth: 1))
+                // Dragging up from the pill previews the seed it will open.
+                if let seed = player.seed ?? openableSeed,
+                   stage.card > 0 || player.detent == .card {
+                    // Figma centres 143pt of content in the 186pt card under 14pt
+                    // of grabber, which lands the track row 28.5pt down.
+                    PlayerCardContent(seed: seed, elapsed: elapsed(of: seed.track),
+                                      duration: duration(of: seed.track),
+                                      toggleLike: { toggleLike(seed) },
+                                      collect: { await collect(seed) })
+                        .padding(.top, 28.5)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: cardHeight, alignment: .top)
+                        .contentShape(.rect)
+                        .gesture(handle)
+                        .opacity(stage.card)
+                        .allowsHitTesting(player.detent == .card)
+                } else if isUnplanted, let appleTrack,
+                          stage.card > 0 || player.detent == .card {
+                    PlayerPlantCardContent(track: appleTrack,
+                                           elapsed: elapsed(of: appleTrack),
+                                           duration: duration(of: appleTrack),
+                                           plant: { plantTrack = appleTrack })
+                        .padding(.top, 28.5)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: cardHeight, alignment: .top)
+                        .contentShape(.rect)
+                        .gesture(handle)
+                        .opacity(stage.card)
+                        .allowsHitTesting(player.detent == .card)
                 }
 
-                actions(seed)
-                planter(seed)
-                commentSection(seed)
+                if let seed = player.seed, stage.full > 0 || player.detent >= .full {
+                    PlayerFullContent(seed: seed,
+                                      planter: planterProfile?.id == seed.planterID ? planterProfile : nil,
+                                      comments: comments,
+                                      elapsed: elapsed(of: seed.track),
+                                      duration: duration(of: seed.track),
+                                      handle: handle,
+                                      openPlanter: { openProfile = ProfileRoute(id: seed.planterID) },
+                                      toggleLike: { toggleLike(seed) },
+                                      collect: { await collect(seed) },
+                                      send: { await send($0, to: seed) },
+                                      hideAuthor: { author in comments.removeAll { $0.authorID == author } },
+                                      hideSeed: { player.dismiss() },
+                                      onScrollOffset: scrolled)
+                        // Clear of the status bar and home indicator as the
+                        // panel grows under them.
+                        .padding(.top, insets.top * g.expansion)
+                        .padding(.bottom, insets.bottom * g.expansion)
+                        // Its own full size while it is being revealed, then
+                        // the live height, so expanding lengthens the thread
+                        // rather than stretching anything.
+                        .frame(height: max(g.fullReach, g.height), alignment: .top)
+                        .opacity(stage.full)
+                        .allowsHitTesting(player.detent >= .full)
+                }
+
+                if max(stage.card, stage.full) > 0 {
+                    grabber
+                        .padding(.top, insets.top * g.expansion)
+                        .opacity(max(stage.card, stage.full))
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
         }
-        .scrollDismissesKeyboard(.interactively)
     }
 
-    private func actions(_ seed: Seed) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                Task {
-                    await model.toggleLike(seed)
-                    player.update {
-                        $0.isLikedByMe.toggle()
-                        $0.likeCount = max(0, $0.likeCount + ($0.isLikedByMe ? 1 : -1))
-                    }
-                }
-            } label: {
-                Label("\(seed.likeCount)", systemImage: seed.isLikedByMe ? "heart.fill" : "heart")
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.glass)
-            .tint(seed.isLikedByMe ? .pink : nil)
+    /// 144×5, centred in Figma's 20pt home-indicator slot 2pt from the top.
+    private var grabber: some View {
+        Capsule()
+            .fill(.white)
+            .frame(width: 144, height: 5)
+            .padding(.top, 9.5)
+            .accessibilityHidden(true)
+    }
 
-            CollectButton(reach: model.reach(to: seed), prominence: .compact) {
-                await collect(seed)
-            }
+    // MARK: - Playback
 
-            if let url = seed.track.externalURL {
-                Link(destination: url) {
-                    Image(systemName: "arrow.up.right.square")
-                }
-                .buttonStyle(.glass)
-                .accessibilityLabel("Open in Music")
+    /// How far into `track` playback is — zero unless it is the one loaded.
+    /// The Music app's song reads the system player, and runs the whole song
+    /// rather than thirty seconds.
+    private func elapsed(of track: MusicTrack) -> TimeInterval {
+        if appleTrack?.id == track.id { return model.systemMusic.elapsed }
+        return model.player.isCurrent(track) ? model.player.elapsed : 0
+    }
+
+    private func duration(of track: MusicTrack) -> TimeInterval {
+        if appleTrack?.id == track.id, let current = model.systemMusic.current {
+            return current.duration
+        }
+        return (model.player.isCurrent(track) ? model.player.duration : nil)
+            ?? PlaybackProgressBar.previewLength
+    }
+
+    // MARK: - Actions
+
+    /// The pill is the way in; above it, the content is a drag handle, not a
+    /// second control.
+    private func openFromPill() {
+        if player.seed != nil {
+            player.tapped()
+        } else if let seed = openableSeed {
+            // Played from a row, or in the Music app, rather than opened from
+            // the map — the seed is known, it just was not what started the
+            // interaction.
+            player.open(seed)
+        } else if isUnplanted {
+            player.set(.card)
+        }
+    }
+
+    /// What the old ✕ did, for VoiceOver and Voice Control now that closing is
+    /// a swipe: an open seed closes back to the music, and the pill stops it.
+    private func close() {
+        if player.seed != nil, player.detent > .pill {
+            player.closeSeed(isPlaying: model.player.isPlaying || appleTrack != nil)
+        } else {
+            model.player.stop()
+            model.releaseAppleMusicPill()
+            player.dismiss()
+        }
+    }
+
+    private func toggleLike(_ seed: Seed) {
+        Task {
+            await model.toggleLike(seed)
+            player.update {
+                $0.isLikedByMe.toggle()
+                $0.likeCount = max(0, $0.likeCount + ($0.isLikedByMe ? 1 : -1))
             }
         }
     }
@@ -343,102 +460,9 @@ struct SeedPlayerView: View {
         player.update { $0.isCollectedByMe = true; $0.pickUpCount += 1 }
     }
 
-    @ViewBuilder
-    private func planter(_ seed: Seed) -> some View {
-        HStack(spacing: 4) {
-            Button { openProfile = ProfileRoute(id: seed.planterID) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Planted \(seed.createdAt.relativeShort)")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                        if let place = seed.placeName {
-                            Text(place).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-
-            // Beside the row rather than inside it: a menu in a button's
-            // label loses its taps to the button.
-            if let planterProfile, planterProfile.id == seed.planterID {
-                ModerationMenu(subject: .seed(seed.id), author: planterProfile.actor,
-                               onHidden: { player.dismiss() })
-            }
-        }
-        .padding(10)
-        .background(Meadow.onGlass,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Meadow.onGlassEdge, lineWidth: 1))
-    }
-
-    @ViewBuilder
-    private func commentSection(_ seed: Seed) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Comments").font(.headline)
-
-            if comments.isEmpty {
-                Text("No comments yet — say something nice.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(comments) { comment in
-                    HStack(alignment: .top, spacing: 10) {
-                        CommentAvatarView(comment: comment, size: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(comment.authorDisplayName) · \(comment.createdAt.relativeShort)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(comment.text).font(.subheadline)
-                        }
-                        Spacer(minLength: 0)
-                        ModerationMenu(subject: .comment(comment.id), author: comment.author,
-                                       onHidden: { comments.removeAll { $0.authorID == comment.authorID } })
-                    }
-                }
-            }
-        }
-    }
-
-    /// Pinned under the scroll view rather than inside it. Replying is the
-    /// reason the panel is open at this size — having to scroll to reach the
-    /// field would be the same mistake the modal sheet made.
-    private func composer(for seed: Seed) -> some View {
-        HStack(spacing: 8) {
-            TextField("Add a comment", text: $draft, axis: .vertical)
-                .lineLimit(1...3)
-                .focused($writing)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Meadow.onGlass, in: Capsule())
-                .overlay(Capsule().strokeBorder(Meadow.onGlassEdge, lineWidth: 1))
-            Button {
-                Task { await send(to: seed) }
-            } label: {
-                if isSending { ProgressView().controlSize(.small) }
-                else { Image(systemName: "arrow.up").font(.subheadline.weight(.bold)) }
-            }
-            .buttonStyle(.glassProminent)
-            .disabled(isSending || draft.trimmingCharacters(in: .whitespaces).isEmpty)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
-    }
-
     // MARK: - Drag
 
-    private func dragGesture(available: CGFloat) -> some Gesture {
+    private func dragGesture(_ g: Geometry) -> some Gesture {
         // `.global`, not the default `.local`. The panel is anchored to the
         // bottom, so growing it moves its top edge — and the grab area with it,
         // right out from under the finger. Measured locally, that movement gets
@@ -450,19 +474,25 @@ struct SeedPlayerView: View {
                 drag = value.translation.height * -1
             }
             .onEnded { value in
-                let ended = restingHeight(available) + drag
+                let ended = g.reach
 
                 // Velocity decides as much as position: a firm flick should
                 // land where it was thrown, not where the finger stopped.
                 let velocity = value.predictedEndTranslation.height - value.translation.height
                 let target: SeedPlayer.Detent
 
-                if velocity < -60 {
+                if pillDismissal(velocity: velocity) {
+                    target = .hidden
+                } else if velocity < -60 {
                     // Dragging up always opens what there is to open.
-                    if player.detent == .card {
-                        target = .full
+                    if player.detent >= .full {
+                        target = .expanded
+                    } else if player.detent == .card {
+                        target = player.allowsFull ? .full : .card
                     } else if let seed = openableSeed {
                         player.open(seed)
+                        target = .card
+                    } else if isUnplanted {
                         target = .card
                     } else {
                         target = .pill
@@ -470,7 +500,7 @@ struct SeedPlayerView: View {
                 } else if velocity > 60 {
                     target = step(down: player.detent)
                 } else {
-                    target = nearest(to: ended, available: available)
+                    target = nearest(to: ended, g)
                 }
 
                 // Both in one transaction. Clearing the drag outside it made
@@ -484,23 +514,45 @@ struct SeedPlayerView: View {
             }
     }
 
+    /// Swiping the pill away is how it closes — there is no ✕. Past 40pt or a
+    /// downward flick; anything less springs back, so brushing it while
+    /// reaching for the tab bar does not cut the music.
+    private func pillDismissal(velocity: CGFloat) -> Bool {
+        player.detent == .pill && (drag < -40 || velocity > 60)
+    }
+
     private func step(down current: SeedPlayer.Detent) -> SeedPlayer.Detent {
         switch current {
+        case .expanded: return .full
         case .full: return .card
-        case .card: return model.player.nowPlaying != nil ? .pill : .hidden
+        case .card: return model.hasMusicForPill ? .pill : .hidden
         default:    return .hidden
         }
     }
 
-    private func nearest(to height: CGFloat, available: CGFloat) -> SeedPlayer.Detent {
-        var candidates: [SeedPlayer.Detent] = []
-        if model.player.nowPlaying != nil { candidates.append(.pill) }
-        if openableSeed != nil { candidates += [.card, .full] }
-        guard !candidates.isEmpty else { return .hidden }
-        return candidates.min {
-            abs(($0.height ?? maxHeight(available)) - height)
-                < abs(($1.height ?? maxHeight(available)) - height)
-        } ?? .card
+    private func nearest(to reach: CGFloat, _ g: Geometry) -> SeedPlayer.Detent {
+        var candidates: [(SeedPlayer.Detent, CGFloat)] = []
+        if model.hasMusicForPill { candidates.append((.pill, pillHeight)) }
+        if openableSeed != nil || isUnplanted { candidates.append((.card, cardHeight)) }
+        if openableSeed != nil, player.allowsFull {
+            candidates.append((.full, g.fullReach))
+            candidates.append((.expanded, g.expandedReach))
+        }
+        return candidates.min { abs($0.1 - reach) < abs($1.1 - reach) }?.0 ?? .hidden
+    }
+
+    /// Scrolling the thread is the other way between the two largest sizes.
+    ///
+    /// A scroll view and a drag cannot share one finger cleanly, so this does
+    /// not track it: reading the comments on from the full panel expands it
+    /// with a spring, and pulling down at the top of the thread brings it back.
+    private func scrolled(_ offset: CGFloat) {
+        let spring: Animation? = reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)
+        if player.detent == .full, offset > 16 {
+            withAnimation(spring) { player.set(.expanded) }
+        } else if player.detent == .expanded, offset < -70 {
+            withAnimation(spring) { player.set(.full) }
+        }
     }
 
     private func commit(_ target: SeedPlayer.Detent) {
@@ -510,6 +562,7 @@ struct SeedPlayerView: View {
         }
         if target == .hidden {
             model.player.stop()
+            model.releaseAppleMusicPill()
             player.dismiss()
         } else {
             player.set(target)
@@ -525,19 +578,85 @@ struct SeedPlayerView: View {
         planterProfile = try? await model.backend.profile(seed.planterID)
     }
 
-    private func send(to seed: Seed) async {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        isSending = true
-        defer { isSending = false }
+    private func send(_ text: String, to seed: Seed) async -> Bool {
         do {
             let comment = try await model.backend.addComment(text, to: seed.id)
             comments.append(comment)
             player.update { $0.commentCount += 1 }
-            draft = ""
-            writing = false
+            return true
         } catch {
             model.toasts.error(error.localizedDescription)
+            return false
         }
     }
 }
+
+// MARK: - Previews
+
+#if DEBUG
+/// The demo world's M83 seed, standing still. No artwork or preview URL, so a
+/// preview renders offline with the fallback palette and no play button.
+private let previewSeed: Seed = {
+    let blueprint = MockFixtures.nearbyBlueprints[5]
+    var track = MockFixtures.fallbackTrack(for: blueprint)
+    track.externalURL = URL(string: "https://music.apple.com/song/1440873107")
+    let here = MockFixtures.torontoAnchor
+    return Seed(id: UUID(), planterID: UUID(), track: track, message: blueprint.message,
+                latitude: here.latitude, longitude: here.longitude,
+                createdAt: .now.addingTimeInterval(-blueprint.ageHours * 3600),
+                expiresAt: .now.addingTimeInterval(9 * 86_400),
+                pickUpCount: blueprint.pickUps, likeCount: blueprint.likes,
+                placeName: "Trinity Bellwoods")
+}()
+
+/// The player over a stand-in for the map, opened to `detent`.
+private struct SeedPlayerPreview: View {
+    var detent: SeedPlayer.Detent
+    @State private var model = AppModel()
+
+    var body: some View {
+        SeedPlayerView()
+            .padding(.bottom, 24)
+            .background(LinearGradient(colors: [.mint.opacity(0.4), .gray.opacity(0.3)],
+                                       startPoint: .top, endPoint: .bottom))
+            .environment(model)
+            .task {
+                model.seedPlayer.open(previewSeed)
+                model.seedPlayer.set(detent)
+            }
+    }
+}
+
+/// The player showing a Music app song, as `SystemMusicNowPlaying` would
+/// report it. Planted opens the demo seed of the same song, which is what the
+/// pill does with your nearest planting; unplanted is a song with no seed, so
+/// the card offers to plant it and there is no third size.
+private struct AppleMusicPreview: View {
+    var planted: Bool
+    @State private var model = AppModel()
+
+    var body: some View {
+        SeedPlayerView()
+            .padding(.bottom, 24)
+            .background(LinearGradient(colors: [.pink.opacity(0.35), .gray.opacity(0.3)],
+                                       startPoint: .top, endPoint: .bottom))
+            .environment(model)
+            .task {
+                if planted {
+                    model.mockAppleMusic(previewSeed.track)
+                    model.seedPlayer.open(previewSeed)
+                } else {
+                    model.mockAppleMusic(MusicTrack(provider: .previewCatalog, providerTrackID: "1",
+                                                    title: "Unplanted Song", artistName: "Someone New"))
+                    model.seedPlayer.set(.card)
+                }
+            }
+    }
+}
+
+#Preview("Apple Music, planted") { AppleMusicPreview(planted: true) }
+#Preview("Apple Music, unplanted") { AppleMusicPreview(planted: false) }
+#Preview("Pill") { SeedPlayerPreview(detent: .pill) }
+#Preview("Card") { SeedPlayerPreview(detent: .card) }
+#Preview("Full") { SeedPlayerPreview(detent: .full) }
+#endif

@@ -196,7 +196,7 @@ struct SeedDetailSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if comments.isEmpty {
-                Text("No comments yet — say something nice.")
+                Text("No comments yet.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

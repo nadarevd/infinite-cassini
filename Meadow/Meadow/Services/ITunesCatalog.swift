@@ -28,6 +28,44 @@ struct ITunesCatalog: MusicCatalog {
         return decoded.results.compactMap { $0.asTrack() }
     }
 
+    /// One song by its catalogue id, or nil if the store has no such song.
+    ///
+    /// This is how a song playing in the Music app gets its cover, preview and
+    /// store link: the system player hands over a bare store id, and Apple
+    /// Music store ids are iTunes track ids. Cached per id for the life of the
+    /// process, because the now-playing item is re-read on every notification
+    /// and every return to the foreground, and it is nearly always the same song.
+    func lookup(id: String) async throws -> MusicTrack? {
+        if let hit = await Self.lookups.value(for: id) { return hit }
+
+        var components = URLComponents(string: "https://itunes.apple.com/lookup")!
+        components.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "entity", value: "song"),
+        ]
+
+        let (data, response) = try await URLSession.shared.data(from: components.url!)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw MusicCatalogError.badResponse
+        }
+
+        let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
+        guard let track = decoded.results.lazy.compactMap({ $0.asTrack() })
+            .first(where: { $0.providerTrackID == id }) else { return nil }
+        await Self.lookups.store(track, for: id)
+        return track
+    }
+
+    /// Shared by every copy of the catalogue: it is a value type, and callers
+    /// make a fresh one freely.
+    private static let lookups = LookupCache()
+
+    private actor LookupCache {
+        private var tracks: [String: MusicTrack] = [:]
+        func value(for id: String) -> MusicTrack? { tracks[id] }
+        func store(_ track: MusicTrack, for id: String) { tracks[id] = track }
+    }
+
     // MARK: - iTunes payloads
 
     private struct SearchResponse: Decodable {

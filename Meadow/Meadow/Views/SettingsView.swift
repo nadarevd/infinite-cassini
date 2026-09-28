@@ -19,6 +19,16 @@ struct SettingsView: View {
         "K-Pop", "Afrobeats", "Country", "Jazz", "Classical", "Latin", "Metal", "Folk",
     ]
 
+    /// Turning it on goes through `setShowsAppleMusic`, which asks for
+    /// permission and leaves the switch off when it is refused.
+    private var appleMusicBinding: Binding<Bool> {
+        Binding {
+            model.settings.showsAppleMusic
+        } set: { enabled in
+            Task { await model.setShowsAppleMusic(enabled) }
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
 
@@ -46,6 +56,14 @@ struct SettingsView: View {
                 Text("Music provider")
             } footer: {
                 Text("Switching never changes your seeds or your garden. The free Preview Catalog works for everyone; Apple Music needs your own subscription and lets you save songs to your playlists.")
+            }
+
+            // Its own section because it works whichever provider is picked:
+            // it reads the Music app, not the catalogue Meadow searches.
+            Section {
+                Toggle("Show what I'm playing in Apple Music", isOn: appleMusicBinding)
+            } footer: {
+                Text("The player shows the song the Music app is playing and its play button controls it. If you've planted that song, it opens your nearest seed; if not, you can plant it.")
             }
 
             Section {

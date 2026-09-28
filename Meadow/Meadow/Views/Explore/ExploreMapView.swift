@@ -25,6 +25,9 @@ struct ExploreMapView: View {
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
     @State private var mapHeight: Double = 1
+    /// The Apple Music explainer has been answered, either way. It asks once:
+    /// the Settings toggle is where the answer can be changed later.
+    @AppStorage("meadow.appleMusicExplainerDismissed") private var appleMusicExplainerDismissed = false
 
     /// Marker size in points; seeds closer together than this on screen merge.
     private static let clusterRadiusPoints: Double = 46
@@ -87,7 +90,7 @@ struct ExploreMapView: View {
             TapGesture().onEnded {
                 guard model.seedPlayer.detent > .pill else { return }
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-                    model.seedPlayer.closeSeed(isPlaying: model.player.isPlaying)
+                    model.seedPlayer.closeSeed(isPlaying: model.player.isPlaying || model.appleMusicTrack != nil)
                 }
             })
         .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
@@ -203,8 +206,42 @@ struct ExploreMapView: View {
             if let remaining = model.remainingDropsThisWeek {
                 dropsRemainingPill(remaining)
             }
+
+            if !appleMusicExplainerDismissed, !model.settings.showsAppleMusic {
+                appleMusicExplainer
+            }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// The one-time offer to show the Music app in the player. Up here with the
+    /// rest of the map's chrome, since the player owns the bottom of the screen.
+    private var appleMusicExplainer: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "music.note")
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Listening in Apple Music?")
+                    .font(.subheadline.weight(.semibold))
+                Text("Meadow can show the song in its player, open your seed of it, or let you plant it here.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("Show What I'm Playing") {
+                    appleMusicExplainerDismissed = true
+                    Task { await model.setShowsAppleMusic(true) }
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.small)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Not now", systemImage: "xmark") { appleMusicExplainerDismissed = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
     }
 
     /// Everything that changes how the map *looks*, in one menu.

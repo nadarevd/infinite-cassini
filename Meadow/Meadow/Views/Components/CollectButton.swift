@@ -16,8 +16,10 @@ struct CollectButton: View {
     enum Prominence {
         /// Full width, in the seed sheet's action row.
         case wide
-        /// Sized to its label, beside the player's other controls.
-        case compact
+        /// One of the player's chips, standing in for the pickups count. The
+        /// player only offers it while the seed is collectable, and puts the
+        /// count back for every other verdict.
+        case chip
     }
 
     let reach: SeedReach
@@ -38,7 +40,7 @@ struct CollectButton: View {
                 .padding(.vertical, prominence == .wide ? 8 : 0)
         } else {
             Button(action: startCollecting) { label }
-                .buttonStyle(.glassProminent)
+                .modifier(ProminenceStyle(prominence: prominence))
                 .disabled(!reach.isCollectable || isCollecting)
                 // The visible label moves between three strings as the fix
                 // comes and goes, so Voice Control needs a stable phrase.
@@ -46,14 +48,37 @@ struct CollectButton: View {
         }
     }
 
+    @ViewBuilder
     private var label: some View {
-        Label(reach.actionLabel, systemImage: reach.symbolName)
-            .font(prominence == .wide ? .headline : .subheadline)
-            .frame(maxWidth: prominence == .wide ? .infinity : nil)
+        switch prominence {
+        case .wide:
+            Label(reach.actionLabel, systemImage: reach.symbolName)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        case .chip:
+            // The pickups icon rather than the verdict's basket: the chip is
+            // the pickups count turned into the way to add to it.
+            PlayerChip(icon: Image(.accountArrowUp), text: reach.actionLabel,
+                       textColor: .white, fill: Theme.meadowGreen)
+                .opacity(isCollecting ? 0.6 : 1)
+        }
     }
 
     private var settledStyle: AnyShapeStyle {
         reach == .alreadyCollected ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary)
+    }
+
+    /// The chip draws its own capsule, so the glass button style would wrap a
+    /// second shape around it.
+    private struct ProminenceStyle: ViewModifier {
+        let prominence: Prominence
+
+        func body(content: Content) -> some View {
+            switch prominence {
+            case .wide: content.buttonStyle(.glassProminent)
+            case .chip: content.buttonStyle(.plain)
+            }
+        }
     }
 
     private func startCollecting() {
@@ -74,10 +99,7 @@ struct CollectButton: View {
         CollectButton(reach: .ownSeed) {}
         CollectButton(reach: .alreadyCollected) {}
         Divider()
-        HStack {
-            CollectButton(reach: .collectable, prominence: .compact) {}
-            CollectButton(reach: .alreadyCollected, prominence: .compact) {}
-        }
+        CollectButton(reach: .collectable, prominence: .chip) {}
     }
     .padding()
 }

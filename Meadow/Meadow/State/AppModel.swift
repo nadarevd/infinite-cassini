@@ -30,6 +30,8 @@ final class AppModel {
     let placeResolver: PlaceResolving = GeocoderPlaceResolver()
     /// The one container above the tab bar — now playing *and* seed detail.
     let seedPlayer = SeedPlayer()
+    /// What the Music app is playing. Idle unless `settings.showsAppleMusic`.
+    let systemMusic = SystemMusicNowPlaying()
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -78,6 +80,10 @@ final class AppModel {
         /// `Analytics` for exactly what is and is not recorded, and Settings
         /// for how this is explained to the person choosing.
         var analyticsEnabled = true
+        /// Show what the Music app is playing in the pill. Off until asked
+        /// for: it needs Media Library permission, and reading someone's
+        /// listening is not something to start doing by default.
+        var showsAppleMusic = false
 
         init() {}
 
@@ -101,6 +107,7 @@ final class AppModel {
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])
             analyticsEnabled     = value(.analyticsEnabled, true)
+            showsAppleMusic      = value(.showsAppleMusic, false)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
@@ -115,6 +122,7 @@ final class AppModel {
         didSet {
             persistSettings()
             analytics.isEnabled = settings.analyticsEnabled
+            if settings.showsAppleMusic != oldValue.showsAppleMusic { syncAppleMusic() }
         }
     }
 
@@ -145,6 +153,94 @@ final class AppModel {
     /// presenting its own sheet, which is what makes the container feel like
     /// one place rather than seven.
     func open(_ seed: Seed) { seedPlayer.open(seed) }
+
+    // MARK: - Apple Music now playing
+
+    /// Whether the pill is showing the Music app rather than a Meadow preview.
+    ///
+    /// Two players, one pill, and whichever started last has it. A preview
+    /// taking over pauses the Music app (see `wireAppleMusic`), and the Music
+    /// app starting again stops the preview and takes the pill back.
+    private(set) var appleMusicOwnsPill = false
+
+    /// The Music app's song, while it has the pill.
+    var appleMusicTrack: MusicTrack? { appleMusicOwnsPill ? systemMusic.track : nil }
+
+    /// Something is making sound, or could at a tap, from either player. What
+    /// closing an open seed falls back to: the pill, rather than nothing.
+    var hasMusicForPill: Bool { player.nowPlaying != nil || appleMusicTrack != nil }
+
+    /// Whether the play button for `track` does anything. A Music app song
+    /// always can, because its button is a remote; anything else needs a preview.
+    func canPlay(_ track: MusicTrack) -> Bool {
+        track.previewURL != nil || appleMusicTrack?.id == track.id
+    }
+
+    /// Your nearest live planting of `track`, which is what turns the Music
+    /// app's song into a seed the pill can open. See `Seed.nearestPlanting`.
+    func nearestPlanting(of track: MusicTrack) -> Seed? {
+        Seed.nearestPlanting(of: track.providerTrackID, in: plantedSeeds,
+                             from: location.currentCoordinate)
+    }
+
+    /// The Settings toggle and the map's explainer card. Asks for permission on
+    /// the way on, and reverts when it is refused, because a switch that reads
+    /// "on" and shows nothing is worse than one that stays off and says why.
+    func setShowsAppleMusic(_ enabled: Bool) async {
+        guard enabled else { settings.showsAppleMusic = false; return }
+        guard await SystemMusicNowPlaying.requestAuthorization() else {
+            settings.showsAppleMusic = false
+            toasts.error("Meadow can't see Apple Music. Allow Media & Apple Music for Meadow in iOS Settings.")
+            return
+        }
+        settings.showsAppleMusic = true
+    }
+
+    /// The pill was swiped away while it showed the Music app. The song keeps
+    /// playing; the pill returns the next time the Music app starts.
+    func releaseAppleMusicPill() { appleMusicOwnsPill = false }
+
+    #if DEBUG
+    /// Puts `track` in the pill as if the Music app were playing it, for
+    /// previews, which have no system player and no permission to ask for.
+    func mockAppleMusic(_ track: MusicTrack) {
+        systemMusic.mock(track)
+        appleMusicOwnsPill = true
+        seedPlayer.showPill()
+    }
+    #endif
+
+    /// Starts or stops watching the Music app to match the setting. Also run at
+    /// launch, where permission revoked in iOS Settings meanwhile leaves it off.
+    private func syncAppleMusic() {
+        guard settings.showsAppleMusic, SystemMusicNowPlaying.isAuthorized else {
+            systemMusic.stop()
+            player.onWillPlay = nil
+            appleMusicOwnsPill = false
+            return
+        }
+        wireAppleMusic()
+        systemMusic.start()
+    }
+
+    private func wireAppleMusic() {
+        systemMusic.onStartedPlaying = { [weak self] in
+            guard let self else { return }
+            player.stop()
+            appleMusicOwnsPill = true
+            seedPlayer.showPill()
+        }
+        systemMusic.onCleared = { [weak self] in
+            guard let self, appleMusicOwnsPill else { return }
+            appleMusicOwnsPill = false
+            if seedPlayer.seed == nil, player.nowPlaying == nil { seedPlayer.dismiss() }
+        }
+        player.onWillPlay = { [weak self] in
+            guard let self else { return }
+            appleMusicOwnsPill = false
+            systemMusic.pause()
+        }
+    }
 
     /// Opens a seed named only by id — what a notification row has to work
     /// with. Silent on failure by design: a seed referenced by a notification
@@ -380,6 +476,8 @@ final class AppModel {
             guard let self else { return }
             Task { await self.handleLocationChange(coordinate) }
         }
+
+        syncAppleMusic()
 
         analytics.startSession()
         analytics.log(.appOpened)

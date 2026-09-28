@@ -25,22 +25,33 @@ final class SeedPlayer {
         case card
         /// Everything else — the note, who planted it, and the conversation.
         case full
+        /// The same panel grown to the whole screen, over the tab bar: more of
+        /// the conversation, and room to write in it.
+        case expanded
 
         static func < (lhs: Detent, rhs: Detent) -> Bool { lhs.rawValue < rhs.rawValue }
 
-        /// Resting height, before the drag offset. `full` is resolved against
-        /// the screen by the view, which is the only thing that knows it.
+        /// Resting height, before the drag offset. `full` and `expanded` are
+        /// resolved against the screen by the view, the only thing that knows it.
         var height: CGFloat? {
             switch self {
             case .hidden: return 0
-            case .pill:   return 60
-            case .card:   return 198
-            case .full:   return nil
+            case .pill:   return 50
+            case .card:   return 186
+            case .full, .expanded: return nil
             }
         }
     }
 
     private(set) var detent: Detent = .hidden
+
+    /// Whether there is a third size to grow to. False while the pill shows a
+    /// Music app song you have not planted: there is no seed, so no note,
+    /// planter or conversation, and the card with its "Plant Seed" button is
+    /// all there is. Planting it makes a seed, and this turns back on.
+    var allowsFull = true {
+        didSet { if !allowsFull, detent > .card { detent = .card } }
+    }
 
     /// Room the player is currently occupying, for anything else pinned to the
     /// bottom of the screen. Otherwise the map's own controls end up buried
@@ -48,10 +59,10 @@ final class SeedPlayer {
     var clearance: CGFloat {
         switch detent {
         case .hidden: return 0
-        case .pill:   return 60 + 12
-        case .card:   return 198 + 12
-        // The full panel covers them regardless; no point pushing further.
-        case .full:   return 198 + 12
+        case .pill:   return 50 + 12
+        case .card:   return 186 + 12
+        // The larger sizes cover them regardless; no point pushing further.
+        case .full, .expanded: return 186 + 12
         }
     }
 
@@ -74,7 +85,7 @@ final class SeedPlayer {
     }
 
     func set(_ detent: Detent) {
-        self.detent = detent
+        self.detent = allowsFull ? detent : min(detent, .card)
         if detent == .hidden { seed = nil }
     }
 

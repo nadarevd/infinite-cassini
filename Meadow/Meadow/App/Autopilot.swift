@@ -9,7 +9,7 @@ import Foundation
 /// the same way every time. Debug builds only; nothing reads it otherwise.
 enum Autopilot {
     enum Scene: String {
-        case explore, seed, plant, garden, feed, profile, reel
+        case explore, seed, expanded, plant, garden, feed, profile, reel
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)

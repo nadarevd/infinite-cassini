@@ -1,0 +1,270 @@
+import SwiftUI
+
+/// How the stat row sits in its panel. The card and the full panel used to
+/// disagree here; Figma now gives both the same left-aligned row, so there is
+/// one case left, kept so the call sites stay put.
+enum PlayerChipLayout {
+    /// Natural width, left-aligned, 5pt apart.
+    case hugging
+}
+
+/// One filled capsule in the player: an 18pt icon, a short label, or both.
+///
+/// Only what you can press gets the fill — the heart, Info, and Collect when
+/// it takes the pickups slot. The counts beside them are `PlayerStat`s.
+struct PlayerChip: View {
+    var icon: Image?
+    var text: String?
+    var iconTint: Color = .white
+    /// Shrinks the icon inside its 18pt slot, for a symbol drawn to its edges
+    /// sitting beside Figma icons that keep a margin.
+    var iconInset: CGFloat = 0
+    var textColor: Color = .white
+    var fill: Color = PlayerChip.fill
+    /// Figma's 14pt; the heart widens to 21.
+    var horizontalInset: CGFloat = 14
+
+    /// A light veil rather than Figma's 0.12 tertiary grey, which vanished
+    /// over the more vivid wash. Pinned, not resolved, so it reads the same
+    /// over every cover; `edge` gives it a rim for the darkest ones.
+    static let fill = Color.white.opacity(0.16)
+    static let edge = Color.white.opacity(0.12)
+
+    var body: some View {
+        PlayerChipLabel(icon: icon, text: text, iconTint: iconTint,
+                        iconInset: iconInset, textColor: textColor)
+            .padding(text == nil ? EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+                                 : EdgeInsets(top: 7, leading: horizontalInset,
+                                              bottom: 7, trailing: horizontalInset))
+            .background(fill, in: .capsule)
+            .overlay(Capsule().strokeBorder(Self.edge, lineWidth: 0.5))
+            .contentShape(.capsule)
+    }
+}
+
+/// A count under the track that is not a button: no fill, 7pt all round, and
+/// read out as one phrase ("19 pickups") rather than an icon and a number.
+struct PlayerStat: View {
+    var icon: Image
+    var text: String
+    var accessibilityText: String
+    var iconInset: CGFloat = 0
+
+    var body: some View {
+        PlayerChipLabel(icon: icon, text: text, iconInset: iconInset)
+            .padding(7)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityText)
+    }
+}
+
+/// The icon-and-text pair both kinds share, so the stats line up with the
+/// buttons beside them to the point.
+private struct PlayerChipLabel: View {
+    var icon: Image?
+    var text: String?
+    var iconTint: Color = .white
+    var iconInset: CGFloat = 0
+    var textColor: Color = .white
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon {
+                icon
+                    .resizable()
+                    .scaledToFit()
+                    .padding(iconInset)
+                    .frame(width: 18, height: 18)
+                    .foregroundStyle(iconTint)
+            }
+            if let text {
+                Text(text)
+                    .font(.system(size: 15))
+                    .tracking(-0.23)
+                    .foregroundStyle(textColor)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+                    .frame(height: 20)
+            }
+        }
+    }
+}
+
+/// The heart. Toggles through `AppModel.toggleLike`, via the host.
+struct PlayerLoveChip: View {
+    /// Figma's love-button variants, by name.
+    enum Variant {
+        /// Heart and count.
+        case iconAndCount
+        /// The count alone.
+        case countOnly
+        /// The heart alone.
+        case iconOnly
+    }
+
+    var count: Int
+    var isLiked: Bool
+    var variant: Variant = .iconAndCount
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            PlayerChip(icon: variant == .countOnly ? nil : heart,
+                       text: variant == .iconOnly ? nil : count.compactCount,
+                       iconTint: isLiked ? .pink : .white,
+                       iconInset: isLiked ? 1.5 : 0)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isLiked)
+        .accessibilityLabel(isLiked ? "Unlike" : "Like")
+        .accessibilityValue(count == 1 ? "1 like" : "\(count) likes")
+    }
+
+    /// Figma has no filled heart, so the liked state is SF's — inset, because
+    /// the symbol fills its box edge to edge where the outline keeps a margin.
+    private var heart: Image {
+        isLiked ? Image(systemName: "heart.fill") : Image(.cardsHeartOutline)
+    }
+}
+
+/// The row under the track: what you can press on the left (the heart, Apple
+/// Music, Info), what you can only read on the right (pickups or Collect,
+/// comments, distance).
+///
+/// The buttons keep their natural width and the stats give way. Laid out as
+/// one run, a long distance ("1.2 km") on a busy seed squeezed the heart
+/// until its count clipped.
+struct PlayerChipRow: View {
+    var seed: Seed
+    var layout: PlayerChipLayout = .hugging
+    var toggleLike: () -> Void
+    var collect: () async -> Void
+    /// The planter, when known, so Info can offer to report the seed.
+    var moderation: ActivityActor? = nil
+    var hideSeed: () -> Void = {}
+    /// The full song, when the catalogue has one. An icon beside the heart
+    /// rather than the red full-width button it replaces, which outshouted
+    /// everything else on the panel.
+    var appleMusicURL: URL? = nil
+
+    @Environment(AppModel.self) private var model
+    @State private var showsInfo = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            buttons
+                .fixedSize()
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            stats
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 3) {
+            PlayerLoveChip(count: seed.likeCount, isLiked: seed.isLikedByMe, action: toggleLike)
+
+            if let appleMusicURL {
+                Link(destination: appleMusicURL) {
+                    PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play on Apple Music")
+            }
+
+            Button { showsInfo = true } label: {
+                PlayerChip(icon: Image(.information))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Info")
+            .accessibilityHint("Time left, where it was planted, and reporting")
+            .popover(isPresented: $showsInfo) {
+                PlayerInfoPopover(seed: seed, planter: moderation, hideSeed: {
+                    showsInfo = false
+                    hideSeed()
+                })
+                    // A popover, not a sheet, even on iPhone: two facts do not
+                    // earn a sheet, and one covering the panel would hide the
+                    // seed they are about.
+                    .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
+
+    private var stats: some View {
+        HStack(spacing: 0) {
+            // The pickups count becomes the way to add to it, but only while
+            // collecting would actually work. Every other verdict — too far,
+            // no fix, already yours — is not something a chip can fix, so the
+            // count stays and `CollectButton` keeps the one copy of the rules.
+            let reach = model.reach(to: seed)
+            if reach.isCollectable {
+                CollectButton(reach: reach, prominence: .chip, collect: collect)
+            } else {
+                PlayerStat(icon: Image(.accountArrowUp), text: seed.pickUpCount.compactCount,
+                           accessibilityText: seed.pickUpCount == 1 ? "1 pickup" : "\(seed.pickUpCount) pickups")
+            }
+
+            PlayerStat(icon: Image(.commentText), text: seed.commentCount.compactCount,
+                       accessibilityText: seed.commentCount == 1 ? "1 comment" : "\(seed.commentCount) comments")
+
+            if let here = model.location.currentCoordinate {
+                let distance = seed.distance(from: here).walkLabel
+                // Figma draws the arrow at 14pt in the 18pt slot; it fills its
+                // box, where the other icons keep a margin.
+                PlayerStat(icon: Image(.locationArrow), text: distance,
+                           accessibilityText: "\(distance) away", iconInset: 2)
+            }
+        }
+        .minimumScaleFactor(0.8)
+        .lineLimit(1)
+    }
+}
+
+/// What the Info chip opens: how long the seed has left, where it grows, and
+/// the way to report it.
+private struct PlayerInfoPopover: View {
+    var seed: Seed
+    var planter: ActivityActor?
+    var hideSeed: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            fact("Time left", seed.timeRemaining.expiryCompact, symbol: "hourglass")
+            if let place = seed.placeName {
+                fact("Planted in", place, symbol: "mappin.and.ellipse")
+            }
+            if let planter {
+                Divider()
+                ModerationMenu(subject: .seed(seed.id), author: planter,
+                               onHidden: hideSeed, appearance: .row)
+            }
+        }
+        .padding(16)
+        .frame(minWidth: 200, alignment: .leading)
+    }
+
+    private func fact(_ title: String, _ value: String, symbol: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption).foregroundStyle(.secondary)
+                Text(value).font(.subheadline.weight(.medium))
+            }
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Theme.meadowGreen)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("Love variants") {
+    HStack {
+        PlayerLoveChip(count: 3, isLiked: false) {}
+        PlayerLoveChip(count: 3, isLiked: false, variant: .countOnly) {}
+        PlayerLoveChip(count: 3, isLiked: false, variant: .iconOnly) {}
+        PlayerLoveChip(count: 4, isLiked: true) {}
+    }
+    .padding()
+    .background(.black)
+}
