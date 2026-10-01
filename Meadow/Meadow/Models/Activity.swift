@@ -311,3 +311,10 @@ enum ActivityLane: String, CaseIterable, Identifiable, Sendable {
         isSelf ? allCases : allCases.filter { $0 != .likes }
     }
 }
+
+extension Activity {
+    /// Where this entry sits in a profile lane: when it was reposted, if it
+    /// was, otherwise when it was written. It is the order the lanes are
+    /// sorted in, so it is also the cursor for the page after.
+    var pageDate: Date { repostedAt ?? createdAt }
+}

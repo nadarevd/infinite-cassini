@@ -10,6 +10,9 @@ import Foundation
 enum Autopilot {
     enum Scene: String {
         case explore, seed, expanded, plant, garden, feed, profile, reel
+        /// Opens the song search and leaves it alone, for hand testing and
+        /// screenshots of the sheet itself. Skips the weekly allowance check.
+        case search
         /// Starts a one-hour auto-collect session on the simulated walk, for
         /// the Live Activity.
         case collect

@@ -67,20 +67,32 @@ post.
 **The allowance is checked before the song picker opens**, not after, so nobody
 chooses a track and then gets blocked.
 
-**Step 1 — song search** (`MusicSearchSheet`)
+**Step 1 — song search** (`SongSearchSheet`, in `Views/Explore/SongSearch/`)
+- The header names where the seed will land (the finest place you are in).
 - Searches the active catalog provider; minimum **2 characters**, **350 ms**
-  debounce, **20** results.
-- Results are re-sorted by your genre priorities from Settings.
-- "Recently played" section (up to **10**) — Apple Music only; empty on the
-  free preview catalog.
-- Each row previews in place.
+  debounce, **20** results. Skeleton rows show from the first keystroke.
+- Results are re-sorted by your genre priorities from Settings (stable, so
+  catalog relevance is kept within a genre). The best match is promoted as a
+  top result card; the rest follow as rows.
+- Before anything is typed: a **Popular songs** shelf (up to **12**, the
+  storefront chart) on every catalog, plus **Recently listened to** (up to
+  **12**) on Apple Music. Never your own garden: a song you already have is
+  the one the sheet should not nudge you to plant again.
+- Tapping a row or cover chooses the song; the round preview button only
+  plays it. No results and catalog errors each have their own message, the
+  latter with a retry.
 
 **Step 2 — confirm** (`DropSeedSheet`)
 - Optional note, hard cap **140 characters**, live counter.
 - Shows the remaining allowance ("3 of 5 weekly drops remaining"), or
   "Meadow+ · unlimited drops".
-- Footer states the deal plainly: *planted at your current location · visible
-  to anyone within 200 m · lives for 7 days*.
+- A 240 pt cover with play/pause on it, so the song can be heard again
+  before it is planted.
+- **Out of seeds** (`OutOfSeedsView`): once the week's allowance is spent the
+  step shows no note or plant button. The chosen song floats over a meadow
+  whose sprouts are the allowance, all planted (`MeadowSceneView`), with
+  "New ones arrive every Monday." When a tier is on sale the upgrade is
+  offered there instead.
 
 **Blockers**: no GPS fix yet; weekly allowance exhausted (routes to the paywall
 rather than a dead button).

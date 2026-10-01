@@ -684,21 +684,22 @@ final class PostgRESTBackend: MeadowBackend {
         return row.asActivity(seed: row.seed_id.flatMap { seed[$0] })
     }
 
-    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] {
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int, before: Date?) async throws -> [Activity] {
         var query = [
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
         ]
+        if let cursor = Self.cursor(before) { query.append(cursor) }
         switch lane {
         case .posts:
-            return try await wall(of: userID, limit: limit)
+            return try await wall(of: userID, limit: limit, before: before)
         case .replies:
-            return try await replies(by: userID, limit: limit)
+            return try await replies(by: userID, limit: limit, before: before)
         case .reposts:
             // Every row here is a repost, so the attribution line the wall
             // needs would just repeat the tab's own name on each one. The
             // repost time is kept, because that is the order they belong in.
-            return try await passedOn(by: userID, limit: limit).map {
+            return try await passedOn(by: userID, limit: limit, before: before).map {
                 var item = $0
                 item.repostedBy = nil
                 return item
@@ -729,14 +730,20 @@ final class PostgRESTBackend: MeadowBackend {
     /// A repost is its own entry, not a filter over the original. That is what
     /// lets you repost your own old post and have it surface again while the
     /// original stays where it was written.
-    private func wall(of userID: UUID, limit: Int) async throws -> [Activity] {
-        let authored = try await page([
+    ///
+    /// Paged as a merge: `limit` of each, both older than the cursor, then the
+    /// newest `limit` of the two. Whatever is cut comes back on the next page,
+    /// because the cursor is the last entry that was kept.
+    private func wall(of userID: UUID, limit: Int, before: Date?) async throws -> [Activity] {
+        var query = [
             URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"),
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
-        ], limit: limit).items
+        ]
+        if let cursor = Self.cursor(before) { query.append(cursor) }
+        let authored = try await page(query, limit: limit).items
 
-        let passedOn = try await passedOn(by: userID, limit: limit, hints: authored)
+        let passedOn = try await passedOn(by: userID, limit: limit, before: before, hints: authored)
 
         return Array((authored + passedOn)
             .sorted { ($0.repostedAt ?? $0.createdAt) > ($1.repostedAt ?? $1.createdAt) }
@@ -752,14 +759,16 @@ final class PostgRESTBackend: MeadowBackend {
     /// The parent comes back with it. A comment on its own is unreadable:
     /// "lol" under nothing tells you neither who was being answered nor what
     /// about, which is the whole reason the lane needs two requests.
-    private func replies(by userID: UUID, limit: Int) async throws -> [Activity] {
+    private func replies(by userID: UUID, limit: Int, before: Date?) async throws -> [Activity] {
         // The authors view rather than the bare table, so the row already
         // carries the handle and avatar and no profile lookup is needed.
-        let data = try await request("activity_comments_with_authors", query: [
+        var query = [
             URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
-        ])
+        ]
+        if let cursor = Self.cursor(before) { query.append(cursor) }
+        let data = try await request("activity_comments_with_authors", query: query)
         let comments = (try? decoder.decode([CommentRow].self, from: data)) ?? []
         guard !comments.isEmpty else { return [] }
 
@@ -795,13 +804,18 @@ final class PostgRESTBackend: MeadowBackend {
     /// `is_reposted_by_me` only ever describes you. The join table carries the
     /// reposter's id and is world-readable, so this is the honest source for
     /// "what did *they* repost".
-    private func passedOn(by userID: UUID, limit: Int, hints: [Activity] = []) async throws -> [Activity] {
-        let repostData = try await request("activity_reposts", query: [
+    private func passedOn(by userID: UUID, limit: Int, before: Date? = nil,
+                          hints: [Activity] = []) async throws -> [Activity] {
+        var query = [
             URLQueryItem(name: "select", value: "activity_id,created_at"),
             URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
-        ])
+        ]
+        // The repost's own time, not the post's: that is the order this lane
+        // and the wall sort by.
+        if let cursor = Self.cursor(before) { query.append(cursor) }
+        let repostData = try await request("activity_reposts", query: query)
         let reposts = (try? decoder.decode([RepostRow].self, from: repostData)) ?? []
         guard !reposts.isEmpty else { return [] }
 
@@ -1110,9 +1124,27 @@ final class PostgRESTBackend: MeadowBackend {
         }
     }
 
-    func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed] {
-        let rows: [SeedRow] = try await rpc("garden_planted", params: ["in_user_id": userID.uuidString])
-        return Array(rows.map { $0.asSeed() }.prefix(limit))
+    func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed] {
+        // The table rather than `garden_planted`, which has no limit and
+        // returned every seed somebody ever planted to show twenty of them.
+        // Same rows and the same RLS; the RPC is `select * from seeds`.
+        var query = [
+            URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ]
+        if let cursor = Self.cursor(before) { query.append(cursor) }
+        let data = try await request("seeds", query: query)
+        return try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
+    }
+
+    /// `created_at=lt.<date>` for paging backwards. Millisecond precision, so
+    /// rows a fraction of a second apart are not skipped as one.
+    private static func cursor(_ date: Date?) -> URLQueryItem? {
+        guard let date else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return URLQueryItem(name: "created_at", value: "lt.\(formatter.string(from: date))")
     }
 
     func activity(days: Int) async throws -> [DailyActivity] {

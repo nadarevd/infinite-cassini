@@ -880,6 +880,10 @@ final class AppModel {
         nearbySeeds = []
         plantedSeeds = []
         collectedSeeds = []
+        // Onboarding belongs to an account, not the device. Left set, the next
+        // sign-in skips straight past the funnel — so a brand-new Apple
+        // account landed on a blank profile with no name or handle.
+        settings.hasOnboarded = false
     }
 
     func deleteAccount() async throws {
@@ -889,6 +893,10 @@ final class AppModel {
         nearbySeeds = []
         plantedSeeds = []
         collectedSeeds = []
+        // Onboarding belongs to an account, not the device. Left set, the next
+        // sign-in skips straight past the funnel — so a brand-new Apple
+        // account landed on a blank profile with no name or handle.
+        settings.hasOnboarded = false
     }
 
     // MARK: - Profile

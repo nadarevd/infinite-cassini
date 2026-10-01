@@ -363,15 +363,26 @@ struct MeadowPrimaryButton: View {
 struct MeadowDarkButton: View {
     var title: String
     var systemImage: String?
+    /// Swaps the label for a spinner and ignores taps, for actions that wait
+    /// on the network.
+    var isLoading = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                if let systemImage {
-                    Image(systemName: systemImage).font(.headline)
+            ZStack {
+                HStack(spacing: 10) {
+                    if let systemImage {
+                        Image(systemName: systemImage).font(.headline)
+                    }
+                    Text(title).font(.headline)
                 }
-                Text(title).font(.headline)
+                // Hidden rather than removed, so the button keeps its size.
+                .opacity(isLoading ? 0 : 1)
+
+                if isLoading {
+                    ProgressView().tint(.white)
+                }
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
@@ -379,6 +390,8 @@ struct MeadowDarkButton: View {
             .background(Color.black, in: Meadow.buttonShape)
         }
         .buttonStyle(.pressable)
+        .disabled(isLoading)
+        .accessibilityValue(isLoading ? "Loading" : "")
     }
 }
 

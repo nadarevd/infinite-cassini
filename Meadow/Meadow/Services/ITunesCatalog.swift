@@ -56,6 +56,63 @@ struct ITunesCatalog: MusicCatalog {
         return track
     }
 
+    /// The storefront's most-played songs, in chart order.
+    ///
+    /// Two requests, because neither endpoint has everything: Apple's public
+    /// marketing feed knows the chart but carries no preview, and the lookup
+    /// endpoint has previews but no chart. One batched lookup turns the chart's
+    /// ids into playable tracks; songs the lookup cannot resolve are dropped
+    /// rather than shown without a preview.
+    func popularSongs(limit: Int = 12) async throws -> [MusicTrack] {
+        let local = Self.storefront
+        // A regional chart is sometimes simply down on Apple's side while the
+        // others answer. Falling back to the US chart keeps the shelf, which is
+        // better than an empty sheet for a reason the person cannot fix.
+        do {
+            return try await popularSongs(in: local, limit: limit)
+        } catch where local != Self.fallbackStorefront {
+            return try await popularSongs(in: Self.fallbackStorefront, limit: limit)
+        }
+    }
+
+    private func popularSongs(in storefront: String, limit: Int) async throws -> [MusicTrack] {
+        let chartURL = URL(string: "https://rss.marketingtools.apple.com/api/v2/\(storefront)/music/most-played/\(limit)/songs.json")!
+        let chart: ChartResponse = try await Self.fetch(chartURL)
+        let ids = chart.feed.results.map(\.id)
+        guard !ids.isEmpty else { return [] }
+
+        var components = URLComponents(string: "https://itunes.apple.com/lookup")!
+        components.queryItems = [
+            URLQueryItem(name: "id", value: ids.joined(separator: ",")),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "country", value: storefront),
+        ]
+        let lookup: SearchResponse = try await Self.fetch(components.url!)
+        let byID = Dictionary(lookup.results.compactMap { $0.asTrack() }.map { ($0.providerTrackID, $0) },
+                              uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// The App Store region for chart requests, from the device's region.
+    private static var storefront: String {
+        (Locale.current.region?.identifier ?? "US").lowercased()
+    }
+
+    private static let fallbackStorefront = "us"
+
+    /// Charts are a shelf, not the search: a slow feed gives up in seconds
+    /// rather than holding the sheet empty for URLSession's default minute.
+    private static let chartTimeout: TimeInterval = 10
+
+    private static func fetch<T: Decodable>(_ url: URL) async throws -> T {
+        let request = URLRequest(url: url, timeoutInterval: chartTimeout)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw MusicCatalogError.badResponse
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
     /// Shared by every copy of the catalogue: it is a value type, and callers
     /// make a fresh one freely.
     private static let lookups = LookupCache()
@@ -70,6 +127,13 @@ struct ITunesCatalog: MusicCatalog {
 
     private struct SearchResponse: Decodable {
         let results: [Item]
+    }
+
+    /// Apple's marketing chart feed: just enough to know which songs, in order.
+    private struct ChartResponse: Decodable {
+        struct Feed: Decodable { let results: [Entry] }
+        struct Entry: Decodable { let id: String }
+        let feed: Feed
     }
 
     private struct Item: Decodable {

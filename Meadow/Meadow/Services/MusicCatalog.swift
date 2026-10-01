@@ -12,10 +12,20 @@ protocol MusicCatalog: Sendable {
     /// and a planting sheet that offers nothing is better than one that shows
     /// an error where a shortcut should be.
     func recentlyPlayed(limit: Int) async throws -> [MusicTrack]
+
+    /// What is popular in this catalog's storefront right now.
+    ///
+    /// Offered when someone opens the planting sheet with nothing typed. It
+    /// steers toward songs worth leaving for a stranger rather than back to
+    /// songs this person already has, which is why the sheet never suggests
+    /// their own garden. Optional like `recentlyPlayed`: a catalog with no
+    /// chart returns nothing and the shelf is simply absent.
+    func popularSongs(limit: Int) async throws -> [MusicTrack]
 }
 
 extension MusicCatalog {
     func recentlyPlayed(limit: Int) async throws -> [MusicTrack] { [] }
+    func popularSongs(limit: Int) async throws -> [MusicTrack] { [] }
 }
 
 enum MusicCatalogError: LocalizedError {
@@ -31,23 +41,6 @@ enum MusicCatalogError: LocalizedError {
             return "Not authorized: \(detail)"
         case .unavailable(let detail):
             return detail
-        }
-    }
-}
-
-enum MusicCatalogFactory {
-    /// Returns the catalog for the given provider, falling back to the free
-    /// preview catalog when a provider isn't usable yet.
-    static func catalog(for kind: MusicProviderKind) -> MusicCatalog {
-        switch kind {
-        case .previewCatalog:
-            return ITunesCatalog()
-        case .appleMusic:
-            return AppleMusicCatalog()
-        case .spotify, .youtubeMusic:
-            // Payloads are standardized — implementing these later means
-            // writing one adapter, nothing else changes.
-            return ITunesCatalog()
         }
     }
 }

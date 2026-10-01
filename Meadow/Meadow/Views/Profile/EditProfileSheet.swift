@@ -16,6 +16,10 @@ struct EditProfileSheet: View {
     @State private var markerSkin: MarkerSkin = .classic
     @State private var favoriteTrack: MusicTrack?
     @State private var showPaywall = false
+    /// `onAppear` fires again on the way back from any pushed screen. Without
+    /// this, returning from the song picker reloaded the saved profile over
+    /// the song just chosen, and over any other unsaved edit with it.
+    @State private var hasLoaded = false
 
     // Photo uploads. `pendingUploads` tracks files written during this editing
     // session so the ones that don't make it into the saved profile get swept
@@ -169,7 +173,8 @@ struct EditProfileSheet: View {
                 }
             }
             .onAppear {
-                guard let me = model.me else { return }
+                guard !hasLoaded, let me = model.me else { return }
+                hasLoaded = true
                 displayName = me.displayName
                 handle = me.handle
                 // Seeded with the handle already owned, which is always free

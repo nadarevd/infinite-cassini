@@ -160,9 +160,12 @@ final class BetterAuthClient: MeadowAuth {
     }
 
     func signInWithApple(identityToken: String, fullName: String?) async throws {
-        var payload: [String: Any] = ["idToken": ["token": identityToken]]
+        var payload: [String: Any] = [
+            "provider": "apple",
+            "idToken": ["token": identityToken],
+        ]
         if let fullName { payload["name"] = fullName }
-        try await authenticate(path: "sign-in/social/apple", payload: payload)
+        try await authenticate(path: "sign-in/social", payload: payload)
     }
 
     /// `request-password-reset`, not `forget-password` — Better Auth 1.4 dropped

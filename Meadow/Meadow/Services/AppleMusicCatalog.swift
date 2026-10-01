@@ -43,6 +43,18 @@ struct AppleMusicCatalog: MusicCatalog {
         let response = try await request.response()
         return response.items.map { $0.asTrack() }
     }
+
+    /// The storefront's top songs chart.
+    ///
+    /// Empty rather than throwing when Apple Music is not authorized, for the
+    /// same reason as `recentlyPlayed`: it is a shelf, not a feature that can fail.
+    func popularSongs(limit: Int = 12) async throws -> [MusicTrack] {
+        guard await MusicAuthorization.currentStatus == .authorized else { return [] }
+        var request = MusicCatalogChartsRequest(kinds: [.mostPlayed], types: [Song.self])
+        request.limit = limit
+        let response = try await request.response()
+        return response.songCharts.first?.items.map { $0.asTrack() } ?? []
+    }
 }
 
 extension Song {

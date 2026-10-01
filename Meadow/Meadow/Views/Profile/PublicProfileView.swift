@@ -1,17 +1,18 @@
 import SwiftUI
 
-/// Another planter's public profile: banner, bio, follow, recent seeds.
+/// Another planter's public profile: banner, bio, follow, and their tabs.
 struct PublicProfileView: View {
     var userID: UUID
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var profile: UserProfile?
-    @State private var recentSeeds: [Seed] = []
     @State private var followList: FollowListRoute?
     /// Bumped by pull-to-refresh, since the lanes sit inside this scroll view
     /// and cannot own the gesture themselves.
     @State private var reloadToken = 0
+    /// Status bar plus navigation bar: where the profile tabs pin.
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -38,35 +39,24 @@ struct PublicProfileView: View {
                         }
                     }
 
-                    VStack(spacing: 16) {
-                        if !recentSeeds.isEmpty {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Recent seeds")
-                                    .font(.headline)
-                                ForEach(recentSeeds) { seed in
-                                    Button {
-                                        model.open(seed)
-                                    } label: {
-                                        SeedRowView(seed: seed)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .padding(16)
-
                     // The same lanes as your own profile, minus Likes. Before
                     // this, another planter's profile ended at their seeds —
                     // so a post you had just read in the feed was unreachable
                     // from the person who wrote it.
-                    ProfileActivityView(userID: userID, reloadToken: reloadToken)
+                    ProfileActivityView(userID: userID, reloadToken: reloadToken,
+                                        pinnedTop: topInset)
                 }
             } else {
                 ProgressView()
                     .padding(.top, 80)
             }
+        }
+        .coordinateSpace(.named(ProfileScroll.space))
+        // Measured, not read from `safeAreaInsets`, which is zero here
+        // because the banner runs under the bars. A sheet starts below the
+        // status bar, so only whatever part of it the profile overlaps counts.
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { minY in
+            topInset = ProfileScroll.pinnedTop(scrollViewMinY: minY)
         }
         .ignoresSafeArea(edges: .top)
         .scrollEdgeEffectHidden(true, for: .top)
@@ -80,12 +70,10 @@ struct PublicProfileView: View {
         }
         .refreshable {
             profile = try? await model.backend.profile(userID)
-            recentSeeds = (try? await model.backend.recentSeeds(by: userID, limit: 5)) ?? []
             reloadToken &+= 1
         }
         .task {
             profile = try? await model.backend.profile(userID)
-            recentSeeds = (try? await model.backend.recentSeeds(by: userID, limit: 5)) ?? []
         }
             }
 
@@ -182,13 +170,6 @@ struct ProfileHeaderView<Accessory: View>: View {
                         .font(.callout)
                         .padding(.top, 2)
                 }
-                if let track = profile.favoriteTrack {
-                    HStack {
-                        FavoriteTrackChip(track: track)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.top, 8)
-                }
 
                 Text("Wandering since \(profile.joinedAt.formatted(.dateTime.month(.wide).year()))")
                     .font(.caption)
@@ -199,6 +180,13 @@ struct ProfileHeaderView<Accessory: View>: View {
                                 onFollowers: onFollowers,
                                 onFollowing: onFollowing)
                     .padding(.top, 8)
+                if let track = profile.favoriteTrack {
+                    HStack {
+                        FavoriteTrackChip(track: track)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, 10)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -278,18 +266,22 @@ struct FavoriteTrackChip: View {
             model.player.toggle(track)
         } label: {
             HStack(spacing: 9) {
-                ArtworkView(url: track.artworkURL, size: 34, cornerRadius: 7)
+                ArtworkView(url: track.artworkURL, size: 26, cornerRadius: 6)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title)
+                // One line, title then artist, each capped so the pill stays
+                // short however long the names run.
+                HStack(spacing: 5) {
+                    Text(Self.clipped(track.title, to: 22))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(track.artistName)
-                        .font(.caption2)
+                    Text("·")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Text(Self.clipped(track.artistName, to: 18))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
                 }
+                .lineLimit(1)
 
                 if track.previewURL != nil {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
@@ -308,6 +300,14 @@ struct FavoriteTrackChip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("On repeat: \(track.title) by \(track.artistName)")
         .accessibilityAddTraits(track.previewURL == nil ? [] : .isButton)
+    }
+
+    /// Cut by characters, not points, so a short name never leaves a gap and
+    /// a long one never stretches the pill.
+    private static func clipped(_ text: String, to limit: Int) -> String {
+        text.count > limit
+            ? text.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…"
+            : text
     }
 }
 

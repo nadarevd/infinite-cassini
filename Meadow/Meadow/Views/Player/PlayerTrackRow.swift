@@ -181,7 +181,7 @@ struct PlayerPlayButton: View {
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassEffect(.regular, in: .circle)
         .disabled(isLoading)
         .accessibilityLabel(isLoading ? "Loading" : isPlayingThis ? "Pause" : "Play")
     }

@@ -63,8 +63,10 @@ protocol MeadowBackend: AnyObject {
     /// send — it simply belongs to no room until one is known.
     func post(_ body: String, media: [PostMedia], seedID: UUID?, at location: WriteLocation?) async throws -> Activity
 
-    /// One slice of a person's activity, for their profile.
-    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity]
+    /// One slice of a person's activity, for their profile, newest first.
+    /// `before` pages backwards: pass the `ActivityLane.sortDate` of the last
+    /// item already shown. Fewer than `limit` back means the end.
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int, before: Date?) async throws -> [Activity]
 
     /// Keyword search across the activity stream — post bodies, tracks, people.
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity]
@@ -128,7 +130,9 @@ protocol MeadowBackend: AnyObject {
     func report(_ subject: ReportSubject, reason: ReportReason, detail: String?) async throws
     /// Everyone the viewer has blocked or muted, for the lists in Settings.
     func restrictedUsers(muted: Bool) async throws -> [UserProfile]
-    func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed]
+    /// Seeds somebody planted, newest first. `before` pages backwards by
+    /// `createdAt`; fewer than `limit` back means the end.
+    func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed]
     /// One page of a follow list. Returning fewer than `limit` means the end.
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile]
 

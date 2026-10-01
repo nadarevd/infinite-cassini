@@ -51,7 +51,7 @@ struct PlayerComposer: View {
         .padding(.trailing, 10)
         .padding(.vertical, 8)
         .frame(minHeight: 46)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23))
+        .glassEffect(.regular, in: .rect(cornerRadius: 23))
         .contentShape(.rect(cornerRadius: 23))
         .onTapGesture { writing = true }
     }

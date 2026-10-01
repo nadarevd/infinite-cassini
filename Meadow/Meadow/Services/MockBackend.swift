@@ -556,7 +556,7 @@ final class MockBackend: MeadowBackend {
 
     /// Built from the whole world, not from a page of it: a like belongs on
     /// your profile whether or not the thing you liked is still nearby.
-    func activity(by userID: UUID, lane: ActivityLane, limit: Int) async throws -> [Activity] {
+    func activity(by userID: UUID, lane: ActivityLane, limit: Int, before: Date?) async throws -> [Activity] {
         let everything = try await activityFeed(scope: .place, place: nil, after: nil, limit: .max).items
         let matched: [Activity]
         switch lane {
@@ -617,7 +617,7 @@ final class MockBackend: MeadowBackend {
         case .likes:
             matched = userID == db.me.id ? everything.filter { db.myLikes.contains($0.id) } : []
         }
-        return Array(matched.prefix(limit))
+        return Array(matched.filter { before == nil || $0.pageDate < before! }.prefix(limit))
     }
 
     /// Keyword search over the same stream the feed reads — post bodies, track
@@ -790,9 +790,9 @@ final class MockBackend: MeadowBackend {
         save()
     }
 
-    func recentSeeds(by userID: UUID, limit: Int) async throws -> [Seed] {
+    func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed] {
         Array(db.seeds
-            .filter { $0.planterID == userID }
+            .filter { $0.planterID == userID && (before == nil || $0.createdAt < before!) }
             .map(decorated)
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(limit))

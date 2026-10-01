@@ -115,7 +115,7 @@ struct MainTabView: View {
             if id != nil { model.seedPlayer.showPill() }
         }
         .sheet(isPresented: $showPlant) {
-            MusicSearchSheet()
+            SongSearchSheet()
         }
         #if DEBUG
         .task { await runAutopilot() }
@@ -195,7 +195,7 @@ struct MainTabView: View {
         case .garden: model.selectedTab = .garden
         case .feed: model.selectedTab = .feed
         case .profile: model.selectedTab = .profile
-        case .plant: showPlant = true
+        case .plant, .search: showPlant = true
         case .seed, .expanded:
             // The busiest seed with a note, so the sheet has something to say.
             let seed = model.nearbySeeds

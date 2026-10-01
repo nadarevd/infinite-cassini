@@ -35,6 +35,10 @@ struct LavaLampBackground: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// Time spent paused so far, taken off the clock so the drift resumes
+    /// where it stopped rather than jumping to where it would have been.
+    @State private var pausedTotal: TimeInterval = 0
+    @State private var pausedAt: Date?
 
     private var paused: Bool { !isAnimating || reduceMotion || lowPower }
 
@@ -44,7 +48,8 @@ struct LavaLampBackground: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { timeline in
             // Reduce Motion gets the resting layout rather than wherever the
             // drift happened to stop, so the picture is the same every time.
-            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate * NowPlayingWash.speed
+            let clock = (pausedAt ?? timeline.date).timeIntervalSinceReferenceDate - pausedTotal
+            let time = reduceMotion ? 0 : clock * NowPlayingWash.speed
             MeshGradient(
                 width: 4, height: 4,
                 points: Self.points(at: time),
@@ -52,6 +57,14 @@ struct LavaLampBackground: View {
                 smoothsColors: true)
         }
         .animation(.easeInOut(duration: 0.6), value: palette)
+        .onChange(of: paused, initial: true) { _, isPaused in
+            if isPaused {
+                if pausedAt == nil { pausedAt = .now }
+            } else if let start = pausedAt {
+                pausedTotal += Date.now.timeIntervalSince(start)
+                pausedAt = nil
+            }
+        }
         .task {
             // Posted on an arbitrary thread; the task hops back to the main
             // actor for each one, so the state write is safe.

@@ -156,3 +156,19 @@ For appearance/text checks, set the dedicated simulator's appearance or content
 size with `simctl ui` before running. Verified with Xcode 26.6, iOS 26.5, iPhone
 17 Pro; light, dark, and dark with `extra-extra-extra-large` text. These are UI
 regressions against the local backend, not remote-server integration tests.
+
+## Song search (macOS, no simulator)
+
+From the repository root:
+
+```sh
+xcrun swiftc -parse-as-library Meadow/Meadow/Models/MusicTrack.swift Meadow/Meadow/Services/MusicCatalog.swift Meadow/Meadow/Views/Explore/SongSearch/SongRanking.swift Meadow/Meadow/Views/Explore/SongSearch/SongSearchPhase.swift Meadow/Meadow/Views/Explore/SongSearch/SongSearchModel.swift Meadow/Tests/SongSearchChecks.swift -o /tmp/meadow-song-search-checks
+/tmp/meadow-song-search-checks
+```
+
+21 checks over the planting sheet's search, against a stub catalog: genre
+ranking is stable and only nudges catalog order; a result set splits into a
+top result and the rest; queries under 2 characters or blank stay idle; a real
+query shows skeletons at once, then results, no results, or a failure; a late
+answer to an older query never replaces a newer one; and shelves that fail are
+simply absent.

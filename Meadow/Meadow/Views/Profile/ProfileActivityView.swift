@@ -10,6 +10,12 @@ import SwiftUI
 final class ProfileActivityStore: ActivityReacting {
     var items: [Activity] = []
     private(set) var isLoading = true
+    private(set) var isLoadingMore = false
+    /// False once a page comes back short: there is nothing older to ask for.
+    private(set) var hasMore = true
+
+    /// Small, because every lane loads its first page when a profile opens.
+    static let pageSize = 20
 
     unowned let backend: MeadowBackend
 
@@ -23,41 +29,214 @@ final class ProfileActivityStore: ActivityReacting {
         // view shows a spinner whenever `isLoading` is true, and a lane that
         // never finishes is a lane that spins forever.
         defer { isLoading = false }
-        guard let fetched = try? await backend.activity(by: userID, lane: lane, limit: 100) else {
+        guard let fetched = try? await backend.activity(by: userID, lane: lane,
+                                                         limit: Self.pageSize, before: nil) else {
             // Cancelled or failed: keep whatever is already on screen rather
             // than blanking a lane the person is looking at.
             return
         }
         items = fetched
+        hasMore = fetched.count == Self.pageSize
+    }
+
+    /// The next page, older than the last row on screen.
+    func loadMore(userID: UUID, lane: ActivityLane) async {
+        guard hasMore, !isLoading, !isLoadingMore, let last = items.last else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        guard let fetched = try? await backend.activity(by: userID, lane: lane,
+                                                         limit: Self.pageSize,
+                                                         before: last.pageDate) else { return }
+        // A repost and its original can straddle a page boundary.
+        let seen = Set(items.map(\.timelineID))
+        items += fetched.filter { !seen.contains($0.timelineID) }
+        hasMore = fetched.count == Self.pageSize
     }
 }
 
 /// What somebody has actually done, under their profile.
 ///
-/// Four lanes rather than one list, because they answer different questions:
-/// what they said, what they replied to, what they passed on, and what they
-/// liked.
+/// Lanes rather than one list, because they answer different questions:
+/// what they said, what they replied to, what they passed on, what they
+/// liked, and what they planted.
 ///
 /// Each lane is its own query. Filtering one page of nearby activity was the
 /// obvious shortcut and the wrong one: a like on something across town would
 /// simply never appear, and the tab would look empty for reasons that had
 /// nothing to do with the person.
+///
+/// The tabs are pages in a horizontal paging scroll view, all loaded side by
+/// side. A drag is continuous (half-way shows half of each), and every page
+/// keeps its own contents, so settling on a tab never refetches it.
 struct ProfileActivityView: View {
     var userID: UUID
     /// Bumped by the profile's pull-to-refresh. The lanes sit inside somebody
     /// else's scroll view, so they cannot own the gesture themselves.
     var reloadToken: Int = 0
+    /// How far below the top of the profile's scroll view the tab bar pins:
+    /// the status bar plus any navigation bar. The profile's scroll view must
+    /// name its coordinate space `ProfileScroll.space`.
+    var pinnedTop: CGFloat = 0
 
     @Environment(AppModel.self) private var model
-    @State private var lane: ActivityLane = .posts
-
-    /// Somebody else's profile hides the Likes lane. See `ActivityLane.visible`.
-    private var visibleLanes: [ActivityLane] {
-        ActivityLane.visible(isSelf: userID == model.me?.id)
-    }
-    @State private var store: ProfileActivityStore?
+    @State private var tab: ProfileTab? = .lane(.posts)
+    /// The tab bar's resting position in the profile's scroll view.
+    @State private var tabBarY: CGFloat = 0
+    /// Horizontal scroll position in pages, fractional mid-drag. Drives the
+    /// indicator and the height, so both follow the finger.
+    @State private var progress: CGFloat = 0
+    /// Each page's natural height. The pager is as tall as the page on screen,
+    /// blended between neighbours during a drag.
+    @State private var heights: [ProfileTab: CGFloat] = [:]
     @State private var openPost: Activity?
     @State private var openProfile: UUID?
+
+    /// Somebody else's profile hides the Likes lane. See `ActivityLane.visible`.
+    private var visibleTabs: [ProfileTab] {
+        ActivityLane.visible(isSelf: userID == model.me?.id).map(ProfileTab.lane) + [.seeds]
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // A fixed slot keeps the layout still; the bar drawn in it slides
+            // down to stay pinned once the slot scrolls under the top bars.
+            Color.clear
+                .frame(height: 46)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .named(ProfileScroll.space)).minY
+                } action: { tabBarY = $0 }
+                .overlay(alignment: .top) { stickyTabBar }
+                .zIndex(1)
+            pager
+        }
+        .padding(.top, 16)
+        .navigationDestination(item: $openProfile) { id in
+            PublicProfileView(userID: id)
+        }
+        .navigationDestination(item: $openPost) { activity in
+            PostDetailView(activity: activity)
+        }
+    }
+
+    private var pager: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(visibleTabs) { item in
+                    page(item)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                            heights[item] = $0
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .containerRelativeFrame(.horizontal)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .id(item)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: $tab)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.x / max(geometry.containerSize.width, 1)
+        } action: { _, value in
+            progress = value
+        }
+        .frame(height: currentHeight, alignment: .top)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func page(_ item: ProfileTab) -> some View {
+        let isActive = visibleTabs.firstIndex(of: item) == Int(progress.rounded())
+        switch item {
+        case .lane(let lane):
+            ProfileLanePage(userID: userID, lane: lane, reloadToken: reloadToken,
+                            isActive: isActive,
+                            onOpenPost: { openPost = $0 },
+                            onOpenProfile: { openProfile = $0 })
+        case .seeds:
+            ProfileSeedsPage(userID: userID, reloadToken: reloadToken, isActive: isActive)
+        }
+    }
+
+    private var currentHeight: CGFloat {
+        let tabs = visibleTabs
+        guard !tabs.isEmpty else { return 200 }
+        let clamped = min(max(progress, 0), CGFloat(tabs.count - 1))
+        let lower = Int(clamped.rounded(.down))
+        let upper = min(lower + 1, tabs.count - 1)
+        let fraction = clamped - CGFloat(lower)
+        let a = heights[tabs[lower]] ?? 200
+        let b = heights[tabs[upper]] ?? 200
+        return max(200, a + (b - a) * fraction)
+    }
+
+    private var stick: CGFloat { max(0, pinnedTop - tabBarY) }
+
+    private var stickyTabBar: some View {
+        tabBar
+            .background(alignment: .bottom) {
+                // Pinned, the bar also fills the strip above it, so rows do
+                // not scroll by behind the status and navigation bars.
+                Color(.systemBackground)
+                    .frame(height: 46 + (stick > 0 ? pinnedTop : 0))
+            }
+            .offset(y: stick)
+    }
+
+    private var tabBar: some View {
+        let tabs = visibleTabs
+        return HStack(spacing: 0) {
+            ForEach(Array(tabs.enumerated()), id: \.element) { index, item in
+                // Nearest page wins, so the icon turns over at the half-way
+                // point of a drag rather than on release.
+                let isCurrent = Int(progress.rounded()) == index
+                Button {
+                    withAnimation(.snappy(duration: 0.3)) { tab = item }
+                } label: {
+                    Image(systemName: item.symbol)
+                        .font(.body.weight(isCurrent ? .bold : .regular))
+                        .foregroundStyle(isCurrent ? Color.primary : .secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(isCurrent ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .frame(height: 46)
+        .background(alignment: .bottom) { Divider() }
+        // One indicator that slides with the scroll, sitting on the divider.
+        .overlay(alignment: .bottomLeading) {
+            GeometryReader { proxy in
+                let width = proxy.size.width / CGFloat(max(tabs.count, 1))
+                Capsule()
+                    .fill(Meadow.accent)
+                    .frame(width: 44, height: 2)
+                    .offset(x: width * progress + (width - 44) / 2,
+                            y: proxy.size.height - 2)
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+/// One activity lane, owning its own store so it survives tab changes.
+private struct ProfileLanePage: View {
+    var userID: UUID
+    var lane: ActivityLane
+    var reloadToken: Int
+    /// Only the tab on screen pages. The others sit beside it at the same
+    /// height, so they would all read as "near the bottom" at once.
+    var isActive: Bool
+    var onOpenPost: (Activity) -> Void
+    var onOpenProfile: (UUID) -> Void
+
+    @Environment(AppModel.self) private var model
+    @State private var store: ProfileActivityStore?
     /// Bumped by a reaction from anywhere else in the app. A lane's *contents*
     /// depend on what you have liked or reposted, so unlike the feed it cannot
     /// just patch a row in place — the row may not be in the list yet.
@@ -65,21 +244,41 @@ struct ProfileActivityView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            lanes
-            Divider()
-            content
+            if let store, !store.items.isEmpty {
+                LazyVStack(spacing: 0) {
+                    ForEach(store.items, id: \.timelineID) { activity in
+                        ActivityRow(
+                            activity: activity,
+                            onLike: { store.toggleLike(activity) },
+                            onRepost: { store.toggleRepost(activity) },
+                            // A reply opens the thread it answers. See
+                            // `Activity.openTarget`.
+                            onOpen: { onOpenPost(activity.openTarget) },
+                            onOpenProfile: { onOpenProfile(activity.actor.id) },
+                            onHidden: { store.hide(activity) })
+                        Divider().padding(.leading, 68)
+                    }
+                    if store.hasMore {
+                        ProfilePageEnd(isActive: isActive, isLoading: store.isLoadingMore) {
+                            await store.loadMore(userID: userID, lane: lane)
+                        }
+                    }
+                }
+            } else if let store, !store.isLoading {
+                Text(ProfileTab.lane(lane).empty)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 40)
+            } else {
+                // Only on the first load. A refresh keeps the rows on screen
+                // and swaps them when the new ones arrive.
+                ProgressView().padding(.vertical, 40)
+            }
         }
-        .padding(.top, 16)
-        .task(id: LaneRequest(lane: lane, token: reloadToken &+ externalReactions)) {
+        .task(id: reloadToken &+ externalReactions) {
             let store = store ?? ProfileActivityStore(backend: model.backend)
             if self.store == nil { self.store = store }
             await store.load(userID: userID, lane: lane)
-        }
-        .navigationDestination(item: $openProfile) { id in
-            PublicProfileView(userID: id)
-        }
-        .navigationDestination(item: $openPost) { activity in
-            PostDetailView(activity: activity)
         }
         .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
             guard let store, let change = ActivityReactionChange.from(note) else { return }
@@ -96,68 +295,161 @@ struct ProfileActivityView: View {
             externalReactions &+= 1
         }
     }
+}
 
-    /// What a lane load is keyed on — the lane itself, plus whatever the
-    /// profile last pulled to refresh.
-    private struct LaneRequest: Hashable {
-        var lane: ActivityLane
-        var token: Int
-    }
+/// The seeds somebody has planted, newest first.
+private struct ProfileSeedsPage: View {
+    var userID: UUID
+    var reloadToken: Int
+    var isActive: Bool
 
-    @ViewBuilder
-    private var content: some View {
-        if let store, !store.isLoading {
-            if store.items.isEmpty {
-                Text(lane.empty)
+    @Environment(AppModel.self) private var model
+    @State private var seeds: [Seed]?
+    @State private var hasMore = true
+    @State private var isLoadingMore = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let seeds, !seeds.isEmpty {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(seeds) { seed in
+                        Button {
+                            model.open(seed)
+                        } label: {
+                            SeedRowView(seed: seed)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if hasMore {
+                        ProfilePageEnd(isActive: isActive, isLoading: isLoadingMore) {
+                            await loadMore()
+                        }
+                    }
+                }
+                .padding(16)
+            } else if seeds != nil {
+                Text(ProfileTab.seeds.empty)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 40)
             } else {
-                LazyVStack(spacing: 0) {
-                    ForEach(store.items, id: \.timelineID) { activity in
-                        ActivityRow(
-                            activity: activity,
-                            onLike: { store.toggleLike(activity) },
-                            onRepost: { store.toggleRepost(activity) },
-                            // A reply opens the thread it answers. See
-                            // `Activity.openTarget`.
-                            onOpen: { openPost = activity.openTarget },
-                            onOpenProfile: { openProfile = activity.actor.id },
-                            onHidden: { store.hide(activity) })
-                        Divider().padding(.leading, 68)
-                    }
-                }
+                ProgressView().padding(.vertical, 40)
             }
-        } else {
-            ProgressView().padding(.vertical, 40)
+        }
+        .task(id: reloadToken) {
+            // A failed refresh keeps what is already showing.
+            let size = ProfileActivityStore.pageSize
+            if let fetched = try? await model.backend.recentSeeds(by: userID, limit: size, before: nil) {
+                seeds = fetched
+                hasMore = fetched.count == size
+            } else if seeds == nil {
+                seeds = []
+            }
         }
     }
 
-    private var lanes: some View {
-        HStack(spacing: 0) {
-            ForEach(visibleLanes) { item in
-                let isCurrent = lane == item
-                Button {
-                    withAnimation(.snappy(duration: 0.2)) { lane = item }
-                } label: {
-                    VStack(spacing: 8) {
-                        Image(systemName: item.symbol)
-                            .font(.subheadline.weight(isCurrent ? .bold : .regular))
-                            .foregroundStyle(isCurrent ? Color.primary : .secondary)
-                        Capsule()
-                            .fill(isCurrent ? Meadow.accent : .clear)
-                            .frame(height: 3)
-                            .frame(maxWidth: 44)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(.rect)
+    private func loadMore() async {
+        guard hasMore, !isLoadingMore, let last = seeds?.last else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        let size = ProfileActivityStore.pageSize
+        guard let fetched = try? await model.backend.recentSeeds(by: userID, limit: size,
+                                                                  before: last.createdAt) else { return }
+        let seen = Set(seeds?.map(\.id) ?? [])
+        seeds? += fetched.filter { !seen.contains($0.id) }
+        hasMore = fetched.count == size
+    }
+}
+
+/// The coordinate space a profile's scroll view names, so the tabs under it
+/// can tell where they are on screen.
+enum ProfileScroll {
+    static let space = "ProfileScroll"
+
+    /// The row of toolbar buttons (back, close, settings) the pinned tabs
+    /// must sit beneath. Taller than a bare bar, since the glass buttons are.
+    static let toolbarRow: CGFloat = 70
+
+    /// Where the tabs pin, in the scroll view's own coordinates.
+    @MainActor
+    static func pinnedTop(scrollViewMinY: CGFloat) -> CGFloat {
+        let statusBar = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }
+            .first ?? 0
+        return max(0, statusBar - scrollViewMinY) + toolbarRow
+    }
+}
+
+/// The bottom of a tab's list: asks for the next page once it comes within a
+/// screen of the viewport, and shows a spinner while that page loads.
+///
+/// Measured against the profile's scroll view, not `onAppear`. The pages sit
+/// inside a horizontal pager laid out at full height, so every row "appears"
+/// at once and `onAppear` would page through a whole history on open.
+private struct ProfilePageEnd: View {
+    var isActive: Bool
+    var isLoading: Bool
+    var loadMore: () async -> Void
+
+    @State private var isNear = false
+
+    var body: some View {
+        ProgressView()
+            .opacity(isLoading ? 1 : 0)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+            .onGeometryChange(for: Bool.self) { proxy in
+                guard let viewport = proxy.bounds(of: .named(ProfileScroll.space)) else { return false }
+                let y = proxy.frame(in: .named(ProfileScroll.space)).minY
+                return y < viewport.height * 2
+            } action: { isNear = $0 }
+            // Keyed on both, so switching to a tab already scrolled to its end
+            // pages it without another scroll. The loop covers a page that
+            // loads and still leaves the end in reach; capped, so a failing
+            // request cannot spin. `isLoading` is not in the key: changing it
+            // would cancel the very load that changed it.
+            .task(id: Trigger(isNear: isNear, isActive: isActive)) {
+                var attempts = 0
+                while isNear, isActive, attempts < 5, !Task.isCancelled {
+                    await loadMore()
+                    attempts += 1
+                    try? await Task.sleep(for: .milliseconds(150))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.title)
-                .accessibilityAddTraits(isCurrent ? [.isSelected, .isButton] : .isButton)
             }
+    }
+
+    private struct Trigger: Hashable {
+        var isNear: Bool
+        var isActive: Bool
+    }
+}
+
+/// A tab under a profile: one of the activity lanes, or the person's seeds.
+enum ProfileTab: Hashable, Identifiable {
+    case lane(ActivityLane)
+    case seeds
+
+    var id: String {
+        switch self {
+        case .lane(let lane): return lane.title
+        case .seeds: return "Seeds"
         }
-        .frame(height: 44)
+    }
+
+    var title: String { id }
+
+    var symbol: String {
+        switch self {
+        case .lane(let lane): return lane.symbol
+        case .seeds: return "leaf"
+        }
+    }
+
+    var empty: String {
+        switch self {
+        case .lane(let lane): return lane.empty
+        case .seeds: return "No seeds planted yet."
+        }
     }
 }
 

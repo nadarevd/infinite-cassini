@@ -29,6 +29,17 @@ enum MusicProviderKind: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The catalog's name with no qualifier, for attribution beside results
+    /// ("Popular songs · Apple Music"), where "(free)" would read as a price.
+    var catalogName: String {
+        switch self {
+        case .previewCatalog: return "Preview Catalog"
+        case .appleMusic:     return "Apple Music"
+        case .spotify:        return "Spotify"
+        case .youtubeMusic:   return "YouTube Music"
+        }
+    }
+
     var symbolName: String {
         switch self {
         case .previewCatalog: return "waveform.badge.magnifyingglass"

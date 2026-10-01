@@ -66,7 +66,7 @@ struct OnboardingFlow: View {
                     onTour: { go(.tour) },
                     onSignIn: { go(.signIn) },
                     onCreate: { startFunnel() },
-                    onSignedIn: { model.settings.hasOnboarded = true })
+                    onSignedIn: { finishAppleSignIn() })
 
             case .tour:
                 OnboardingTourView(onFinish: { startFunnel() }, onSignIn: { go(.signIn) })
@@ -130,6 +130,21 @@ struct OnboardingFlow: View {
     private func startFunnel() {
         guard let first = OnboardingStep.order.first else { return }
         go(.step(first))
+    }
+
+    /// Apple sign-in both creates accounts and signs into existing ones. A
+    /// returning planter goes straight in; a new one still owes the funnel,
+    /// or they land on a profile with a server-made handle and nothing else.
+    /// The account step is skipped because Apple already supplied credentials.
+    private func finishAppleSignIn() {
+        guard let me = model.me, me.joinedAt > .now.addingTimeInterval(-10 * 60) else {
+            model.settings.hasOnboarded = true
+            return
+        }
+        displayName = me.displayName
+        handle = me.handle
+        handleEdited = true
+        go(.step(.profile))
     }
 
     private func isSatisfied(_ step: OnboardingStep) -> Bool {
@@ -295,8 +310,8 @@ struct OnboardingFlow: View {
             }
             me.bannerURL = try await model.media.store(data, kind: .banner, for: me.id)
         }
-        // Held on the profile locally. Postgres has no column for it yet, so a
-        // round trip will drop it until the migration lands.
+        // Stored in `profiles.favorite_track`. It only reads back once the
+        // server's 008 migration has rebuilt `profiles_with_stats`.
         me.favoriteTrack = favoriteTrack
         model.settings.provider = catalogProvider
         try await model.saveOnboardingProfile(me)

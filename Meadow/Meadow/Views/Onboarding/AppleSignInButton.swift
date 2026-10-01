@@ -13,21 +13,22 @@ struct AppleSignInButton: View {
     var onFinished: () -> Void
 
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
     @State private var failure: String?
+    @State private var appleRequest = AppleIDRequest()
+    /// From Apple handing back a token until the account and profile load.
+    @State private var isSigningIn = false
 
     var body: some View {
         VStack(spacing: 8) {
-            SignInWithAppleButton(.continue) { request in
-                // Apple only ever returns the name on the *first* authorisation
-                // for an App ID, so it has to be captured then or never.
-                request.requestedScopes = [.fullName, .email]
-            } onCompletion: { result in
-                handle(result)
+            // Custom rather than `SignInWithAppleButton`: the system button
+            // sizes its label from its height, which made it shout next to the
+            // other actions. Apple's guidelines allow a custom button that
+            // keeps the logo, the wording and black-on-white contrast.
+            MeadowDarkButton(title: "Continue with Apple", systemImage: "apple.logo",
+                             isLoading: isSigningIn) {
+                appleRequest.start { handle($0) }
             }
-            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(height: 54)
-            .clipShape(Capsule())
+            .accessibilityLabel("Continue with Apple")
 
             if let failure {
                 Text(failure)
@@ -60,7 +61,10 @@ struct AppleSignInButton: View {
                 [$0.givenName, $0.familyName].compactMap { $0 }.joined(separator: " ")
             }?.trimmingCharacters(in: .whitespaces)
 
+            failure = nil
+            isSigningIn = true
             Task {
+                defer { isSigningIn = false }
                 guard let auth = model.auth else {
                     failure = "No backend is configured for this build."
                     return
@@ -79,10 +83,55 @@ struct AppleSignInButton: View {
     }
 }
 
+/// Runs one Sign in with Apple request and hands back the result.
+///
+/// `ASAuthorizationController` holds its delegate weakly, so this object has
+/// to outlive the request — the view keeps it in `@State`.
+@MainActor
+final class AppleIDRequest: NSObject, ASAuthorizationControllerDelegate,
+                            ASAuthorizationControllerPresentationContextProviding {
+    private var completion: ((Result<ASAuthorization, Error>) -> Void)?
+
+    func start(_ completion: @escaping (Result<ASAuthorization, Error>) -> Void) {
+        self.completion = completion
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        // Apple only ever returns the name on the *first* authorisation for an
+        // App ID, so it has to be captured then or never.
+        request.requestedScopes = [.fullName, .email]
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        controller.performRequests()
+    }
+
+    nonisolated func authorizationController(controller: ASAuthorizationController,
+                                             didCompleteWithAuthorization authorization: ASAuthorization) {
+        MainActor.assumeIsolated { finish(.success(authorization)) }
+    }
+
+    nonisolated func authorizationController(controller: ASAuthorizationController,
+                                             didCompleteWithError error: Error) {
+        MainActor.assumeIsolated { finish(.failure(error)) }
+    }
+
+    nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        MainActor.assumeIsolated {
+            UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+                .first ?? ASPresentationAnchor()
+        }
+    }
+
+    private func finish(_ result: Result<ASAuthorization, Error>) {
+        completion?(result)
+        completion = nil
+    }
+}
+
 /// Build-time switches for capabilities that need the paid programme.
 enum AppConfig {
     /// Flip to `true` after: (1) enabling Sign in with Apple on the App ID at
     /// developer.apple.com, and (2) setting
     /// `CODE_SIGN_ENTITLEMENTS = Meadow.entitlements` on the target.
-    static let appleSignInEnabled = false
+    static let appleSignInEnabled = true
 }

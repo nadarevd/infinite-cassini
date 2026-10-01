@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Your own profile: identity, cosmetics, Meadow+ status, recent seeds,
+/// Your own profile: identity, cosmetics, Meadow+ status, the activity tabs,
 /// and the doors to Edit Profile / Settings.
 struct MyProfileView: View {
     @Environment(AppModel.self) private var model
@@ -11,6 +11,8 @@ struct MyProfileView: View {
     /// Bumped on pull-to-refresh, so the activity lanes reload with everything
     /// else rather than staying on whatever they fetched when you arrived.
     @State private var reloadToken = 0
+    /// Status bar plus navigation bar: where the profile tabs pin.
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -26,32 +28,20 @@ struct MyProfileView: View {
                         }
 
                         profileActions
-                        ProfileActivityView(userID: me.id, reloadToken: reloadToken)
-
-                        VStack(spacing: 16) {
-
-                            if !model.plantedSeeds.isEmpty {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Your recent seeds")
-                                        .font(.headline)
-                                    ForEach(model.plantedSeeds.prefix(5)) { seed in
-                                        Button {
-                                            model.open(seed)
-                                        } label: {
-                                            SeedRowView(seed: seed)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                        .padding(16)
+                        ProfileActivityView(userID: me.id, reloadToken: reloadToken,
+                                        pinnedTop: topInset)
                     }
                 } else {
                     ProgressView()
                         .padding(.top, 80)
                 }
+            }
+            .coordinateSpace(.named(ProfileScroll.space))
+            // Measured, not read from `safeAreaInsets`, which is zero here
+            // because the banner runs under the bars. A sheet starts below the
+            // status bar, so only whatever part of it the profile overlaps counts.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { minY in
+                topInset = ProfileScroll.pinnedTop(scrollViewMinY: minY)
             }
             .ignoresSafeArea(edges: .top)
             // Without this the toolbar dims the top of the banner photo.

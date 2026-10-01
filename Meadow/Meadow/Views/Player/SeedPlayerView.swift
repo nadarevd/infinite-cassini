@@ -162,7 +162,7 @@ struct SeedPlayerView: View {
                     if player.detent != .hidden {
                         surface(g)
                             .frame(height: g.height, alignment: .top)
-                            .glassEffect(.regular.interactive(), in: shape(g))
+                            .glassEffect(.regular, in: shape(g))
                             .glassEffectID("seed-player", in: glass)
                             // The glass forming into existence, rather than a
                             // fade. `.matchedGeometry` cannot work here: it
@@ -257,14 +257,27 @@ struct SeedPlayerView: View {
     /// legible on a pale cover — which is also why the panel is dark in light
     /// mode: its text is white by design, not by appearance.
     private func surface(_ g: Geometry) -> some View {
-        ZStack(alignment: .top) {
-            LavaLampBackground(palette: palette,
-                               isAnimating: player.detent != .hidden && scenePhase == .active)
-                .opacity(NowPlayingWash.opacity)
-            Color.black.opacity(NowPlayingWash.dimming)
-            content(g)
-        }
-        .clipShape(shape(g))
+        // Sized to the live height *before* the wash and the clip. The states
+        // inside are stacked at their own resting heights, so left to itself
+        // the stack is as tall as the largest one present — and the wash and
+        // clip used to follow that, painting the whole card (or full panel)
+        // the moment it faded in while the glass edge was still following the
+        // finger.
+        content(g)
+            .frame(maxWidth: .infinity)
+            .frame(height: g.height, alignment: .top)
+            .background {
+                // Held still while a finger is on the panel. The wash steps at
+                // 30 fps and the panel follows the finger at the display's
+                // rate; both at once reads as judder, and nobody watches the
+                // colours drift mid-drag. It resumes from where it stopped.
+                LavaLampBackground(palette: palette,
+                                   isAnimating: player.detent != .hidden && scenePhase == .active
+                                       && drag == 0)
+                    .opacity(NowPlayingWash.opacity)
+                Color.black.opacity(NowPlayingWash.dimming)
+            }
+            .clipShape(shape(g))
     }
 
     /// How visible each state's content is at the panel's live height.
@@ -326,8 +339,10 @@ struct SeedPlayerView: View {
                 }
 
                 // Dragging up from the pill previews the seed it will open.
+                // Mounted, invisibly, while the pill rests, so the first frames
+                // of a drag reveal it rather than build it.
                 if let seed = player.seed ?? openableSeed,
-                   stage.card > 0 || player.detent == .card {
+                   stage.card > 0 || player.detent == .card || player.detent == .pill {
                     // Figma centres 143pt of content in the 186pt card under 14pt
                     // of grabber, which lands the track row 28.5pt down.
                     PlayerCardContent(seed: seed, elapsed: elapsed(of: seed.track),
@@ -342,7 +357,7 @@ struct SeedPlayerView: View {
                         .opacity(stage.card)
                         .allowsHitTesting(player.detent == .card)
                 } else if isUnplanted, let appleTrack,
-                          stage.card > 0 || player.detent == .card {
+                          stage.card > 0 || player.detent == .card || player.detent == .pill {
                     PlayerPlantCardContent(track: appleTrack,
                                            elapsed: elapsed(of: appleTrack),
                                            duration: duration(of: appleTrack),
@@ -356,7 +371,10 @@ struct SeedPlayerView: View {
                         .allowsHitTesting(player.detent == .card)
                 }
 
-                if let seed = player.seed, stage.full > 0 || player.detent >= .full {
+                // Mounted while the card rests, for the same reason: the full
+                // panel carries the thread, and building it on the frame it
+                // first fades in was the hitch halfway from card to full.
+                if let seed = player.seed, stage.full > 0 || player.detent >= .card {
                     PlayerFullContent(seed: seed,
                                       planter: planterProfile?.id == seed.planterID ? planterProfile : nil,
                                       comments: comments,
@@ -475,6 +493,10 @@ struct SeedPlayerView: View {
             .onChanged { value in
                 // Up is negative, and up grows the panel.
                 drag = value.translation.height * -1
+                // A song with no seed and nothing to plant has no card, so the
+                // pill only moves down (to dismiss). Growing it would show an
+                // empty panel that springs back on release.
+                if player.detent == .pill, !canGrowFromPill { drag = min(drag, 0) }
             }
             .onEnded { value in
                 let ended = g.reach
@@ -516,6 +538,9 @@ struct SeedPlayerView: View {
                 }
             }
     }
+
+    /// Whether the pill has anything bigger to become.
+    private var canGrowFromPill: Bool { openableSeed != nil || isUnplanted }
 
     /// Swiping the pill away is how it closes — there is no ✕. Past 40pt or a
     /// downward flick; anything less springs back, so brushing it while
