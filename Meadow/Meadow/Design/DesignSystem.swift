@@ -84,6 +84,52 @@ enum Meadow {
     /// Type that sits on top of `accent`.
     static let onAccent = Color.white
 
+    // MARK: - Form colour (Onboarding v2)
+    //
+    // The signup and sign-in screens share one field and one button language,
+    // and these are its colours, named after the "Meadow Colors" variables in
+    // the design file so a value can be checked against Figma by name.
+
+    /// A raised panel: the chosen song, the back button.
+    static let raised = adaptive(light: (1.0, 1.0, 1.0), dark: (0.078, 0.102, 0.086))
+
+    /// Inside a text field at rest. Lighter than the page by a step, so the
+    /// box reads as a box before the hairline does any work.
+    static let fieldFill = adaptive(light: (1.0, 1.0, 1.0), dark: (0.082, 0.106, 0.090))
+
+    /// Inside a text field that has the keyboard.
+    static let fieldFillFocused = adaptive(light: (1.0, 1.0, 1.0), dark: (0.094, 0.129, 0.106))
+
+    /// The hairline around a field at rest. Translucent, so it sits on any fill.
+    static let fieldBorder = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.12, 0.10))
+
+    /// The ring around the focused field, and the cursor inside it.
+    static let fieldBorderFocused = adaptive(light: (0.184, 0.659, 0.392), dark: (0.263, 0.780, 0.478))
+
+    /// The soft halo outside the focus ring.
+    static let fieldFocusGlow = adaptive(light: (0.184, 0.659, 0.392), dark: (0.263, 0.780, 0.478),
+                                         alpha: (0.18, 0.22))
+
+    /// Something is wrong with what was typed. Lifted in dark so red text
+    /// still reads on near-black.
+    static let statusError = adaptive(light: (0.843, 0, 0.082), dark: (1.0, 0.420, 0.380))
+
+    /// What was typed is good. Darker than `accent` in light, because helper
+    /// text at 13pt needs more contrast than a filled button does.
+    static let statusSuccess = adaptive(light: (0.118, 0.557, 0.306), dark: (0.357, 0.851, 0.549))
+
+    /// A primary button that is not available yet. Solid, never a ghost: a
+    /// disabled button is still a button, it is just not one you can press.
+    static let buttonDisabledFill = adaptive(light: (0.894, 0.910, 0.894), dark: (0.129, 0.165, 0.141))
+
+    /// The label on `buttonDisabledFill`. Quiet, but still legible, which is
+    /// the difference from the near-invisible label this replaced.
+    static let buttonDisabledLabel = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.38, 0.42))
+
+    /// Type on the green primary button. Dark rather than white: white on
+    /// Meadow green fails contrast at body size; this passes in both modes.
+    static let onBrand = Color(red: 0.024, green: 0.129, blue: 0.059)
+
     /// Fills the "you are here" portion of a progress bar.
     static let progressTrack = adaptive(light: (0.886, 0.894, 0.875), dark: (0.180, 0.204, 0.184))
 
@@ -168,6 +214,23 @@ enum Meadow {
 
     /// Horizontal page margin. One value, everywhere.
     static let margin: CGFloat = 24
+
+    /// The spacing scale. Every gap on a signup screen is one of these six;
+    /// a 10 or an 18 is a sign something was nudged by eye.
+    enum Space {
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 24
+        static let xxl: CGFloat = 32
+    }
+
+    /// Height of a text field and of a button. Equal on purpose, so a form and
+    /// its action read as one column of the same thing.
+    static let controlHeight: CGFloat = 52
+    /// A field's corner. Continuous, to match the system's own shapes.
+    static let fieldCorner: CGFloat = 16
     static let fieldRadius: CGFloat = 14
     static let cardRadius: CGFloat = 20
     /// Diameter of the circular forward/back controls.
@@ -176,10 +239,12 @@ enum Meadow {
     // MARK: - Plumbing
 
     private static func adaptive(light: (Double, Double, Double),
-                                 dark: (Double, Double, Double)) -> Color {
+                                 dark: (Double, Double, Double),
+                                 alpha: (light: Double, dark: Double) = (1, 1)) -> Color {
         Color(uiColor: UIColor { traits in
-            let c = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            let isDark = traits.userInterfaceStyle == .dark
+            let c = isDark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: isDark ? alpha.dark : alpha.light)
         })
     }
 }

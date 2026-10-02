@@ -121,9 +121,9 @@ struct SignupLaunchView: View {
 
     private var footer: some View {
         VStack(spacing: 10) {
-            MeadowStepper(count: OnboardingStep.order.count,
-                          index: OnboardingStep.launch.index, onSelect: nil)
-                .padding(.vertical, 4)
+            MeadowStepProgress(count: OnboardingStep.order.count,
+                               index: OnboardingStep.launch.index)
+                .padding(.vertical, Meadow.Space.xs)
 
             MeadowPrimaryButton(title: OnboardingStep.launch.continueLabel,
                                 isEnabled: !isLaunching,

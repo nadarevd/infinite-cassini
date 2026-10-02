@@ -23,7 +23,6 @@ struct SignupCatalogView: View {
             subtitle: OnboardingStep.catalog.subtitle,
             continueLabel: OnboardingStep.catalog.continueLabel,
             canContinue: true,
-            footnote: "You can switch catalogs any time in Settings.",
             onBack: onBack,
             onContinue: onContinue
         ) {

@@ -79,7 +79,6 @@ struct SignupProfileView: View {
             subtitle: OnboardingStep.profile.subtitle,
             continueLabel: OnboardingStep.profile.continueLabel,
             canContinue: isValid,
-            footnote: "Photos are optional. You can change any of this later.",
             errorMessage: importError,
             onBack: onBack,
             onContinue: submit

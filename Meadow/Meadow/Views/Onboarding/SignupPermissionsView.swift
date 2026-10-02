@@ -42,7 +42,6 @@ struct SignupPermissionsView: View {
             subtitle: OnboardingStep.permissions.subtitle ?? "",
             continueLabel: OnboardingStep.permissions.continueLabel,
             isBusy: requestingNotifications,
-            footnote: "Your choice. You can continue without either.",
             errorMessage: permissionError,
             onBack: onBack,
             onContinue: onContinue

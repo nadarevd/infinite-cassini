@@ -28,7 +28,6 @@ struct SignupSongView: View {
             subtitle: OnboardingStep.song.subtitle,
             continueLabel: OnboardingStep.song.continueLabel,
             canContinue: track != nil,
-            footnote: track == nil ? "Optional. You can pick one later from your profile." : nil,
             errorMessage: searchError,
             secondaryLabel: track == nil ? "Skip for now" : "Choose another",
             onSecondary: {
