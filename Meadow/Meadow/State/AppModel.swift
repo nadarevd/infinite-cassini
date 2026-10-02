@@ -645,15 +645,21 @@ final class AppModel {
         isPremium ? nil : max(0, GameRules.freeWeeklyDropLimit - plantsThisWeek)
     }
 
-    func plantSeed(track: MusicTrack, message: String?) async -> Bool {
+    /// The result of a plant. A failure carries its reason for the planting
+    /// sheet to show itself: a toast would land underneath the sheet, so
+    /// tapping Plant would look like nothing happened.
+    enum PlantOutcome: Equatable {
+        case planted
+        case failed(String)
+    }
+
+    func plantSeed(track: MusicTrack, message: String?) async -> PlantOutcome {
         guard let coordinate = location.currentCoordinate else {
-            toasts.error("Waiting for a location fix — try again in a moment.")
-            return false
+            return .failed("Waiting for a location fix. Try again in a moment.")
         }
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
-            toasts.error("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.")
-            return false
+            return .failed("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.")
         }
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
@@ -668,10 +674,9 @@ final class AppModel {
             plantsThisWeek += 1
             toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill")
             refreshQuests()
-            return true
+            return .planted
         } catch {
-            toasts.error(error.localizedDescription)
-            return false
+            return .failed(error.localizedDescription)
         }
     }
 

@@ -8,6 +8,9 @@ struct DropSeedSheet: View {
     @Environment(AppModel.self) private var model
     @State private var message = ""
     @State private var isPlanting = false
+    /// Why the last plant failed, shown on this sheet rather than as a toast
+    /// hidden behind it.
+    @State private var failure: String?
 
     private let messageLimit = 140
 
@@ -24,6 +27,12 @@ struct DropSeedSheet: View {
             }
         }
         .navigationTitle("Confirm")
+        .alert("Couldn't plant", isPresented: Binding(get: { failure != nil },
+                                                     set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
+        }
         .navigationBarTitleDisplayMode(.inline)
         #if DEBUG
         .task {
@@ -43,9 +52,9 @@ struct DropSeedSheet: View {
             }
             guard !Task.isCancelled, !outOfDrops, !isPlanting else { return }
             isPlanting = true
-            let planted = await model.plantSeed(track: track, message: message)
+            let outcome = await model.plantSeed(track: track, message: message)
             isPlanting = false
-            if planted {
+            if outcome == .planted {
                 Autopilot.didPlant = true
                 Autopilot.mark("planted")
                 onPlanted()
@@ -119,11 +128,14 @@ struct DropSeedSheet: View {
             Button {
                 Task {
                     isPlanting = true
-                    let planted = await model.plantSeed(
+                    let outcome = await model.plantSeed(
                         track: track,
                         message: message.trimmingCharacters(in: .whitespacesAndNewlines))
                     isPlanting = false
-                    if planted { onPlanted() }
+                    switch outcome {
+                    case .planted: onPlanted()
+                    case .failed(let reason): failure = reason
+                    }
                 }
             } label: {
                 Label(isPlanting ? "Planting…" : "Plant Seed Here", systemImage: "leaf.fill")
