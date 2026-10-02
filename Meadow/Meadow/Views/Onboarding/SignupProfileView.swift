@@ -68,9 +68,6 @@ struct SignupProfileView: View {
     private var isValid: Bool {
         SignupIdentity.isValid(name: displayName, handle: handle) && (availability?.state ?? .empty).allowsSubmit
     }
-    private var previewName: String {
-        SignupIdentity.cleanName(displayName).isEmpty ? "Your name here" : SignupIdentity.cleanName(displayName)
-    }
 
     var body: some View {
         OnboardingScaffold(
@@ -85,8 +82,6 @@ struct SignupProfileView: View {
         ) {
             header
             fields
-            MeadowReassurance(text: "Your name and handle are public on your profile and the seeds you plant.",
-                              symbol: "person.crop.circle")
         }
         .meadowKeyboardBar(focus: $focusedField, order: [.name, .handle])
         .onAppear {
@@ -138,21 +133,18 @@ struct SignupProfileView: View {
         VStack(spacing: 0) {
             banner
                 .overlay(alignment: .bottomLeading) {
-                    avatar.offset(x: 20, y: Self.avatarSize / 2)
+                    avatar.offset(x: Meadow.Space.l, y: Self.avatarSize / 2)
                 }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(previewName)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Meadow.ink)
-                    .lineLimit(1)
-                Text(handle.isEmpty ? "@yourname" : "@\(handle)")
-                    .font(.subheadline)
-                    .foregroundStyle(Meadow.accent)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, Self.avatarSize / 2 + 10)
+            // Said once, beside the photos it is about, instead of as a
+            // footnote under the button where it crowded the progress dots.
+            Text("Photos are optional.")
+                .font(.footnote)
+                .foregroundStyle(Meadow.inkSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, Meadow.Space.l + Self.avatarSize + Meadow.Space.m)
+                .padding(.top, Meadow.Space.s)
+                .frame(minHeight: Self.avatarSize / 2 + Meadow.Space.s, alignment: .top)
         }
         .accessibilityElement(children: .contain)
     }
@@ -164,11 +156,16 @@ struct SignupProfileView: View {
                     Image(uiImage: bannerImage).resizable().scaledToFill()
                 } else {
                     Theme.profilePlaceholder
-                    Label("Add a banner", systemImage: "photo")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .shadow(color: .black.opacity(0.4), radius: 6, y: 2)
                 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Text(bannerImage == nil ? "Add banner" : "Change banner")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Meadow.Space.m)
+                    .frame(minHeight: 32)
+                    .background(.black.opacity(0.35), in: Capsule())
+                    .padding(Meadow.Space.m)
             }
             .frame(maxWidth: .infinity)
             .frame(height: Self.bannerHeight)
@@ -184,11 +181,11 @@ struct SignupProfileView: View {
             SignupPortrait(name: displayName, image: avatarImage, size: Self.avatarSize)
                 .overlay(Circle().strokeBorder(Meadow.paper, lineWidth: 3.5))
                 .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: avatarImage == nil ? "plus" : "pencil")
+                    Image(systemName: "camera.fill")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(Meadow.onAccent)
+                        .foregroundStyle(Meadow.ink)
                         .frame(width: 28, height: 28)
-                        .background(Meadow.accent, in: Circle())
+                        .background(Meadow.raised, in: Circle())
                         .overlay(Circle().strokeBorder(Meadow.paper, lineWidth: 2))
                         .offset(x: 2, y: 2)
                 }
@@ -200,9 +197,14 @@ struct SignupProfileView: View {
     // MARK: - Fields
 
     private var fields: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            input(label: "Display name", isFocused: focusedField == .name,
-                  activate: { focusedField = .name }) {
+        VStack(alignment: .leading, spacing: Meadow.Space.l) {
+            MeadowField(label: "Display name",
+                        helper: nameNeedsAttention ? "Add the name people will see." : nil,
+                        status: nameNeedsAttention ? .error : .neutral,
+                        accessory: .clear { nameBinding.wrappedValue = "" },
+                        hasText: !displayName.isEmpty,
+                        isFocused: focusedField == .name,
+                        onActivate: { focusedField = .name }) {
                 TextField("What should we call you?", text: nameBinding)
                     .textContentType(.nickname)
                     .textInputAutocapitalization(.words)
@@ -213,10 +215,11 @@ struct SignupProfileView: View {
                     .accessibilityIdentifier("signup.name")
             }
 
-            input(label: "Handle", isFocused: focusedField == .handle,
-                  activate: { focusedField = .handle }) {
-                HStack(spacing: 4) {
-                    Text("@").foregroundStyle(Meadow.inkSecondary)
+            VStack(alignment: .leading, spacing: 0) {
+                MeadowField(label: "Handle", helper: handleHelper.text, status: handleHelper.status,
+                            prefix: "@", accessory: handleAccessory, hasText: !handle.isEmpty,
+                            isFocused: focusedField == .handle,
+                            onActivate: { focusedField = .handle }) {
                     TextField("yourname", text: handleBinding)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -226,26 +229,19 @@ struct SignupProfileView: View {
                         .accessibilityLabel("Handle")
                         .accessibilityHint("3 to 20 letters, numbers, or underscores")
                         .accessibilityIdentifier("signup.handle")
-                    Text("\(handle.count)/\(SignupIdentity.handleLimit)")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(Meadow.inkSecondary)
-                        .accessibilityHidden(true)
                 }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                HandleStatusLabel(state: availability?.state ?? .empty, handle: handle)
 
                 if handleEdited, !SignupIdentity.suggestedHandle(from: displayName).isEmpty,
                    handle != SignupIdentity.suggestedHandle(from: displayName) {
                     Button {
                         handleEdited = false
                         handle = SignupIdentity.suggestedHandle(from: displayName)
+                        availability?.check(handle)
                     } label: {
                         Text("Use @\(SignupIdentity.suggestedHandle(from: displayName))")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Meadow.accent)
-                            .padding(.vertical, 12)
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                 }
@@ -253,28 +249,37 @@ struct SignupProfileView: View {
         }
     }
 
-    private func input<Content: View>(label: String, isFocused: Bool,
-                                      activate: @escaping () -> Void,
-                                      @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(label).font(.subheadline.weight(.semibold))
-            content()
-                .font(.body)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 18)
-                .background(Meadow.field, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(isFocused ? Meadow.accent : Meadow.border,
-                                  lineWidth: isFocused ? 1.5 : 1))
-                // The box is the target, not just the glyphs inside it.
-                .contentShape(.rect)
-                .onTapGesture(perform: activate)
-        }
-        .foregroundStyle(Meadow.ink)
-        .tint(Meadow.accent)
+    /// Only after a submit attempt: an empty name is the starting state, not
+    /// a mistake.
+    private var nameNeedsAttention: Bool {
+        didSubmit && SignupIdentity.cleanName(displayName).isEmpty
     }
 
+    /// The server's answer, at the end of the box where the eye already is,
+    /// and in words on the line under it.
+    private var handleAccessory: MeadowFieldAccessory {
+        switch availability?.state ?? .empty {
+        case .checking:          return .checking
+        case .available:         return .available
+        case .taken, .invalid:   return .error
+        case .empty:             return .count(handle.count, limit: SignupIdentity.handleLimit)
+        }
+    }
+
+    private var handleHelper: (text: String, status: MeadowFieldStatus) {
+        switch availability?.state ?? .empty {
+        case .empty:
+            return ("Letters, numbers and underscores. 3–\(SignupIdentity.handleLimit) characters.", .neutral)
+        case .invalid(let reason):
+            return (reason, .error)
+        case .checking:
+            return ("Checking…", .neutral)
+        case .available:
+            return ("@\(handle) is yours.", .valid)
+        case .taken:
+            return ("@\(handle) is taken. Try another.", .error)
+        }
+    }
 
     // MARK: - Actions
 

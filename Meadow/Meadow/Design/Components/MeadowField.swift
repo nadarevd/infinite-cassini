@@ -11,6 +11,23 @@ enum MeadowFieldStatus: Equatable {
     case disabled
 }
 
+/// The control at the field's trailing end, inside a 44×44 hit area.
+enum MeadowFieldAccessory {
+    case none
+    /// Shown only while there is text to clear.
+    case clear(() -> Void)
+    /// Show/hide for a password.
+    case reveal(isRevealed: Bool, toggle: () -> Void)
+    /// "6/20", for limited fields.
+    case count(Int, limit: Int)
+    /// The server is being asked.
+    case checking
+    /// The server said yes.
+    case available
+    /// What was typed cannot be used.
+    case error
+}
+
 /// The one text field every signup and sign-in screen uses.
 ///
 /// A persistent label above the box, the box itself, an optional accessory at
@@ -29,22 +46,7 @@ struct MeadowField<Input: View>: View {
     /// Exposed so previews and tests can name a state rather than rebuild it.
     enum FieldState: Equatable { case empty, focused, filled, valid, error, disabled }
 
-    /// The control at the field's trailing end, inside a 44×44 hit area.
-    enum Accessory {
-        case none
-        /// Shown only while there is text to clear.
-        case clear(() -> Void)
-        /// Show/hide for a password.
-        case reveal(isRevealed: Bool, toggle: () -> Void)
-        /// "6/20", for limited fields.
-        case count(Int, limit: Int)
-        /// The server is being asked.
-        case checking
-        /// The server said yes.
-        case available
-        /// What was typed cannot be used.
-        case error
-    }
+    typealias Accessory = MeadowFieldAccessory
 
     var label: String
     var helper: String?

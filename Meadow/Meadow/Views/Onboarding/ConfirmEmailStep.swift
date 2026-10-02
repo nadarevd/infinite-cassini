@@ -9,68 +9,97 @@ import SwiftUI
 struct ConfirmEmailStep: View {
     var email: String
     var onSignIn: () -> Void
+    /// Back to the very beginning, for an address typed wrong.
+    var onStartAgain: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @State private var isResending = false
     @State private var failure: String?
 
     var body: some View {
-        OnboardingScaffold(
-            step: nil,
-            title: "Confirm your email",
-            subtitle: "Your account is made. One tap in your inbox and Meadow is yours.",
-            continueLabel: "I've confirmed it — sign in",
-            canContinue: true,
-            isBusy: false,
-            onBack: nil,
-            onContinue: onSignIn
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Image(systemName: "envelope.badge.fill")
-                        .font(.title2)
-                        .foregroundStyle(Theme.meadowGreen)
+        VStack(spacing: 0) {
+            Spacer(minLength: Meadow.Space.xxl)
+
+            // Centred in the screen with no nav bar: there is nothing to go
+            // back to — the account exists — and nothing left to fill in.
+            VStack(alignment: .leading, spacing: Meadow.Space.l) {
+                Image(systemName: "envelope.fill")
+                    .font(.title2)
+                    .foregroundStyle(Meadow.accent)
+                    .frame(width: 72, height: 72)
+                    .background(Meadow.accent.opacity(0.16),
+                                in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: Meadow.Space.s) {
+                    Text("Check your email")
+                        .font(Meadow.headline(30))
+                        .tracking(Meadow.tracking(forSize: 30))
+                        .foregroundStyle(Meadow.ink)
+                        .accessibilityAddTraits(.isHeader)
                     // The address, spelled out. A typo here is the single most
                     // common reason a confirmation never arrives, and this is
                     // the last moment somebody can notice it.
-                    Text(email)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(2)
+                    Text("We sent a link to \(email). Tap it and Meadow is yours.")
+                        .font(.subheadline)
+                        .foregroundStyle(Meadow.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("It usually lands within a minute. Check your spam folder before asking for another — the link is only good for a short while.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Button {
-                    Task { await resend() }
-                } label: {
-                    HStack(spacing: 8) {
-                        if isResending { ProgressView().controlSize(.small) }
-                        Text(isResending ? "Sending…" : "Send it again")
-                            .font(.subheadline.weight(.semibold))
-                    }
+                Button(action: onStartAgain) {
+                    Text(Self.startAgainPrompt)
+                        .font(.footnote)
+                        .foregroundStyle(Meadow.inkSecondary)
+                        .frame(minHeight: 44)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(Theme.meadowGreen)
-                .disabled(isResending)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("confirm.startAgain")
 
                 if let failure {
-                    Text(failure)
-                        .font(Meadow.helper)
-                        .foregroundStyle(.red)
+                    Label(failure, systemImage: "exclamationmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Meadow.statusError)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                Text("Wrong address? Sign in once you've confirmed, or start again from the sign-in screen.")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Meadow.margin)
+
+            Spacer(minLength: Meadow.Space.xxl)
+
+            VStack(spacing: Meadow.Space.s) {
+                MeadowButton(title: "Open Mail") {
+                    if let url = URL(string: "message://") { openURL(url) }
+                }
+                .accessibilityIdentifier("confirm.openMail")
+
+                MeadowButton(title: "Send it again", style: .plain, isLoading: isResending) {
+                    Task { await resend() }
+                }
+                .accessibilityIdentifier("confirm.resend")
+
+                // Once the link is tapped the account is live; signing in is
+                // the way in from here.
+                Button("Confirmed it? Log in", action: onSignIn)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Meadow.inkSecondary)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("confirm.signIn")
+            }
+            .padding(.horizontal, Meadow.margin)
+            .padding(.bottom, Meadow.Space.s)
         }
+        .background(Meadow.paper.ignoresSafeArea())
+    }
+
+    private static var startAgainPrompt: AttributedString {
+        var prompt = AttributedString("Wrong address? ")
+        var link = AttributedString("Start again")
+        link.foregroundColor = Meadow.accent
+        link.font = .footnote.weight(.semibold)
+        prompt.append(link)
+        return prompt
     }
 
     private func resend() async {

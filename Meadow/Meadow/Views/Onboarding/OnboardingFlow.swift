@@ -122,7 +122,8 @@ struct OnboardingFlow: View {
                 OnboardingCreatingView()
             case .confirmEmail:
                 ConfirmEmailStep(email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                                 onSignIn: { go(.signIn) })
+                                 onSignIn: { go(.signIn) },
+                                 onStartAgain: startAgain)
             }
         }
         .transition(reduceMotion ? .opacity : .asymmetric(
@@ -138,6 +139,15 @@ struct OnboardingFlow: View {
     }
 
     // MARK: - Navigation
+
+    /// From the confirm-email screen, for a mistyped address. The account
+    /// that was made is left unconfirmed, and its saved draft is kept in case
+    /// the address was right after all and the link is tapped later.
+    private func startAgain() {
+        goingForward = false
+        previous = []
+        stage = .hero
+    }
 
     private func startFunnel() {
         guard let first = OnboardingStep.order.first else { return }
