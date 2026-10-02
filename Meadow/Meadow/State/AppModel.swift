@@ -459,6 +459,12 @@ final class AppModel {
                 }
             }
         }
+        Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: .meadowReactionFailed) {
+                guard let self else { return }
+                toasts.error(note.object as? String ?? "That didn't go through. Try again.")
+            }
+        }
     }
 
     private func persistHomePlace() {
@@ -802,11 +808,16 @@ final class AppModel {
         }
     }
 
-    func setFollowing(_ following: Bool, userID: UUID) async {
+    /// True when the write went through, so a screen only shows the new
+    /// state once it is real.
+    @discardableResult
+    func setFollowing(_ following: Bool, userID: UUID) async -> Bool {
         do {
             try await backend.setFollowing(following, userID: userID)
+            return true
         } catch {
             toasts.error(error.localizedDescription)
+            return false
         }
     }
 

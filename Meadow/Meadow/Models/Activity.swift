@@ -243,6 +243,9 @@ extension Notification.Name {
     /// Posted after a like or repost is successfully written, so every other
     /// list showing the same item agrees. See `ActivityReactionChange`.
     static let meadowDidReact = Notification.Name("meadow.didReact")
+    /// Posted when a like or repost could not be written and was put back.
+    /// The object is the error's message, for a toast.
+    static let meadowReactionFailed = Notification.Name("meadow.reactionFailed")
 }
 
 /// A reaction that has actually landed on the server.

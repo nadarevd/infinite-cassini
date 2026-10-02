@@ -851,8 +851,10 @@ final class PostgRESTBackend: MeadowBackend {
                 "activity_id": activityID.uuidString,
                 "user_id": currentUserID.uuidString,
             ])
-            // A duplicate is not an error — the user already reacted.
-            _ = try? await request(table, method: "POST", body: body)
+            // A duplicate is not an error (the user already reacted), so the
+            // server skips it; anything else is, and the caller rolls back.
+            _ = try await request(table, method: "POST", body: body,
+                                  headers: ["Prefer": "resolution=ignore-duplicates"])
         } else {
             _ = try await request(table, method: "DELETE", query: [
                 URLQueryItem(name: "activity_id", value: "eq.\(activityID.uuidString)"),
@@ -1087,7 +1089,19 @@ final class PostgRESTBackend: MeadowBackend {
         let profileData = try await request("profiles_with_stats", query: [
             URLQueryItem(name: "id", value: "in.(\(list))"),
         ])
-        let profiles = try decoder.decode([ProfileRow].self, from: profileData).map { $0.asProfile() }
+        var profiles = try decoder.decode([ProfileRow].self, from: profileData).map { $0.asProfile() }
+
+        // Which of them the viewer follows, in one query rather than one per
+        // row. Without it every row read "Follow", even on your own list.
+        let mineData = try await request("follows", query: [
+            URLQueryItem(name: "select", value: "followee_id"),
+            URLQueryItem(name: "follower_id", value: "eq.\(currentUserID.uuidString)"),
+            URLQueryItem(name: "followee_id", value: "in.(\(list))"),
+        ])
+        let followed = Set(try decoder.decode([[String: UUID]].self, from: mineData).compactMap { $0["followee_id"] })
+        for index in profiles.indices {
+            profiles[index].isFollowedByMe = followed.contains(profiles[index].id)
+        }
 
         // Preserve the follow table's ordering, which the `in.()` filter loses.
         let byID = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0) })
@@ -1098,7 +1112,11 @@ final class PostgRESTBackend: MeadowBackend {
         if following {
             let body = try JSONSerialization.data(withJSONObject: [
                 "follower_id": currentUserID.uuidString, "followee_id": userID.uuidString])
-            _ = try? await request("follows", method: "POST", body: body)
+            // The key is `id`, so name the pair a duplicate collides on.
+            _ = try await request("follows", method: "POST",
+                                  query: [URLQueryItem(name: "on_conflict", value: "follower_id,followee_id")],
+                                  body: body,
+                                  headers: ["Prefer": "resolution=ignore-duplicates"])
         } else {
             _ = try await request("follows", method: "DELETE", query: [
                 URLQueryItem(name: "follower_id", value: "eq.\(currentUserID.uuidString)"),

@@ -140,7 +140,10 @@ struct FollowListView: View {
         let before = profiles[index]
         profiles[index].isFollowedByMe = following
         profiles[index].followerCount = max(0, before.followerCount + (following ? 1 : -1))
-        await model.setFollowing(following, userID: id)
+        if await !model.setFollowing(following, userID: id),
+           let index = profiles.firstIndex(where: { $0.id == id }) {
+            profiles[index] = before
+        }
     }
 
     private var loadingRow: some View {

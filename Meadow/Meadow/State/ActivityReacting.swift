@@ -99,6 +99,9 @@ extension ActivityReacting {
                     self.items[index].isLikedByMe = before.isLikedByMe
                     self.items[index].isRepostedByMe = before.isRepostedByMe
                 }
+                // Put back without a word, the tap reads as a glitch.
+                NotificationCenter.default.post(name: .meadowReactionFailed,
+                                                object: error.localizedDescription)
             }
         }
     }

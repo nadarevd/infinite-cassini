@@ -95,7 +95,7 @@ struct PublicProfileView: View {
         let button = Button {
             Task {
                 let newValue = !profile.isFollowedByMe
-                await model.setFollowing(newValue, userID: profile.id)
+                guard await model.setFollowing(newValue, userID: profile.id) else { return }
                 self.profile?.isFollowedByMe = newValue
                 self.profile?.followerCount += newValue ? 1 : -1
             }
