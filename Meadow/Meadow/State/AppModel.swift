@@ -754,6 +754,15 @@ final class AppModel {
             nearbySeeds[index].pickUpCount += 1
             nearbySeeds[index].collectedAt = .now
         }
+        // The open player holds its own copy. An auto-collect while it is up
+        // otherwise leaves a Collect button that can no longer do anything.
+        if seedPlayer.seed?.id == seedID, seedPlayer.seed?.isCollectedByMe == false {
+            seedPlayer.update {
+                $0.isCollectedByMe = true
+                $0.pickUpCount += 1
+                $0.collectedAt = .now
+            }
+        }
     }
 
     private func autoCollectNearby(around coordinate: CLLocationCoordinate2D) async {

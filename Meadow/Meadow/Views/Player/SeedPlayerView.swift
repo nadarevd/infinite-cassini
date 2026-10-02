@@ -477,8 +477,10 @@ struct SeedPlayerView: View {
     }
 
     private func collect(_ seed: Seed) async {
-        guard await model.collect(seed) == .collected else { return }
-        player.update { $0.isCollectedByMe = true; $0.pickUpCount += 1 }
+        // `markCollected` keeps the player in step; `.alreadyCollected` is
+        // the catch for a copy that was stale anyway.
+        guard await model.collect(seed) == .alreadyCollected else { return }
+        player.update { $0.isCollectedByMe = true }
     }
 
     // MARK: - Drag
