@@ -339,52 +339,6 @@ struct MeadowReassurance: View {
     }
 }
 
-/// Soft-filled text field matching the system's field treatment.
-struct MeadowField<Content: View>: View {
-    var label: String?
-    /// Drives the focus ring. The caller owns the `@FocusState`, because only
-    /// it knows what the other fields are.
-    var isFocused: Bool = false
-    /// Called when the *box* is tapped, not just the glyphs inside it.
-    ///
-    /// Without this a `TextField` is only hittable where its text actually is —
-    /// an empty field is a few points wide and the 16pt of padding around it
-    /// does nothing. That is what made these forms feel unusable.
-    var onActivate: (() -> Void)?
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if let label {
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(Meadow.inkSecondary)
-            }
-            content()
-                .font(.body)
-                .foregroundStyle(Meadow.ink)
-                .tint(Meadow.accent)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-        // Comfortably past the 44pt minimum target, and tall enough that the
-        // box reads as something you press.
-        .frame(minHeight: 54)
-        .background(Meadow.field,
-                    in: RoundedRectangle(cornerRadius: Meadow.fieldRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Meadow.fieldRadius, style: .continuous)
-                .stroke(isFocused ? Meadow.accent : Meadow.border,
-                        lineWidth: isFocused ? 1.5 : 1))
-        .animation(Meadow.Motion.enter(0.16), value: isFocused)
-        // The whole box, including the padding, is the target.
-        .contentShape(.rect)
-        .onTapGesture { onActivate?() }
-    }
-}
-
-
 /// The app's primary action: a full-width green pill, optionally led by a glyph.
 extension Meadow {
     /// Actions are rounded rectangles, not capsules — the design's corner, and

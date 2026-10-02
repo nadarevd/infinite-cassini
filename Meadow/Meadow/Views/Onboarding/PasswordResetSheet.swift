@@ -28,88 +28,69 @@ struct PasswordResetSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if didSend { sent } else { form }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .navigationTitle(didSend ? "Check your email" : "Reset password")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(didSend ? "Done" : "Cancel") { dismiss() }
+        // The same frame as the sign-in screen it opens from, so the sheet
+        // reads as the next step of logging in rather than a settings page.
+        Group {
+            if didSend {
+                OnboardingScaffold(
+                    step: nil,
+                    title: "Check your email",
+                    continueLabel: "Done",
+                    onContinue: { dismiss() }
+                ) {
+                    sent
+                }
+            } else {
+                OnboardingScaffold(
+                    step: nil,
+                    title: "Reset password",
+                    subtitle: "We'll email you a link to choose a new one. It works for an hour.",
+                    continueLabel: "Send the link",
+                    canContinue: canSubmit,
+                    isBusy: isWorking,
+                    continueIdentifier: "reset.send",
+                    onBack: { dismiss() },
+                    onContinue: { Task { await send() } }
+                ) {
+                    form
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
         .onAppear {
             address = email
-            focused = address.isEmpty
+            focused = true
         }
     }
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("We'll email you a link to choose a new one. It works for an hour.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            MeadowField(isFocused: focused, onActivate: { focused = true }) {
-                TextField("Email", text: $address)
-                    .focused($focused)
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit { if canSubmit { Task { await send() } } }
-                    .accessibilityLabel("Email address")
-            }
-
-            if let failure {
-                Text(failure)
-                    .font(Meadow.helper)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Button {
-                Task { await send() }
-            } label: {
-                HStack(spacing: 8) {
-                    if isWorking { ProgressView().controlSize(.small).tint(.white) }
-                    Text(isWorking ? "Sending…" : "Send the link")
-                        .font(.headline)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(Theme.meadowGreen)
-            .disabled(!canSubmit)
-
-            Spacer(minLength: 0)
+        MeadowField(label: "Email", helper: failure, status: failure == nil ? .neutral : .error,
+                    accessory: .clear { address = "" }, hasText: !address.isEmpty,
+                    isFocused: focused, onActivate: { focused = true }) {
+            TextField("you@example.com", text: $address)
+                .focused($focused)
+                .textContentType(.emailAddress)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit { if canSubmit { Task { await send() } } }
+                .accessibilityLabel("Email address")
         }
     }
 
     private var sent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: "envelope.badge")
-                .font(.system(size: 34))
-                .foregroundStyle(Theme.meadowGreen)
+        VStack(alignment: .leading, spacing: Meadow.Space.m) {
             // Never says whether the address had an account. Confirming that
             // would turn this screen into a way to find out who has one.
             Text("If **\(address)** has a Meadow account, a reset link is on its way.")
                 .font(.subheadline)
+                .foregroundStyle(Meadow.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text("It can take a minute. Check your spam folder before asking for another — the link is only good for an hour.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Meadow.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
     }
 

@@ -39,6 +39,7 @@ struct OnboardingFlow: View {
     /// The song pinned to the profile. Optional — the step can be skipped.
     @State private var favoriteTrack: MusicTrack?
     @FocusState private var accountFocus: AccountField?
+    @State private var revealsPassword = false
     /// Starts on whatever the app already uses, so the step confirms a default
     /// rather than demanding a decision.
     @State private var catalogProvider: MusicProviderKind = .previewCatalog
@@ -178,10 +179,12 @@ struct OnboardingFlow: View {
     private var accountFields: some View {
         // Both credentials in one form: AutoFill and the Keychain save
         // prompt only work when they can see the pair together.
-        VStack(spacing: 12) {
-            MeadowField(isFocused: accountFocus == .email,
+        VStack(alignment: .leading, spacing: Meadow.Space.l) {
+            MeadowField(label: "Email", helper: emailHelper.text, status: emailHelper.status,
+                        accessory: .clear { email = "" }, hasText: !email.isEmpty,
+                        isFocused: accountFocus == .email,
                         onActivate: { accountFocus = .email }) {
-                TextField("Email", text: $email)
+                TextField("you@example.com", text: $email)
                     .focused($accountFocus, equals: .email)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
@@ -193,21 +196,60 @@ struct OnboardingFlow: View {
             }
             .staggered(0)
 
-            MeadowField(isFocused: accountFocus == .password,
+            MeadowField(label: "Password", helper: passwordHelper.text, status: passwordHelper.status,
+                        accessory: .reveal(isRevealed: revealsPassword) { togglePasswordReveal() },
+                        hasText: !password.isEmpty,
+                        isFocused: accountFocus == .password,
                         onActivate: { accountFocus = .password }) {
-                SecureField("Password", text: $password)
-                    .focused($accountFocus, equals: .password)
-                    .textContentType(.newPassword)
-                    .submitLabel(.done)
-                    .onSubmit { accountFocus = nil }
-                    .accessibilityLabel("Password, at least 8 characters")
+                Group {
+                    if revealsPassword {
+                        TextField("At least 8 characters", text: $password)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    } else {
+                        SecureField("At least 8 characters", text: $password)
+                    }
+                }
+                .focused($accountFocus, equals: .password)
+                .textContentType(.newPassword)
+                .submitLabel(.done)
+                .onSubmit { accountFocus = nil }
+                .accessibilityLabel("Password, at least 8 characters")
             }
             .staggered(1)
         }
-        MeadowReassurance(text: "At least 8 characters. Your email is never shown to other planters.")
-            .staggered(2)
         termsAgreement
-            .staggered(3)
+            .staggered(2)
+    }
+
+    /// Swapping `SecureField` for `TextField` drops focus, so it is handed
+    /// straight back — otherwise peeking at a password closes the keyboard.
+    private func togglePasswordReveal() {
+        let wasFocused = accountFocus == .password
+        revealsPassword.toggle()
+        if wasFocused { accountFocus = .password }
+    }
+
+    private var isEmailValid: Bool { email.contains("@") && email.contains(".") }
+
+    /// Judged only once somebody has left the field. Calling an address
+    /// invalid while it is still being typed is scolding, not help.
+    private var emailHelper: (text: String, status: MeadowFieldStatus) {
+        if !email.isEmpty, accountFocus != .email, !isEmailValid {
+            return ("That doesn't look like an email address.", .error)
+        }
+        return ("Never shown on your profile.", .neutral)
+    }
+
+    /// Counts down rather than repeating the rule, so the line says how close
+    /// somebody is instead of what they already read.
+    private var passwordHelper: (text: String, status: MeadowFieldStatus) {
+        if password.isEmpty { return ("At least 8 characters.", .neutral) }
+        let missing = 8 - password.count
+        if missing > 0 {
+            return (missing == 1 ? "1 more character." : "\(missing) more characters.", .neutral)
+        }
+        return ("Good to go.", .valid)
     }
 
     private var termsAgreement: some View {

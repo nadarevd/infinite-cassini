@@ -13,6 +13,7 @@ struct SignInStep: View {
     @State private var failure: String?
     @State private var resetting = false
     @State private var needsVerification = false
+    @State private var revealsPassword = false
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -26,71 +27,91 @@ struct SignInStep: View {
             step: nil,
             title: "Welcome back",
             subtitle: "Your garden is where you left it.",
-            continueLabel: "Sign in",
+            continueLabel: "Log in",
             canContinue: canSubmit,
             isBusy: isWorking,
             onBack: onBack,
             onContinue: { Task { await signIn() } }
         ) {
-            MeadowField(isFocused: focus == .email, onActivate: { focus = .email }) {
-                TextField("Email", text: $email)
-                    .focused($focus, equals: .email)
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.next)
-                    // Return moves on rather than dismissing the keyboard and
-                    // leaving you to hunt for the next box.
-                    .onSubmit { focus = .password }
-                    .accessibilityLabel("Email address")
-            }
+            VStack(alignment: .leading, spacing: Meadow.Space.l) {
+                MeadowField(label: "Email", accessory: .clear { email = "" }, hasText: !email.isEmpty,
+                            isFocused: focus == .email, onActivate: { focus = .email }) {
+                    TextField("you@example.com", text: $email)
+                        .focused($focus, equals: .email)
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        // Return moves on rather than dismissing the keyboard and
+                        // leaving you to hunt for the next box.
+                        .onSubmit { focus = .password }
+                        .accessibilityLabel("Email address")
+                }
 
-            MeadowField(isFocused: focus == .password, onActivate: { focus = .password }) {
-                SecureField("Password", text: $password)
+                // The refusal sits on the password, because that is what
+                // somebody retypes. A red line floating under the form left
+                // them guessing which of the two boxes was wrong.
+                MeadowField(label: "Password", helper: failure,
+                            status: failure == nil ? .neutral : .error,
+                            accessory: .reveal(isRevealed: revealsPassword) { toggleReveal() },
+                            hasText: !password.isEmpty,
+                            isFocused: focus == .password, onActivate: { focus = .password }) {
+                    Group {
+                        if revealsPassword {
+                            TextField("Password", text: $password)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                        } else {
+                            SecureField("Password", text: $password)
+                        }
+                    }
                     .focused($focus, equals: .password)
                     .textContentType(.password)
                     .submitLabel(.go)
                     .onSubmit { if canSubmit { Task { await signIn() } } }
                     .accessibilityLabel("Password")
-            }
-
-            if let failure {
-                Text(failure)
-                    .font(Meadow.helper)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            // Under the password box, where somebody looks the moment the one
-            // they tried is refused.
-            Button("Forgot your password?") { resetting = true }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Theme.meadowGreen)
-                .padding(.top, 2)
-
-            if needsVerification {
-                // A refusal a person can act on. Better Auth rejects sign-in
-                // for an unverified address, and without this the message is
-                // indistinguishable from a wrong password.
-                Button {
-                    Task { await resendVerification() }
-                } label: {
-                    Label("Send the confirmation email again", systemImage: "envelope.arrow.triangle.branch")
-                        .font(.subheadline.weight(.medium))
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(Theme.meadowGreen)
             }
+
+            VStack(alignment: .trailing, spacing: Meadow.Space.m) {
+                // Under the password box, where somebody looks the moment the
+                // one they tried is refused.
+                Button("Forgot password?") { resetting = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Meadow.accent)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("signin.forgot")
+
+                if needsVerification {
+                    // A refusal a person can act on. Better Auth rejects sign-in
+                    // for an unverified address, and without this the message is
+                    // indistinguishable from a wrong password.
+                    MeadowButton(title: "Send the confirmation email again", style: .secondary,
+                                 isLoading: isWorking) {
+                        Task { await resendVerification() }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.top, -Meadow.Space.m)
         }
         .meadowKeyboardBar(focus: $focus, order: [.email, .password])
         // The keyboard is already up when the screen arrives — this screen has
         // exactly one job and it starts with typing.
         .onAppear { focus = .email }
+        // A new attempt clears the old refusal, so the red is never about a
+        // password that is no longer in the box.
+        .onChange(of: password) { if failure != nil, !needsVerification { failure = nil } }
         .sheet(isPresented: $resetting) {
             PasswordResetSheet(email: email.trimmingCharacters(in: .whitespaces))
         }
+    }
+
+    private func toggleReveal() {
+        let wasFocused = focus == .password
+        revealsPassword.toggle()
+        if wasFocused { focus = .password }
     }
 
     private func signIn() async {
