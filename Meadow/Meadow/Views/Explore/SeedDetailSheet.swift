@@ -11,6 +11,8 @@ struct SeedDetailSheet: View {
     @State private var liveSeed: Seed
     @State private var planter: UserProfile?
     @State private var comments: [SeedComment] = []
+    /// The thread failed to load, which is not the same as having none.
+    @State private var commentsFailed = false
     @State private var newComment = ""
 
     init(seed: Seed) {
@@ -56,7 +58,7 @@ struct SeedDetailSheet: View {
             }
             .task {
                 planter = try? await model.backend.profile(liveSeed.planterID)
-                comments = (try? await model.backend.comments(for: liveSeed.id)) ?? []
+                await loadComments()
             }
         }
     }
@@ -195,7 +197,16 @@ struct SeedDetailSheet: View {
                 .font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if comments.isEmpty {
+            if commentsFailed {
+                Button {
+                    Task { await loadComments() }
+                } label: {
+                    Label("Couldn't load comments. Tap to retry.", systemImage: "arrow.clockwise")
+                        .font(.footnote)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            } else if comments.isEmpty {
                 Text("No comments yet.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -236,8 +247,19 @@ struct SeedDetailSheet: View {
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
                 .clipShape(Circle())
-                .disabled(newComment.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(commentsFailed || newComment.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("Send comment")
             }
+        }
+    }
+
+    private func loadComments() async {
+        do {
+            comments = try await model.backend.comments(for: liveSeed.id)
+            commentsFailed = false
+        } catch is CancellationError {
+        } catch {
+            commentsFailed = true
         }
     }
 

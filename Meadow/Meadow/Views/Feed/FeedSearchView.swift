@@ -15,6 +15,8 @@ struct FeedSearchView: View {
     @State private var results: [Activity] = []
     @State private var isSearching = false
     @State private var hasSearched = false
+    /// The last search failed, as opposed to finding nothing.
+    @State private var failed = false
     @State private var searchTask: Task<Void, Never>?
     @State private var openPost: Activity?
     @State private var openProfile: UUID?
@@ -47,6 +49,15 @@ struct FeedSearchView: View {
     private var status: some View {
         if isSearching, results.isEmpty {
             ProgressView()
+        } else if failed, results.isEmpty {
+            ContentUnavailableView {
+                Label("Search didn't go through", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Try Again") { schedule(query) }
+                    .buttonStyle(.bordered)
+            }
         } else if results.isEmpty {
             EmptyStateView(
                 symbol: hasSearched ? "magnifyingglass" : "text.magnifyingglass",
@@ -65,15 +76,23 @@ struct FeedSearchView: View {
             results = []
             isSearching = false
             hasSearched = false
+            failed = false
             return
         }
         isSearching = true
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let found = (try? await model.backend.searchActivity(trimmed, author: author?.id, limit: 50)) ?? []
-            guard !Task.isCancelled else { return }
-            results = found
+            do {
+                let found = try await model.backend.searchActivity(trimmed, author: author?.id, limit: 50)
+                guard !Task.isCancelled else { return }
+                results = found
+                failed = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                results = []
+                failed = true
+            }
             hasSearched = true
             isSearching = false
         }

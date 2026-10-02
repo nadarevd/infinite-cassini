@@ -7,6 +7,9 @@ struct PublicProfileView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var profile: UserProfile?
+    /// Set when the profile could not be fetched, so the screen offers a
+    /// retry rather than a spinner that never ends.
+    @State private var loadFailed = false
     @State private var followList: FollowListRoute?
     /// Bumped by pull-to-refresh, since the lanes sit inside this scroll view
     /// and cannot own the gesture themselves.
@@ -50,6 +53,16 @@ struct PublicProfileView: View {
                     ProfileActivityView(userID: userID, reloadToken: reloadToken,
                                         pinnedTop: topInset)
                 }
+            } else if loadFailed {
+                ContentUnavailableView {
+                    Label("Couldn't load this profile", systemImage: "person.crop.circle.badge.exclamationmark")
+                } description: {
+                    Text("Check your connection and try again.")
+                } actions: {
+                    Button("Try Again") { Task { await load() } }
+                        .buttonStyle(.bordered)
+                }
+                .padding(.top, 80)
             } else {
                 ProgressView()
                     .padding(.top, 80)
@@ -80,15 +93,26 @@ struct PublicProfileView: View {
             FeedSearchView(author: profile?.asActor)
         }
         .refreshable {
-            profile = try? await model.backend.profile(userID)
-            postCount = try? await model.backend.postCount(of: userID)
+            await load()
             reloadToken &+= 1
         }
-        .task {
-            profile = try? await model.backend.profile(userID)
-            postCount = try? await model.backend.postCount(of: userID)
-        }
+        .task { await load() }
             }
+
+    /// Keeps what is on screen when a refresh fails; only a first load that
+    /// fails turns into the error state.
+    private func load() async {
+        loadFailed = false
+        do {
+            profile = try await model.backend.profile(userID)
+        } catch is CancellationError {
+            return
+        } catch {
+            loadFailed = profile == nil
+            return
+        }
+        postCount = try? await model.backend.postCount(of: userID)
+    }
 
     @ViewBuilder
     private func followButton(_ profile: UserProfile) -> some View {

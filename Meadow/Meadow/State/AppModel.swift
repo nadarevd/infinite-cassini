@@ -906,13 +906,21 @@ final class AppModel {
 
         // Uploaded now rather than at signup, because /media needs the session
         // that confirming the email is what produced.
+        // A failed upload keeps whatever the profile had and says so, rather
+        // than saving nil over it and losing the photo without a word.
+        var photoFailed = false
         if let file = draft.avatarFile, let url = PendingProfileDraft.url(for: file),
            let data = try? Data(contentsOf: url) {
-            profile.avatarURL = try? await media.store(data, kind: .avatar, for: profile.id)
+            do { profile.avatarURL = try await media.store(data, kind: .avatar, for: profile.id) }
+            catch { photoFailed = true }
         }
         if let file = draft.bannerFile, let url = PendingProfileDraft.url(for: file),
            let data = try? Data(contentsOf: url) {
-            profile.bannerURL = try? await media.store(data, kind: .banner, for: profile.id)
+            do { profile.bannerURL = try await media.store(data, kind: .banner, for: profile.id) }
+            catch { photoFailed = true }
+        }
+        if photoFailed {
+            toasts.error("Your photo didn't upload. Add it again in Edit Profile.")
         }
 
         do {
@@ -923,7 +931,9 @@ final class AppModel {
             // Kept for the next launch. A handle collision is the likely cause
             // and it is recoverable in Edit Profile, so this must not become a
             // draft that retries forever against a name somebody else owns.
-            if error.localizedDescription.lowercased().contains("duplicate") {
+            // On the code, not the text: the message is already the friendly
+            // rewrite by now and no longer says "duplicate".
+            if case BackendError.constraint(code: "23505", _) = error {
                 toasts.error("That handle was taken while you confirmed your email. Pick another in Edit Profile.")
                 PendingProfileDraft.clear()
             }

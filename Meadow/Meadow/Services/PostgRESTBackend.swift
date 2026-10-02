@@ -123,7 +123,13 @@ final class PostgRESTBackend: MeadowBackend {
         if code == "42501" || lower.contains("permission denied") {
             return "You don't have permission to do that."
         }
-        return detail
+        // Meadow's own refusals (MW001 too far, MW004 weekly limit, MW429
+        // slow down...) and the RPCs' plain refusals are written for people.
+        if let code, code.hasPrefix("MW") || code == "P0002" || code == "22023" { return detail }
+        // Anything else is the server's words, or a proxy's HTML error page.
+        // Kept for debugging, never shown.
+        print("[backend] unmapped error \(code ?? "-"): \(detail.prefix(300))")
+        return "Something went wrong. Try again in a moment."
     }
 
     private func rpc<T: Decodable>(_ name: String, params: [String: Any]) async throws -> T {

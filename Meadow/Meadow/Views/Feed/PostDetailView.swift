@@ -14,6 +14,9 @@ struct PostDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var live: Activity
     @State private var comments: [SeedComment] = []
+    /// The thread failed to load. Replying stays off until it loads, so a
+    /// reply never lands alone in a thread that only looked empty.
+    @State private var commentsFailed = false
     @State private var draft = ""
     @State private var isSending = false
     @State private var isLoading = true
@@ -49,9 +52,7 @@ struct PostDetailView: View {
             PublicProfileView(userID: id)
         }
                 .task {
-            isLoading = true
-            comments = (try? await model.backend.comments(for: live.id)) ?? []
-            isLoading = false
+            await loadComments()
         }
         .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
             guard let change = ActivityReactionChange.from(note),
@@ -204,6 +205,17 @@ struct PostDetailView: View {
     private var replies: some View {
         if isLoading {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
+        } else if commentsFailed {
+            Button {
+                Task { await loadComments() }
+            } label: {
+                Label("Couldn't load comments. Tap to retry.", systemImage: "arrow.clockwise")
+                    .font(.footnote)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
         } else if comments.isEmpty {
             Text("No replies yet. Say the first thing.")
                 .font(.footnote)
@@ -271,7 +283,8 @@ struct PostDetailView: View {
                 }
             }
             .buttonStyle(.glassProminent)
-            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(isSending || isLoading || commentsFailed
+                      || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -304,6 +317,18 @@ struct PostDetailView: View {
                 live = before
                 model.toasts.error(error.localizedDescription)
             }
+        }
+    }
+
+    private func loadComments() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            comments = try await model.backend.comments(for: live.id)
+            commentsFailed = false
+        } catch is CancellationError {
+        } catch {
+            commentsFailed = true
         }
     }
 
