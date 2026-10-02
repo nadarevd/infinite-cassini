@@ -198,7 +198,17 @@ enum AppleMusicPlaylistExporter {
         for track in tracks {
             let request = MusicCatalogResourceRequest<Song>(
                 matching: \.id, equalTo: MusicItemID(track.providerTrackID))
-            if let song = try? await request.response().items.first {
+            // A lookup that fails (offline, say) is not a song missing from
+            // the catalog. Counting it as skipped reported "Added 0" and
+            // moved the caller's marker past finds that were never added.
+            let response: MusicCatalogResourceResponse<Song>
+            do {
+                response = try await request.response()
+            } catch {
+                throw MusicCatalogError.unavailable(
+                    "Couldn't reach Apple Music. Your finds will be added next time. (\(error.localizedDescription))")
+            }
+            if let song = response.items.first {
                 songs.append(song)
             } else {
                 skipped += 1
