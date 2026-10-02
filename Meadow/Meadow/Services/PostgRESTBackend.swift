@@ -156,7 +156,7 @@ final class PostgRESTBackend: MeadowBackend {
         var comment_count: Int?
         var collected_by_me: Bool?
         var liked_by_me: Bool?
-        /// Only `nearby_seeds_v2` returns this — the garden is a list, not
+        /// Only `nearby_seeds` returns this — the garden is a list, not
         /// markers — so it is optional rather than assumed.
         var planter_marker_skin: String?
 
@@ -273,40 +273,17 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
-        // `nearby_seeds` (005_seed_distance.sql) wraps `nearby_seeds_v2` and
-        // nulls the track columns beyond 80 m, so a mystery seed's song is not
-        // in this response to be read. The caller comes from the JWT, not a
-        // parameter.
-        do {
-            let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
-                "lat": coordinate.latitude,
-                "lon": coordinate.longitude,
-                "radius": radius,
-            ])
-            return rows.map { $0.asSeed() }
-        } catch BackendError.constraint(code: Self.functionMissing, _) {
-            // A server that has not had 005_seed_distance.sql applied yet.
-            // The old call still answers, and the song is withheld here
-            // instead, so the map works and still shows mystery seeds. It is
-            // the weaker guarantee (the song did cross the network), which is
-            // why this is only the fallback.
-            let rows: [SeedRow] = try await rpc("nearby_seeds_v2", params: [
-                "in_lat": coordinate.latitude,
-                "in_lng": coordinate.longitude,
-                "in_radius_meters": radius,
-                "in_user_id": currentUserID.uuidString,
-            ])
-            return rows.map { row in
-                let seed = row.asSeed()
-                return seed.visibility(from: coordinate, viewer: currentUserID) == .revealed
-                    ? seed : seed.withholdingTrack()
-            }
-        }
+        // `nearby_seeds` (007_seed_distance.sql) nulls the track columns beyond
+        // 80 m, so a mystery seed's song is not in this response to be read,
+        // and caps the radius at 150 m. The caller comes from the JWT. It is
+        // the only way to read seeds near you: 009 closed `nearby_seeds_v2`.
+        let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
+            "lat": coordinate.latitude,
+            "lon": coordinate.longitude,
+            "radius": radius,
+        ])
+        return rows.map { $0.asSeed() }
     }
-
-    /// PostgREST's "no such function" error. Seen when the app is newer than
-    /// the database's migrations.
-    private static let functionMissing = "PGRST202"
 
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed]) {
         let plantedRows: [SeedRow] = try await rpc("garden_planted", params: ["in_user_id": currentUserID.uuidString])
@@ -314,34 +291,29 @@ final class PostgRESTBackend: MeadowBackend {
         return (plantedRows.map { $0.asSeed() }, collectedRows.map { $0.asSeed() })
     }
 
+    /// Goes through `plant_seed` (009_lockdown.sql), which enforces the weekly
+    /// limit and sets the seed's creation time and lifetime itself; the
+    /// `lifetime` argument is only the mock backend's. Out of seeds arrives as
+    /// MW004, with the server's own message.
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed {
-        let coordinate = CLLocationCoordinate2D(latitude: location.latitude,
-                                                longitude: location.longitude)
-        // `place_ids` is a text[] with a GIN index server-side, so a feed
-        // scoped to any level in the chain stays one indexed lookup. Assignment
-        // moves to `ST_Contains` against the boundary table once that ships;
-        // the client keeps sending the chain until then.
-        let payload: [String: Any] = [
-            "place_ids": location.placeIDs,
-            "place_name": location.placeName as Any,
-            "user_id": currentUserID.uuidString,
+        let params: [String: Any] = [
             "provider": track.provider.rawValue,
             "provider_track_id": track.providerTrackID,
             "track_name": track.title,
             "artist_name": track.artistName,
+            "lat": location.latitude,
+            "lon": location.longitude,
             "album_name": track.albumName as Any,
             "album_art_url": track.artworkURL?.absoluteString as Any,
             "preview_url": track.previewURL?.absoluteString as Any,
             "genre": track.genre as Any,
             "message": message as Any,
-            "location": "POINT(\(coordinate.longitude) \(coordinate.latitude))",
-            "expires_at": ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(lifetime)),
+            // A text[] with a GIN index server-side, so a feed scoped to any
+            // level in the chain stays one indexed lookup.
+            "place_ids": location.placeIDs,
+            "place_name": location.placeName as Any,
         ]
-        let body = try JSONSerialization.data(withJSONObject: payload)
-        let data = try await request("seeds", method: "POST", body: body)
-        guard let row = try decoder.decode([SeedRow].self, from: data).first else {
-            throw BackendError.network("Insert returned no row.")
-        }
+        let row: SeedRow = try await rpc("plant_seed", params: params)
         return row.asSeed()
     }
 
@@ -357,18 +329,6 @@ final class PostgRESTBackend: MeadowBackend {
                 "lon": coordinate.longitude,
             ])
             return outcome == "already_collected" ? .alreadyCollected : .collected
-        } catch BackendError.constraint(code: Self.functionMissing, _) {
-            // No `collect_seed` yet (005_seed_distance.sql not applied): the
-            // old direct insert. The range was already checked on this device
-            // before the call; the server check arrives with the migration.
-            let payload = ["user_id": currentUserID.uuidString, "seed_id": seedID.uuidString]
-            let body = try JSONSerialization.data(withJSONObject: payload)
-            do {
-                _ = try await request("collections", method: "POST", body: body)
-                return .collected
-            } catch BackendError.constraint(code: "23505", _) {
-                return .alreadyCollected // unique(user_id, seed_id)
-            }
         } catch BackendError.constraint(let code, _) {
             switch code {
             case "MW001": return .tooFar
@@ -447,7 +407,7 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func seed(_ id: UUID) async throws -> Seed {
-        let data = try await request("seeds", query: [
+        let data = try await request("seed_cards", query: [
             URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),
             URLQueryItem(name: "limit", value: "1"),
         ])
@@ -457,14 +417,10 @@ final class PostgRESTBackend: MeadowBackend {
         return row.asSeed()
     }
 
+    /// The server's count since Monday 00:00 UTC, the same rule `plant_seed`
+    /// enforces, so the two can never disagree about "this week".
     func plantsThisWeek() async throws -> Int {
-        let iso = ISO8601DateFormatter().string(from: QuestFactory.currentWeekStart)
-        let data = try await request("seeds", query: [
-            URLQueryItem(name: "select", value: "id"),
-            URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
-            URLQueryItem(name: "created_at", value: "gte.\(iso)"),
-        ])
-        return (try decoder.decode([[String: UUID]].self, from: data)).count
+        try await rpc("plants_this_week", params: [:])
     }
 
     /// The map and the seed sheet still speak in seed ids. A planted seed's
@@ -488,7 +444,10 @@ final class PostgRESTBackend: MeadowBackend {
             "activity_id": seedID.uuidString,
             "text": text,
         ])
-        let data = try await request("activity_comments", method: "POST", body: body)
+        // `select=id`: the new row's id is all this reads back, and all the
+        // column grant on the base table allows (009_lockdown.sql).
+        let data = try await request("activity_comments", method: "POST",
+                                     query: [URLQueryItem(name: "select", value: "id")], body: body)
 
         // Only the id — the same trap `post` fell into. An insert returns the
         // *base table*, and the author's handle, name and avatar are not
@@ -601,7 +560,7 @@ final class PostgRESTBackend: MeadowBackend {
         let ids = Set(rows.compactMap(\.seed_id))
         guard !ids.isEmpty else { return [:] }
         let list = ids.map(\.uuidString).joined(separator: ",")
-        let data = try await request("seeds", query: [
+        let data = try await request("seed_cards", query: [
             URLQueryItem(name: "id", value: "in.(\(list))"),
         ])
         let seeds = try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
@@ -669,6 +628,7 @@ final class PostgRESTBackend: MeadowBackend {
         }
 
         let data = try await request("activity", method: "POST",
+                                     query: [URLQueryItem(name: "select", value: "id")],
                                      body: try JSONSerialization.data(withJSONObject: payload))
 
         // Only the id. The insert returns the *base table*, which has no author
@@ -1148,16 +1108,16 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed] {
-        // The table rather than `garden_planted`, which has no limit and
-        // returned every seed somebody ever planted to show twenty of them.
-        // Same rows and the same RLS; the RPC is `select * from seeds`.
+        // `seed_cards` rather than `garden_planted`, which has no limit and is
+        // only ever the caller's own. A stranger's seeds come back with their
+        // note withheld and their spot rounded; your own come back whole.
         var query = [
             URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString)"),
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
         ]
         if let cursor = Self.cursor(before) { query.append(cursor) }
-        let data = try await request("seeds", query: query)
+        let data = try await request("seed_cards", query: query)
         return try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
     }
 

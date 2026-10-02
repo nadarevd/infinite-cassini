@@ -163,7 +163,18 @@ final class AppModel {
     /// Opens a seed in the player. Every surface calls this rather than
     /// presenting its own sheet, which is what makes the container feel like
     /// one place rather than seven.
-    func open(_ seed: Seed) { seedPlayer.open(seed) }
+    func open(_ seed: Seed) {
+        // A seed reached from the feed or a profile carries a rounded position
+        // (seed_cards withholds a stranger's exact spot). If the map already
+        // has it nearby, take the map's exact point, so reach and collecting
+        // are judged from where the seed really is.
+        var seed = seed
+        if let near = nearbySeeds.first(where: { $0.id == seed.id }) {
+            seed.latitude = near.latitude
+            seed.longitude = near.longitude
+        }
+        seedPlayer.open(seed)
+    }
 
     // MARK: - Apple Music now playing
 

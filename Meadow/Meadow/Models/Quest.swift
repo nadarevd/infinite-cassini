@@ -22,16 +22,25 @@ enum QuestFactory {
     static let rewardsAreGranted = false
 
     /// The current quest week's start (Monday 00:00 local time).
+    /// Monday 00:00 UTC: the same instant for everybody, and the one the
+    /// server's `meadow_week_start()` uses to count plantings. A local Monday
+    /// would let the app and the server disagree for a day either side.
     static var currentWeekStart: Date {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2 // Monday
+        let calendar = utcWeeks
         let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: .now)
         return calendar.date(from: components) ?? .now
     }
 
     static var nextResetDate: Date {
-        currentWeekStart.addingTimeInterval(7 * 24 * 3600)
+        utcWeeks.date(byAdding: .weekOfYear, value: 1, to: currentWeekStart) ?? currentWeekStart
     }
+
+    /// ISO weeks (Monday first) in UTC.
+    private static let utcWeeks: Calendar = {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
 
     /// This week's quest board. Deterministic per week so everyone sees the
     /// same board — server-driven quests can replace this later.
