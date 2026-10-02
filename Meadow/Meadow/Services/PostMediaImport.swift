@@ -121,6 +121,9 @@ enum PostMediaImport {
         // whole file has arrived. Without it a feed video buffers to 100%
         // before showing a single frame.
         session.shouldOptimizeForNetworkUse = true
+        // Strips where it was filmed (often someone's home) and other
+        // identifying metadata, keeping only what playback needs.
+        session.metadataItemFilter = .forSharing()
 
         await session.export()
 
