@@ -400,6 +400,13 @@ final class AppModel {
                     return try await client.uploadMedia(data, kind: .post, mimeType: "video/mp4")
                 })
         } else {
+            // Only a development build may land on the demo world. A shipped
+            // build reaching here has no server configured (APIConfig is a
+            // compile-time constant), and should stop rather than serve
+            // invented seeds as if they were real.
+            if !FeatureFlags.isDevelopment {
+                fatalError("Meadow has no server configured. Fill in APIConfig.")
+            }
             resolvedBackend = MockBackend()
         }
         backend = resolvedBackend
@@ -784,11 +791,19 @@ final class AppModel {
 
     // MARK: - Garden
 
-    func loadGarden() async {
+    /// When the garden last loaded, so a tab that appears again can skip a
+    /// fetch it made seconds ago.
+    private var gardenLoadedAt: Date?
+
+    /// `maxAge` skips the fetch when the garden is fresher than that. Pull to
+    /// refresh passes nothing and always fetches.
+    func loadGarden(maxAge: TimeInterval? = nil) async {
+        if let maxAge, let gardenLoadedAt, Date.now.timeIntervalSince(gardenLoadedAt) < maxAge { return }
         do {
             let (planted, collected) = try await backend.gardenSeeds()
             plantedSeeds = planted
             collectedSeeds = collected
+            gardenLoadedAt = .now
         } catch is CancellationError {
             // Pulling to refresh supersedes the request already in flight.
             // That is the feature working, not an error worth a toast.
@@ -960,6 +975,7 @@ final class AppModel {
         nearbySeeds = []
         plantedSeeds = []
         collectedSeeds = []
+        gardenLoadedAt = nil
         plantsThisWeek = 0
         quests = QuestFactory.weeklyQuests()
         homePlace = nil

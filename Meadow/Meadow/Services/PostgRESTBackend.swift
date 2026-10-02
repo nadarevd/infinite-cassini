@@ -70,10 +70,15 @@ final class PostgRESTBackend: MeadowBackend {
                       body: Data? = nil, headers: [String: String] = [:]) async throws -> (data: Data, response: HTTPURLResponse) {
         // Standalone PostgREST serves tables at the root — there is no
         // `/rest/v1` prefix outside Supabase's gateway.
-        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false) else {
+            throw BackendError.network("Something went wrong. Try again in a moment.")
+        }
         if !query.isEmpty { components.queryItems = query }
+        guard let url = components.url else {
+            throw BackendError.network("Something went wrong. Try again in a moment.")
+        }
 
-        var request = URLRequest(url: components.url!)
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

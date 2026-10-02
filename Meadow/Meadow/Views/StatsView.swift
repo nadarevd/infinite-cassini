@@ -8,6 +8,8 @@ import Charts
 /// that hierarchy, size-specific tracking, and critically damped motion — no
 /// overshoot, because nothing here follows a gesture that carried momentum.
 struct StatsView: View {
+    /// The headline numbers, scaled with Dynamic Type like the text around them.
+    @ScaledMetric(relativeTo: .title) private var headlineSize: CGFloat = 30
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -48,7 +50,7 @@ struct StatsView: View {
                 await model.loadActivity()
             }
             .task {
-                await model.loadGarden()
+                await model.loadGarden(maxAge: 60)
                 await model.loadActivity()
                 withAnimation(reveal) { revealed = true }
             }
@@ -70,7 +72,7 @@ struct StatsView: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.accentColor)
             Text("\(value)")
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                .font(.system(size: headlineSize, weight: .semibold, design: .rounded))
                 .tracking(-0.5)
                 .contentTransition(.numericText(value: Double(value)))
                 .monospacedDigit()

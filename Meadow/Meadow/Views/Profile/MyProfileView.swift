@@ -81,7 +81,7 @@ struct MyProfileView: View {
             .task {
                 await model.reloadProfile()
                 await loadPostCount()
-                await model.loadGarden()
+                await model.loadGarden(maxAge: 60)
             }
             .sheet(isPresented: $showEdit) {
                 EditProfileSheet()
