@@ -120,6 +120,10 @@ struct MainTabView: View {
         .sheet(isPresented: $showPlant) {
             SongSearchSheet()
         }
+        // Every way in (a relaunch, email, Apple, a finished signup) ends
+        // here, so this is where the map gets its location. Asking only from
+        // `start()` missed a reinstall or sign-out followed by signing in.
+        .task { model.requestLocationIfNeeded() }
         #if DEBUG
         .task { await runAutopilot() }
         #endif

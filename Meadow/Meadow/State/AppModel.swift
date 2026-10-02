@@ -852,6 +852,19 @@ final class AppModel {
         return !auth.isSignedIn
     }
 
+    /// Asks for location if it has never been asked, and tracks if allowed.
+    /// Granting later starts tracking from the location delegate.
+    func requestLocationIfNeeded() {
+        switch location.authorizationStatus {
+        case .notDetermined:
+            location.requestPermission()
+        case .authorizedWhenInUse, .authorizedAlways:
+            location.startTracking()
+        default:
+            break
+        }
+    }
+
     /// Pulls down everything belonging to the account that just signed in.
     func didSignIn() async {
         // First-run permission choices belong to signup, including "not now".
