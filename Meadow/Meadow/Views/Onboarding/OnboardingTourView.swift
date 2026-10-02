@@ -37,7 +37,7 @@ struct OnboardingTourView: View {
                     .ignoresSafeArea()
 
                 scrim
-                controls(safeBottom: geo.safeAreaInsets.bottom)
+                controls
             }
         }
         .background(Color.black.ignoresSafeArea())
@@ -85,7 +85,7 @@ struct OnboardingTourView: View {
 
     // MARK: - Controls
 
-    private func controls(safeBottom: CGFloat) -> some View {
+    private var controls: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 HStack {
@@ -111,18 +111,17 @@ struct OnboardingTourView: View {
                     .padding(.vertical, 14)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dotsBlock = $0 }
 
-                // On the collect step the sheet *is* the control: the tour's own
-                // button steps aside so that going on means picking the seed up.
+                // The collect scene's second beat: the app's own player panel,
+                // docked where the player docks, with Collect as the control.
+                // The tour's button steps aside so that going on means picking
+                // the seed up (or a swipe, which the tour's gesture handles —
+                // left on to the garden, right back to the pin).
                 if director.seedOpened {
-                    TourSeedSheet(seed: TourFixtures.hero, safeBottom: safeBottom) {
+                    TourPlayerPanel(seed: TourFixtures.hero) {
                         director.advance()
                     }
-                    // The sheet lives in the chrome layer, outside the stage's
-                    // forced dark scheme, but it still sits on a night map —
-                    // so it has to carry that scheme itself.
-                    .environment(\.colorScheme, .dark)
-                    .ignoresSafeArea(edges: .bottom)
-                    .transition(.move(edge: .bottom))
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
                     MeadowPrimaryButton(
                         title: director.isLast ? finishTitle : "Next",

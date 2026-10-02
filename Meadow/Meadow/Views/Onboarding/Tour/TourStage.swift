@@ -79,7 +79,11 @@ struct TourStage: View {
                 isOrbiting: director.isOrbiting(reduceMotion: reduceMotion)
                     && scenePhase == .active)
 
-            TourSeedMarker(anchor: seedAnchor, isVisible: director.showsHeroMarker)
+            // The pin is the second way into the collect scene's panel, beside
+            // Next — it is what you would tap on the real map.
+            TourSeedMarker(anchor: seedAnchor, isVisible: director.showsHeroMarker,
+                           isTappable: director.scene == .collect && !director.seedOpened,
+                           onTap: director.openSeed)
         }
         .opacity(director.showsMap ? 1 : 0)
         .scaleEffect(director.showsMap ? 1 : 1.06)
@@ -135,6 +139,8 @@ struct TourStage: View {
 private struct TourSeedMarker: View {
     var anchor: TourSeedAnchor
     var isVisible: Bool
+    var isTappable = false
+    var onTap: () -> Void = {}
 
     @State private var height: CGFloat = 0
 
@@ -147,7 +153,11 @@ private struct TourSeedMarker: View {
                 // being centred on it.
                 .position(x: point.x, y: point.y - height / 2)
                 .opacity(isVisible ? 1 : 0)
-                .allowsHitTesting(false)
+                .contentShape(.rect)
+                .onTapGesture(perform: onTap)
+                .allowsHitTesting(isTappable)
+                .accessibilityAddTraits(isTappable ? .isButton : [])
+                .accessibilityLabel(isTappable ? "Open seed" : "")
         }
     }
 }

@@ -23,12 +23,11 @@ struct TourGardenView: View {
     private var pointsPerSecond: Double { Double(rowHeight) / 1.45 }
 
     var body: some View {
+        // No Planted/Collected toggle: it was a control the tour could not
+        // let anyone use, and the list makes the point better with its room.
         VStack(spacing: 0) {
-            filter
-                .padding(.horizontal, 20)
-                // Clear of the tour's headline, which sits directly above.
-                .padding(.top, 22)
-                .padding(.bottom, 16)
+            // Clear of the tour's headline, which sits directly above.
+            Color.clear.frame(height: 22)
 
             marquee
         }
@@ -70,24 +69,6 @@ struct TourGardenView: View {
             .overlay(alignment: .bottom) { edge(fadingFrom: .bottom) }
         }
         .accessibilityHidden(true)
-    }
-
-    private var filter: some View {
-        HStack(spacing: 0) {
-            segment("Planted", selected: false)
-            segment("Collected", selected: true)
-        }
-        .background(Color.white.opacity(0.08), in: Capsule())
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func segment(_ title: String, selected: Bool) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(selected ? .black : .white.opacity(0.6))
-            .padding(.horizontal, 18)
-            .padding(.vertical, 8)
-            .background(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.clear), in: Capsule())
     }
 
     /// Rows arrive and leave through a fade rather than a hard edge, which is

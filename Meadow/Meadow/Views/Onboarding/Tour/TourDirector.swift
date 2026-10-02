@@ -21,8 +21,12 @@ final class TourDirector {
 
     private(set) var scene: Scene = .plant
 
-    /// True while the collect scene's sheet is up. It rises with the camera
-    /// rather than after it — see `go(to:)`.
+    /// True while the collect scene's seed panel is up.
+    ///
+    /// The scene is two beats now. It lands on the pin at rest, with the
+    /// tour's own Next under it, and only opens the panel when asked — by Next
+    /// or a tap on the pin. Rising with the camera, the panel arrived before
+    /// anyone had seen what it was the panel *of*.
     private(set) var seedOpened = false
 
 
@@ -80,7 +84,7 @@ final class TourDirector {
             // One line for the whole scene. This used to swap the instant the
             // seed opened — half a second in — which was faster than anyone
             // could read either version.
-            return TourCopy(leading: "Every", accented: "seed", trailing: "is someone's pick.")
+            return TourCopy(leading: "Every", accented: "seed", trailing: "is a song left for you.")
         case .garden:
             return TourCopy(leading: "Your", accented: "garden", trailing: "keeps them all.")
         case .explore:
@@ -90,7 +94,10 @@ final class TourDirector {
 
     // MARK: - Script
 
+    /// Forward one beat. On the collect scene the pin comes before the panel,
+    /// so the first step forward opens it rather than leaving the scene.
     func advance() {
+        if scene == .collect && !seedOpened { openSeed(); return }
         guard let next = Scene(rawValue: scene.rawValue + 1) else { return }
         go(to: next)
     }
@@ -98,7 +105,11 @@ final class TourDirector {
     /// Step back one scene. Paired with `advance()` so a swipe can go either
     /// way — a carousel that only moves forward feels broken to anyone who
     /// tries to re-read the previous card.
+    ///
+    /// With the panel up, back is the pin the panel came from, not the
+    /// previous scene: the same two beats, walked in reverse.
     func retreat() {
+        if scene == .collect && seedOpened { closeSeed(); return }
         guard let previous = Scene(rawValue: scene.rawValue - 1) else { return }
         go(to: previous)
     }
@@ -110,11 +121,23 @@ final class TourDirector {
         guard next != scene else { return }
         withAnimation(move) {
             scene = next
-            // The sheet rises in the same breath as the camera stopping and
-            // zooming in. Held back even a few hundred milliseconds it read as
-            // two separate jolts rather than one move.
-            seedOpened = next == .collect
+            // Every arrival is at the first beat, the collect scene included —
+            // the panel waits to be asked for. See `seedOpened`.
+            seedOpened = false
         }
+    }
+
+    /// The collect scene's second beat: the panel rises and the camera eases
+    /// back a little to keep the pin clear above it.
+    func openSeed() {
+        guard scene == .collect, !seedOpened else { return }
+        withAnimation(move) { seedOpened = true }
+    }
+
+    /// Back to the pin at rest.
+    func closeSeed() {
+        guard seedOpened else { return }
+        withAnimation(move) { seedOpened = false }
     }
 
     var canRetreat: Bool { scene.rawValue > 0 }

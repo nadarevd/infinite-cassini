@@ -17,6 +17,7 @@ struct PlayerTrackRow: View {
     var expansion: CGFloat = 0
 
     @Environment(AppModel.self) private var model
+    @Environment(\.playerStaging) private var staging
     /// Natural widths of the two lines, so they can travel from left-aligned
     /// to centred without switching alignment.
     @State private var titleWidth: CGFloat = 0
@@ -40,7 +41,9 @@ struct PlayerTrackRow: View {
 
     var body: some View {
         let t = min(max(expansion, 0), 1)
-        let playable = model.canPlay(track)
+        // A staged panel has no audio but keeps the button: its absence is the
+        // first thing anyone who has seen the real one would notice.
+        let playable = staging != nil || model.canPlay(track)
         let heroHeight = Metric.heroCover + Metric.coverToText + Metric.textHeight
             + (playable ? Metric.textToPlay + Metric.heroPlay : 0)
 
@@ -100,6 +103,9 @@ struct PlayerTrackRow: View {
 
             if playable {
                 PlayerPlayButton(track: track, seed: seed, size: play)
+                    // Drawn, not live: a tap would hand a fixture with no
+                    // preview to the real audio player.
+                    .allowsHitTesting(staging == nil)
                     .offset(x: lerp(w - Metric.rowPlay, (w - Metric.heroPlay) / 2, t),
                             y: lerp(rowPlayY, heroPlayY, t))
             }

@@ -8,6 +8,29 @@ enum PlayerChipLayout {
     case hugging
 }
 
+/// Fixed answers for a player drawn from fixture data — the tour's seed sheet —
+/// in place of the ones `AppModel` would work out from the live location.
+///
+/// The tour shows the real panel rather than a picture of it, but nothing in
+/// it may reach the model: no fix to measure a distance from, no audio to
+/// play, no Apple Music to leave for. With this in the environment the panel
+/// reads its verdicts from here and its controls that would leave the tour
+/// are drawn but take no touches. Nil everywhere else, so the app's own
+/// player behaves exactly as before.
+struct PlayerStaging {
+    /// Stands in for `AppModel.reach(to:)`.
+    var reach: SeedReach
+    /// The walk label beside the arrow, already formatted.
+    var distance: String
+    /// Whether to draw the Apple Music chip. Drawn only: a tour that opens
+    /// the Music app has lost its audience.
+    var showsAppleMusic = true
+}
+
+extension EnvironmentValues {
+    @Entry var playerStaging: PlayerStaging? = nil
+}
+
 /// One filled capsule in the player: an 18pt icon, a short label, or both.
 ///
 /// Only what you can press gets the fill — the heart, Info, and Collect when
@@ -158,6 +181,7 @@ struct PlayerChipRow: View {
     var appleMusicURL: URL? = nil
 
     @Environment(AppModel.self) private var model
+    @Environment(\.playerStaging) private var staging
     @State private var showsInfo = false
 
     var body: some View {
@@ -176,13 +200,16 @@ struct PlayerChipRow: View {
             // Map likes are for seeds you can see (80 m); the feed's heart has
             // no such rule. A design choice, not a security boundary.
             PlayerLoveChip(count: seed.likeCount, isLiked: seed.isLikedByMe,
-                           canLike: model.visibility(of: seed).isRevealed,
+                           canLike: staging != nil || model.visibility(of: seed).isRevealed,
                            explainDisabled: {
                                model.toasts.show("Get closer to like", symbol: "figure.walk")
                            },
                            action: toggleLike)
 
-            if let appleMusicURL {
+            if staging?.showsAppleMusic == true {
+                PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1)
+                    .accessibilityHidden(true)
+            } else if staging == nil, let appleMusicURL {
                 Link(destination: appleMusicURL) {
                     PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1)
                 }
@@ -215,7 +242,7 @@ struct PlayerChipRow: View {
             // collecting would actually work. Every other verdict — too far,
             // no fix, already yours — is not something a chip can fix, so the
             // count stays and `CollectButton` keeps the one copy of the rules.
-            let reach = model.reach(to: seed)
+            let reach = staging?.reach ?? model.reach(to: seed)
             if reach.isCollectable {
                 CollectButton(reach: reach, prominence: .chip, collect: collect)
             } else {
@@ -226,7 +253,10 @@ struct PlayerChipRow: View {
             PlayerStat(icon: Image(.commentText), text: seed.commentCount.compactCount,
                        accessibilityText: seed.commentCount == 1 ? "1 comment" : "\(seed.commentCount) comments")
 
-            if let here = model.location.currentCoordinate {
+            if let staged = staging?.distance {
+                PlayerStat(icon: Image(.locationArrow), text: staged,
+                           accessibilityText: "\(staged) away", iconInset: 2)
+            } else if let here = model.location.currentCoordinate {
                 let distance = seed.distance(from: here).walkLabel
                 // Figma draws the arrow at 14pt in the 18pt slot; it fills its
                 // box, where the other icons keep a margin.
