@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// Account management: who you're signed in as, sign out, and deletion.
@@ -9,6 +10,8 @@ struct AccountSettingsView: View {
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var failure: String?
+    /// Kept alive for the Apple confirmation; the controller holds it weakly.
+    @State private var appleRequest = AppleIDRequest()
 
     var body: some View {
         List {
@@ -96,8 +99,31 @@ struct AccountSettingsView: View {
         defer { isDeleting = false }
         do {
             try await model.deleteAccount()
+        } catch AuthError.needsAppleAuthorization {
+            // Signed in with Apple: Apple has to confirm, so the server can
+            // revoke Meadow's access along with the account.
+            do {
+                let code = try await appleAuthorizationCode()
+                try await model.deleteAccount(appleAuthorizationCode: code)
+            } catch let error as ASAuthorizationError where error.code == .canceled {
+                // Backing out of Apple's sheet is backing out of the delete.
+            } catch {
+                failure = error.localizedDescription
+            }
         } catch {
             failure = error.localizedDescription
         }
+    }
+
+    private func appleAuthorizationCode() async throws -> String {
+        let authorization = try await withCheckedThrowingContinuation { continuation in
+            appleRequest.start { continuation.resume(with: $0) }
+        }
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let data = credential.authorizationCode,
+              let code = String(data: data, encoding: .utf8) else {
+            throw AuthError.server("Apple didn't return a confirmation code.")
+        }
+        return code
     }
 }

@@ -935,9 +935,9 @@ final class AppModel {
         forgetAccount()
     }
 
-    func deleteAccount() async throws {
+    func deleteAccount(appleAuthorizationCode: String? = nil) async throws {
         guard let auth else { throw AuthError.notConfigured }
-        try await auth.deleteAccount()
+        try await auth.deleteAccount(appleAuthorizationCode: appleAuthorizationCode)
         forgetAccount()
     }
 

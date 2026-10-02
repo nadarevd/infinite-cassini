@@ -40,7 +40,10 @@ protocol MeadowAuth: AnyObject {
     /// Sends the confirmation email again, for somebody who never got the first.
     func resendVerification(email: String) async throws
     /// Irreversibly deletes the account and everything attached to it.
-    func deleteAccount() async throws
+    /// An account that signed in with Apple needs a fresh authorization code
+    /// so the server can revoke the grant; without one this throws
+    /// `AuthError.needsAppleAuthorization`.
+    func deleteAccount(appleAuthorizationCode: String?) async throws
 
     /// A short-lived PostgREST bearer token, refreshed as needed.
     func postgrestToken() async throws -> String
@@ -66,6 +69,8 @@ enum AuthError: LocalizedError {
     /// 401). The only error that means "sign in again"; everything else is
     /// the network or a server having a bad moment.
     case sessionRejected
+    /// Deleting an Apple account needs Apple to confirm first (HTTP 428).
+    case needsAppleAuthorization
     case server(String)
 
     var errorDescription: String? {
@@ -73,6 +78,7 @@ enum AuthError: LocalizedError {
         case .notConfigured: return "No backend configured. Fill in APIConfig."
         case .notSignedIn:   return "You need to sign in first."
         case .sessionRejected: return "Your session has ended. Sign in again."
+        case .needsAppleAuthorization: return "Confirm with Apple to delete this account."
         case .server(let m): return m
         }
     }
@@ -220,14 +226,22 @@ final class BetterAuthClient: MeadowAuth {
 
     /// App Store Guideline 5.1.1(v): an app that creates accounts must let the
     /// user destroy one. The server cascades every seed, like and comment.
-    func deleteAccount() async throws {
+    func deleteAccount(appleAuthorizationCode: String?) async throws {
         guard let session else { throw AuthError.notSignedIn }
 
         var request = URLRequest(url: authURL.appending(path: "account"))
         request.httpMethod = "DELETE"
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        if let appleAuthorizationCode {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(
+                withJSONObject: ["appleAuthorizationCode": appleAuthorizationCode])
+        }
 
         let (data, response) = try await Self.network.data(for: request)
+        if (response as? HTTPURLResponse)?.statusCode == 428 {
+            throw AuthError.needsAppleAuthorization
+        }
         try Self.check(response, data)
 
         // Only clear locally once the server confirms, so a failed delete
