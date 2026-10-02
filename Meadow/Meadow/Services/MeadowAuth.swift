@@ -62,12 +62,17 @@ enum SignUpOutcome: Sendable {
 enum AuthError: LocalizedError {
     case notConfigured
     case notSignedIn
+    /// The auth service looked at the stored session and refused it (HTTP
+    /// 401). The only error that means "sign in again"; everything else is
+    /// the network or a server having a bad moment.
+    case sessionRejected
     case server(String)
 
     var errorDescription: String? {
         switch self {
         case .notConfigured: return "No backend configured. Fill in APIConfig."
         case .notSignedIn:   return "You need to sign in first."
+        case .sessionRejected: return "Your session has ended. Sign in again."
         case .server(let m): return m
         }
     }
@@ -136,8 +141,11 @@ final class BetterAuthClient: MeadowAuth {
 
     func restore() async {
         guard session != nil else { return }
-        // Trust the stored token only as far as the server confirms it.
-        do { _ = try await postgrestToken() } catch { await signOut() }
+        // Sign out only when the server says the session is no good. Offline,
+        // a timeout, a 5xx or a tunnel outage all used to land here too, and
+        // logged people out for opening the app on the subway; the session
+        // stays, and the next request tries again.
+        do { _ = try await postgrestToken() } catch AuthError.sessionRejected { await signOut() } catch {}
     }
 
     /// Signs up, and reports whether the account is usable yet.
@@ -191,6 +199,9 @@ final class BetterAuthClient: MeadowAuth {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await Self.network.data(for: request)
+        // 401 alone: a 403 can come from a proxy or CDN in the way, which says
+        // nothing about whether the session is valid.
+        if (response as? HTTPURLResponse)?.statusCode == 401 { throw AuthError.sessionRejected }
         try Self.check(response, data)
     }
 
