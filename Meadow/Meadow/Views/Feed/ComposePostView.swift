@@ -108,6 +108,7 @@ struct ComposePostView: View {
             Button { showSeedPicker = true } label: {
                 Image(systemName: "leaf.fill")
             }
+            .accessibilityLabel("Attach a seed")
             .disabled(model.plantedSeeds.isEmpty)
 
             if isAttaching { ProgressView().controlSize(.small) }

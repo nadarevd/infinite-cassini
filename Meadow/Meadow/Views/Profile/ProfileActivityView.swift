@@ -13,6 +13,9 @@ final class ProfileActivityStore: ActivityReacting {
     private(set) var isLoadingMore = false
     /// False once a page comes back short: there is nothing older to ask for.
     private(set) var hasMore = true
+    /// The first page failed. Shown as an error, not as an empty lane, so a
+    /// dropped connection does not read as your posts being gone.
+    private(set) var failed = false
 
     /// Small, because every lane loads its first page when a profile opens.
     static let pageSize = 20
@@ -33,8 +36,10 @@ final class ProfileActivityStore: ActivityReacting {
                                                          limit: Self.pageSize, before: nil) else {
             // Cancelled or failed: keep whatever is already on screen rather
             // than blanking a lane the person is looking at.
+            if !Task.isCancelled { failed = items.isEmpty }
             return
         }
+        failed = false
         items = fetched
         hasMore = fetched.count == Self.pageSize
     }
@@ -264,6 +269,8 @@ private struct ProfileLanePage: View {
                         }
                     }
                 }
+            } else if let store, !store.isLoading, store.failed {
+                LaneRetry { await store.load(userID: userID, lane: lane) }
             } else if let store, !store.isLoading {
                 Text(ProfileTab.lane(lane).empty)
                     .font(.footnote)
@@ -307,10 +314,13 @@ private struct ProfileSeedsPage: View {
     @State private var seeds: [Seed]?
     @State private var hasMore = true
     @State private var isLoadingMore = false
+    @State private var failed = false
 
     var body: some View {
         VStack(spacing: 0) {
-            if let seeds, !seeds.isEmpty {
+            if failed, seeds?.isEmpty ?? true {
+                LaneRetry { await loadFirst() }
+            } else if let seeds, !seeds.isEmpty {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(seeds) { seed in
                         Button {
@@ -336,15 +346,19 @@ private struct ProfileSeedsPage: View {
                 ProgressView().padding(.vertical, 40)
             }
         }
-        .task(id: reloadToken) {
-            // A failed refresh keeps what is already showing.
-            let size = ProfileActivityStore.pageSize
-            if let fetched = try? await model.backend.recentSeeds(by: userID, limit: size, before: nil) {
-                seeds = fetched
-                hasMore = fetched.count == size
-            } else if seeds == nil {
-                seeds = []
-            }
+        .task(id: reloadToken) { await loadFirst() }
+    }
+
+    /// A failed refresh keeps what is already showing.
+    private func loadFirst() async {
+        let size = ProfileActivityStore.pageSize
+        if let fetched = try? await model.backend.recentSeeds(by: userID, limit: size, before: nil) {
+            seeds = fetched
+            hasMore = fetched.count == size
+            failed = false
+        } else if !Task.isCancelled {
+            failed = seeds?.isEmpty ?? true
+            if seeds == nil { seeds = [] }
         }
     }
 
@@ -480,5 +494,22 @@ extension ActivityLane {
         case .reposts: return "Nothing passed on yet."
         case .likes:   return "Nothing liked yet."
         }
+    }
+}
+
+/// A lane whose first page failed: says so, with a way to ask again.
+private struct LaneRetry: View {
+    var retry: () async -> Void
+
+    var body: some View {
+        Button {
+            Task { await retry() }
+        } label: {
+            Label("Couldn't load this. Tap to retry.", systemImage: "arrow.clockwise")
+                .font(.footnote)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .padding(.vertical, 40)
     }
 }
