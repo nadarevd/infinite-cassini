@@ -925,23 +925,29 @@ final class AppModel {
 
     func signOut() async {
         await auth?.signOut()
-        me = nil
-        nearbySeeds = []
-        plantedSeeds = []
-        collectedSeeds = []
-        // Onboarding belongs to an account, not the device. Left set, the next
-        // sign-in skips straight past the funnel — so a brand-new Apple
-        // account landed on a blank profile with no name or handle.
-        settings.hasOnboarded = false
+        forgetAccount()
     }
 
     func deleteAccount() async throws {
         guard let auth else { throw AuthError.notConfigured }
         try await auth.deleteAccount()
+        forgetAccount()
+    }
+
+    /// Everything that belongs to the account rather than the device, cleared
+    /// so the next person to sign in on this phone starts from nothing.
+    private func forgetAccount() {
+        collectSession.end(.stopped)
+        seedPlayer.dismiss()
         me = nil
         nearbySeeds = []
         plantedSeeds = []
         collectedSeeds = []
+        plantsThisWeek = 0
+        quests = QuestFactory.weeklyQuests()
+        homePlace = nil
+        distance.clear()
+        notifications.clear()
         // Onboarding belongs to an account, not the device. Left set, the next
         // sign-in skips straight past the funnel — so a brand-new Apple
         // account landed on a blank profile with no name or handle.

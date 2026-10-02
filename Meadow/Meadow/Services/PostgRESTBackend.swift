@@ -877,7 +877,9 @@ final class PostgRESTBackend: MeadowBackend {
 
     private func wallActor(for userID: UUID, hintedBy items: [Activity]) async -> ActivityActor? {
         let isSelf = userID == currentUserID
-        if isSelf, let cachedSelfActor { return cachedSelfActor }
+        // Checked against the id: after a sign-out the cache is somebody
+        // else's, and their name would head the next person's Reposts lane.
+        if isSelf, let cachedSelfActor, cachedSelfActor.id == userID { return cachedSelfActor }
         if let found = items.first(where: { $0.actor.id == userID })?.actor {
             if isSelf { cachedSelfActor = found }
             return found

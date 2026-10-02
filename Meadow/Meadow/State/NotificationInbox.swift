@@ -35,6 +35,16 @@ final class NotificationInbox {
 
     // MARK: - Loading
 
+    /// Empties the inbox, for a sign-out.
+    func clear() {
+        loadTask?.cancel()
+        items = []
+        unreadCount = 0
+        cursor = nil
+        reachedEnd = false
+        failure = nil
+    }
+
     func refresh() async {
         loadTask?.cancel()
         cursor = nil

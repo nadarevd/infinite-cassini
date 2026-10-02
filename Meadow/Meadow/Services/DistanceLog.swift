@@ -131,6 +131,13 @@ final class DistanceLog {
         save()
     }
 
+    /// Forgets all history, for a sign-out: walking belongs to the account.
+    func clear() {
+        metersByHour = [:]
+        UserDefaults.standard.removeObject(forKey: Self.demoFlagKey)
+        save()
+    }
+
     private func load() {
         guard let data = try? Data(contentsOf: fileURL),
               let entries = try? JSONDecoder().decode([Entry].self, from: data) else { return }
