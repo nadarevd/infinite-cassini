@@ -205,9 +205,6 @@ final class BetterAuthClient: MeadowAuth {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await Self.network.data(for: request)
-        // 401 alone: a 403 can come from a proxy or CDN in the way, which says
-        // nothing about whether the session is valid.
-        if (response as? HTTPURLResponse)?.statusCode == 401 { throw AuthError.sessionRejected }
         try Self.check(response, data)
     }
 
@@ -299,6 +296,9 @@ final class BetterAuthClient: MeadowAuth {
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await Self.network.data(for: request)
+        // 401 alone means the stored session was refused. A 403 can come from
+        // a proxy or CDN in the way, and says nothing about the session.
+        if (response as? HTTPURLResponse)?.statusCode == 401 { throw AuthError.sessionRejected }
         try Self.check(response, data)
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

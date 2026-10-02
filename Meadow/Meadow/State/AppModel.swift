@@ -976,6 +976,14 @@ final class AppModel {
         plantedSeeds = []
         collectedSeeds = []
         gardenLoadedAt = nil
+        // Otherwise the first fix after signing back in, near where the last
+        // person was, never refetches and the map stays empty.
+        lastFetchCoordinate = nil
+        player.stop()
+        completedQuestIDs = []
+        UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
+        settings.bufferPlaylistID = nil
+        settings.lastBufferExportAt = nil
         plantsThisWeek = 0
         quests = QuestFactory.weeklyQuests()
         homePlace = nil
