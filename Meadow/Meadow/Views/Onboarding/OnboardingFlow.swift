@@ -86,6 +86,17 @@ struct OnboardingFlow: View {
                         onContinue: { advance(from: step) }
                     ) {
                         accountFields
+                    } footer: {
+                        // Somebody who already has an account and tapped the
+                        // wrong button should not have to go back to find it.
+                        Button { go(.signIn) } label: {
+                            Text(Self.logInPrompt)
+                                .font(.footnote)
+                                .foregroundStyle(Meadow.inkSecondary)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("signup.login")
                     }
                     .meadowKeyboardBar(focus: $accountFocus, order: [.email, .password])
                 case .profile:
@@ -159,6 +170,16 @@ struct OnboardingFlow: View {
         }
     }
 
+    /// One `Text`, so it is one element to VoiceOver and wraps as a sentence.
+    private static var logInPrompt: AttributedString {
+        var prompt = AttributedString("Already have an account? ")
+        var link = AttributedString("Log in")
+        link.foregroundColor = Meadow.accent
+        link.font = .footnote.weight(.semibold)
+        prompt.append(link)
+        return prompt
+    }
+
     private func go(_ next: Stage) {
         goingForward = true
         previous.append(stage)
@@ -218,7 +239,8 @@ struct OnboardingFlow: View {
             }
             .staggered(1)
         }
-        termsAgreement
+        SignupConsent(isAccepted: $acceptedTerms)
+            .padding(.top, -Meadow.Space.s)
             .staggered(2)
     }
 
@@ -250,29 +272,6 @@ struct OnboardingFlow: View {
             return (missing == 1 ? "1 more character." : "\(missing) more characters.", .neutral)
         }
         return ("Good to go.", .valid)
-    }
-
-    private var termsAgreement: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Button {
-                acceptedTerms.toggle()
-            } label: {
-                Image(systemName: acceptedTerms ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(acceptedTerms ? Color.accentColor : .secondary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("I agree to the Terms of Use and Privacy Policy")
-            .accessibilityAddTraits(acceptedTerms ? [.isSelected, .isButton] : .isButton)
-
-            Text(TermsAgreement.text(prefix: "I agree to the"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .tint(Color.accentColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Account creation
