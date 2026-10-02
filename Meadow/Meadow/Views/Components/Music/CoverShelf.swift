@@ -11,6 +11,8 @@ struct CoverShelf: View {
     var tracks: [MusicTrack]
     var onSelect: (MusicTrack) -> Void
 
+    @Environment(\.listInset) private var inset
+
     var body: some View {
         if !tracks.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
@@ -23,7 +25,7 @@ struct CoverShelf: View {
                     }
                     .scrollTargetLayout()
                 }
-                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .contentMargins(.horizontal, inset, for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollIndicators(.hidden)
             }

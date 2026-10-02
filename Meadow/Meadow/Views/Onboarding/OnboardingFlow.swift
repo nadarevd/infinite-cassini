@@ -105,7 +105,7 @@ struct OnboardingFlow: View {
                         avatarImage: $avatarImage, bannerImage: $bannerImage,
                         onBack: back, onContinue: { advance(from: step) })
                 case .song:
-                    SignupSongView(track: $favoriteTrack,
+                    SignupSongView(track: $favoriteTrack, provider: catalogProvider,
                                    onBack: back, onContinue: { advance(from: step) })
                 case .catalog:
                     SignupCatalogView(provider: $catalogProvider,

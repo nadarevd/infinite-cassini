@@ -4,14 +4,17 @@ import SwiftUI
 ///
 /// A switch and nothing else, so a new state is a new case here and a new
 /// view, never a new flag threaded through the existing ones.
-struct SongSearchContent: View {
+struct SongSearchContent<Header: View>: View {
     var search: SongSearchModel
     var onSelect: (MusicTrack) -> Void
+    /// Pinned above the shelves, inside their scroll view. The signup song
+    /// step puts the chosen song here; planting has nothing to pin.
+    @ViewBuilder var header: () -> Header
 
     var body: some View {
         switch search.phase {
         case .idle:
-            SongSearchShelves(search: search, onSelect: onSelect)
+            SongSearchShelves(search: search, onSelect: onSelect, header: header)
         case .searching:
             SongSearchSkeletonList(catalogName: search.catalogName)
         case .results(let results):
@@ -35,16 +38,23 @@ struct SongSearchContent: View {
     }
 }
 
+extension SongSearchContent where Header == EmptyView {
+    init(search: SongSearchModel, onSelect: @escaping (MusicTrack) -> Void) {
+        self.init(search: search, onSelect: onSelect, header: { EmptyView() })
+    }
+}
+
 /// Before anything is typed: what is popular, and what you have been playing.
 ///
 /// Never your own garden. A song you already planted or collected is the one
 /// song the sheet should not nudge you to plant again.
-private struct SongSearchShelves: View {
+private struct SongSearchShelves<Header: View>: View {
     var search: SongSearchModel
     var onSelect: (MusicTrack) -> Void
+    var header: () -> Header
 
     var body: some View {
-        if search.popular.isEmpty && search.recent.isEmpty {
+        if search.popular.isEmpty && search.recent.isEmpty && Header.self == EmptyView.self {
             SongSearchMessage {
                 IconMessageView(
                     symbol: "music.note",
@@ -54,6 +64,7 @@ private struct SongSearchShelves: View {
         } else {
             ScrollView {
                 VStack(spacing: 8) {
+                    header()
                     CoverShelf(title: "Popular songs", detail: search.catalogName,
                                tracks: search.popular, onSelect: onSelect)
                     CoverShelf(title: "Recently listened to",
@@ -70,6 +81,8 @@ private struct SongSearchResultsList: View {
     var catalogName: String
     var onSelect: (MusicTrack) -> Void
 
+    @Environment(\.listInset) private var inset
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -80,7 +93,7 @@ private struct SongSearchResultsList: View {
                     SectionHeader(title: "Songs")
                     ForEach(results.others) { track in
                         TrackRow(track: track) { onSelect(track) }
-                        Divider().padding(.leading, TrackRow.dividerInset)
+                        Divider().padding(.leading, TrackRow.dividerInset(listInset: inset))
                     }
                 }
             }

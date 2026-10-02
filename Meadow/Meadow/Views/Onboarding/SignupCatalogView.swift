@@ -7,6 +7,13 @@ import SwiftUI
 /// anyway. Apple Music is the upgrade for people who already pay for it, and
 /// saying so plainly is better than discovering the requirement at the first
 /// search that fails.
+///
+/// It comes before the song step now, because that step searches the catalog
+/// chosen here. Asking afterwards meant somebody picked a song from one
+/// catalog and then switched to another that might not have it.
+///
+/// Rows, not cards: two options are a list, and a boxed card around each one
+/// made a single choice read as two separate decisions.
 struct SignupCatalogView: View {
     @Binding var provider: MusicProviderKind
     let onBack: () -> Void
@@ -14,7 +21,7 @@ struct SignupCatalogView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let offered: [MusicProviderKind] = [.previewCatalog, .appleMusic]
+    private static let offered: [MusicProviderKind] = [.appleMusic, .previewCatalog]
 
     var body: some View {
         OnboardingScaffold(
@@ -26,12 +33,24 @@ struct SignupCatalogView: View {
             onBack: onBack,
             onContinue: onContinue
         ) {
-            VStack(spacing: 12) {
-                ForEach(Self.offered) { kind in
-                    option(kind)
+            VStack(alignment: .leading, spacing: Meadow.Space.l) {
+                VStack(spacing: 0) {
+                    separator
+                    ForEach(Self.offered) { kind in
+                        option(kind)
+                        separator
+                    }
                 }
+
+                Text("You can switch any time in Settings.")
+                    .font(.footnote)
+                    .foregroundStyle(Meadow.inkSecondary)
             }
         }
+    }
+
+    private var separator: some View {
+        Rectangle().fill(Meadow.fieldBorder).frame(height: 1)
     }
 
     private func option(_ kind: MusicProviderKind) -> some View {
@@ -39,74 +58,64 @@ struct SignupCatalogView: View {
         return Button {
             withAnimation(reduceMotion ? nil : Meadow.Motion.enter(0.22)) { provider = kind }
         } label: {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: symbol(kind))
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(selected ? Meadow.onAccent : Meadow.inkSecondary)
-                    .frame(width: 46, height: 46)
-                    .background {
-                        if selected {
-                            Circle().fill(Meadow.accent)
-                        } else {
-                            Circle().fill(Meadow.field)
-                                .overlay(Circle().strokeBorder(Meadow.border, lineWidth: 1))
-                        }
-                    }
+            HStack(spacing: Meadow.Space.l) {
+                CatalogMark.view(for: kind)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(kind.displayName)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.catalogName)
                         .font(.headline)
                         .foregroundStyle(Meadow.ink)
                     Text(detail(kind))
-                        .font(.footnote)
+                        .font(.subheadline)
                         .foregroundStyle(Meadow.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                    if let caveat = caveat(kind) {
-                        Label(caveat, systemImage: "info.circle")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(Meadow.inkSecondary)
-                            .padding(.top, 2)
-                    }
+                    Text(note(kind))
+                        .font(.footnote)
+                        .foregroundStyle(Meadow.inkSecondary.opacity(0.7))
                 }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)
 
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? Meadow.accent : Meadow.border)
-                    .contentTransition(.symbolEffect(.replace))
+                radio(selected)
             }
-            .padding(16)
-            .background(selected ? Meadow.accent.opacity(0.08) : Meadow.field,
-                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(selected ? Meadow.accent : Meadow.border,
-                              lineWidth: selected ? 1.5 : 1))
+            .padding(.vertical, Meadow.Space.l)
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityIdentifier("signup.catalog.\(kind.rawValue)")
     }
 
-    private func symbol(_ kind: MusicProviderKind) -> String {
-        switch kind {
-        case .appleMusic: return "music.note.house.fill"
-        default:          return "waveform"
+    private func radio(_ selected: Bool) -> some View {
+        ZStack {
+            Circle()
+                .strokeBorder(Meadow.inkSecondary.opacity(selected ? 0 : 0.6), lineWidth: 1.5)
+            if selected {
+                Circle().fill(Meadow.accent)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Meadow.onBrand)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
         }
+        .frame(width: 24, height: 24)
     }
 
     private func detail(_ kind: MusicProviderKind) -> String {
         switch kind {
-        case .appleMusic:
-            return "Your full library and everything in the catalog, searched through Apple Music."
-        default:
-            return "Millions of songs with real 30-second previews. Nothing to sign up for."
+        case .appleMusic: return "Your library and the full catalog."
+        default:          return "Millions of 30-second previews."
         }
     }
 
-    private func caveat(_ kind: MusicProviderKind) -> String? {
-        kind == .appleMusic ? "Needs an Apple Music subscription on this device." : nil
+    /// The fine print, said quietly but said here: the subscription is the
+    /// thing people find out about too late.
+    private func note(_ kind: MusicProviderKind) -> String {
+        switch kind {
+        case .appleMusic: return "Needs an Apple Music subscription"
+        default:          return "Free. Nothing to sign up for."
+        }
     }
 }

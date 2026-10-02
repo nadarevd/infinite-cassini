@@ -10,10 +10,11 @@ struct TrackRow: View {
     var onSelect: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(\.listInset) private var inset
 
     static let coverSize: CGFloat = 52
     /// Where a divider under this row should start: past the cover.
-    static let dividerInset: CGFloat = 16 + coverSize + 12
+    static func dividerInset(listInset: CGFloat) -> CGFloat { listInset + coverSize + 12 }
 
     private var isPreviewing: Bool { model.player.isCurrent(track) && model.player.isPlaying }
 
@@ -41,7 +42,7 @@ struct TrackRow: View {
 
             PreviewButton(track: track)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, inset)
         .padding(.vertical, 8)
     }
 
@@ -67,6 +68,8 @@ struct TrackRow: View {
 /// The loading stand-in for a `TrackRow`, at exactly its size, so results
 /// land without the list moving under the finger.
 struct TrackRowSkeleton: View {
+    @Environment(\.listInset) private var inset
+
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -78,7 +81,7 @@ struct TrackRowSkeleton: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(Color(.tertiarySystemFill))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, inset)
         .padding(.vertical, 8)
         .accessibilityHidden(true)
     }

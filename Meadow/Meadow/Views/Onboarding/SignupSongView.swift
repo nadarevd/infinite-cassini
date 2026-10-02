@@ -2,214 +2,153 @@ import SwiftUI
 
 /// One song, pinned to the profile.
 ///
-/// This is where the record finally earns its place: a record for a record,
-/// rather than a record standing in for a photograph. The chosen cover goes in
-/// the label, which is what a label is for, and the preview plays as soon as it
-/// lands — the step demonstrates the thing it is asking for.
+/// This is the plant-a-song search, not a lookalike of it: the same search
+/// field, the same shelves before anything is typed, the same top result and
+/// rows with their preview buttons. Somebody learns how to find a song once,
+/// here, and it works the same way the first time they plant one. It used to
+/// be a separate, simpler search that ranked differently and had no previews,
+/// which taught the wrong thing a step before the real thing.
+///
+/// It searches the catalog chosen on the step before, through the same
+/// `SongSearchModel` planting builds — the account's catalog is not set until
+/// the account exists, so it is built from the choice directly.
 struct SignupSongView: View {
     @Binding var track: MusicTrack?
+    let provider: MusicProviderKind
     let onBack: () -> Void
     let onContinue: () -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var query = ""
-    @State private var results: [MusicTrack] = []
-    @State private var isSearching = false
-    @State private var searchTask: Task<Void, Never>?
-    @State private var searchError: String?
-    @FocusState private var searching: Bool
+    @State private var search: SongSearchModel?
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         OnboardingScaffold(
             step: .song,
             title: OnboardingStep.song.title,
             subtitle: OnboardingStep.song.subtitle,
-            continueLabel: OnboardingStep.song.continueLabel,
-            canContinue: track != nil,
-            errorMessage: searchError,
-            secondaryLabel: track == nil ? "Skip for now" : "Choose another",
-            onSecondary: {
-                if track == nil { onContinue() } else { clearChoice() }
-            },
+            // Nothing to confirm until something is chosen; the way on before
+            // that is the quiet skip, not a disabled button promising more.
+            continueLabel: track == nil ? nil : OnboardingStep.song.continueLabel,
+            secondaryLabel: track == nil ? "Skip for now" : nil,
+            onSecondary: { stop(); onContinue() },
+            scrolls: false,
             onBack: { stop(); onBack() },
             onContinue: { stop(); onContinue() }
         ) {
-            if let track {
-                chosen(track)
-            } else {
-                search
+            VStack(spacing: 0) {
+                // A plain stack above the content, never an inset of it: the
+                // content swaps views as the phase changes, and a field hosted
+                // by a view that swaps loses focus on every keystroke.
+                if track == nil, let search {
+                    SearchField(
+                        prompt: "Song, artist or album",
+                        text: Bindable(search).query,
+                        isFocused: $isSearchFocused,
+                        onSubmit: search.retry)
+                        .accessibilityIdentifier("signup.songQuery")
+                        .padding(.horizontal, Meadow.margin)
+                        .padding(.bottom, Meadow.Space.xs)
+                        .transition(.opacity)
+                }
+
+                if let search {
+                    SongSearchContent(search: search, onSelect: choose) {
+                        if let track { chosen(track) }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                } else {
+                    Spacer()
+                }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .environment(\.listInset, Meadow.margin)
         }
+        .task(id: provider) { await start() }
         .onDisappear(perform: stop)
     }
 
     // MARK: - Chosen
 
+    /// The pick, pinned above the shelves so a second thought is one tap on a
+    /// cover below it rather than a trip back into search.
     private func chosen(_ track: MusicTrack) -> some View {
-        VStack(spacing: 18) {
-            SignupRecord(isSpinning: model.player.isCurrent(track) && model.player.isPlaying) {
-                SignupRecordCover(url: track.artworkURL)
-            }
-            .frame(maxWidth: 190)
-            .shadow(color: .black.opacity(0.18), radius: 20, y: 12)
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "Your song")
 
-            VStack(spacing: 4) {
-                Text(track.title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Meadow.ink)
-                    .multilineTextAlignment(.center)
-                Text(track.artistName)
-                    .font(.subheadline)
-                    .foregroundStyle(Meadow.inkSecondary)
-            }
-
-            if track.previewURL != nil {
-                Button {
-                    model.player.toggle(track)
-                } label: {
-                    Label(model.player.isCurrent(track) && model.player.isPlaying
-                          ? "Pause preview" : "Play preview",
-                          systemImage: model.player.isCurrent(track) && model.player.isPlaying
-                          ? "pause.fill" : "play.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Meadow.accent)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 11)
-                        .background(Meadow.accent.opacity(0.14), in: Capsule())
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.pressable)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Your song: \(track.title) by \(track.artistName)")
-    }
-
-    // MARK: - Search
-
-    private var search: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // The same radar the permissions step uses, turning: records
-            // orbiting you, which is the picture the whole app is selling.
-            if results.isEmpty {
-                SignupRadar(covers: SignupPermissionsView.nearbyCovers,
-                            isOrbiting: true, diameter: 72)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 4)
-                    .transition(.opacity)
-            }
-
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Meadow.inkSecondary)
-                TextField("Song or artist", text: $query)
-                    .focused($searching)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("signup.songQuery")
-                if isSearching { ProgressView().controlSize(.small) }
-            }
-            .font(.body)
-            .foregroundStyle(Meadow.ink)
-            .tint(Meadow.accent)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 18)
-            .background(Meadow.field, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(searching ? Meadow.accent : Meadow.border,
-                              lineWidth: searching ? 1.5 : 1))
-
-            if results.isEmpty {
-                Text(query.isEmpty
-                     ? "The one you'd want a stranger to hear first."
-                     : (isSearching ? "Searching…" : "Nothing for “\(query)”."))
-                    .font(.footnote)
-                    .foregroundStyle(Meadow.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(results) { result in
-                        Button { choose(result) } label: { row(result) }
-                            .buttonStyle(.pressable)
-                        if result.id != results.last?.id {
-                            Rectangle().fill(Meadow.border).frame(height: 1).padding(.leading, 64)
-                        }
+            HStack(spacing: Meadow.Space.m) {
+                ArtworkView(url: track.artworkURL, size: 76, cornerRadius: 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.title)
+                        .font(.headline)
+                        .foregroundStyle(Meadow.ink)
+                    Text(track.artistName)
+                        .font(.subheadline)
+                        .foregroundStyle(Meadow.inkSecondary)
+                    if let genre = track.genre {
+                        Text(genre)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Meadow.inkSecondary)
+                            .padding(.horizontal, Meadow.Space.s)
+                            .padding(.vertical, 3)
+                            .background(Color(.tertiarySystemFill), in: Capsule())
+                            .padding(.top, Meadow.Space.xs)
                     }
                 }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                PreviewButton(track: track, diameter: 44)
             }
-        }
-        .onChange(of: query) { _, value in scheduleSearch(value) }
-    }
+            .padding(Meadow.Space.m)
+            .background(Meadow.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Meadow.fieldBorder, lineWidth: 1))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Your song: \(track.title) by \(track.artistName)")
+            .accessibilityIdentifier("signup.chosenSong")
+            .padding(.horizontal, Meadow.margin)
 
-    private func row(_ result: MusicTrack) -> some View {
-        HStack(spacing: 12) {
-            ArtworkView(url: result.artworkURL, size: 52, cornerRadius: 10)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(result.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Meadow.ink)
-                    .lineLimit(1)
-                Text(result.artistName)
-                    .font(.caption)
-                    .foregroundStyle(Meadow.inkSecondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "plus.circle.fill")
-                .font(.system(size: 22))
+            Button("Choose another", action: chooseAnother)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Meadow.accent)
+                .frame(minHeight: 44)
+                .padding(.horizontal, Meadow.margin)
+                .padding(.top, Meadow.Space.xs)
+                .accessibilityIdentifier("signup.chooseAnother")
         }
-        .padding(.vertical, 10)
-        .contentShape(.rect)
+        .transition(.opacity)
     }
 
     // MARK: - Actions
 
-    /// Debounced, so typing a title does not fire a request per keystroke.
-    private func scheduleSearch(_ value: String) {
-        searchTask?.cancel()
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else {
-            results = []
-            isSearching = false
-            return
-        }
-        isSearching = true
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            do {
-                let found = try await model.catalog.search(trimmed, limit: 12)
-                guard !Task.isCancelled else { return }
-                results = found
-                searchError = nil
-            } catch {
-                guard !Task.isCancelled else { return }
-                results = []
-                searchError = "Couldn't reach the catalog. Try again, or skip for now."
-            }
-            isSearching = false
-        }
+    private func start() async {
+        let search = SongSearchModel(
+            catalog: MusicCatalogFactory.catalog(for: provider),
+            ranking: SongRanking(genrePriorities: model.settings.genrePriorities))
+        self.search = search
+        await search.loadShelves()
     }
 
     private func choose(_ result: MusicTrack) {
-        searching = false
-        withAnimation(reduceMotion ? nil : Meadow.Motion.enter(0.3)) { track = result }
+        isSearchFocused = false
+        withAnimation(reduceMotion ? nil : Meadow.Motion.enter(0.3)) {
+            track = result
+            // Back to the shelves, with the pick pinned on top of them.
+            search?.clear()
+        }
         // The step is asking for a song; playing it is the whole demonstration.
         if result.previewURL != nil { model.player.play(result) }
     }
 
-    private func clearChoice() {
+    private func chooseAnother() {
         stop()
         withAnimation(reduceMotion ? nil : Meadow.Motion.enter(0.24)) { track = nil }
-        results = []
-        query = ""
+        isSearchFocused = true
     }
 
     private func stop() {
-        searchTask?.cancel()
         if let track, model.player.isCurrent(track) { model.player.stop() }
     }
 }

@@ -6,6 +6,8 @@ struct TopResultCard: View {
     var track: MusicTrack
     var onSelect: () -> Void
 
+    @Environment(\.listInset) private var inset
+
     var body: some View {
         HStack(spacing: 14) {
             Button(action: onSelect) {
@@ -41,6 +43,6 @@ struct TopResultCard: View {
         }
         // Open, like the rows under it. A boxed card made the best match read
         // as a different kind of thing from the songs that follow it.
-        .padding(.horizontal, 16)
+        .padding(.horizontal, inset)
     }
 }
