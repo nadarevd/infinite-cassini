@@ -59,7 +59,13 @@ struct TourPlayerPanel: View {
             .environment(\.colorScheme, .dark)
             .environment(\.playerStaging,
                          PlayerStaging(reach: collected ? .alreadyCollected : .collectable,
-                                       distance: "18 m"))
+                                       distance: "18 m",
+                                       // Figma draws it, but at 402pt the row
+                                       // cannot hold it beside a Collect chip:
+                                       // the counts squeezed to "…" and then
+                                       // Collect did. Collect is the point, so
+                                       // the chip that leads nowhere goes.
+                                       showsAppleMusic: false))
             .padding(.horizontal, sideMargin)
             .sensoryFeedback(.success, trigger: collected)
             .onChange(of: seed.track.artworkURL, initial: true) { _, url in
