@@ -368,7 +368,7 @@ final class PostgRESTBackend: MeadowBackend {
         let items = rows.compactMap { $0.asNotification() }
 
         let next = items.count == limit
-            ? items.last.map { $0.lastEventAt.formatted(.iso8601) }
+            ? items.last.map { Self.cursorString($0.lastEventAt) }
             : nil
         return NotificationPage(items: items,
                                 nextCursor: next,
@@ -576,7 +576,7 @@ final class PostgRESTBackend: MeadowBackend {
         // A full page means there is probably another; the cursor is the last
         // row's timestamp, which is exactly what `created_at=lt.` consumes.
         let next = items.count == limit
-            ? items.last.map { ISO8601DateFormatter().string(from: $0.createdAt) }
+            ? items.last.map { Self.cursorString($0.createdAt) }
             : nil
         return ActivityPage(items: items, nextCursor: next)
     }
@@ -1125,9 +1125,16 @@ final class PostgRESTBackend: MeadowBackend {
     /// rows a fraction of a second apart are not skipped as one.
     private static func cursor(_ date: Date?) -> URLQueryItem? {
         guard let date else { return nil }
+        return URLQueryItem(name: "created_at", value: "lt.\(cursorString(date))")
+    }
+
+    /// A page cursor: the last row's timestamp with milliseconds. Whole
+    /// seconds would drop every row that shares the last row's second but
+    /// did not fit on the page.
+    private static func cursorString(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return URLQueryItem(name: "created_at", value: "lt.\(formatter.string(from: date))")
+        return formatter.string(from: date)
     }
 
     func activity(days: Int) async throws -> [DailyActivity] {
