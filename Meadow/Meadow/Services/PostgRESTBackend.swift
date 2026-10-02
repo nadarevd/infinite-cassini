@@ -61,6 +61,13 @@ final class PostgRESTBackend: MeadowBackend {
     /// somebody twice succeeds instead of failing on the primary key.
     private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
                          body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
+        try await send(path, method: method, query: query, body: body, headers: headers).data
+    }
+
+    /// `request`, keeping the response, for the callers that read a header
+    /// (an exact count arrives in `Content-Range`, not in the body).
+    private func send(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
+                      body: Data? = nil, headers: [String: String] = [:]) async throws -> (data: Data, response: HTTPURLResponse) {
         // Standalone PostgREST serves tables at the root — there is no
         // `/rest/v1` prefix outside Supabase's gateway.
         var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
@@ -94,7 +101,7 @@ final class PostgRESTBackend: MeadowBackend {
             }
             throw BackendError.network(message)
         }
-        return data
+        return (data, http)
     }
 
     /// Turns the database's own words into somebody's.
@@ -838,17 +845,33 @@ final class PostgRESTBackend: MeadowBackend {
         }
     }
 
-    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
+    func searchActivity(_ query: String, author: UUID?, limit: Int) async throws -> [Activity] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
         // `ilike` across the columns the view exposes. A `tsvector` column with
         // a GIN index replaces this once the corpus is big enough to need it.
         let escaped = needle.replacingOccurrences(of: ",", with: " ")
-        return try await page([
+        var query = [
             URLQueryItem(name: "or", value: "(body.ilike.*\(escaped)*,actor_display_name.ilike.*\(escaped)*,actor_handle.ilike.*\(escaped)*)"),
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
-        ], limit: limit).items
+        ]
+        if let author { query.append(URLQueryItem(name: "actor_id", value: "eq.\(author.uuidString)")) }
+        return try await page(query, limit: limit).items
+    }
+
+    func postCount(of userID: UUID) async throws -> Int {
+        // An exact count with no rows: PostgREST answers in `Content-Range`,
+        // as "0-0/123", or "*/0" when there are none.
+        let (_, response) = try await send("activity_feed", query: [
+            URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "select", value: "id"),
+            URLQueryItem(name: "limit", value: "1"),
+        ], headers: ["Prefer": "count=exact"])
+        guard let range = response.value(forHTTPHeaderField: "Content-Range"),
+              let total = range.split(separator: "/").last.flatMap({ Int($0) })
+        else { throw BackendError.network("The server did not say how many posts there are.") }
+        return total
     }
 
     func setReposted(_ reposted: Bool, activityID: UUID) async throws {

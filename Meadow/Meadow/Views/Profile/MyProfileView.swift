@@ -13,6 +13,9 @@ struct MyProfileView: View {
     @State private var reloadToken = 0
     /// Status bar plus navigation bar: where the profile tabs pin.
     @State private var topInset: CGFloat = 0
+    @State private var nameBottom: CGFloat = .infinity
+    @State private var postCount: Int?
+    @State private var isSearching = false
 
     var body: some View {
         NavigationStack {
@@ -23,7 +26,8 @@ struct MyProfileView: View {
                             profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
                             onFollowing: { followList = .init(direction: .following, userID: me.id) },
-                            badge: profileBadge) {
+                            badge: profileBadge,
+                            onNameScrolled: { nameBottom = $0 }) {
                             EmptyView()
                         }
 
@@ -49,8 +53,15 @@ struct MyProfileView: View {
             // A new account's profile is shorter than the screen, and a scroll
             // view with nothing to scroll never offers the pull.
             .scrollBounceBehavior(.always)
+            .profileCompactBar(profile: model.me, postCount: postCount,
+                               isCollapsed: nameBottom < topInset, height: topInset) {
+                isSearching = true
+            }
             .navigationDestination(item: $followList) { route in
                 FollowListView(direction: route.direction, userID: route.userID)
+            }
+            .navigationDestination(isPresented: $isSearching) {
+                FeedSearchView(author: model.me?.asActor)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -64,10 +75,12 @@ struct MyProfileView: View {
             .refreshable {
                 reloadToken += 1
                 await model.reloadProfile()
+                await loadPostCount()
                 await model.loadGarden()
             }
             .task {
                 await model.reloadProfile()
+                await loadPostCount()
                 await model.loadGarden()
             }
             .sheet(isPresented: $showEdit) {
@@ -115,5 +128,10 @@ struct MyProfileView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
+    }
+
+    private func loadPostCount() async {
+        guard let id = model.me?.id else { return }
+        postCount = try? await model.backend.postCount(of: id)
     }
 }

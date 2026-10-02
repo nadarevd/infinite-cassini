@@ -622,11 +622,17 @@ final class MockBackend: MeadowBackend {
 
     /// Keyword search over the same stream the feed reads — post bodies, track
     /// titles, artists and handles. Linear here; a `tsvector` index there.
-    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
+    func postCount(of userID: UUID) async throws -> Int {
+        try await activityFeed(scope: .place, place: nil, after: nil, limit: .max).items
+            .filter { $0.actor.id == userID }.count
+    }
+
+    func searchActivity(_ query: String, author: UUID?, limit: Int) async throws -> [Activity] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !needle.isEmpty else { return [] }
 
         let everything = try await activityFeed(scope: .place, place: nil, after: nil, limit: .max).items
+            .filter { author == nil || $0.actor.id == author }
         return Array(everything.filter { activity in
             var haystack = [activity.actor.displayName, activity.actor.handle]
             if case .text(let body, _, _) = activity.payload { haystack.append(body) }

@@ -249,7 +249,7 @@ struct FeedView: View {
                         .id(activity.timelineID)
                         .onAppear { feed.loadMoreIfNeeded(currentItem: activity) }
 
-                        Divider().padding(.leading, 68)
+                        Divider()
                     }
 
                     if feed.isLoadingMore {
@@ -316,7 +316,7 @@ struct ActivityRow: View {
             if let reposter = activity.repostedBy {
                 repostBanner(reposter)
             }
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
                 Button(action: onOpenProfile) { avatar }
                     .buttonStyle(.plain)
 
@@ -330,13 +330,13 @@ struct ActivityRow: View {
                         .buttonStyle(.plain)
                         // Room for the menu, which is overlaid rather than
                         // laid out beside this.
-                        .padding(.trailing, 34)
+                        .padding(.trailing, 26)
                     payloadBody
                     // No action bar under a reply. A comment carries no likes
                     // or reposts of its own in this schema, so the buttons
                     // would silently act on the parent post instead — a heart
                     // under your own words that likes somebody else's.
-                    if !isReply { actions.padding(.top, 6) }
+                    if !isReply { actions.padding(.top, 10) }
                 }
                 // An overlay, not a sibling in the header row.
                 //
@@ -355,7 +355,7 @@ struct ActivityRow: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .contentShape(.rect)
         // Every post opens, not only the ones carrying a seed. A photo, a clip
         // or a plain sentence is still a post with replies underneath it.
@@ -379,18 +379,22 @@ struct ActivityRow: View {
         return Label("\(who) reposted", systemImage: "arrow.2.squarepath")
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
-            .padding(.leading, 56)   // avatar (44) + row spacing (12)
+            .padding(.leading, Self.contentInset)
     }
+
+    /// Avatar and the gap after it: where the post's own content column starts.
+    static let avatarSize: CGFloat = 40
+    static let contentInset: CGFloat = avatarSize + 10
 
     private var avatar: some View {
         ZStack {
             if let url = ProfileMediaFiles.resolve(activity.actor.avatarURL) {
-                ArtworkView(url: url, size: 44, cornerRadius: 22)
+                ArtworkView(url: url, size: Self.avatarSize, cornerRadius: Self.avatarSize / 2)
             } else {
-                AvatarPlaceholder(size: 44)
+                AvatarPlaceholder(size: Self.avatarSize)
             }
         }
-        .frame(width: 44, height: 44)
+        .frame(width: Self.avatarSize, height: Self.avatarSize)
         .clipShape(Circle())
     }
 
@@ -440,18 +444,18 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
                 // No line limit: paragraphs are the point, and a post that
                 // truncates its own body is a preview, not a post.
                 Text(text)
-                    .font(.callout)
+                    .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !media.isEmpty { MediaGrid(media: media).padding(.top, 10) }
-            if let seed { trackCard(seed).padding(.top, 10) }
+            if !media.isEmpty { MediaGrid(media: media).padding(.top, 8) }
+            if let seed { trackCard(seed).padding(.top, 8) }
         case .reply(let text, let parent):
             // Who was answered, the answer, then a quiet quote of what was
             // answered — the order you read it in.
             verb("replied to \(parent.actor.handleFormatted)",
                  symbol: "arrow.turn.up.left")
             Text(text)
-                .font(.callout)
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             parentQuote(parent).padding(.top, 6)
         }
@@ -507,22 +511,7 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
     }
 
     private func trackCard(_ seed: Seed) -> some View {
-        HStack(spacing: 10) {
-            ArtworkView(url: seed.track.artworkURL, size: 48, cornerRadius: 8)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(seed.track.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Text(seed.track.artistName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(8)
-        .background(Color(.secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        SeedCard(track: seed.track)
     }
 
     /// Reply, repost, like — the order both references use, and the one
@@ -531,20 +520,28 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
         HStack(spacing: 0) {
             action(symbol: "bubble.right", count: activity.counts.comments,
                    isOn: false, tint: .secondary, label: "Replies", action: onOpen)
-
-            action(symbol: activity.isRepostedByMe ? "arrow.2.squarepath" : "arrow.2.squarepath",
-                   count: activity.counts.reposts,
+            Spacer(minLength: 8)
+            action(symbol: "arrow.2.squarepath", count: activity.counts.reposts,
                    isOn: activity.isRepostedByMe, tint: Meadow.accent,
                    label: "Repost", action: onRepost)
-
+            Spacer(minLength: 8)
             action(symbol: activity.isLikedByMe ? "heart.fill" : "heart",
                    count: activity.counts.likes,
                    isOn: activity.isLikedByMe, tint: .pink,
                    label: "Like", action: onLike)
-
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            ShareLink(item: activity.shareText) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(.secondary)
+                    .compactHitTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share")
         }
-        .padding(.top, 2)
+        // Spread across the content column the way X spaces its row, ending a
+        // little short of the edge so Share does not crowd the margin.
+        .padding(.trailing, 8)
     }
 
     private func action(symbol: String, count: Int?, isOn: Bool, tint: Color,
@@ -556,7 +553,7 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
                     // `.subheadline` the glyph matched its own count label,
                     // which made the whole row read as a caption; the icon is
                     // the tap target and should look like one.
-                    .font(.system(size: 18, weight: .regular))
+                    .font(.system(size: 16, weight: .regular))
                     .contentTransition(.symbolEffect(.replace))
                 if let count, count > 0 {
                     Text("\(count)")
@@ -565,14 +562,42 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
                 }
             }
             .foregroundStyle(isOn ? tint : .secondary)
-            // A wide, even target: these sit close together and a miss is a
-            // like you did not mean.
-            .frame(minWidth: 72, minHeight: 40, alignment: .leading)
-            .contentShape(.rect)
+            .compactHitTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
         .sensoryFeedback(.impact(weight: .light), trigger: isOn)
+    }
+}
+
+private extension View {
+    /// Keeps a small control's layout compact (about 20pt tall, like X) while
+    /// its touch target stays 44pt: the extra height is added for hit testing
+    /// and taken back out of the layout.
+    func compactHitTarget() -> some View {
+        self
+            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+            .padding(.vertical, -12)
+    }
+}
+
+extension Activity {
+    /// What the share sheet sends: the words and, for a seed, the song's link.
+    var shareText: String {
+        let actor = actor.displayName
+        switch payload {
+        case .text(let text, _, let seed):
+            return [text.isEmpty ? nil : "\(actor): “\(text)”", seed?.track.externalURL?.absoluteString]
+                .compactMap { $0 }.joined(separator: "\n")
+        case .planted(let seed), .collected(let seed):
+            let song = "\(seed.track.title) by \(seed.track.artistName)"
+            return [song, seed.track.externalURL?.absoluteString].compactMap { $0 }.joined(separator: "\n")
+        case .reply(let text, _):
+            return "\(actor): “\(text)”"
+        case .questCompleted(let title, _):
+            return "\(actor) finished “\(title)” on Meadow"
+        }
     }
 }

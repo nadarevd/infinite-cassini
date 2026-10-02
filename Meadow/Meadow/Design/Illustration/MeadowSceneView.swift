@@ -40,24 +40,10 @@ struct MeadowSceneView: View {
         for (data, color) in [(Self.farHill, P.hillFar), (Self.backHill, P.hillBack), (Self.frontHill, P.hillFront)] {
             context.fill(SVGPath.path(data), with: .color(color))
         }
-        for (x, y, s) in Self.tufts { drawTuft(at: CGPoint(x: x, y: y), scale: s, in: &context) }
-        for (x, y, r) in Self.flowers { drawFlower(at: CGPoint(x: x, y: y), radius: r, in: &context) }
-    }
-
-    private func drawTuft(at point: CGPoint, scale s: CGFloat, in context: inout GraphicsContext) {
-        for (dx, height, dir) in [(-3.0, 10.0, -1.0), (0, 14, 1), (3, 9, 1), (1, 11, -1)] {
-            let x = point.x + dx * s, y = point.y, h = height * s
-            var blade = Path()
-            blade.move(to: CGPoint(x: x, y: y))
-            blade.addCurve(to: CGPoint(x: x + dir * 6, y: y - h),
-                           control1: CGPoint(x: x + dir, y: y - h * 0.5),
-                           control2: CGPoint(x: x + dir * 3, y: y - h * 0.85))
-            blade.addCurve(to: CGPoint(x: x - dir * 1.6, y: y),
-                           control1: CGPoint(x: x + dir * 2.5, y: y - h * 0.75),
-                           control2: CGPoint(x: x - dir * 0.5, y: y - h * 0.4))
-            blade.closeSubpath()
-            context.fill(blade, with: .color(P.grass))
+        for (x, y, s) in Self.tufts {
+            context.fill(IllustrationShapes.tuft(at: CGPoint(x: x, y: y), scale: s), with: .color(P.grass))
         }
+        for (x, y, r) in Self.flowers { drawFlower(at: CGPoint(x: x, y: y), radius: r, in: &context) }
     }
 
     private func drawFlower(at c: CGPoint, radius r: CGFloat, in context: inout GraphicsContext) {

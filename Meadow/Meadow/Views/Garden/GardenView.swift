@@ -23,6 +23,11 @@ struct GardenView: View {
     /// Whether the search field has the keyboard.
     @FocusState private var isSearching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.startPlanting) private var startPlanting
+
+    /// The mode picker and the spacing under it, which the empty state is
+    /// centred below.
+    private static let pickerHeight: CGFloat = 64
     @State private var isExporting = false
     /// Driven by the photo grid when a pinch settles, so the cover under the
     /// fingers can stay under them.
@@ -128,12 +133,14 @@ struct GardenView: View {
                         Button("Clear filters") { withAnimation { filter.clear() } }
                             .font(.subheadline.weight(.semibold))
                     } else if seeds.isEmpty {
-                        EmptyStateView(
-                            symbol: mode == .planted ? "leaf" : "basket",
-                            title: mode == .planted ? "Nothing planted yet" : "Nothing collected yet",
-                            message: mode == .planted
-                                ? "Plant a seed from the Explore map and it will grow here."
-                                : "Walk within \(Int(GameRules.collectRadius))m of a seed to collect it.")
+                        EmptyGardenView(mode: mode == .planted ? .planted : .collected) {
+                            if mode == .planted { startPlanting() } else { model.selectedTab = .explore }
+                        }
+                        // Centred in what the scroll view shows below the mode
+                        // picker, rather than hung under it.
+                        .containerRelativeFrame(.vertical, alignment: .center) { height, _ in
+                            max(height - Self.pickerHeight, 0)
+                        }
                     } else if layout == .list {
                         LazyVStack(spacing: 0) {
                             ForEach(seeds) { seed in

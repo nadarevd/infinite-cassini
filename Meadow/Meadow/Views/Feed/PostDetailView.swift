@@ -146,29 +146,7 @@ struct PostDetailView: View {
     /// The seed as an attachment: still one tap from the full sheet, but no
     /// longer the only thing a post can be about.
     private func seedCard(_ seed: Seed) -> some View {
-        Button { model.open(seed) } label: {
-            HStack(spacing: 12) {
-                ArtworkView(url: seed.track.artworkURL, size: 56, cornerRadius: 10)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(seed.track.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(seed.track.artistName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(10)
-            .background(Color(.secondarySystemBackground),
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.plain)
+        SeedCard(track: seed.track) { model.open(seed) }
     }
 
     private var timestamp: some View {

@@ -256,7 +256,7 @@ private struct ProfileLanePage: View {
                             onOpen: { onOpenPost(activity.openTarget) },
                             onOpenProfile: { onOpenProfile(activity.actor.id) },
                             onHidden: { store.hide(activity) })
-                        Divider().padding(.leading, 68)
+                        Divider()
                     }
                     if store.hasMore {
                         ProfilePageEnd(isActive: isActive, isLoading: store.isLoadingMore) {

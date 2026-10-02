@@ -6,6 +6,9 @@ import SwiftUI
 /// intent from browsing, and pushing means backing out returns you to exactly
 /// the row you left.
 struct FeedSearchView: View {
+    /// Narrows the search to one person's posts, as a profile's search does.
+    var author: ActivityActor? = nil
+
     @Environment(AppModel.self) private var model
 
     @State private var query = ""
@@ -25,14 +28,14 @@ struct FeedSearchView: View {
                         onLike: {}, onRepost: {},
                         onOpen: { openPost = activity },
                         onOpenProfile: { openProfile = activity.actor.id })
-                    Divider().padding(.leading, 68)
+                    Divider()
                 }
             }
         }
         .overlay { status }
-        .searchable(text: $query, prompt: "Search posts, songs, people")
+        .searchable(text: $query, prompt: author.map { "Search \($0.handleFormatted)'s posts" } ?? "Search posts, songs, people")
         .autocorrectionDisabled()
-        .navigationTitle("Search")
+        .navigationTitle(author?.displayName ?? "Search")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openPost) { PostDetailView(activity: $0) }
         .navigationDestination(item: $openProfile) { PublicProfileView(userID: $0) }
@@ -68,7 +71,7 @@ struct FeedSearchView: View {
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let found = (try? await model.backend.searchActivity(trimmed, limit: 50)) ?? []
+            let found = (try? await model.backend.searchActivity(trimmed, author: author?.id, limit: 50)) ?? []
             guard !Task.isCancelled else { return }
             results = found
             hasSearched = true

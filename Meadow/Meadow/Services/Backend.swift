@@ -69,7 +69,11 @@ protocol MeadowBackend: AnyObject {
     func activity(by userID: UUID, lane: ActivityLane, limit: Int, before: Date?) async throws -> [Activity]
 
     /// Keyword search across the activity stream — post bodies, tracks, people.
-    func searchActivity(_ query: String, limit: Int) async throws -> [Activity]
+    /// `author` narrows it to one person's own activity, for searching a profile.
+    func searchActivity(_ query: String, author: UUID?, limit: Int) async throws -> [Activity]
+
+    /// How many things somebody has put on the feed, for their profile header.
+    func postCount(of userID: UUID) async throws -> Int
 
     func setReposted(_ reposted: Bool, activityID: UUID) async throws
 
@@ -195,5 +199,12 @@ enum MeadowBackendError: LocalizedError {
         switch self {
         case .unsupported(let detail): return detail
         }
+    }
+}
+
+extension MeadowBackend {
+    /// Search across everyone.
+    func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
+        try await searchActivity(query, author: nil, limit: limit)
     }
 }

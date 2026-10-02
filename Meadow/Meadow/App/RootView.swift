@@ -96,6 +96,9 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // Any screen can start planting (the garden's empty state does) and
+        // gets the same allowance check as the create button.
+        .environment(\.startPlanting, StartPlantingAction { startPlanting() })
         // Not `tabViewBottomAccessory`: that gives a fixed-height bar and no
         // way to drag it open. The player has to grow to three sizes over a map
         // that stays visible and interactive, so it is an overlay we own.
@@ -210,6 +213,23 @@ struct MainTabView: View {
     }
     #endif
 
+    /// Opens song search, after checking the weekly allowance, so nobody picks
+    /// a song only to be blocked at the final step.
+    private func startPlanting() {
+        guard model.remainingDropsThisWeek.map({ $0 <= 0 }) == true else {
+            showPlant = true
+            return
+        }
+        if BetaMode.sellsSubscription {
+            model.presentPaywall(.dropLimit)
+        } else {
+            // Still refuse to open the search sheet: picking a song and being
+            // blocked at the final step is the thing this check exists to prevent.
+            model.toasts.show("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.",
+                              symbol: "clock.badge.checkmark")
+        }
+    }
+
     /// Picking the plant "tab" presents a sheet and leaves you where you were,
     /// rather than navigating to an empty destination.
     private var tabSelection: Binding<AppTab> {
@@ -219,21 +239,7 @@ struct MainTabView: View {
             if newValue == .plant, selection.writes {
                 showCompose = true
             } else if newValue == .plant {
-                // Check the allowance before the search sheet, so nobody picks
-                // a song only to be blocked at the final step.
-                if model.remainingDropsThisWeek.map({ $0 <= 0 }) == true {
-                    if BetaMode.sellsSubscription {
-                        model.presentPaywall(.dropLimit)
-                    } else {
-                        // Still refuse to open the search sheet: picking a
-                        // song and being blocked at the final step is the
-                        // thing this check exists to prevent.
-                        model.toasts.show("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.",
-                                          symbol: "clock.badge.checkmark")
-                    }
-                } else {
-                    showPlant = true
-                }
+                startPlanting()
             } else {
                 if newValue != selection {
                     model.analytics.log(.screenViewed,

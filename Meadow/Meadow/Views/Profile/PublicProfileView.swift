@@ -13,6 +13,9 @@ struct PublicProfileView: View {
     @State private var reloadToken = 0
     /// Status bar plus navigation bar: where the profile tabs pin.
     @State private var topInset: CGFloat = 0
+    @State private var nameBottom: CGFloat = .infinity
+    @State private var postCount: Int?
+    @State private var isSearching = false
 
     var body: some View {
         ScrollView {
@@ -21,7 +24,8 @@ struct PublicProfileView: View {
                     ProfileHeaderView(
                         profile: profile,
                         onFollowers: { followList = .init(direction: .followers, userID: profile.id) },
-                        onFollowing: { followList = .init(direction: .following, userID: profile.id) }) {
+                        onFollowing: { followList = .init(direction: .following, userID: profile.id) },
+                        onNameScrolled: { nameBottom = $0 }) {
                         HStack(spacing: 8) {
                             followButton(profile)
                             // Reporting an account, not one of its posts: the
@@ -65,15 +69,24 @@ struct PublicProfileView: View {
         // what made refresh look broken on exactly the profiles you'd want to
         // refresh.
         .scrollBounceBehavior(.always)
+        .profileCompactBar(profile: profile, postCount: postCount,
+                           isCollapsed: nameBottom < topInset, height: topInset) {
+            isSearching = true
+        }
         .navigationDestination(item: $followList) { route in
             FollowListView(direction: route.direction, userID: route.userID)
         }
+        .navigationDestination(isPresented: $isSearching) {
+            FeedSearchView(author: profile?.asActor)
+        }
         .refreshable {
             profile = try? await model.backend.profile(userID)
+            postCount = try? await model.backend.postCount(of: userID)
             reloadToken &+= 1
         }
         .task {
             profile = try? await model.backend.profile(userID)
+            postCount = try? await model.backend.postCount(of: userID)
         }
             }
 
@@ -117,6 +130,9 @@ struct ProfileHeaderView<Accessory: View>: View {
     /// offer, song, join date, counts, buttons — and made the offer look like
     /// part of the person's identity rather than a badge on it.
     var badge: AnyView?
+    /// Where the name row's bottom edge sits in the profile's scroll view, so
+    /// the screen can collapse into its compact bar once the name is gone.
+    var onNameScrolled: (CGFloat) -> Void = { _ in }
     @ViewBuilder var accessory: () -> Accessory
 
     @ViewBuilder
@@ -162,6 +178,9 @@ struct ProfileHeaderView<Accessory: View>: View {
                     if let badge { badge }
                     Spacer(minLength: 0)
                 }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .named(ProfileScroll.space)).maxY
+                } action: { onNameScrolled($0) }
                 Text(profile.handleFormatted)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
