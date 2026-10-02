@@ -593,8 +593,10 @@ final class AppModel {
             await refreshNearby(force: true)
         }
 
-        if settings.autoCollectEnabled {
-            await autoCollectNearby(around: coordinate)
+        // Only from a precise fix: an indoor or reduced-accuracy one could
+        // hand over seeds the person never walked to.
+        if settings.autoCollectEnabled, let precise = location.actionableCoordinate {
+            await autoCollectNearby(around: precise)
         }
     }
 
@@ -654,8 +656,11 @@ final class AppModel {
     }
 
     func plantSeed(track: MusicTrack, message: String?) async -> PlantOutcome {
-        guard let coordinate = location.currentCoordinate else {
-            return .failed("Waiting for a location fix. Try again in a moment.")
+        guard let coordinate = location.actionableCoordinate else {
+            if location.currentCoordinate != nil && !location.isPrecise {
+                return .failed("Turn on Precise Location for Meadow in Settings to plant right where you are.")
+            }
+            return .failed("Waiting for an accurate location fix. Try again in a moment.")
         }
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
@@ -683,7 +688,9 @@ final class AppModel {
     /// Why `seed` can or cannot be collected from where the phone thinks it is.
     /// One question, one answer — see `SeedReach`.
     func reach(to seed: Seed) -> SeedReach {
-        seed.reach(from: location.currentCoordinate, viewer: backend.currentUserID)
+        // The precise fix, not the rough one: a fix kilometres wide (Precise
+        // Location off, or indoors) must not auto-collect seeds nobody walked to.
+        seed.reach(from: location.actionableCoordinate, viewer: backend.currentUserID)
     }
 
     /// Manual collect from the seed detail sheet or the player.
@@ -730,7 +737,7 @@ final class AppModel {
 
     private func performCollect(_ seed: Seed) async -> CollectResult {
         do {
-            guard let coordinate = location.currentCoordinate else { return .locationUnknown }
+            guard let coordinate = location.actionableCoordinate else { return .locationUnknown }
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
                 markCollected(seed.id)

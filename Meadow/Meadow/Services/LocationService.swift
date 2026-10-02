@@ -33,6 +33,26 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         isSimulating ? simulatedCoordinate : gpsCoordinate
     }
 
+    /// How far off the last real fix may be, in metres (negative: invalid).
+    private(set) var gpsAccuracy: CLLocationAccuracy = -1
+
+    /// The worst fix that may plant or collect. The collect radius is tens of
+    /// metres, so a fix that could be off by more decides nothing.
+    static let actionableAccuracy: CLLocationAccuracy = 50
+
+    /// False when Precise Location is off for Meadow. Then every fix is
+    /// kilometres wide, and planting or collecting from it would put a seed
+    /// in the wrong neighbourhood or hand one over that nobody walked to.
+    var isPrecise: Bool { manager.accuracyAuthorization == .fullAccuracy }
+
+    /// `currentCoordinate`, but only when it is good enough to plant or
+    /// collect from. The map can follow a rough fix; these two cannot.
+    var actionableCoordinate: CLLocationCoordinate2D? {
+        if isSimulating { return simulatedCoordinate }
+        guard isPrecise, gpsAccuracy >= 0, gpsAccuracy <= Self.actionableAccuracy else { return nil }
+        return gpsCoordinate
+    }
+
     override init() {
         odometerMeters = UserDefaults.standard.double(forKey: "meadow.odometer")
         super.init()
@@ -193,6 +213,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// Both can report the same fix; the odometer's jitter floor absorbs that.
     private func ingest(_ location: CLLocation) {
         gpsCoordinate = location.coordinate
+        gpsAccuracy = location.horizontalAccuracy
         guard !isSimulating else { return }
         onFix?(location.coordinate)
         if let last = lastOdometerLocation {
