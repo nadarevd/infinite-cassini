@@ -35,37 +35,57 @@ struct SignupPermissionsView: View {
 
     private var notificationsOn: Bool { notificationsGranted && model.settings.notificationsEnabled }
 
+    /// Where location stands, as the three states the screen is drawn in.
+    private enum LocationState { case notAsked, granted, denied }
+
+    private var locationState: LocationState {
+        if locationGranted && locationServicesAvailable { return .granted }
+        switch model.location.authorizationStatus {
+        case .notDetermined where locationServicesAvailable: return .notAsked
+        default: return .denied
+        }
+    }
+
     var body: some View {
         OnboardingScaffold(
             step: .permissions,
             title: OnboardingStep.permissions.title,
-            subtitle: OnboardingStep.permissions.subtitle ?? "",
-            continueLabel: OnboardingStep.permissions.continueLabel,
+            subtitle: OnboardingStep.permissions.subtitle,
+            continueLabel: primaryLabel,
             isBusy: requestingNotifications,
             errorMessage: permissionError,
+            continueIdentifier: "signup.continue",
+            // Location stays skippable: Meadow is still a place to listen and
+            // plant without it, and a wall here loses the people most wary of
+            // sharing where they are.
+            secondaryLabel: secondaryLabel,
+            onSecondary: onContinue,
             onBack: onBack,
-            onContinue: onContinue
+            onContinue: primaryAction
         ) {
-            discoveryIllustration
+            SeedsAroundYou(state: graphicState)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Meadow.Space.s)
 
             VStack(spacing: 0) {
+                // No button of its own: the main button is the location
+                // action. Two controls asking for the same permission made
+                // people wonder whether they had to press both.
                 permissionRow(
-                    symbol: "location", title: "Collect while you walk",
-                    detail: locationDetail, status: locationStatus,
-                    enabled: collectsInBackground && locationServicesAvailable,
-                    action: locationAction, actionLabel: locationActionTitle,
-                    isDisabled: model.location.authorizationStatus == .restricted,
+                    symbol: "location.fill", title: "Location", isOptional: false,
+                    reason: locationReason, reasonIsAlert: locationState == .denied,
+                    isOn: locationState == .granted, actionLabel: nil, action: {},
                     identifier: "signup.location")
 
-                Rectangle().fill(Meadow.border).frame(height: 1).padding(.vertical, 14)
+                Rectangle().fill(Meadow.fieldBorder).frame(height: 1)
+                    .padding(.leading, 44 + 14)
 
                 permissionRow(
-                    symbol: "bell", title: "Hear when it connects",
-                    detail: notificationDetail, status: notificationLabel,
-                    enabled: notificationsOn,
+                    symbol: "bell.fill", title: "Notifications", isOptional: true,
+                    reason: notificationReason, reasonIsAlert: false,
+                    isOn: notificationsOn,
+                    actionLabel: notificationActionLabel,
                     action: { Task { await requestNotifications() } },
-                    actionLabel: notificationStatus == .denied ? "Open Settings" : "Set up notifications",
-                    isDisabled: requestingNotifications || notificationStatus == nil,
                     identifier: "signup.notifications")
             }
         }
@@ -77,137 +97,128 @@ struct SignupPermissionsView: View {
         .sensoryFeedback(.success, trigger: notificationsOn) { _, enabled in enabled }
     }
 
-    private var discoveryIllustration: some View {
-        HStack(spacing: 8) {
-            SignupRadar(covers: Self.nearbyCovers, isLive: locationGranted, diameter: 62)
+    // MARK: - Main button
 
-            Text("\(Int(GameRules.discoveryRadius)) meters\nof possibility.")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Meadow.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+    private var primaryLabel: String {
+        switch locationState {
+        case .notAsked: return "Allow location"
+        case .granted:  return OnboardingStep.permissions.continueLabel
+        case .denied:   return model.location.authorizationStatus == .restricted
+            ? OnboardingStep.permissions.continueLabel : "Open Settings"
         }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .background(Meadow.surfaceRaised, in: RoundedRectangle(cornerRadius: 26))
-        .accessibilityElement(children: .combine)
     }
 
-    /// Three of the tour's records, so the radar shows what is actually out
-    /// there rather than a music glyph standing in for it.
-    static let nearbyCovers = ["TourArtSOS", "TourArtVolumeAlpha", "TourArtLoveMaze"]
+    private var secondaryLabel: String? {
+        switch locationState {
+        case .notAsked: return "Not now"
+        case .granted:  return nil
+        case .denied:   return model.location.authorizationStatus == .restricted
+            ? nil : "Continue without location"
+        }
+    }
 
-    private func permissionRow(symbol: String, title: String, detail: String,
-                               status: String, enabled: Bool, action: @escaping () -> Void,
-                               actionLabel: String, isDisabled: Bool, identifier: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            // On is green and filled; off is an outline waiting to be filled.
-            // The two used to differ only by a faint tint, so a set-up step
-            // looked identical to one still to do.
-            Image(systemName: enabled ? "checkmark" : symbol)
-                .font(.body.weight(.bold))
-                .foregroundStyle(enabled ? Meadow.onAccent : Meadow.inkSecondary)
+    private func primaryAction() {
+        switch locationState {
+        case .notAsked: locationAction()
+        case .granted:  onContinue()
+        case .denied:
+            if model.location.authorizationStatus == .restricted { onContinue() } else { openSettings() }
+        }
+    }
+
+    private var graphicState: SeedsAroundYou.State {
+        switch locationState {
+        case .notAsked: return .waiting
+        case .granted:  return .live
+        case .denied:   return .off
+        }
+    }
+
+    // MARK: - Rows
+
+    private func permissionRow(symbol: String, title: String, isOptional: Bool,
+                               reason: String, reasonIsAlert: Bool, isOn: Bool,
+                               actionLabel: String?, action: @escaping () -> Void,
+                               identifier: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(isOn || !isOptional ? Meadow.accent : Meadow.ink)
                 .frame(width: 44, height: 44)
-                .background {
-                    if enabled {
-                        Circle().fill(Meadow.accent)
-                    } else {
-                        Circle().fill(Meadow.field)
-                            .overlay(Circle().strokeBorder(Meadow.border, lineWidth: 1))
-                    }
-                }
+                .background(isOn || !isOptional ? Meadow.accent.opacity(0.16) : Meadow.ink.opacity(0.08),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.headline).foregroundStyle(Meadow.ink)
-                Text(detail)
-                    .font(.footnote)
-                    .foregroundStyle(Meadow.inkSecondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Meadow.Space.s) {
+                    Text(title).font(.headline).foregroundStyle(Meadow.ink)
+                    if isOptional {
+                        Text("Optional")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Meadow.inkSecondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Meadow.ink.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
+                }
+                Text(reason)
+                    .font(.subheadline)
+                    .foregroundStyle(reasonIsAlert ? Meadow.statusError : Meadow.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if enabled || isDisabled {
-                    Label(status, systemImage: enabled ? "checkmark.circle.fill" : "info.circle")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(enabled ? Meadow.accent : Meadow.inkSecondary)
-                        .padding(.top, 3)
-                }
-
-                if !enabled {
-                    // A real button. This was plain tappable text, which read
-                    // as a caption and got skipped.
-                    Button(action: action) {
-                        HStack(spacing: 7) {
-                            Text(actionLabel).font(.subheadline.weight(.semibold))
-                            Image(systemName: "arrow.up.right").font(.caption.weight(.bold))
-                        }
+                // iOS only offers "Always" once when-in-use is granted, so the
+                // upgrade is a second, later ask. It is a link in the reason
+                // rather than a button: location is already working, this is
+                // a refinement of it.
+                if title == "Location", model.location.authorizationStatus == .authorizedWhenInUse {
+                    Button("Allow while Meadow is closed") { model.location.requestAlwaysPermission() }
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Meadow.accent)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 11)
-                        .background(Meadow.accent.opacity(0.14), in: Capsule())
-                    }
-                    .buttonStyle(.pressable)
-                    .disabled(isDisabled)
-                    .opacity(isDisabled ? 0.5 : 1)
-                    .padding(.top, 3)
-                    .accessibilityIdentifier(identifier)
-                    .accessibilityHint("Opens iOS permission choices or Settings. Your choice does not prevent account creation.")
+                        .frame(minHeight: 32)
+                        .accessibilityIdentifier("signup.location.always")
                 }
             }
-            Spacer(minLength: 0)
+
+            Spacer(minLength: Meadow.Space.s)
+
+            if isOn {
+                Label("Allowed", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Meadow.statusSuccess)
+                    .accessibilityIdentifier("\(identifier).allowed")
+            } else if let actionLabel {
+                MeadowRowAction(title: actionLabel, isEnabled: !requestingNotifications, action: action)
+                    .accessibilityIdentifier(identifier)
+                    .accessibilityHint("Opens the iOS permission prompt or Settings. You can continue without it.")
+            }
         }
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .contain)
     }
 
-    private var locationStatus: String {
-        if !locationServicesAvailable { return "Location Services are off" }
+    private var locationReason: String {
+        if !locationServicesAvailable { return "Location Services are off. Turn them on in Settings." }
         switch model.location.authorizationStatus {
-        case .authorizedAlways: return "Collecting, even with Meadow closed"
-        case .authorizedWhenInUse: return "Collecting while Meadow is open"
-        case .restricted: return "Restricted on this device"
-        case .denied: return "Off in Settings"
-        default: return "Not set up"
+        case .authorizedAlways:    return "Collecting, even with Meadow closed."
+        case .authorizedWhenInUse: return "Collecting while Meadow is open."
+        case .restricted:          return "Restricted on this device."
+        case .denied:              return "Off. Turn it on in Settings."
+        default:                   return "Needed to collect seeds."
         }
     }
 
-    private var locationDetail: String {
-        if !locationServicesAvailable {
-            return "Location Services are off on this device. You can turn them on in Settings → Privacy & Security."
-        }
-        switch model.location.authorizationStatus {
-        case .denied:
-            return "Location is off. Enable it in Settings to discover nearby seeds, or continue for now."
-        case .restricted:
-            return "This device restricts location access. You can still finish setting up your profile."
-        case .authorizedWhenInUse:
-            return "Seeds within \(Int(GameRules.discoveryRadius))m are picked up as you pass them — but only while Meadow is open. Allow it always and a walk counts either way."
-        case .authorizedAlways:
-            return "Seeds within \(Int(GameRules.discoveryRadius))m are picked up as you pass them, even with Meadow closed. Your walk fills your garden on its own."
-        default:
-            return "Seeds within \(Int(GameRules.discoveryRadius))m are picked up as you pass them. Allow location always and that keeps happening with Meadow closed."
-        }
+    /// Nil until the device has said where notifications stand, so the row
+    /// never offers to ask for something already decided.
+    private var notificationActionLabel: String? {
+        guard let notificationStatus else { return nil }
+        return notificationStatus == .denied ? "Settings" : "Allow"
     }
 
-    private var locationActionTitle: String {
-        if model.location.authorizationStatus == .denied || !locationServicesAvailable {
-            return "Open Settings"
-        }
-        return model.location.authorizationStatus == .authorizedWhenInUse
-            ? "Allow while closed" : "Set up location"
-    }
-
-    private var notificationDetail: String {
-        if notificationStatus == .denied {
-            return "Notifications are off. Change this in Settings, or leave your walks quiet."
-        }
-        return "Seed pickups and completed quests. A connection, not a distraction."
-    }
-
-    private var notificationLabel: String {
-        if requestingNotifications { return "Waiting for your choice…" }
-        if notificationStatus == nil { return "Checking device settings…" }
-        if notificationsOn {
-            return notificationStatus == .provisional ? "Delivered quietly" : "You're in the loop"
-        }
-        return "Not set up"
+    private var notificationReason: String {
+        if notificationStatus == .denied { return "Off. Turn it on in Settings." }
+        if notificationsOn, notificationStatus == .provisional { return "Delivered quietly." }
+        return "When you pass a seed."
     }
 
     private func locationAction() {
@@ -258,6 +269,84 @@ struct SignupPermissionsView: View {
         } catch {
             permissionError = "Couldn't open notification settings. Try again, or continue for now."
         }
+    }
+}
+
+/// You, the rings you collect within, and seeds scattered just outside them.
+///
+/// Drawn in the state location is in, so the picture argues for the permission
+/// and then confirms it: green and still while waiting, a slow pulse once it
+/// is on (the rings are listening), grey when it is off — the seeds are still
+/// out there, Meadow just cannot see them.
+///
+/// Replaces the cover radar. Album covers in the rings promised songs that are
+/// not actually nearby; plain seeds promise only what location gives.
+struct SeedsAroundYou: View {
+    enum State { case waiting, live, off }
+
+    var state: State
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @SwiftUI.State private var pulse = false
+
+    private static let size: CGFloat = 200
+    /// Angle (degrees) and distance (fraction of the outer radius) per seed.
+    private static let seeds: [(angle: Double, distance: CGFloat)] = [
+        (-150, 1.12), (-25, 1.1), (5, 1.3), (35, 0.98), (140, 0.92), (190, 1.2)
+    ]
+
+    private var tint: Color { state == .off ? Meadow.inkSecondary : Meadow.accent }
+    private var seedColor: Color {
+        state == .off ? Meadow.inkSecondary.opacity(0.5)
+            : Color(red: 0.788, green: 0.635, blue: 0.420)
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { ring in
+                let diameter = Self.size * [1, 0.66, 0.32][ring]
+                Circle()
+                    .fill(tint.opacity(state == .off ? 0.06 : 0.08))
+                    .overlay(Circle().strokeBorder(tint.opacity(state == .off ? 0.25 : 0.55), lineWidth: 1))
+                    .frame(width: diameter, height: diameter)
+            }
+
+            if state == .live && !reduceMotion {
+                Circle()
+                    .strokeBorder(Meadow.accent.opacity(pulse ? 0 : 0.5), lineWidth: 1.5)
+                    .frame(width: Self.size, height: Self.size)
+                    .scaleEffect(pulse ? 1.18 : 0.4)
+            }
+
+            Circle()
+                .fill(state == .off ? Meadow.inkSecondary.opacity(0.35) : Meadow.accent)
+                .frame(width: 36, height: 36)
+                .overlay {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(state == .off ? Meadow.ink.opacity(0.7) : Meadow.onBrand)
+                }
+
+            ForEach(Self.seeds.indices, id: \.self) { index in
+                let seed = Self.seeds[index]
+                let radius = Self.size / 2 * seed.distance
+                Circle()
+                    .fill(seedColor)
+                    .frame(width: 9, height: 9)
+                    .offset(x: cos(seed.angle * .pi / 180) * radius,
+                            y: sin(seed.angle * .pi / 180) * radius)
+            }
+        }
+        .frame(width: Self.size * 1.4, height: Self.size * 1.05)
+        .animation(Meadow.Motion.enter(0.3), value: state)
+        .onChange(of: state, initial: true) { _, new in
+            pulse = false
+            guard new == .live, !reduceMotion else { return }
+            withAnimation(.easeOut(duration: 2.2).repeatForever(autoreverses: false)) { pulse = true }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state == .off ? "Seeds near you, hidden while location is off"
+                                          : "Seeds near you")
     }
 }
 
