@@ -13,7 +13,8 @@ struct MyProfileView: View {
     @State private var reloadToken = 0
     /// Status bar plus navigation bar: where the profile tabs pin.
     @State private var topInset: CGFloat = 0
-    @State private var nameBottom: CGFloat = .infinity
+    /// See `ProfileHeaderView.onCollapsedChange`.
+    @State private var isCollapsed = false
     @State private var postCount: Int?
     @State private var isSearching = false
 
@@ -27,7 +28,8 @@ struct MyProfileView: View {
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
                             onFollowing: { followList = .init(direction: .following, userID: me.id) },
                             badge: profileBadge,
-                            onNameScrolled: { nameBottom = $0 }) {
+                            collapseLine: topInset,
+                            onCollapsedChange: { isCollapsed = $0 }) {
                             EmptyView()
                         }
 
@@ -54,7 +56,7 @@ struct MyProfileView: View {
             // view with nothing to scroll never offers the pull.
             .scrollBounceBehavior(.always)
             .profileCompactBar(profile: model.me, postCount: postCount,
-                               isCollapsed: nameBottom < topInset, height: topInset) {
+                               isCollapsed: isCollapsed, height: topInset) {
                 isSearching = true
             }
             .navigationDestination(item: $followList) { route in

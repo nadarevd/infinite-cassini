@@ -16,7 +16,9 @@ struct PublicProfileView: View {
     @State private var reloadToken = 0
     /// Status bar plus navigation bar: where the profile tabs pin.
     @State private var topInset: CGFloat = 0
-    @State private var nameBottom: CGFloat = .infinity
+    /// Whether the name has scrolled under the bars. A boolean, not the
+    /// name's position: see `ProfileHeaderView.onCollapsedChange`.
+    @State private var isCollapsed = false
     @State private var postCount: Int?
     @State private var isSearching = false
 
@@ -28,7 +30,8 @@ struct PublicProfileView: View {
                         profile: profile,
                         onFollowers: { followList = .init(direction: .followers, userID: profile.id) },
                         onFollowing: { followList = .init(direction: .following, userID: profile.id) },
-                        onNameScrolled: { nameBottom = $0 }) {
+                        collapseLine: topInset,
+                        onCollapsedChange: { isCollapsed = $0 }) {
                         HStack(spacing: 8) {
                             followButton(profile)
                             // Reporting an account, not one of its posts: the
@@ -83,7 +86,7 @@ struct PublicProfileView: View {
         // refresh.
         .scrollBounceBehavior(.always)
         .profileCompactBar(profile: profile, postCount: postCount,
-                           isCollapsed: nameBottom < topInset, height: topInset) {
+                           isCollapsed: isCollapsed, height: topInset) {
             isSearching = true
         }
         .navigationDestination(item: $followList) { route in
@@ -154,9 +157,15 @@ struct ProfileHeaderView<Accessory: View>: View {
     /// offer, song, join date, counts, buttons — and made the offer look like
     /// part of the person's identity rather than a badge on it.
     var badge: AnyView?
-    /// Where the name row's bottom edge sits in the profile's scroll view, so
-    /// the screen can collapse into its compact bar once the name is gone.
-    var onNameScrolled: (CGFloat) -> Void = { _ in }
+    /// The line in the profile's scroll view the name row has to pass under
+    /// before the screen collapses into its compact bar: the top inset.
+    var collapseLine: CGFloat = 0
+    /// Told only when the name crosses `collapseLine`, never the raw position.
+    /// It used to report the row's `maxY` on every frame of a scroll, and the
+    /// profile kept that in `@State`, so every frame re-evaluated the whole
+    /// page (header, pager, lanes) to learn a boolean that flips at most
+    /// twice per scroll.
+    var onCollapsedChange: (Bool) -> Void = { _ in }
     @ViewBuilder var accessory: () -> Accessory
 
     @ViewBuilder
@@ -202,9 +211,12 @@ struct ProfileHeaderView<Accessory: View>: View {
                     if let badge { badge }
                     Spacer(minLength: 0)
                 }
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.frame(in: .named(ProfileScroll.space)).maxY
-                } action: { onNameScrolled($0) }
+                // Compared inside the geometry closure, so the action (and the
+                // state write behind it) only runs when the answer flips:
+                // `onGeometryChange` skips values equal to the last one.
+                .onGeometryChange(for: Bool.self) {
+                    $0.frame(in: .named(ProfileScroll.space)).maxY < collapseLine
+                } action: { onCollapsedChange($0) }
                 Text(profile.handleFormatted)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
