@@ -99,7 +99,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
   --foreground: #222a25;
   --muted-foreground: #737a75;
   --border: #e7eae6;
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter', 'Inter Fallback', sans-serif;
   color: var(--foreground);
   background: var(--background);
   font-synthesis: none;

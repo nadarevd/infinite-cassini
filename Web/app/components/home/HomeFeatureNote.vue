@@ -27,7 +27,7 @@ const note = "played this on repeat all summer";
   <div class="stage">
     <div class="card">
       <div class="song">
-        <img src="/images/volumealpha.jpg" alt="" width="42" height="42" loading="lazy" />
+        <img src="/images/volumealpha.webp" alt="" width="42" height="42" loading="lazy" />
         <span class="song-text">
           <b>Sweden</b>
           <i>C418</i>

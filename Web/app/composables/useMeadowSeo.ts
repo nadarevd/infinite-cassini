@@ -10,7 +10,8 @@
  * absolute URL (relative og:image is ignored by most scrapers) and always
  * naming Meadow, since the domain says plantasong.com and the product does not.
  */
-export const SITE_URL = 'https://plantasong.com'
+// SITE_URL lives in shared/utils/site.ts so the sitemap and robots.txt use
+// the same origin.
 
 /** The share card: the hero still, with the wordmark and promise on it. */
 export const DEFAULT_OG_IMAGE = '/images/og-meadow.jpg'
@@ -62,4 +63,17 @@ export function useMeadowSeo(options: MeadowSeoOptions) {
   })
 
   useHead({ link: [{ rel: 'canonical', href: url }] })
+
+  // Every page but the home page says where it sits under the home page.
+  // JSON-LD only: the site's routes are one level deep and the header already
+  // marks the current one, so a visible trail would repeat it.
+  if (path && !options.noindex) {
+    useHead({
+      script: [{
+        key: 'breadcrumb-ld',
+        type: 'application/ld+json',
+        innerHTML: JSON.stringify(breadcrumbSchema(breadcrumbName(options.title), url)),
+      }],
+    })
+  }
 }

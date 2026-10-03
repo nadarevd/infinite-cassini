@@ -16,8 +16,18 @@ function updateMotion() {
   else void playVideo()
 }
 function togglePlayback() { if (paused.value) void playVideo(); else video.value?.pause() }
-onMounted(() => { motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)'); updateMotion(); motionQuery.addEventListener('change', updateMotion) })
-onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
+/*
+ * The video waits for the page's load event. Started on mount, its first
+ * megabytes shared a slow phone connection with the hero still, which is the
+ * Largest Contentful Paint; the still is what people see until then anyway.
+ */
+function startMotion() { updateMotion(); motionQuery?.addEventListener('change', updateMotion) }
+onMounted(() => {
+  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  if (document.readyState === 'complete') startMotion()
+  else window.addEventListener('load', startMotion, { once: true })
+})
+onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQuery?.removeEventListener('change', updateMotion) })
 </script>
 
 <template>
@@ -28,12 +38,26 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
       A poster attribute takes one fixed file, so every visitor was downloading
       the 3828px, 1.9MB original — it was the Largest Contentful Paint on the
       home page and most of a 3s LCP. As an image it can carry a srcset, so a
-      phone takes 57KB and a desktop 203KB, and WebP with a JPEG fallback does
+      phone takes 41KB (the portrait source below) and a desktop 203KB, and WebP with a JPEG fallback does
       the rest. The video sits on top and is transparent until its first frame,
       so the still shows through until the motion actually starts.
     -->
     <picture>
+      <!--
+        Phones get a portrait crop. The hero is ~390x780 CSS px, so with
+        object-fit: cover the landscape files are cropped to their middle
+        third anyway, and at 3x DPR `sizes="100vw"` picked the 116KB
+        1280px file. This is that middle third, 640px wide, 41KB. The media
+        query must match the preload in pages/index.vue exactly, or the
+        browser fetches two images.
+      -->
       <source
+        media="(max-width: 600px)"
+        type="image/webp"
+        srcset="/images/meadow-hero-mobile.webp"
+      />
+      <source
+        media="(min-width: 601px)"
         type="image/webp"
         srcset="/images/meadow-hero-800.webp 800w, /images/meadow-hero-1280.webp 1280w, /images/meadow-hero-1920.webp 1920w"
         sizes="100vw"
@@ -55,10 +79,10 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
     <div class="scene-wash" />
     <div class="hero-copy">
       <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="169" height="39" fetchpriority="high" /></h1>
-      <p class="hero-promise">Take the scenic route.<br />Find your soundtrack.</p>
-      <p class="hero-summary">Songs left by strangers. Found on your next walk.<br class="desktop-break" /> Leave one behind and make someone’s day.</p>
-      <AppStoreLink class="button hero-cta">Let’s wander <ArrowRight :size="18" /></AppStoreLink>
-      <p class="ios-note">Coming to iOS · Free to discover. Yours to keep.</p>
+      <p class="hero-promise">Songs left in places.<br />Found on foot.</p>
+      <p class="hero-summary">Walk within 80 metres of a seed to hear it, and within 50 to keep it.<br class="desktop-break" /> Plant your own where you stand.</p>
+      <AppStoreLink class="button hero-cta">Get Meadow <ArrowRight :size="18" /></AppStoreLink>
+      <p class="ios-note">Coming to iOS · Collecting is free</p>
     </div>
     <div class="hero-bottom"><a href="#inside-meadow" aria-label="Explore Meadow" title="Explore Meadow"><ArrowDown :size="22" /></a><button class="motion-toggle" :title="paused ? 'Play background video' : 'Pause background video'" :aria-label="paused ? 'Play background video' : 'Pause background video'" @click="togglePlayback"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button></div>
   </section>

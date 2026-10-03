@@ -34,7 +34,7 @@ defineEmits<{ toggleLike: [] }>();
     </div>
     <div class="song-record">
       <img
-        :src="`/images/${song.art}.jpg`"
+        :src="`/images/${song.art}.webp`"
         :alt="`${song.album} album artwork`"
         width="112"
         height="112"

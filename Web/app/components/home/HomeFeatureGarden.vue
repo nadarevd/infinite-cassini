@@ -42,7 +42,7 @@ const rows = [
 
       <div v-for="(row, index) in rows" :key="row.art" class="row" :class="`row-${index + 1}`">
         <span class="art">
-          <img :src="`/images/${row.art}.jpg`" alt="" width="34" height="34" loading="lazy" />
+          <img :src="`/images/${row.art}.webp`" alt="" width="34" height="34" loading="lazy" />
         </span>
         <span class="text">
           <b>{{ row.title }}</b>

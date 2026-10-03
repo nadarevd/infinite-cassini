@@ -67,7 +67,7 @@ const coach = computed(() => {
       };
     }
     return {
-      text: "Tap the map to walk. Seeds only open up once you're within 200 m of them.",
+      text: `Tap the map to walk. Seeds only open up once you're within ${GAME_RULES.revealRadius} m of them.`,
       action: "Walk there",
     };
   }
@@ -214,6 +214,7 @@ function restart() {
 
       <div class="radius-key m-glass">
         <span class="key-row"><i class="swatch collect" />{{ GAME_RULES.collectRadius }} m · take it</span>
+        <span class="key-row"><i class="swatch reveal" />{{ GAME_RULES.revealRadius }} m · hear it</span>
         <span class="key-row"><i class="swatch discover" />{{ GAME_RULES.discoveryRadius }} m · see it</span>
       </div>
     </div>
@@ -364,6 +365,11 @@ function restart() {
 
 .swatch.collect {
   background: rgb(63 217 104 / 0.4);
+}
+
+.swatch.reveal {
+  border-style: dashed;
+  background: transparent;
 }
 
 .swatch.discover {

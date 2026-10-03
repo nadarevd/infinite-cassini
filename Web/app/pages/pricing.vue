@@ -4,7 +4,7 @@ import { ArrowUpRight, BadgeCheck, CircleCheck, Clock, Hammer, MapPin, Sparkles,
 useMeadowSeo({
   title: "Pricing — Meadow",
   description:
-    "Meadow is in beta, starting in Toronto, and nothing is charged for yet. Collecting will be free forever; Meadow+ is planned at $3.99 per month or $24.99 per year.",
+    "Meadow is in beta in Toronto and charges nothing yet. Collecting stays free; Meadow+ is planned at $3.99 a month or $24.99 a year.",
 });
 
 const annually = ref(false);
@@ -112,7 +112,7 @@ const questions = [
   {
     question: "Do I need an Apple Music subscription?",
     answer:
-      "No. Meadow’s Preview Catalog works without one. An Apple Music subscription is required only to use the Apple Music catalogue provider and to export playlists with Meadow+.",
+      "No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription. Exporting your garden to an Apple Music playlist, planned for Meadow+, will need one.",
   },
   {
     question: "Can I cancel whenever I want?",

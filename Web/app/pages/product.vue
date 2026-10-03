@@ -14,7 +14,7 @@ import "~/assets/css/demo.css";
 useMeadowSeo({
   title: "The product — Meadow",
   description:
-    "Plant a track in a real place. Walk nearby to discover what someone left for you. Collect it and keep it for good.",
+    "Plant a song where you stand. Others see it within 150 m, hear it within 80 m, and collect it within 50 m to keep for good.",
 });
 
 const steps = [
@@ -30,15 +30,15 @@ const steps = [
     icon: MapPin,
     eyebrow: "Discover",
     title: "Walk a little closer",
-    body: "A seed is an anonymous dot until you are within 200 metres of it. Get that close and it opens into the song, the note, and the person who left it.",
+    body: "A seed shows up as an anonymous dot within 150 metres, and stays one until you are within 80 metres of it. Get that close and it opens into the song, the note, and the person who left it.",
     note: "No browsing distant streets from the sofa. The place is the point.",
     scene: "walk",
   },
   {
     icon: Headphones,
     eyebrow: "Collect",
-    title: "Take the feeling with you",
-    body: "Stand within 25 metres, hear the preview, and take it. It joins a garden that remembers where every song came from, long after the seed itself has expired.",
+    title: "Keep it in your garden",
+    body: "Stand within 50 metres, hear the preview, and take it. It joins a garden that remembers where every song came from, long after the seed itself has expired.",
     note: "Unlimited collecting, no garden cap, free forever.",
     scene: "garden",
   },
@@ -52,12 +52,9 @@ const steps = [
       <h1
         class="!text-[clamp(34px,4.2vw,54px)] !font-medium !leading-[1.04] tracking-[-0.035em]"
       >
-        A song. A place.<br />A connection.
+        Plant a song where you stand.<br />Find the ones left nearby.
       </h1>
       <p class="intro-copy">
-        <span class="muted"
-          >Music means more when it arrives with a story attached.</span
-        >
         Meadow is a native iOS app for leaving songs in real places, and finding
         the ones other people left behind.
       </p>
@@ -120,10 +117,6 @@ const steps = [
   margin: 24px 0 0;
   font-size: 17px;
   line-height: 1.65;
-}
-
-.muted {
-  color: var(--muted-foreground);
 }
 
 .step {

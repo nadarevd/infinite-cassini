@@ -29,7 +29,7 @@ rest is typing.
 ### Promotional text (170)
 
 ```
-Songs are hiding in real places. Walk within 200 metres to find one, get close to collect it, then leave a song of your own for whoever comes next.
+Songs are hiding in real places. Walk within 150 metres to find one, get close to collect it, then leave a song of your own for whoever comes next.
 ```
 
 ### Keywords (100)
@@ -52,10 +52,10 @@ PLANT
 Search for any song, pick it, and drop it right where you're standing. Add a short note if you like. Your seed stays there for a week for others to find.
 
 DISCOVER
-Walk. Seeds within 200 metres appear on your map. Tap one to hear a 30-second preview, see who planted it and read their note.
+Walk. Seeds within 150 metres appear on your map. Tap one to hear a 30-second preview, see who planted it and read their note.
 
 COLLECT
-Get within 25 metres and the song is yours. It joins your garden and stays there for good. Turn on auto-collect and Meadow picks up seeds as you walk past, even when the app is closed.
+Get within 50 metres and the song is yours. It joins your garden and stays there for good. Turn on auto-collect and Meadow picks up seeds as you walk past, even when the app is closed.
 
 GROW
 Seeds grow from sprout to bloom to tree as more people pick them up. Watch the songs you planted spread through your neighborhood.
@@ -172,7 +172,7 @@ App Review Information → Sign-in required.
 
 ## 6. Review seeds around Cupertino
 
-Seeds show within 200 m, and App Review works in and around Cupertino.
+Seeds show within 150 m, and App Review works in and around Cupertino.
 `sheepjet/services/meadow/scripts/review-seeds.sql` plants 20 real songs at four
 spots: Apple Park Visitor Center, Infinite Loop, Main Street Cupertino and
 Memorial Park. That's 5 per spot, alternating between two of your accounts,
@@ -222,7 +222,7 @@ Password: ____________
 The account is verified and ready to use.
 
 WHAT THE APP DOES
-People plant songs (30-second previews from Apple's catalogue) at real places. Other people find them by walking there: a seed appears on the map within 200 metres and can be collected within 25 metres.
+People plant songs (30-second previews from Apple's catalogue) at real places. Other people find them by walking there: a seed appears on the map within 150 metres, its song is revealed within 80 metres, and it can be collected within 50 metres. Planting and collecting need Precise Location and a GPS fix accurate to 50 metres, so a seed is never planted or collected kilometres from the real spot.
 
 FINDING SEEDS DURING REVIEW
 Because seeds only appear near where you are, we planted real seeds at four places in Cupertino:
@@ -232,8 +232,11 @@ Because seeds only appear near where you are, we planted real seeds at four plac
 - Cupertino Memorial Park
 If you are not near one of these, Profile → gear icon → Help → "How Meadow works" plays an interactive tour of the whole loop (plant, discover, collect) with sample content and no location needed. The same tour is offered on the first screen before sign-up.
 
+SIGN-IN
+Email and password, or Sign in with Apple. Both are available on the sign-up and log-in screens.
+
 LOCATION
-"While Using" permission powers the map and discovery. "Always" is optional and requested separately afterwards. It is used for one feature: automatically collecting seeds you walk past while the app is closed. It can be turned off in Settings → Auto-collect nearby seeds. Location is never shown to other people as coordinates; the social feed names only a neighborhood or city.
+Location is optional to continue sign-up, but the map, planting and collecting need it. If Precise Location is turned off, the app asks for it before planting. "While Using" permission powers the map and discovery. "Always" is optional and requested separately afterwards. It is used for one feature: automatically collecting seeds you walk past while the app is closed. It can be turned off in Settings → Auto-collect nearby seeds. Location is never shown to other people as coordinates; the social feed names only a neighborhood or city.
 
 USER-GENERATED CONTENT (Guideline 1.2)
 - Sign-up requires agreeing to the Terms of Use, which prohibit objectionable content and abusive behaviour.
@@ -242,7 +245,7 @@ USER-GENERATED CONTENT (Guideline 1.2)
 - Reports are reviewed within 24 hours, and offending content and accounts are removed.
 
 ACCOUNT DELETION
-Profile → gear icon → Account → Delete account. It permanently deletes the account and its content from the server.
+Profile → gear icon → Account → Delete account. It permanently deletes the account, its content and its uploaded photos from the server. For accounts created with Sign in with Apple, the app asks Apple to confirm, and the server revokes the Sign in with Apple token.
 
 MUSIC
 Playback is 30-second previews from the iTunes Search API. Every track links to Apple Music for the full song. Apple Music (MusicKit) is optional and only used to save collected songs to the user's own playlist.
@@ -251,8 +254,10 @@ PURCHASES
 None. The app is free and has no in-app purchases or subscriptions.
 ```
 
-**The 24-hour line is a promise.** Before submitting, decide when you'll check
-the `content_reports` table: every morning is enough.
+**The 24-hour line is a promise.** New reports are emailed to you every 15
+minutes (set `MODERATION_EMAIL` in the server's `.env`), and
+`services/meadow/scripts/moderate.sh` lists, removes and bans. See
+`services/meadow/MODERATION.md` in sheepjet.
 
 ---
 

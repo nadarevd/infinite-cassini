@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
         :style="cover.style"
       >
         <img
-          :src="`/images/${cover.song.art}.jpg`"
+          :src="`/images/${cover.song.art}.webp`"
           :alt="`${cover.song.title} by ${cover.song.artist}`"
           width="360"
           height="460"

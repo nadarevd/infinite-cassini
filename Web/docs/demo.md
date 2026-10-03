@@ -125,14 +125,14 @@ displacement filter on each costs more than it shows. The pane clips its own
 contents, so anything that hangs outside it — the header's mobile drawer —
 lives beside the glass, not inside it.
 
-**Rules are mirrored, not reinvented.** 200 m to see, 25 m to take, growth by
+**Rules are mirrored, not reinvented.** 150 m to see, 80 m to hear, 50 m to take, growth by
 pickup count, five free plants a week, seven-day lifetime, and the settled-vs-
 unsettled `SeedReach` distinction all come from the Swift source. The store is
 the only place they are written down.
 
 **The walk is the product.** Tapping the map walks you there over up to 1.6s;
-seeds resolve from anonymous dots into album art as they enter 200 m, and
-discovery is one-way so walking away never re-hides one.
+seeds resolve from anonymous dots into album art as they enter 80 m, and
+close again when you walk away, as `isRevealed` in the store does.
 
 ### Watch out for
 

@@ -29,7 +29,7 @@ import { ShoppingBasket } from "@lucide/vue";
     <div class="seed">
       <span class="seed-unknown" />
       <span class="seed-art">
-        <img src="/images/seaofcloud.jpg" alt="" />
+        <img src="/images/seaofcloud.webp" alt="" width="200" height="200" />
       </span>
       <span class="seed-stem" />
     </div>
@@ -44,7 +44,7 @@ import { ShoppingBasket } from "@lucide/vue";
     <div class="sheet">
       <span class="grabber" />
       <div class="sheet-head">
-        <img src="/images/seaofcloud.jpg" alt="" class="sheet-art" />
+        <img src="/images/seaofcloud.webp" alt="" class="sheet-art" width="200" height="200" />
         <div>
           <p class="sheet-title">Sea of Cloud</p>
           <p class="sheet-artist">Nujabes</p>

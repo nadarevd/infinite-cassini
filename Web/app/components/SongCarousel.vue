@@ -149,7 +149,7 @@ function markerIcon(index: number) {
   const selected = index === active.value;
   return leaflet.divIcon({
     className: `meadow-map-marker${selected ? " is-active" : ""}`,
-    html: `<span style="--marker-color:${song.color}"><img src="/images/${song.art}.jpg" alt="" /></span>`,
+    html: `<span style="--marker-color:${song.color}"><img src="/images/${song.art}.webp" alt="" width="200" height="200" /></span>`,
     iconSize: selected ? [58, 66] : [38, 46],
     iconAnchor: selected ? [29, 62] : [19, 43],
   });
@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
           class="orbit-backdrop"
           aria-hidden="true"
           :style="{
-            '--orbit-art': `url('/images/${activeSong.art}.jpg')`,
+            '--orbit-art': `url('/images/${activeSong.art}.webp')`,
             '--orbit-accent': activeSong.color,
           }"
         />

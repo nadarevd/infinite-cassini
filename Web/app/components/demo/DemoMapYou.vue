@@ -4,8 +4,9 @@ import { useDemoStore } from "~/stores/demo";
 /**
  * The "you are here" puck, and the two radii around it.
  *
- * The rings are the rules made visible: the wide one is how far you can see
- * (200 m), the tight one is how close you have to be to take something (25 m).
+ * The rings are the rules made visible: the wide one is how far seeds show up
+ * (150 m), the middle one is where a seed shows its song (80 m), the tight one
+ * is how close you have to be to take something (50 m).
  * Both are sized in pixels by the map's current scale, so they stay true
  * distances as it zooms.
  */
@@ -13,6 +14,7 @@ defineProps<{
   x: number;
   y: number;
   discoveryRadius: number;
+  revealRadius: number;
   collectRadius: number;
 }>();
 
@@ -28,6 +30,10 @@ const demo = useDemoStore();
     <span
       class="ring discovery"
       :style="{ width: `${discoveryRadius * 2}px`, height: `${discoveryRadius * 2}px` }"
+    />
+    <span
+      class="ring reveal"
+      :style="{ width: `${revealRadius * 2}px`, height: `${revealRadius * 2}px` }"
     />
     <span
       class="ring collect"
@@ -58,6 +64,10 @@ const demo = useDemoStore();
 .discovery {
   border: 1px solid rgb(63 217 104 / 0.32);
   background: rgb(63 217 104 / 0.035);
+}
+
+.reveal {
+  border: 1px dashed rgb(63 217 104 / 0.55);
 }
 
 .collect {

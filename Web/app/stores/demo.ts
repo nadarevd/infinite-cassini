@@ -199,10 +199,10 @@ export const useDemoStore = defineStore("demo", () => {
   /**
    * Discovery follows the radius in both directions.
    *
-   * A seed resolves when you are inside 200 m of it and goes back to being an
+   * A seed resolves when you are inside the 80 m reveal radius and goes back to being an
    * anonymous dot when you leave. The radius is the whole mechanic, and a map
    * that accumulated permanently-open seeds stopped demonstrating it after the
-   * first minute of walking. It also made the 200 m ring look decorative:
+   * first minute of walking. It also made the radius look decorative:
    * everything inside it and everything you had ever passed looked the same.
    *
    * Two exceptions, both because the knowledge is yours rather than the map's:
@@ -212,7 +212,7 @@ export const useDemoStore = defineStore("demo", () => {
     seed.planterId === "you" ||
     seed.isCollectedByMe ||
     alwaysKnown.value.has(seed.id) ||
-    distanceTo(seed) <= GAME_RULES.discoveryRadius;
+    distanceTo(seed) <= GAME_RULES.revealRadius;
 
   /** The single source of truth for what you may do with a seed. */
   function reach(seed: DemoSeed): SeedReach {

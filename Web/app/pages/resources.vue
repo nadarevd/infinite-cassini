@@ -2,16 +2,16 @@
 import { Mail, ShieldCheck, FileText } from '@lucide/vue'
 useMeadowSeo({ title: 'Resources & support — Meadow', description: 'Get in touch with Meadow, read our privacy policy, and find answers to common questions.' })
 const questions = [
-  { question: 'Do I need Apple Music?', answer: 'No. The Preview Catalog works without an Apple Music subscription. An Apple Music subscription is needed for the Apple Music catalogue provider and playlist export.' },
+  { question: 'Do I need Apple Music?', answer: 'No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription. To hear the whole song, open it in Apple Music from the seed.' },
   { question: 'Can I listen to full songs?', answer: 'Meadow plays 30-second previews, not full recordings. It does not host or sell music.' },
-  { question: 'Can I explore seeds in another city?', answer: 'You need to be physically within 200 metres to discover a seed. You cannot browse distant seeds remotely.' },
+  { question: 'Can I explore seeds in another city?', answer: 'You need to be physically within 150 metres for a seed to appear on your map. You cannot browse distant seeds remotely.' },
   { question: 'Where can I get Meadow?', answer: 'Meadow is coming to iOS. There is no public App Store listing yet. You can request launch updates on the Sign Up page.' },
 ]
 </script>
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">A little help along the way</p><h1>Resources & support</h1><p class="page-description">Questions, feedback, or a story worth sharing? We would love to hear from you.</p></header>
+    <header class="page-intro"><p class="eyebrow">Support</p><h1>Resources & support</h1><p class="page-description">Email us with questions, bug reports, or feedback. The privacy policy, terms, and common questions are below.</p></header>
     <section class="editorial-grid" aria-label="Support and policies">
       <article><Mail :size="28" /><h2>Say hello</h2><p>Reach the Meadow team with questions or feedback.</p><a class="text-link" href="mailto:admin@plantasong.com">admin@plantasong.com</a></article>
       <article><ShieldCheck :size="28" /><h2>Your privacy</h2><p>Read how Meadow handles your information and location.</p><NuxtLink class="text-link" to="/privacy">Read the privacy policy</NuxtLink></article>

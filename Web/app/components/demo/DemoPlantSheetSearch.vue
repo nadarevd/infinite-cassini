@@ -37,7 +37,7 @@ const emit = defineEmits<{ choose: [trackId: string] }>();
     <ul v-else class="list">
       <li v-for="track in results" :key="track.id">
         <button class="row" @click="emit('choose', track.id)">
-          <img :src="`/images/${track.art}.jpg`" :alt="track.album" class="art" />
+          <img :src="`/images/${track.art}.webp`" :alt="track.album" class="art" width="200" height="200" />
           <span class="text">
             <span class="title">{{ track.title }}</span>
             <span class="artist">{{ track.artist }}</span>

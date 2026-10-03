@@ -82,7 +82,7 @@ watch(
 
     <div v-else-if="chosen" class="note-step">
       <div class="chosen">
-        <img :src="`/images/${chosen.art}.jpg`" :alt="chosen.album" class="chosen-art" />
+        <img :src="`/images/${chosen.art}.webp`" :alt="chosen.album" class="chosen-art" width="200" height="200" />
         <div>
           <p class="chosen-title">{{ chosen.title }}</p>
           <p class="chosen-artist">{{ chosen.artist }}</p>

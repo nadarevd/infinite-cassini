@@ -13,7 +13,7 @@ import { Music2 } from "@lucide/vue";
  * point: the earlier version could be read as "Meadow scans for songs", which
  * is exactly the thing Meadow does not do. Here the pickups only happen where
  * the walker actually goes, and the two seeds off the route stay anonymous for
- * the whole loop, and that gap is what the 200 m rule looks like.
+ * the whole loop, and that gap is what the reveal radius looks like.
  *
  * Every timeline shares the tile's `--loop` clock and holds its finished state
  * from ~66% to ~90%, because reduced motion freezes the whole set at 70%. See
@@ -45,7 +45,7 @@ const nearby = [
         <!-- The pickup: a ring that snaps outward where the seed was. -->
         <span class="pop" :class="`pop-${song.key}`" />
         <span class="chip" :class="`chip-${song.key}`">
-          <img :src="`/images/${song.art}.jpg`" alt="" width="26" height="26" loading="lazy" />
+          <img :src="`/images/${song.art}.webp`" alt="" width="26" height="26" loading="lazy" />
           <span class="chip-text">
             <b>{{ song.title }}</b>
             <i>{{ song.artist }}</i>

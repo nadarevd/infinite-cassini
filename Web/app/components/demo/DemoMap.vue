@@ -34,7 +34,7 @@ const START_ZOOM = 15.4;
 /*
  * Zoom range.
  *
- * The floor is where the 200 m discovery ring is still bigger than the puck
+ * The floor is where the 150 m discovery ring is still bigger than the puck
  * drawn at its centre; the ceiling is where the basemap's own tiles run out
  * and MapLibre starts upscaling. Both radius rings are drawn from
  * `metresPerPixel`, so they follow the zoom for free.
@@ -270,6 +270,7 @@ defineExpose({ walkTo, centreOnYou, zoomBy, zoom, minZoom: MIN_ZOOM, maxZoom: MA
         :x="youPoint.x"
         :y="youPoint.y"
         :discovery-radius="GAME_RULES.discoveryRadius / metresPerPixel"
+        :reveal-radius="GAME_RULES.revealRadius / metresPerPixel"
         :collect-radius="GAME_RULES.collectRadius / metresPerPixel"
       />
 

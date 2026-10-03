@@ -61,9 +61,11 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 <template>
   <div class="header">
     <img
-      :src="`/images/${track.art}.jpg`"
+      :src="`/images/${track.art}.webp`"
       :alt="`${track.album} by ${track.artist}`"
       class="art"
+      width="200"
+      height="200"
     />
 
     <div class="text">

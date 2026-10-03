@@ -53,7 +53,7 @@ const reel = [...posts.map((post) => ({ post, copy: 0 })), ...posts.map((post) =
           </div>
           <p class="did">{{ post.did }}</p>
           <div class="song">
-            <img :src="`/images/${post.art}.jpg`" alt="" width="32" height="32" loading="lazy" />
+            <img :src="`/images/${post.art}.webp`" alt="" width="32" height="32" loading="lazy" />
             <span class="song-text">
               <b>{{ post.title }}</b>
               <i>{{ post.artist }}</i>

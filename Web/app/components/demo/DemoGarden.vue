@@ -47,9 +47,11 @@ const shown = computed(() =>
       <li v-for="seed in shown" :key="seed.id">
         <button class="row" @click="emit('select', seed)">
           <img
-            :src="`/images/${demo.track(seed.trackId).art}.jpg`"
+            :src="`/images/${demo.track(seed.trackId).art}.webp`"
             :alt="demo.track(seed.trackId).album"
             class="art"
+            width="200"
+            height="200"
           />
           <span class="text">
             <span class="song">{{ demo.track(seed.trackId).title }}</span>
