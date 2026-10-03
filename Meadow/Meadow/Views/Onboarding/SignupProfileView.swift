@@ -43,13 +43,7 @@ struct SignupProfileView: View {
     private var nameBinding: Binding<String> {
         Binding(get: { displayName }, set: { value in
             displayName = String(value.prefix(SignupIdentity.nameLimit))
-            if !handleEdited {
-                handle = SignupIdentity.suggestedHandle(from: displayName)
-                // A suggestion still has to be checked: the commonest name
-                // makes the commonest handle, and the second person to type it
-                // must find out here rather than at the end.
-                availability?.check(handle)
-            }
+            if !handleEdited { suggestHandle() }
         })
     }
 
@@ -235,10 +229,11 @@ struct SignupProfileView: View {
                    handle != SignupIdentity.suggestedHandle(from: displayName) {
                     Button {
                         handleEdited = false
-                        handle = SignupIdentity.suggestedHandle(from: displayName)
-                        availability?.check(handle)
+                        suggestHandle()
                     } label: {
-                        Text("Use @\(SignupIdentity.suggestedHandle(from: displayName))")
+                        // Not "Use @name": the plain name may be taken, and
+                        // the suggester then offers a numbered one instead.
+                        Text("Suggest one from my name")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Meadow.accent)
                             .frame(minHeight: 44)
@@ -282,6 +277,19 @@ struct SignupProfileView: View {
     }
 
     // MARK: - Actions
+
+    /// A suggestion still has to be checked: the commonest name makes the
+    /// commonest handle, and the second person to type it must be offered a
+    /// free one rather than told their own suggestion is taken. The suggester
+    /// only offers what the server confirmed, falling back to added digits.
+    private func suggestHandle() {
+        availability?.suggest(from: displayName) { suggestion in
+            // Typing in the handle box while the server was being asked means
+            // the person has chosen; a late suggestion must not overwrite it.
+            guard !handleEdited else { return }
+            handle = suggestion
+        }
+    }
 
     private func pick(_ slot: Slot) {
         self.slot = slot
