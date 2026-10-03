@@ -214,8 +214,8 @@ function restart() {
 
       <div class="radius-key m-glass">
         <span class="key-row"><i class="swatch collect" />{{ GAME_RULES.collectRadius }} m · take it</span>
-        <span class="key-row"><i class="swatch discover" />{{ GAME_RULES.discoveryRadius }} m · see it</span>
         <span class="key-row"><i class="swatch reveal" />{{ GAME_RULES.revealRadius }} m · hear it</span>
+        <span class="key-row"><i class="swatch discover" />{{ GAME_RULES.discoveryRadius }} m · see it</span>
       </div>
     </div>
 
