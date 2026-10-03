@@ -213,6 +213,9 @@ final class MockBackend: MeadowBackend {
             newSeeds.append(seed)
         }
         db.seeds.append(contentsOf: newSeeds)
+        let anonymous = MockFixtures.anonymousCollectedSeed(near: anchor)
+        db.seeds.append(anonymous)
+        db.myCollections[anonymous.id] = anonymous.createdAt.addingTimeInterval(3600)
 
         // Sprinkle comments on the three busiest demo seeds.
         for seed in newSeeds.sorted(by: { $0.pickUpCount > $1.pickUpCount }).prefix(3) {
@@ -266,7 +269,9 @@ final class MockBackend: MeadowBackend {
 
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
         db.seeds
-            .filter { !$0.isExpired() && $0.distance(from: coordinate) <= radius && !isHidden($0) }
+            // Anonymous seeds live on only in collectors' gardens, never on
+            // the map, exactly as the server's `nearby_seeds` filters them.
+            .filter { $0.planterID != nil && !$0.isExpired() && $0.distance(from: coordinate) <= radius && !isHidden($0) }
             .map(decorated)
             // What `nearby_seeds` does on the server (005_seed_distance.sql):
             // beyond 80 m the song never leaves the backend. `visibility`
@@ -417,7 +422,7 @@ final class MockBackend: MeadowBackend {
         let byID = Dictionary(allProfiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var stream = db.seeds.compactMap { seed -> Activity? in
-            guard let author = byID[seed.planterID] else { return nil }
+            guard let planterID = seed.planterID, let author = byID[planterID] else { return nil }
             return activity(id: seed.id, author: author, at: seed.createdAt,
                             payload: .planted(seed), place: seed.placeName,
                             likes: seed.likeCount, comments: seed.commentCount)
@@ -733,9 +738,10 @@ final class MockBackend: MeadowBackend {
     }
 
     private func isHidden(_ seed: Seed) -> Bool {
-        guard seed.planterID != db.me.id else { return false }
-        return db.myBlocks.contains(seed.planterID)
-            || db.myMutes.contains(seed.planterID)
+        guard let planterID = seed.planterID else { return db.myReports.contains(seed.id) }
+        guard planterID != db.me.id else { return false }
+        return db.myBlocks.contains(planterID)
+            || db.myMutes.contains(planterID)
             || db.myReports.contains(seed.id)
     }
 

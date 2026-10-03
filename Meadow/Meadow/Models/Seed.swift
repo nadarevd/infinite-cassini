@@ -4,7 +4,14 @@ import CoreLocation
 /// A geolocated song dropped by a user. The heart of Meadow.
 struct Seed: Identifiable, Codable, Hashable {
     let id: UUID
-    var planterID: UUID
+    /// Nil when the planter deleted their account. A seed someone else had
+    /// already collected survives that deletion as an anonymous seed, so the
+    /// collector keeps the song; see `DeletedAuthor`.
+    var planterID: UUID?
+    /// The server's 8-hex-character stand-in for a deleted planter, so two
+    /// anonymous seeds from the same gone account still read as one author.
+    /// Nil for every normal seed.
+    var deletedAuthorTag: String?
     /// The planter's marker skin, resolved by the server at read time so a skin
     /// bought today applies to seeds planted last week. `.classic` whenever the
     /// planter has no subscription — the cosmetic lapses with it.
@@ -82,6 +89,28 @@ struct Seed: Identifiable, Codable, Hashable {
     }
 }
 
+/// The stand-in shown where a deleted account's name used to be.
+///
+/// A plain type so the label rule is testable without a view. A seed is
+/// anonymous only when the planter is gone; the tag is optional because an
+/// older server sends none, and the label must still read sensibly then.
+struct DeletedAuthor: Hashable {
+    let tag: String?
+
+    var label: String {
+        guard let tag, !tag.isEmpty else { return "deleted-account" }
+        return "deleted-account-\(tag)"
+    }
+}
+
+extension Seed {
+    /// Set when the planter's account no longer exists. Views show its label
+    /// with a neutral avatar and offer no profile, follow or author actions.
+    var deletedAuthor: DeletedAuthor? {
+        planterID == nil ? DeletedAuthor(tag: deletedAuthorTag) : nil
+    }
+}
+
 /// Outcome of a collect attempt.
 enum CollectResult: String {
     case collected
@@ -123,7 +152,8 @@ extension Seed {
         }
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
-            planterID: try container.decode(UUID.self, forKey: .planterID),
+            planterID: value(.planterID, nil),
+            deletedAuthorTag: value(.deletedAuthorTag, nil),
             planterMarkerSkin: value(.planterMarkerSkin, .classic),
             track: try container.decode(MusicTrack.self, forKey: .track),
             message: value(.message, nil),

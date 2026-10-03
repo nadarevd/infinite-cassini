@@ -198,6 +198,28 @@ enum MockFixtures {
         )
     }
 
+    /// A seed already in the demo garden whose planter has since deleted their
+    /// account, so the anonymous row can be seen without a server. Shaped the
+    /// way the server returns one: no planter, no message, a tag in their place.
+    static func anonymousCollectedSeed(near anchor: CLLocationCoordinate2D) -> Seed {
+        let created = Date.now.addingTimeInterval(-30 * 3600)
+        let coordinate = offset(anchor, east: 80, north: -80)
+        return Seed(
+            id: UUID(),
+            planterID: nil,
+            deletedAuthorTag: "3f9a1c07",
+            track: MusicTrack(provider: .previewCatalog, providerTrackID: "fixture-anonymous",
+                              title: "Holocene", artistName: "Bon Iver", albumName: nil,
+                              artworkURL: nil, previewURL: nil, genre: "Alternative",
+                              durationMillis: nil, externalURL: nil),
+            message: nil,
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude,
+            createdAt: created,
+            expiresAt: created.addingTimeInterval(GameRules.freeSeedLifetime * 2),
+            pickUpCount: 3)
+    }
+
     /// Offsets a coordinate by meters. Good enough at city scale.
     static func offset(_ coordinate: CLLocationCoordinate2D, east: Double, north: Double) -> CLLocationCoordinate2D {
         let latDelta = north / 111_111.0
