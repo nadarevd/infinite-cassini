@@ -63,4 +63,17 @@ export function useMeadowSeo(options: MeadowSeoOptions) {
   })
 
   useHead({ link: [{ rel: 'canonical', href: url }] })
+
+  // Every page but the home page says where it sits under the home page.
+  // JSON-LD only: the site's routes are one level deep and the header already
+  // marks the current one, so a visible trail would repeat it.
+  if (path && !options.noindex) {
+    useHead({
+      script: [{
+        key: 'breadcrumb-ld',
+        type: 'application/ld+json',
+        innerHTML: JSON.stringify(breadcrumbSchema(breadcrumbName(options.title), url)),
+      }],
+    })
+  }
 }
