@@ -39,7 +39,7 @@ struct SeedDetailSheet: View {
                     if let planter {
                         planterRow(planter)
                     } else if let gone = liveSeed.deletedAuthor {
-                        deletedPlanterRow(gone)
+                        DeletedPlanterRow(author: gone, plantedAt: liveSeed.createdAt)
                     }
                     commentsSection
                 }
@@ -195,26 +195,6 @@ struct SeedDetailSheet: View {
         .buttonStyle(.plain)
     }
 
-    /// The planter row for an account that no longer exists: the same
-    /// shape, a neutral avatar, and nothing to tap through to.
-    private func deletedPlanterRow(_ gone: DeletedAuthor) -> some View {
-        HStack(spacing: 12) {
-            AvatarPlaceholder(size: 40)
-                .clipShape(Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: gone.label)
-                    .font(.subheadline.weight(.semibold))
-                Text("planted \(liveSeed.createdAt.relativeShort)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(12)
-        .background(Color(.secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
     // MARK: - Comments
 
     private var commentsSection: some View {
@@ -300,5 +280,30 @@ struct SeedDetailSheet: View {
         } catch {
             model.toasts.error(error.localizedDescription)
         }
+    }
+}
+
+/// The planter row for an account that no longer exists: the same shape as
+/// the live one, a neutral avatar, and nothing to tap through to.
+private struct DeletedPlanterRow: View {
+    var author: DeletedAuthor
+    var plantedAt: Date
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AvatarPlaceholder(size: 40)
+                .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: author.label)
+                    .font(.subheadline.weight(.semibold))
+                Text("planted \(plantedAt.relativeShort)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Color(.secondarySystemBackground),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
