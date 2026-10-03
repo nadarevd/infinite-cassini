@@ -129,7 +129,10 @@ struct SignInStep: View {
             await model.didSignIn()
             model.settings.hasOnboarded = true
         } catch {
-            failure = error.localizedDescription
+            // Some refusals arrive with no message at all, which left a red
+            // box and nothing saying what was wrong with it.
+            let message = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+            failure = message.isEmpty ? "That email and password don't match. Try again or reset it." : message
             // Better Auth says so in the message; there is no typed error to
             // match on, so the wording is the signal.
             let text = error.localizedDescription.lowercased()

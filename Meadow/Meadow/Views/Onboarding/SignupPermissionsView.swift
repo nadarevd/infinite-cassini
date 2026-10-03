@@ -172,8 +172,9 @@ struct SignupPermissionsView: View {
                 // rather than a button: location is already working, this is
                 // a refinement of it.
                 if title == "Location", model.location.authorizationStatus == .authorizedWhenInUse {
-                    Button("Allow while Meadow is closed") { model.location.requestAlwaysPermission() }
+                    Button("Allow while closed") { model.location.requestAlwaysPermission() }
                         .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.leading)
                         .foregroundStyle(Meadow.accent)
                         .frame(minHeight: 32)
                         .accessibilityIdentifier("signup.location.always")
@@ -200,8 +201,8 @@ struct SignupPermissionsView: View {
     private var locationReason: String {
         if !locationServicesAvailable { return "Location Services are off. Turn them on in Settings." }
         switch model.location.authorizationStatus {
-        case .authorizedAlways:    return "Collecting, even with Meadow closed."
-        case .authorizedWhenInUse: return "Collecting while Meadow is open."
+        case .authorizedAlways:    return "Collecting, even when closed."
+        case .authorizedWhenInUse: return "Collecting while open."
         case .restricted:          return "Restricted on this device."
         case .denied:              return "Off. Turn it on in Settings."
         default:                   return "Needed to collect seeds."

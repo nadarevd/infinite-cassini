@@ -46,7 +46,7 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
     var subtitle: String? {
         switch self {
         case .account:     return "You'll use this to sign in and to get your garden back."
-        case .profile:     return "A name, a handle, and a face to go with them."
+        case .profile:     return nil
         case .song:        return "One song for your profile. It's the first thing anyone hears."
         case .catalog:     return "Meadow searches here when you pick a song."
         case .permissions: return "Location is how Meadow finds seeds near you."
