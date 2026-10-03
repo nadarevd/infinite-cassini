@@ -193,8 +193,8 @@ const sections: LegalSection[] = [
       <p>
         Everything you collected stays yours. You return to the free plan's
         weekly planting allowance, new seeds you plant last seven days rather
-        than thirty, premium marker skins and the extended stats history stop
-        being available, and the + beside your name is removed. Nothing in your
+        than thirty, the extended stats history stops being available, and the +
+        beside your name is removed. Nothing in your
         garden is deleted.
       </p>
 
@@ -284,14 +284,17 @@ const sections: LegalSection[] = [
       </p>
       <p>
         Previews come from Apple's public catalogue, which works for everyone
-        without an account. Connecting Apple Music is optional and needs your
-        own Apple Music subscription; Meadow then uses it to search, to show
-        your recently played songs and the charts, and to save songs to a
-        playlist in your own library. Your use of Apple Music through Meadow is
-        governed by Apple's terms.
+        without an account, and each song has a button to open it in Apple
+        Music. Connecting Apple Music is not available in the current version
+        of the app. When it is, it will be optional and need your own Apple
+        Music subscription; Meadow will then use it to search, to show your
+        recently played songs and the charts, and to save songs to a playlist
+        in your own library. Your use of Apple Music through Meadow is governed
+        by Apple's terms.
       </p>
       <p>
-        When Meadow+ is offered, it will let you export your garden to an Apple Music playlist. That
+        Exporting your garden to an Apple Music playlist is not available in
+        the current version of the app. If we offer it as part of Meadow+, that
         playlist lives in your Apple Music account and is subject to your
         subscription there — if that subscription ends, what happens to the
         playlist is between you and Apple.
