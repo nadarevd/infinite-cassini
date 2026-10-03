@@ -500,6 +500,7 @@ const sections: LegalSection[] = [
       </p>
       <p>
         Meadow is not directed at children under {{ MIN_AGE }}.
+      </p>
       <p>
         We do not knowingly collect information from anyone under
         {{ MIN_AGE }}. If you believe an under-age account exists, write to
