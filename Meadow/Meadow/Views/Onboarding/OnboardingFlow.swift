@@ -326,6 +326,9 @@ struct OnboardingFlow: View {
     @ViewBuilder
     private var emailTakenAction: some View {
         switch currentEmailStatus {
+        case .taken(.blocked):
+            // Not an account, so there is nothing to log in to instead.
+            EmptyView()
         case .taken(.apple) where AppConfig.appleSignInEnabled:
             AppleSignInButton(onFinished: { finishAppleSignIn() }, adaptsToScheme: true)
                 .accessibilityIdentifier("signup.email.apple")
@@ -381,6 +384,8 @@ struct OnboardingFlow: View {
             return ("This email uses Sign in with Apple.", .error)
         case .taken(.email):
             return ("An account with this email already exists.", .error)
+        case .taken(.blocked):
+            return (AuthError.emailBlockedMessage, .error)
         default:
             break
         }
@@ -449,7 +454,11 @@ struct OnboardingFlow: View {
             PendingProfileDraft.clear()
             model.finishOnboarding()
         } catch {
-            if BetterAuthClient.isAlreadyRegistered(error) {
+            if case AuthError.emailBlocked = error {
+                // Shown on the email field like the check's own answer, which
+                // a sign-up that raced the check would otherwise have missed.
+                emailVerdict = EmailVerdict(email: normalizedEmail, status: .taken(.blocked))
+            } else if BetterAuthClient.isAlreadyRegistered(error) {
                 // The backstop for a check that could not run (an older
                 // server, or no network on the account step). Shown on the
                 // email field, as the check would have, rather than as an

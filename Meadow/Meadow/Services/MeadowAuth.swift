@@ -69,7 +69,9 @@ enum SignUpOutcome: Sendable {
 /// What the server knows about an address before an account is made for it.
 enum EmailStatus: Equatable, Sendable {
     /// How the existing account signs in, which decides what to offer instead.
-    enum Method: String, Sendable { case apple, email }
+    /// `blocked` is not an account at all: the server refuses the address
+    /// for sign-up, so there is nothing to log in to either.
+    enum Method: String, Sendable { case apple, email, blocked }
 
     case available
     case taken(Method)
@@ -78,6 +80,13 @@ enum EmailStatus: Equatable, Sendable {
     /// because a check could not run would strand somebody on the account
     /// step, and Better Auth refuses a real duplicate at the end anyway.
     case unknown
+
+    /// The `/email-status` answer. A method this build does not know is read
+    /// as `email`, the advice that is right for most accounts, so a newer
+    /// server never breaks the check.
+    static func from(available: Bool, method: String?) -> EmailStatus {
+        available ? .available : .taken(Method(rawValue: method ?? "") ?? .email)
+    }
 }
 
 enum AuthError: LocalizedError {
@@ -89,7 +98,17 @@ enum AuthError: LocalizedError {
     case sessionRejected
     /// Deleting an Apple account needs Apple to confirm first (HTTP 428).
     case needsAppleAuthorization
+    /// Sign-up refused the address (HTTP 403, code EMAIL_BLOCKED). Mapped to
+    /// Meadow's own wording so debug builds show the same sentence.
+    case emailBlocked
     case server(String)
+
+    static let emailBlockedMessage = "This email can't be used to create an account."
+
+    /// The auth service's error codes that Meadow words itself.
+    static func known(code: String?) -> AuthError? {
+        code == "EMAIL_BLOCKED" ? .emailBlocked : nil
+    }
 
     var errorDescription: String? {
         switch self {
@@ -97,6 +116,7 @@ enum AuthError: LocalizedError {
         case .notSignedIn:   return "You need to sign in first."
         case .sessionRejected: return "Your session has ended. Sign in again."
         case .needsAppleAuthorization: return "Confirm with Apple to delete this account."
+        case .emailBlocked: return Self.emailBlockedMessage
         case .server(let m): return m
         }
     }
@@ -230,8 +250,7 @@ final class BetterAuthClient: MeadowAuth {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let available = json["available"] as? Bool
         else { return .unknown }
-        if available { return .available }
-        return .taken(EmailStatus.Method(rawValue: json["method"] as? String ?? "") ?? .email)
+        return .from(available: available, method: json["method"] as? String)
     }
 
     /// Better Auth's refusal of a sign-up for an address that already has an
@@ -401,6 +420,7 @@ final class BetterAuthClient: MeadowAuth {
         guard (200..<300).contains(http.statusCode) else {
             // Better Auth returns { message } / { error }; fall back to raw text.
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if let known = AuthError.known(code: json?["code"] as? String) { throw known }
             let detail = (json?["message"] as? String)
                 ?? (json?["error"] as? String)
                 ?? String(data: data, encoding: .utf8)?.prefix(160).trimmingCharacters(in: .whitespacesAndNewlines)
