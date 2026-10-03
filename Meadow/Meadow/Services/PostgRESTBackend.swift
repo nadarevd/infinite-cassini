@@ -145,9 +145,14 @@ final class PostgRESTBackend: MeadowBackend {
 
     // MARK: - Row payloads
 
-    private struct SeedRow: Codable {
+    /// Internal rather than private so `DeletedAuthorTests` can decode the
+    /// server's anonymous-seed row exactly as the backend does.
+    struct SeedRow: Codable {
         var id: UUID
-        var user_id: UUID
+        /// Null for an anonymous seed whose planter deleted their account.
+        var user_id: UUID?
+        /// Set only for those anonymous seeds; see `DeletedAuthor`.
+        var deleted_author_tag: String?
         var provider: String?
         /// Null for a seed `nearby_seeds` is withholding; see `asSeed`.
         var provider_track_id: String?
@@ -191,6 +196,7 @@ final class PostgRESTBackend: MeadowBackend {
             var seed = Seed(
                 id: id,
                 planterID: user_id,
+                deletedAuthorTag: deleted_author_tag,
                 track: track,
                 message: message,
                 latitude: lat,

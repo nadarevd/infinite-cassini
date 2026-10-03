@@ -73,34 +73,20 @@ struct PlayerFullContent<Handle: Gesture>: View {
 
     // MARK: - Planter
 
+    @ViewBuilder
     private var planterRow: some View {
-        HStack(spacing: 4) {
+        // A deleted planter keeps the row's shape so the thread does not
+        // jump, but it is plain text: there is no profile left to open.
+        if let gone = seed.deletedAuthor {
+            planterIdentity(name: gone.label, handle: nil) { AvatarPlaceholder(size: 31) }
+                .accessibilityElement(children: .combine)
+        } else {
             Button(action: openPlanter) {
                 HStack(spacing: 4) {
-                    AvatarView(profile: planter, size: 31)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 10) {
-                            Text(planter?.displayName ?? " ")
-                                .font(.system(size: 15))
-                                .foregroundStyle(.white)
-                                .layoutPriority(1)
-                            if let planter {
-                                Text(planter.handleFormatted)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(0.5))
-                            }
-                        }
-                        .tracking(0.2)
-                        .frame(height: 18)
-                        Text("Planted \(seed.createdAt, format: .relative(presentation: .named))")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Self.planted)
-                            .frame(height: 16)
+                    planterIdentity(name: planter?.displayName ?? " ",
+                                    handle: planter?.handleFormatted) {
+                        AvatarView(profile: planter, size: 31)
                     }
-                    .lineLimit(1)
-                    .padding(.leading, 4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
                     Image(systemName: "chevron.right")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
@@ -111,7 +97,37 @@ struct PlayerFullContent<Handle: Gesture>: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityHint("Opens their profile")
+        }
+    }
 
+    private func planterIdentity<Avatar: View>(name: String, handle: String?,
+                                               @ViewBuilder avatar: () -> Avatar) -> some View {
+        HStack(spacing: 4) {
+            avatar()
+                .frame(width: 31, height: 31)
+                .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 10) {
+                    Text(verbatim: name)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white)
+                        .layoutPriority(1)
+                    if let handle {
+                        Text(verbatim: handle)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+                .tracking(0.2)
+                .frame(height: 18)
+                Text("Planted \(seed.createdAt, format: .relative(presentation: .named))")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Self.planted)
+                    .frame(height: 16)
+            }
+            .lineLimit(1)
+            .padding(.leading, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

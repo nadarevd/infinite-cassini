@@ -381,7 +381,7 @@ struct SeedPlayerView: View {
                                       elapsed: elapsed(of: seed.track),
                                       duration: duration(of: seed.track),
                                       handle: handle,
-                                      openPlanter: { openProfile = ProfileRoute(id: seed.planterID) },
+                                      openPlanter: { seed.planterID.map { openProfile = ProfileRoute(id: $0) } },
                                       toggleLike: { toggleLike(seed) },
                                       collect: { await collect(seed) },
                                       send: { await send($0, to: seed) },
@@ -605,7 +605,9 @@ struct SeedPlayerView: View {
         guard let seed = player.seed, loadedCommentsFor != seed.id else { return }
         loadedCommentsFor = seed.id
         comments = (try? await model.backend.comments(for: seed.id)) ?? []
-        planterProfile = try? await model.backend.profile(seed.planterID)
+        // A deleted planter has no profile to fetch; asking would only fail.
+        guard let planterID = seed.planterID else { planterProfile = nil; return }
+        planterProfile = try? await model.backend.profile(planterID)
     }
 
     private func send(_ text: String, to seed: Seed) async -> Bool {
