@@ -13,19 +13,26 @@ This is a **corporate laptop**.
    - `/Users/dnadarevic/personal/sheepjet` (the server, in `services/meadow`)
    - the owner's home server over SSH: `ssh denisnadarevic@sheepjet.net`
    - the Figma file `DiN66sfNtkYQWpypjr1vu7` (designer and marketing only)
-3. **No Docker on this laptop.** Docker runs only on the home server, with
+3. **Clean up only what you created.** Remove your own containers, networks
+   and volumes by name. Never run `docker volume prune`, `docker system prune`
+   or any other prune: they delete other stacks' data too.
+4. **No Docker on this laptop.** Docker runs only on the home server, with
    `DOCKER_HOST=unix:///Users/denisnadarevic/.docker/run/docker.sock` and
    `/opt/homebrew/bin/docker`.
-4. **Production belongs to the owner.** Do not deploy, migrate, restart or
+5. **Production belongs to the owner.** Do not deploy, migrate, restart or
    change production unless the owner asks for that specific action.
    - Pushing sheepjet `master` **deploys automatically** through GitHub
      Actions. Never push `master` without the owner's approval. Take a backup
      first (`~/sheepjet/scripts/backup-meadow.sh` on the server).
    - Test database changes on a throwaway stack on the home server, never on
      `meadow-db`. See `services/meadow/sql-tests/README.md`.
-5. **Never create real accounts** on the production server, and never sign in
+6. **Never create real accounts** on the production server, and never sign in
    to the owner's personal or marketing accounts.
-6. **Never push** a branch unless the owner asks.
+7. **Never push** a branch unless the owner asks.
+8. **Check the branch before you commit.** The owner runs other sessions in
+   these repos. Run `git branch --show-current` first, and do your own work
+   in a separate worktree (`git worktree add`), never by switching branches
+   in the main checkout.
 
 ## Git
 
