@@ -55,7 +55,7 @@ const artSize = computed(() => {
   }
 });
 
-const art = computed(() => `/images/${demo.track(props.seed.trackId).art}.jpg`);
+const art = computed(() => `/images/${demo.track(props.seed.trackId).art}.webp`);
 
 const label = computed(() => {
   if (!revealed.value) return `Undiscovered seed, ${distanceLabel(metres.value)} away`;
@@ -89,7 +89,7 @@ const label = computed(() => {
           height: `${artSize}px`,
         }"
       >
-        <img :src="art" :alt="''" class="art" loading="lazy" />
+        <img :src="art" :alt="''" class="art" loading="lazy" width="200" height="200" />
         <span v-if="collected" class="badge badge-done"><Check :size="9" :stroke-width="4" /></span>
         <span v-else-if="stage === 'tree'" class="badge" :style="{ background: ringColor }">
           <TreePine :size="9" />

@@ -45,7 +45,7 @@ const nearby = [
         <!-- The pickup: a ring that snaps outward where the seed was. -->
         <span class="pop" :class="`pop-${song.key}`" />
         <span class="chip" :class="`chip-${song.key}`">
-          <img :src="`/images/${song.art}.jpg`" alt="" width="26" height="26" loading="lazy" />
+          <img :src="`/images/${song.art}.webp`" alt="" width="26" height="26" loading="lazy" />
           <span class="chip-text">
             <b>{{ song.title }}</b>
             <i>{{ song.artist }}</i>

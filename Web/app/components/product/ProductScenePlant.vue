@@ -30,7 +30,7 @@ const rows = [
 
     <!-- What you leave behind. -->
     <div class="planted">
-      <span class="planted-art"><img src="/images/pinkwhite.jpg" alt="" /></span>
+      <span class="planted-art"><img src="/images/pinkwhite.webp" alt="" width="200" height="200" /></span>
       <span class="planted-stem" />
       <span class="planted-tag">yours</span>
     </div>
@@ -57,7 +57,7 @@ const rows = [
           class="row"
           :class="{ chosen: index === 0 }"
         >
-          <img :src="`/images/${row.art}.jpg`" alt="" />
+          <img :src="`/images/${row.art}.webp`" alt="" width="200" height="200" />
           <span>
             <b>{{ row.title }}</b>
             <i>{{ row.artist }}</i>
@@ -68,7 +68,7 @@ const rows = [
       <div class="step step-note">
         <p class="sheet-title">Say why</p>
         <div class="chosen-card">
-          <img src="/images/pinkwhite.jpg" alt="" />
+          <img src="/images/pinkwhite.webp" alt="" width="200" height="200" />
           <span>
             <b>Pink + White</b>
             <i>Frank Ocean</i>
