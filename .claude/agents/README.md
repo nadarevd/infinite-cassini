@@ -1,5 +1,10 @@
 # Meadow reviewer agents
 
+> These personas **critique** the product. The agents that **build** it
+> (`meadow-orchestrator`, `meadow-engineer`, `meadow-designer`,
+> `meadow-simplifier`, `meadow-tester`, `meadow-marketing`) are described in
+> [`.claude/team/README.md`](../team/README.md).
+
 Eight deliberately different opinions about the same product. Each one is a
 Claude Code subagent — run one with `@growth-advisor`, or fan out and compare.
 

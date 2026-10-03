@@ -1,0 +1,51 @@
+# Meadow code conventions
+
+The engineer owns this file. **When you set or discover a convention, add it
+here in the same change.** Read the code before trusting this file; if they
+disagree, the code wins and you fix this file.
+
+## Shape
+
+- SwiftUI, iOS 26, `@Observable` state, `@MainActor` UI types.
+- `AppModel` (`State/AppModel.swift`) owns app state. Screens read it from the
+  environment and do not own business logic.
+- `MeadowBackend` is the data protocol. `PostgRESTBackend` is the real server,
+  `MockBackend` the demo world. Every feature works against both.
+- Auth is `BetterAuthClient` in `Services/MeadowAuth.swift`.
+- Design tokens live in `Design/DesignSystem.swift` (`Meadow.*`). Never
+  hardcode a colour, spacing or radius that a token covers. Shared controls
+  live in `Design/Components/` (`MeadowField`, `MeadowButton`, ...).
+
+## Comments
+
+- Comments explain **why**, in full sentences, in the voice of the existing
+  files. They record the bug or decision that made the code look this way.
+- No comment that restates the code.
+
+## Errors
+
+- Never swallow an error with `try?` where the user expects a result. Use a
+  failure state with retry, or a toast for background work.
+- Server text reaches people only through `humanReadable` (PostgREST) or the
+  auth error mapping. Meadow's own `MW…` SQLSTATEs carry human messages.
+- Debug detail (hosts, status codes) appears only in `#if DEBUG`.
+
+## Server writes
+
+- Clients write through column grants or `SECURITY DEFINER` RPCs. New
+  functions revoke `EXECUTE` from `public` and grant only what is needed.
+- Every migration is idempotent, transactional, numbered, and has a rollback
+  comment. Test it on a throwaway stack (`sql-tests/`).
+
+## UI
+
+- Sheets and dialogs attach to the control that opens them, not to a whole
+  list (iOS 26 anchors them to their source).
+- Never present one dialog from another dialog's action. Set a flag, and
+  present after the first one dismisses.
+- Text fields in forms: `MeadowField`, return key moves to the next field,
+  no keyboard toolbar, swipe down dismisses (`.scrollDismissesKeyboard`).
+- Placeholders with addresses or URLs use `Text(verbatim:)`; a string key is
+  Markdown and renders links blue.
+- Scroll-driven UI publishes only the state that changes what is drawn (a
+  collapsed boolean), never the raw offset every frame.
