@@ -39,9 +39,20 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
     /// Under the buttons: "Already have an account? Log in".
     @ViewBuilder var footer: () -> Footer
 
-    /// While typing, the screen is the keyboard's height shorter. The
-    /// secondary line and the footer step aside so the form keeps that room;
-    /// otherwise the consent row ended up clipped behind the button.
+    /// While typing, the whole actions block steps aside — not just the
+    /// secondary line and the footer, as it used to. Pinned under the scroll
+    /// view, the block rode up on top of the keyboard, and on a phone the
+    /// button, its error and the footer took most of what the keyboard had
+    /// left: the password box was squeezed to a sliver under the email
+    /// helper. Native forms keep the button where it was, behind the keyboard,
+    /// and give the form everything between the nav bar and the keys. Return
+    /// is the way forward while typing (each step's last field submits), and
+    /// the button is back the moment the keyboard goes.
+    ///
+    /// Hidden rather than left behind the keyboard with
+    /// `.ignoresSafeArea(.keyboard)`: the scroll view above it still has to
+    /// avoid the keyboard so the focused field scrolls into view, and in one
+    /// stack the two cannot disagree about where the bottom is.
     @State private var isKeyboardUp = false
 
     var body: some View {
@@ -74,15 +85,34 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
                 }
             }
 
-            actions
+            if !isKeyboardUp {
+                actions
+            }
         }
         .background(Meadow.paper.ignoresSafeArea())
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            isKeyboardUp = true
+        // Read from where the keyboard ends up, not from show/hide alone: a
+        // secure field's strong-password keyboard, the paste menu and the
+        // swipe-down dismissal can each close it without a matching
+        // will-hide, and a missed one left the button gone for good.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            isKeyboardUp = Self.isOnScreen(note)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isKeyboardUp = false
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            isKeyboardUp = false
+        }
+    }
+
+    /// A keyboard counts as up when its final frame overlaps the screen by
+    /// more than an accessory's sliver; a hardware keyboard leaves only the
+    /// shortcut bar, which should not take the button away.
+    private static func isOnScreen(_ note: Notification) -> Bool {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen
+        else { return false }
+        return screen.bounds.intersection(end).height > 120
     }
 
     /// Back on the left, progress centred on the screen rather than in the
@@ -139,13 +169,13 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
                     .accessibilityIdentifier(continueIdentifier)
             }
 
-            if let secondaryLabel, let onSecondary, !isKeyboardUp {
+            if let secondaryLabel, let onSecondary {
                 MeadowButton(title: secondaryLabel, style: .plain,
                              isEnabled: !isBusy, action: onSecondary)
                     .accessibilityIdentifier("signup.secondary")
             }
 
-            if !isKeyboardUp { footer() }
+            footer()
         }
         .padding(.horizontal, Meadow.margin)
         .padding(.top, Meadow.Space.s)

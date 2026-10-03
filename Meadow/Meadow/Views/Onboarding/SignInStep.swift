@@ -118,7 +118,6 @@ struct SignInStep: View {
                 }
             }
         }
-        .meadowKeyboardBar(focus: $focus, order: [.email, .password])
         // The keyboard is already up when the screen arrives — this screen has
         // exactly one job and it starts with typing.
         .onAppear {

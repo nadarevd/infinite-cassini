@@ -110,7 +110,6 @@ struct OnboardingFlow: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("signup.login")
                     }
-                    .meadowKeyboardBar(focus: $accountFocus, order: [.email, .password])
                 case .profile:
                     SignupProfileView(
                         displayName: $displayName, handle: $handle, handleEdited: $handleEdited,
@@ -273,8 +272,17 @@ struct OnboardingFlow: View {
                 }
                 .focused($accountFocus, equals: .password)
                 .textContentType(.newPassword)
-                .submitLabel(.done)
-                .onSubmit { accountFocus = nil }
+                // The last field's return key is the step's button while the
+                // keyboard hides it: it continues once the form is complete,
+                // and otherwise just puts the keyboard away to show what is
+                // missing.
+                .submitLabel(.continue)
+                .onSubmit {
+                    accountFocus = nil
+                    if isSatisfied(.account), !isConfirmingEmail {
+                        Task { await continueFromAccount() }
+                    }
+                }
                 .accessibilityLabel("Password, at least 8 characters")
             }
             .staggered(1)

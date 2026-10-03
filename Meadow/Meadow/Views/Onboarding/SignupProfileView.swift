@@ -77,7 +77,6 @@ struct SignupProfileView: View {
             header
             fields
         }
-        .meadowKeyboardBar(focus: $focusedField, order: [.name, .handle])
         .onAppear {
             guard availability == nil else { return }
             let checker = HandleAvailability(backend: model.backend)
