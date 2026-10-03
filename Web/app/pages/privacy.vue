@@ -33,8 +33,8 @@ const OPERATOR = "Denis Nadarevic";
 const OPERATOR_BASIS = "an individual operating as a sole proprietor in Toronto, Ontario, Canada";
 const CONTACT = "support@plantasong.com";
 
-/** Signup is 18+. See the Children section for why. */
-const MIN_AGE = "18";
+/** Minimum age 13; under 18 needs parental permission where local law requires it. */
+const MIN_AGE = "13";
 
 const updated = "October 3, 2026";
 
@@ -167,8 +167,8 @@ const sections: LegalSection[] = [
       <h3>Technical information</h3>
       <p>
         Our sign-in server logs the requests it receives: the time, the address
-        requested, the result, your IP address, and the start of your device's
-        user agent. We use this for security, abuse prevention and fixing
+        requested, the result, and the start of your device's user agent. These
+        logs do not contain IP addresses. We use this for security, abuse prevention and fixing
         faults, and we do not build advertising or behavioural profiles from it.
       </p>
     </template>
@@ -266,7 +266,10 @@ const sections: LegalSection[] = [
           Up to eight plain values attached to it, such as which screen, or
           whether a collect attempt succeeded.
         </li>
-        <li>Your account id, the time, the app version, and the iOS major version.</li>
+        <li>
+          Your account id (or none, before you sign in), the time, the app
+          version, and the iOS major version.
+        </li>
         <li>
           A session id that is generated fresh each time you open the app and
           is not stored anywhere else.
@@ -288,11 +291,17 @@ const sections: LegalSection[] = [
           <strong>Any advertising identifier.</strong> No IDFA, and nothing
           that can follow you into another app or website.
         </li>
+        <li>
+          <strong>Your IP address or device model.</strong> Neither is stored
+          with usage records.
+        </li>
       </ul>
       <h3>Who can see it</h3>
       <p>
         Only the operator of Meadow. The app can add records to your account
-        but cannot read any, not even your own.
+        but cannot read any, not even your own. Usage data is never sold, never
+        used for advertising, and never used to track you across other apps or
+        websites.
       </p>
       <h3>Turning it off</h3>
       <p>
@@ -303,8 +312,8 @@ const sections: LegalSection[] = [
       </p>
       <h3>How long we keep it</h3>
       <p>
-        We keep usage records for <strong>180 days</strong> and then delete
-        them. Deleting your account deletes yours straight away.
+        Usage records are deleted automatically by a nightly job once they are
+        <strong>180 days</strong> old. Deleting your account deletes yours straight away.
       </p>
     </template>
 
@@ -402,15 +411,18 @@ const sections: LegalSection[] = [
       <h3>Deleting your account</h3>
       <p>
         <strong>You can delete your account from inside the app</strong>, under
-        Settings → Account. It permanently deletes your profile, seeds, posts,
-        comments, likes, reposts, follows, collections, notifications, blocks
-        and mutes, the reports you filed, your usage records, and every photo
-        and video you uploaded. If you signed in with Apple, we also revoke
-        Meadow's Sign in with Apple access with Apple.
+        Settings → Account. It permanently deletes your account and profile,
+        your posts, comments, likes, reposts, follows, notifications, blocks
+        and mutes, the reports you filed, your usage records, every photo and
+        video you uploaded, and the seeds you planted that nobody collected. If
+        you signed in with Apple, we also revoke Meadow's Sign in with Apple
+        access with Apple.
       </p>
       <p>
-        Because your seeds are deleted, songs that other people collected from
-        your seeds also leave their gardens.
+        Seeds that other people collected stay in their gardens, but
+        anonymised: they no longer link to you, your note and the exact
+        location are removed, and the planter is shown as "deleted-account-"
+        followed by a random tag.
       </p>
       <p>
         Deleting your Meadow account does not cancel an App Store subscription.
@@ -419,7 +431,8 @@ const sections: LegalSection[] = [
       <h3>After you delete</h3>
       <p>
         Your data is removed from the live database straight away. Backups are
-        taken nightly and deleted after 14 days, so a copy can survive in a
+        taken nightly, encrypted, kept on our own server, and deleted after 14
+        days, so a copy can survive in a
         backup until then. We do not restore a deleted account from a backup.
       </p>
 
@@ -437,9 +450,14 @@ const sections: LegalSection[] = [
           account, which we keep as moderation records.
         </li>
         <li>
-          <strong>Server logs</strong>, which include IP addresses. We have not
-          yet set a fixed period for how long these are kept; we will state it
-          here when we do.
+          <strong>Server logs</strong>, which contain no IP addresses, are
+          limited in size, and are kept for no longer than 30 days.
+        </li>
+        <li>
+          <strong>If your account was banned</strong>, a one-way, irreversible
+          fingerprint (a salted hash) of your email address and Apple ID, so the
+          same email or Apple identity cannot be used to create a new account.
+          We never keep the address itself for this.
         </li>
         <li>
           <strong>Apple's records</strong> of any purchase you made, which
@@ -475,15 +493,13 @@ const sections: LegalSection[] = [
 
     <template #children>
       <p>
-        <strong>Meadow is for adults. You must be {{ MIN_AGE }} or older to
-        create an account.</strong>
+        <strong>You must be {{ MIN_AGE }} or older to use Meadow.</strong> If
+        you are under 18, or under the age of majority where you live, you may
+        use Meadow only with the permission of a parent or guardian where your
+        local law requires it.
       </p>
       <p>
-        Meadow combines precise location, messages left for strangers, and real
-        places you are encouraged to walk to. It is run by one person with no
-        dedicated safety team, so rather than build a service for minors it
-        cannot properly protect, it does not accept them.
-      </p>
+        Meadow is not directed at children under {{ MIN_AGE }}.
       <p>
         We do not knowingly collect information from anyone under
         {{ MIN_AGE }}. If you believe an under-age account exists, write to
@@ -499,7 +515,7 @@ const sections: LegalSection[] = [
       </p>
       <p>
         Access to your data is enforced by the database itself through
-        row-level security. Blocks, mutes and reports are applied in the
+        row-level security. Backups are encrypted. Blocks, mutes and reports are applied in the
         database, so blocked content does not reach you in feeds, counts,
         search or notifications.
       </p>
@@ -518,7 +534,8 @@ const sections: LegalSection[] = [
 
     <template #transfers>
       <p>
-        Our server is located in Canada. Apple, Cloudflare, Google and Resend
+        Meadow's server is operated by us in Toronto, Canada, behind
+        Cloudflare. Apple, Cloudflare, Google and Resend
         operate internationally and may process data outside your country.
         Where data leaves the UK or EEA, we rely on the safeguards those
         providers put in place, including Standard Contractual Clauses.

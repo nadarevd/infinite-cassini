@@ -25,8 +25,8 @@ useMeadowSeo({
 const OPERATOR = "Denis Nadarevic";
 const OPERATOR_BASIS = "an individual operating as a sole proprietor in Toronto, Ontario, Canada";
 
-/** Signup is 18+. The reasoning is in the Privacy Policy's Children section. */
-const MIN_AGE = "18";
+/** Minimum age 13; under 18 needs parental permission where local law requires it. */
+const MIN_AGE = "13";
 
 const updated = "October 3, 2026";
 const CONTACT = "support@plantasong.com";
@@ -98,20 +98,19 @@ const sections: LegalSection[] = [
 
     <template #eligibility>
       <p>
-        <strong>You must be {{ MIN_AGE }} or older to use Meadow</strong>, and
-        old enough to enter a binding contract where you live. If your local law
-        sets a higher age, that age applies instead.
+        <strong>You must be {{ MIN_AGE }} or older to use Meadow.</strong> If
+        your local law sets a higher minimum age, that age applies instead.
       </p>
       <p>
-        Meadow is an adults-only service by design, not by accident: it puts
-        precise location, messages from strangers, and real places you are
-        encouraged to walk to in the same app. We would rather turn away a
-        younger audience than serve one we cannot keep safe. Creating an account
-        on behalf of someone under {{ MIN_AGE }}, or helping them use yours, is a
-        breach of these terms.
+        If you are under 18, or under the age of majority where you live, you
+        may use Meadow only with the permission of a parent or guardian where
+        your local law requires it, and they agree to these terms on your
+        behalf.
       </p>
       <p>
-        You may not use Meadow if we have previously terminated your account, or
+        You may not use Meadow if we have previously banned or terminated your
+        account, and a banned person cannot create a new account with the same
+        email address or Apple identity. You also may not use Meadow
         if sanctions or export law prohibit us from providing it to you.
       </p>
     </template>
@@ -131,10 +130,12 @@ const sections: LegalSection[] = [
       </p>
       <p>
         <strong>You can delete your account at any time</strong> from Settings →
-        Account inside the app. Deletion permanently removes your profile,
-        seeds, posts, comments, likes, follows, collections, notifications and
-        uploaded photos and videos. Songs other people collected from your
-        seeds leave their gardens too. If you signed in with Apple, we also
+        Account inside the app. Deletion permanently removes your account,
+        profile, posts, comments, likes, follows, notifications, uploaded photos
+        and videos, and the seeds you planted that nobody collected. Seeds other
+        people collected stay in their gardens, anonymised: no link to you, no
+        note, no exact location, and the planter shown as "deleted-account-"
+        with a random tag. If you signed in with Apple, we also
         revoke Meadow's Sign in with Apple access with Apple. The
         <NuxtLink to="/privacy">Privacy Policy</NuxtLink> lists exactly what is
         deleted and what is kept.
@@ -259,8 +260,9 @@ const sections: LegalSection[] = [
         reason (spam, harassment, hate speech, sexual content, violence,
         self-harm, illegal activity, impersonation, or something else). What
         you report disappears from your own app at once, and the report is
-        emailed to the Meadow team, who aim to review every report within 24
-        hours.
+        emailed to the Meadow team at
+        <a href="mailto:admin@plantasong.com">admin@plantasong.com</a>, who
+        review every report within 24 hours.
       </p>
       <p>
         We may remove content, or ban an account, which deletes it and
