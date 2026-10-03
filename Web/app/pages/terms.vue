@@ -261,8 +261,8 @@ const sections: LegalSection[] = [
         self-harm, illegal activity, impersonation, or something else). What
         you report disappears from your own app at once, and the report is
         emailed to the Meadow team at
-        <a href="mailto:admin@plantasong.com">admin@plantasong.com</a>, who
-        review every report within 24 hours.
+        <a href="mailto:admin@plantasong.com">admin@plantasong.com</a> for
+        review.
       </p>
       <p>
         We may remove content, or ban an account, which deletes it and
@@ -285,17 +285,15 @@ const sections: LegalSection[] = [
       <p>
         Previews come from Apple's public catalogue, which works for everyone
         without an account, and each song has a button to open it in Apple
-        Music. Connecting Apple Music is not available in the current version
-        of the app. When it is, it will be optional and need your own Apple
-        Music subscription; Meadow will then use it to search, to show your
+        Music. Connecting Apple Music is optional and needs your own Apple
+        Music subscription; Meadow then uses it to search, to show your
         recently played songs and the charts, and to save songs to a playlist
         in your own library. Your use of Apple Music through Meadow is governed
         by Apple's terms.
       </p>
       <p>
-        Exporting your garden to an Apple Music playlist is not available in
-        the current version of the app. If we offer it as part of Meadow+, that
-        playlist lives in your Apple Music account and is subject to your
+        When Meadow+ is offered, it will let you export your garden to an Apple
+        Music playlist. That playlist lives in your Apple Music account and is subject to your
         subscription there — if that subscription ends, what happens to the
         playlist is between you and Apple.
       </p>
