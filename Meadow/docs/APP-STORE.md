@@ -174,7 +174,7 @@ Memorial Park. That's 5 per spot, alternating between two of your accounts,
 and they last 45 days.
 
 It was tested against a fresh copy of all four migrations. All 20 went in,
-each spot shows 5 within 200 m, the feed got its 20 planted posts, a wrong
+each spot shows 5 within 150 m (all 5 revealed within 80 m, 1 collectable on arrival), the feed got its 20 planted posts, a wrong
 handle aborts without writing anything, and the removal script takes them
 all back out.
 
@@ -251,6 +251,29 @@ the `content_reports` table: every morning is enough.
 
 ---
 
+## 7b. TestFlight external beta
+
+External testers need one **Beta App Review** per version (usually under a
+day). App Store Connect → TestFlight → your build → Test Information:
+
+- **Beta App Description:**
+  ```
+  Meadow lets you leave songs at real places for strangers to find. Plant a song where you stand, walk to find songs others left nearby, and keep the ones you collect in your garden.
+  ```
+- **What to Test:**
+  ```
+  Sign up (email or Sign in with Apple), take the tour, and plant your first song. Then walk: seeds appear within 150 m and can be collected within 50 m. Tell us anything confusing, slow or broken with the screenshot feedback button.
+  ```
+- **Feedback email:** support@plantasong.com
+- **Privacy policy URL:** the `/privacy` page on the auth host
+- **Sign-in information:** the demo account from section 5
+- **Review notes:** paste section 7
+
+Start with **internal testing** (up to 100 people on your App Store Connect
+team, no review). Add **external groups** once the internal week is clean;
+a **public link** with a tester cap is the easiest way to invite strangers.
+
+---
 ## 8. Screenshots
 
 Required: **6.9-inch iPhone**, 1320 × 2868 portrait. Apple scales these for
