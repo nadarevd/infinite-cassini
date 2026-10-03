@@ -4,6 +4,12 @@ import SwiftUI
 /// signing in already knows what Meadow is and just wants back in.
 struct SignInStep: View {
     var onBack: () -> Void
+    /// Carried over from signup's "Log in instead", so an address the server
+    /// just recognised is not typed a second time.
+    var initialEmail: String = ""
+    /// Apple both signs in and signs up, so the flow decides what comes next:
+    /// straight in for a returning planter, the profile step for a new one.
+    var onAppleSignedIn: () -> Void = {}
 
     @Environment(AppModel.self) private var model
 
@@ -18,8 +24,11 @@ struct SignInStep: View {
 
     private enum Field { case email, password }
 
+    /// Not "and not working": while a request is out the button shows its
+    /// spinner and ignores taps by itself. Folding that in here greyed the
+    /// button out instead, which reads as "something is wrong with the form".
     private var canSubmit: Bool {
-        !isWorking && email.contains("@") && password.count >= 8
+        email.contains("@") && password.count >= 8
     }
 
     var body: some View {
@@ -70,7 +79,7 @@ struct SignInStep: View {
                     .focused($focus, equals: .password)
                     .textContentType(.password)
                     .submitLabel(.go)
-                    .onSubmit { if canSubmit { Task { await signIn() } } }
+                    .onSubmit { if canSubmit, !isWorking { Task { await signIn() } } }
                     .accessibilityLabel("Password")
                 }
             }
@@ -96,11 +105,26 @@ struct SignInStep: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.top, -Meadow.Space.m)
+
+            if AppConfig.appleSignInEnabled {
+                // Below the form rather than above it: most people coming back
+                // typed a password last time, and the box they expect should
+                // be the first thing here. An Apple account had no way in from
+                // this screen at all, so its owner tried the password form and
+                // was refused for a password that never existed.
+                VStack(spacing: Meadow.Space.l) {
+                    OrDivider()
+                    AppleSignInButton(onFinished: onAppleSignedIn, adaptsToScheme: true)
+                }
+            }
         }
         .meadowKeyboardBar(focus: $focus, order: [.email, .password])
         // The keyboard is already up when the screen arrives — this screen has
         // exactly one job and it starts with typing.
-        .onAppear { focus = .email }
+        .onAppear {
+            if email.isEmpty { email = initialEmail }
+            focus = email.isEmpty ? .email : .password
+        }
         // A new attempt clears the old refusal, so the red is never about a
         // password that is no longer in the box.
         .onChange(of: password) { if failure != nil, !needsVerification { failure = nil } }
@@ -153,5 +177,23 @@ struct SignInStep: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+}
+
+/// "──── or ────" between two ways of doing the same thing.
+struct OrDivider: View {
+    var body: some View {
+        HStack(spacing: Meadow.Space.m) {
+            rule
+            Text("or")
+                .font(.footnote)
+                .foregroundStyle(Meadow.inkSecondary)
+            rule
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var rule: some View {
+        Rectangle().fill(Meadow.fieldBorder).frame(height: 1)
     }
 }

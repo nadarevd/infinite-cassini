@@ -11,8 +11,13 @@ import AuthenticationServices
 /// `Meadow.entitlements` for the two steps to switch it on.
 struct AppleSignInButton: View {
     var onFinished: () -> Void
+    /// Follow the colour scheme instead of always drawing black. The hero
+    /// forces light over its photo, so black is right there; the log-in and
+    /// account screens sit on the v2 paper, which is near-black in dark mode.
+    var adaptsToScheme = false
 
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
     @State private var failure: String?
     @State private var appleRequest = AppleIDRequest()
     /// From Apple handing back a token until the account and profile load.
@@ -25,7 +30,8 @@ struct AppleSignInButton: View {
             // other actions. Apple's guidelines allow a custom button that
             // keeps the logo, the wording and black-on-white contrast.
             MeadowDarkButton(title: "Continue with Apple", systemImage: "apple.logo",
-                             isLoading: isSigningIn) {
+                             isLoading: isSigningIn,
+                             inverted: adaptsToScheme && colorScheme == .dark) {
                 appleRequest.start { handle($0) }
             }
             .accessibilityLabel("Continue with Apple")

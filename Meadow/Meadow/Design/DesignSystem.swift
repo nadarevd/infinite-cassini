@@ -386,6 +386,10 @@ struct MeadowDarkButton: View {
     /// Swaps the label for a spinner and ignores taps, for actions that wait
     /// on the network.
     var isLoading = false
+    /// White with a black label, for a dark surface where the black button
+    /// would disappear. Apple's guidelines allow either for its sign-in
+    /// button, as long as the contrast is that strong.
+    var inverted = false
     var action: () -> Void
 
     var body: some View {
@@ -401,13 +405,13 @@ struct MeadowDarkButton: View {
                 .opacity(isLoading ? 0 : 1)
 
                 if isLoading {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(inverted ? .black : .white)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(inverted ? .black : .white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(Color.black, in: Meadow.buttonShape)
+            .background(inverted ? Color.white : Color.black, in: Meadow.buttonShape)
         }
         .buttonStyle(.pressable)
         .disabled(isLoading)
