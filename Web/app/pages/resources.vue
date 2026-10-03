@@ -11,7 +11,7 @@ const questions = [
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">A little help along the way</p><h1>Resources & support</h1><p class="page-description">Questions, feedback, or a story worth sharing? We would love to hear from you.</p></header>
+    <header class="page-intro"><p class="eyebrow">Support</p><h1>Resources & support</h1><p class="page-description">Email us with questions, bug reports, or feedback. The privacy policy, terms, and common questions are below.</p></header>
     <section class="editorial-grid" aria-label="Support and policies">
       <article><Mail :size="28" /><h2>Say hello</h2><p>Reach the Meadow team with questions or feedback.</p><a class="text-link" href="mailto:admin@plantasong.com">admin@plantasong.com</a></article>
       <article><ShieldCheck :size="28" /><h2>Your privacy</h2><p>Read how Meadow handles your information and location.</p><NuxtLink class="text-link" to="/privacy">Read the privacy policy</NuxtLink></article>

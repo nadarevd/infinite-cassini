@@ -4,7 +4,7 @@ import { ArrowUpRight, BadgeCheck, CircleCheck, Clock, Hammer, MapPin, Sparkles,
 useMeadowSeo({
   title: "Pricing — Meadow",
   description:
-    "Meadow is in beta, starting in Toronto, and nothing is charged for yet. Collecting will be free forever; Meadow+ is planned at $3.99 per month or $24.99 per year.",
+    "Meadow is in beta in Toronto and charges nothing yet. Collecting stays free; Meadow+ is planned at $3.99 a month or $24.99 a year.",
 });
 
 const annually = ref(false);

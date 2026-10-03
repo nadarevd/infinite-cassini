@@ -30,12 +30,12 @@ import { HOME_FAQ } from "~/data/homeFaq";
           id="showcase-title"
           class="max-w-[15ch] !text-[clamp(36px,6.2vw,64px)] !font-medium !leading-[1.03] tracking-[-0.035em]"
         >
-          Less searching.<br /><span>More stumbling.</span>
+          Songs you would not<br /><span>have searched for.</span>
         </h2>
         <p
           class="mt-6 max-w-[500px] text-[15px] leading-[1.7] text-[var(--muted-foreground)]"
         >
-          Collect seeds: songs meaningfully placed by people like you.
+          Each seed is a song someone planted at a spot in Toronto, sometimes with a note about why.
         </p>
       </div>
       <SongBubbleCarousel />
@@ -44,7 +44,7 @@ import { HOME_FAQ } from "~/data/homeFaq";
 
     <section class="community-band section-inner" aria-labelledby="community-title">
       <SectionBadge :icon="MessagesSquare" class="mb-6">The Meadow Discord</SectionBadge>
-      <h2 id="community-title">Wander with other people.</h2>
+      <h2 id="community-title">Talk to other planters.</h2>
       <p>
         Swap finds, argue about what belongs where, and hear what is being
         planted before anyone else does.

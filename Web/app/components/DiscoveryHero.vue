@@ -55,10 +55,10 @@ onBeforeUnmount(() => motionQuery?.removeEventListener('change', updateMotion))
     <div class="scene-wash" />
     <div class="hero-copy">
       <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="169" height="39" fetchpriority="high" /></h1>
-      <p class="hero-promise">Take the scenic route.<br />Find your soundtrack.</p>
-      <p class="hero-summary">Songs left by strangers. Found on your next walk.<br class="desktop-break" /> Leave one behind and make someone’s day.</p>
-      <AppStoreLink class="button hero-cta">Let’s wander <ArrowRight :size="18" /></AppStoreLink>
-      <p class="ios-note">Coming to iOS · Free to discover. Yours to keep.</p>
+      <p class="hero-promise">Songs left in places.<br />Found on foot.</p>
+      <p class="hero-summary">Walk within 80 metres of a seed to hear it, and within 50 to keep it.<br class="desktop-break" /> Plant your own where you stand.</p>
+      <AppStoreLink class="button hero-cta">Get Meadow <ArrowRight :size="18" /></AppStoreLink>
+      <p class="ios-note">Coming to iOS · Collecting is free</p>
     </div>
     <div class="hero-bottom"><a href="#inside-meadow" aria-label="Explore Meadow" title="Explore Meadow"><ArrowDown :size="22" /></a><button class="motion-toggle" :title="paused ? 'Play background video' : 'Pause background video'" :aria-label="paused ? 'Play background video' : 'Pause background video'" @click="togglePlayback"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button></div>
   </section>

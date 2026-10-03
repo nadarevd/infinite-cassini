@@ -11,7 +11,7 @@ function requestAccess() {
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">A little closer to launch</p><h1>Your next discovery is nearby.</h1><p class="page-description">Meadow is coming to iOS. Leave us your email to request launch updates, and be part of what grows in your neighbourhood.</p></header>
+    <header class="page-intro"><p class="eyebrow">Early access</p><h1>Hear when Meadow launches</h1><p class="page-description">Meadow is coming to iOS. Send us your email to hear when it is on the App Store.</p></header>
     <form class="signup-form" @submit.prevent="requestAccess">
       <label for="email">Email address</label>
       <input id="email" v-model="email" type="email" autocomplete="email" placeholder="you@example.com" required />

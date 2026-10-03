@@ -106,7 +106,7 @@ function position(index: number) {
   <section ref="root" class="app-tour section-inner" aria-labelledby="tour-title">
     <div class="tour-head">
       <SectionBadge :icon="Flower2" class="mb-7">Inside Meadow</SectionBadge>
-      <h2 id="tour-title">Every song<br /><span>has a place.</span></h2>
+      <h2 id="tour-title">What the app<br /><span>looks like.</span></h2>
       <p class="tour-sub">
         Walk to it, keep it, and leave one behind for whoever comes next.
       </p>

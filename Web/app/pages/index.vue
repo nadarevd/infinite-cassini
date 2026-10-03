@@ -2,7 +2,7 @@
 import DiscoveryHero from '~/components/DiscoveryHero.vue'
 import HomeSections from '~/components/HomeSections.vue'
 import { HOME_FAQ } from '~/data/homeFaq'
-useMeadowSeo({ title: 'Meadow — Good music grows here', description: 'A song, left in a real place. Discover music nearby, collect your favorites, and leave a little something for the next person.' })
+useMeadowSeo({ title: 'Meadow — Songs left in real places', description: 'Meadow is an iOS app for leaving songs in real places. Walk within 80 m of a seed to hear it, and within 50 m to keep it.' })
 useHead({
   link: [
     {
