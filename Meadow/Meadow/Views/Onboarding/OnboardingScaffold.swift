@@ -39,6 +39,11 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
     /// Under the buttons: "Already have an account? Log in".
     @ViewBuilder var footer: () -> Footer
 
+    /// While typing, the screen is the keyboard's height shorter. The
+    /// secondary line and the footer step aside so the form keeps that room;
+    /// otherwise the consent row ended up clipped behind the button.
+    @State private var isKeyboardUp = false
+
     var body: some View {
         VStack(spacing: 0) {
             navBar
@@ -69,6 +74,12 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
             actions
         }
         .background(Meadow.paper.ignoresSafeArea())
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardUp = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardUp = false
+        }
     }
 
     /// Back on the left, progress centred on the screen rather than in the
@@ -125,13 +136,13 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
                     .accessibilityIdentifier(continueIdentifier)
             }
 
-            if let secondaryLabel, let onSecondary {
+            if let secondaryLabel, let onSecondary, !isKeyboardUp {
                 MeadowButton(title: secondaryLabel, style: .plain,
                              isEnabled: !isBusy, action: onSecondary)
                     .accessibilityIdentifier("signup.secondary")
             }
 
-            footer()
+            if !isKeyboardUp { footer() }
         }
         .padding(.horizontal, Meadow.margin)
         .padding(.top, Meadow.Space.s)

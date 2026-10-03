@@ -371,9 +371,19 @@ final class BetterAuthClient: MeadowAuth {
             let via = (http.value(forHTTPHeaderField: "Server")
                         ?? http.value(forHTTPHeaderField: "server"))
                         .map { " via \($0)" } ?? ""
+            // The responder is for whoever debugs it, not for someone whose
+            // password was wrong: development builds append it, shipped ones
+            // show the server's own words and nothing else.
+            #if DEBUG
             throw AuthError.server(detail.isEmpty
                 ? "HTTP \(http.statusCode) from \(host)\(via)"
                 : "\(detail)\n\n(HTTP \(http.statusCode) from \(host)\(via))")
+            #else
+            _ = (host, via)
+            throw AuthError.server(detail.isEmpty
+                ? "Something went wrong. Try again in a moment."
+                : detail)
+            #endif
         }
     }
 }
