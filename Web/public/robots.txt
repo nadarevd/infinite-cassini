@@ -1,6 +1,0 @@
-# Meadow — plantasong.com
-User-agent: *
-Allow: /
-Disallow: /login
-
-Sitemap: https://plantasong.com/sitemap.xml
