@@ -1,26 +1,13 @@
-import Foundation
+import XCTest
+@testable import Meadow
 
-/// Standalone checks for the song search sheet's rules: no app bundle,
-/// network, or simulator. The catalog is a stub, so every answer is known.
-@main
-struct SongSearchChecks {
-    static func main() async {
-        rankingChecks()
-        resultsChecks()
-        await modelChecks()
-
-        if failures.isEmpty {
-            print("All \(passed) song search checks passed.")
-        } else {
-            print("\(failures.count) of \(passed + failures.count) checks failed:")
-            failures.forEach { print("  ✗ \($0)") }
-            exit(1)
-        }
-    }
+/// The song search sheet's rules, against a stub catalog so every answer is known.
+@MainActor
+final class SongSearchTests: XCTestCase {
 
     // MARK: Ranking
 
-    static func rankingChecks() {
+    func testRanking() {
         let pop1 = track("1", genre: "Pop"), rock = track("2", genre: "Rock")
         let none = track("3", genre: nil), pop2 = track("4", genre: "Pop")
         let jazz = track("5", genre: "Jazz")
@@ -38,7 +25,7 @@ struct SongSearchChecks {
 
     // MARK: Results
 
-    static func resultsChecks() {
+    func testResults() {
         check(SongSearchResults([]) == nil, "an empty list is not a result set")
         let split = SongSearchResults([track("1"), track("2"), track("3")])
         check(split?.top.providerTrackID == "1", "the first track is the top result")
@@ -48,8 +35,7 @@ struct SongSearchChecks {
 
     // MARK: Model
 
-    @MainActor
-    static func modelChecks() async {
+    func testModelPhases() async {
         let catalog = StubCatalog(results: ["city pop": [track("1"), track("2")]],
                                   popular: [track("p1")], recent: [track("r1"), track("r2")])
         let search = SongSearchModel(catalog: catalog, ranking: SongRanking(genrePriorities: []),
@@ -85,7 +71,9 @@ struct SongSearchChecks {
         await settle()
         if case .failed = search.phase { check(true, "a catalog error becomes a failed phase") }
         else { check(false, "a catalog error becomes a failed phase") }
+    }
 
+    func testStaleAnswerNeverWins() async {
         // Typing past an in-flight query must not let its late answer win.
         let slow = StubCatalog(results: ["slow": [track("s")], "fast": [track("f")]],
                                delays: ["slow": .milliseconds(120)])
@@ -98,25 +86,20 @@ struct SongSearchChecks {
         if case .results(let r) = racing.phase {
             check(r.top.providerTrackID == "f", "a stale answer never replaces a newer query's results")
         } else { check(false, "a stale answer never replaces a newer query's results") }
+    }
 
+    func testFailedShelvesAreAbsent() async {
         let bare = SongSearchModel(catalog: StubCatalog(results: [:], shelvesThrow: true),
                                    ranking: SongRanking(genrePriorities: []))
         await bare.loadShelves()
         check(bare.popular.isEmpty && bare.recent.isEmpty, "shelves that fail are simply absent")
     }
 
-    static func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
-
     // MARK: Helpers
 
-    nonisolated(unsafe) static var passed = 0
-    nonisolated(unsafe) static var failures: [String] = []
+    private func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
 
-    static func check(_ condition: Bool, _ name: String) {
-        if condition { passed += 1 } else { failures.append(name) }
-    }
-
-    static func track(_ id: String, genre: String? = nil) -> MusicTrack {
+    private func track(_ id: String, genre: String? = nil) -> MusicTrack {
         MusicTrack(provider: .previewCatalog, providerTrackID: id, title: "Song \(id)",
                    artistName: "Artist", albumName: nil, artworkURL: nil, previewURL: nil,
                    genre: genre, durationMillis: nil, externalURL: nil)

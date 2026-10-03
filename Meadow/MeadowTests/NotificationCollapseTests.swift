@@ -1,25 +1,23 @@
-import Foundation
+import XCTest
+@testable import Meadow
 
-/// Standalone checks for the notification collapse rule: no app, server, or
-/// simulator.
+fileprivate let ana = ActivityActor(id: UUID(), displayName: "Ana", handle: "ana")
+fileprivate let ben = ActivityActor(id: UUID(), displayName: "Ben", handle: "ben")
+fileprivate let kip = ActivityActor(id: UUID(), displayName: "Kip", handle: "kip")
+fileprivate let post = UUID()
+fileprivate let seed = UUID()
+fileprivate let now = Date(timeIntervalSince1970: 1_757_000_000)
+
+/// Tests for the notification collapse rule.
 ///
 /// The rule the inbox rests on is "one row per subject, not per event", and
 /// the two things that can break it are both testable without a UI: the
 /// identity that decides what folds into what, and the sentence that identity
 /// ends up producing.
-@main
-struct NotificationCollapseChecks {
+final class NotificationCollapseTests: XCTestCase {
 
-    static let ana = ActivityActor(id: UUID(), displayName: "Ana", handle: "ana")
-    static let ben = ActivityActor(id: UUID(), displayName: "Ben", handle: "ben")
-    static let kip = ActivityActor(id: UUID(), displayName: "Kip", handle: "kip")
-    static let post = UUID()
-    static let seed = UUID()
-    static let now = Date(timeIntervalSince1970: 1_757_000_000)
-
-    static func main() {
-        // MARK: Identity — what folds into what
-
+    // Identity — what folds into what
+    func testIdentity() {
         check(liked(post).id == liked(post).id,
               "the same action on the same post is the same row")
 
@@ -41,9 +39,10 @@ struct NotificationCollapseChecks {
         drifting.absorb(actor: ben, at: now.addingTimeInterval(60))
         check(drifting.id == before,
               "absorbing an event does not change the row's identity")
+    }
 
-        // MARK: Absorbing — counts, ordering, and the repeat actor
-
+    // Absorbing — counts, ordering, and the repeat actor
+    func testAbsorbing() {
         var row = liked(post)                       // Ana, 1
         row.absorb(actor: ben, at: now + 10)
         check(row.actorCount == 2, "a second person counts two")
@@ -76,9 +75,10 @@ struct NotificationCollapseChecks {
         milestone.absorb(actor: nil, at: now + 60)
         check(milestone.actorCount == 0, "a milestone gains no actors")
         check(milestone.lastEventAt == now + 60, "…but it does move to the top")
+    }
 
-        // MARK: The sentence
-
+    // The sentence
+    func testTheSentence() {
         check(liked(post).message == "Ana liked your post", "one actor is named")
 
         var two = liked(post)
@@ -114,9 +114,10 @@ struct NotificationCollapseChecks {
         let follow = MeadowNotification(kind: .followed, subject: .you,
                                         actors: [ana], actorCount: 1, lastEventAt: now)
         check(follow.message == "Ana followed you", "a follow has no object but you")
+    }
 
-        // MARK: The excerpt is the row's second line, never the sentence
-
+    // The excerpt is the row's second line, never the sentence
+    func testExcerptIsTheSecondLineNeverTheSentence() {
         check(liked(post).excerpt == "Found this one under a bridge.",
               "a post's own words are available separately")
         check(pickedUp().excerpt == nil, "a seed has no excerpt")
@@ -124,47 +125,31 @@ struct NotificationCollapseChecks {
         let blank = MeadowNotification(kind: .liked, subject: .post(id: post, excerpt: ""),
                                        actors: [ana], actorCount: 1, lastEventAt: now)
         check(blank.excerpt == nil, "an empty excerpt is no excerpt")
-
-        print("Passed \(passed) notification collapse checks.")
     }
+}
 
-    // MARK: - Fixtures
+// MARK: - Fixtures
 
-    static func liked(_ id: UUID) -> MeadowNotification {
-        MeadowNotification(kind: .liked,
-                           subject: .post(id: id, excerpt: "Found this one under a bridge."),
-                           actors: [ana], actorCount: 1, lastEventAt: now)
-    }
+fileprivate func liked(_ id: UUID) -> MeadowNotification {
+    MeadowNotification(kind: .liked,
+                       subject: .post(id: id, excerpt: "Found this one under a bridge."),
+                       actors: [ana], actorCount: 1, lastEventAt: now)
+}
 
-    static func commented(_ id: UUID) -> MeadowNotification {
-        MeadowNotification(kind: .commented,
-                           subject: .post(id: id, excerpt: ""),
-                           actors: [ana], actorCount: 1, lastEventAt: now)
-    }
+fileprivate func commented(_ id: UUID) -> MeadowNotification {
+    MeadowNotification(kind: .commented,
+                       subject: .post(id: id, excerpt: ""),
+                       actors: [ana], actorCount: 1, lastEventAt: now)
+}
 
-    static func pickedUp() -> MeadowNotification {
-        MeadowNotification(kind: .pickedUp,
-                           subject: .seed(id: seed, title: "Nightcall"),
-                           actors: [ana], actorCount: 1, lastEventAt: now)
-    }
+fileprivate func pickedUp() -> MeadowNotification {
+    MeadowNotification(kind: .pickedUp,
+                       subject: .seed(id: seed, title: "Nightcall"),
+                       actors: [ana], actorCount: 1, lastEventAt: now)
+}
 
-    static func note(_ kind: MeadowNotification.Kind) -> MeadowNotification {
-        MeadowNotification(kind: kind,
-                           subject: .seed(id: seed, title: "Nightcall"),
-                           actors: [], actorCount: 0, lastEventAt: now)
-    }
-
-    // MARK: - Harness
-
-    private static var passed = 0
-
-    private static func check(_ condition: @autoclosure () -> Bool, _ name: String) {
-        if !condition() { fail(name) }
-        passed += 1
-    }
-
-    private static func fail(_ name: String) -> Never {
-        FileHandle.standardError.write(Data("Failed: \(name)\n".utf8))
-        exit(1)
-    }
+fileprivate func note(_ kind: MeadowNotification.Kind) -> MeadowNotification {
+    MeadowNotification(kind: kind,
+                       subject: .seed(id: seed, title: "Nightcall"),
+                       actors: [], actorCount: 0, lastEventAt: now)
 }

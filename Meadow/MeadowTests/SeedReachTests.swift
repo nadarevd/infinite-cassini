@@ -1,23 +1,22 @@
-import Foundation
+import XCTest
 import CoreLocation
+@testable import Meadow
 
-/// Standalone checks for the collect rule: no app bundle, server, or simulator.
+// A fixed point and a viewer, so every case below differs in one thing only.
+fileprivate let here = CLLocationCoordinate2D(latitude: 51.5074, longitude: -0.1278)
+fileprivate let me = UUID()
+fileprivate let someoneElse = UUID()
+fileprivate let now = Date(timeIntervalSince1970: 1_757_000_000)
+
+/// Tests for the collect rule.
 ///
 /// This is the rule the product rests on — "you must be within 50 m" — and
 /// until `SeedReach` existed there was nowhere to point a check at, because
 /// every caller decided it for itself.
-@main
-struct SeedReachChecks {
+final class SeedReachTests: XCTestCase {
 
-    // A fixed point and a viewer, so every case below differs in one thing only.
-    static let here = CLLocationCoordinate2D(latitude: 51.5074, longitude: -0.1278)
-    static let me = UUID()
-    static let someoneElse = UUID()
-    static let now = Date(timeIntervalSince1970: 1_757_000_000)
-
-    static func main() {
-        // MARK: Distance
-
+    // Distance
+    func testDistance() {
         check(seed().reach(from: here, viewer: me, now: now) == .collectable,
               "standing on it is collectable")
 
@@ -38,16 +37,18 @@ struct SeedReachChecks {
         if case .tooFar(let metres) = seed(metresAway: 400).reach(from: here, viewer: me, now: now) {
             check(metres > 300 && metres < 500, "tooFar reports roughly the real distance")
         } else {
-            fail("400 m away should be tooFar")
+            XCTFail("400 m away should be tooFar")
         }
+    }
 
-        // MARK: No fix
-
+    // No fix
+    func testNoFix() {
         check(seed().reach(from: nil, viewer: me, now: now) == .locationUnknown,
               "no GPS fix is locationUnknown, not tooFar")
+    }
 
-        // MARK: Expiry — the case the player panel used to get wrong
-
+    // Expiry — the case the player panel used to get wrong
+    func testExpiry() {
         check(seed(expiresIn: -1).reach(from: here, viewer: me, now: now) == .expired,
               "an expired seed underfoot is expired, not collectable")
 
@@ -56,17 +57,19 @@ struct SeedReachChecks {
 
         check(seed(expiresIn: 0).reach(from: here, viewer: me, now: now) == .collectable,
               "expiry is exclusive: expiresAt == now has not expired yet")
+    }
 
-        // MARK: Ownership and prior collection
-
+    // Ownership and prior collection
+    func testOwnershipAndPriorCollection() {
         check(seed(planter: me).reach(from: here, viewer: me, now: now) == .ownSeed,
               "your own seed is not collectable")
 
         check(seed(collected: true).reach(from: here, viewer: me, now: now) == .alreadyCollected,
               "an already-collected seed is not collectable")
+    }
 
-        // MARK: Precedence — reasons walking cannot fix come first
-
+    // Precedence — reasons walking cannot fix come first
+    func testPrecedence() {
         check(seed(metresAway: 400, collected: true).reach(from: here, viewer: me, now: now) == .alreadyCollected,
               "already collected beats too far")
 
@@ -84,37 +87,42 @@ struct SeedReachChecks {
 
         check(seed(expiresIn: -1).reach(from: nil, viewer: me, now: now) == .expired,
               "expired beats an unknown position: walking cannot fix either, and one is the real reason")
+    }
 
-        // MARK: Settled verdicts — the ones no button should offer
-
+    // Settled verdicts — the ones no button should offer
+    func testSettledVerdicts() {
         check(SeedReach.expired.isSettled, "expired is settled")
         check(SeedReach.ownSeed.isSettled, "your own seed is settled")
         check(SeedReach.alreadyCollected.isSettled, "already collected is settled")
         check(SeedReach.tooFar(400).isSettled == false, "walking fixes too far")
         check(SeedReach.locationUnknown.isSettled == false, "a fix fixes locationUnknown")
         check(SeedReach.collectable.isSettled == false, "collectable is not settled")
+    }
 
-        // MARK: The distance a caller is allowed to quote
-
+    // The distance a caller is allowed to quote
+    func testTheDistanceACallerIsAllowedToQuote() {
         check(SeedReach.tooFar(400).distance == 400, "tooFar hands back its measurement")
         check(SeedReach.collectable.distance == nil, "no distance is quoted when none was decisive")
         check(SeedReach.locationUnknown.distance == nil, "an unknown position quotes no distance")
+    }
 
-        // MARK: Copy travels with the verdict
-
+    // Copy travels with the verdict
+    func testCopyTravelsWithTheVerdict() {
         check(SeedReach.collectable.actionLabel == "Collect", "collectable label")
         check(SeedReach.tooFar(90).actionLabel == "Too far away", "tooFar label")
         check(SeedReach.expired.actionLabel == "Expired", "expired label")
         check(SeedReach.ownSeed.actionLabel == "Your seed", "ownSeed label")
+    }
 
-        // MARK: Expiry has one spelling
-
+    // Expiry has one spelling
+    func testExpiryHasOneSpelling() {
         check(seed(expiresIn: -1).isExpired(at: now), "isExpired agrees with reach, after")
         check(seed(expiresIn: 1).isExpired(at: now) == false, "isExpired agrees with reach, before")
         check(seed(expiresIn: 0).isExpired(at: now) == false, "isExpired shares the exclusive boundary")
+    }
 
-        // MARK: Visibility tiers — 150 m mystery, 80 m revealed, 50 m collect
-
+    // Visibility tiers — 150 m mystery, 80 m revealed, 50 m collect
+    func testVisibilityTiers() {
         check(GameRules.discoveryRadius == 150, "discovery radius is 150 m")
         check(GameRules.revealRadius == 80, "reveal radius is 80 m")
         check(GameRules.collectRadius == 50, "collect radius is 50 m")
@@ -137,54 +145,39 @@ struct SeedReachChecks {
               "your own seed is revealed without a fix")
         check(seed(metresAway: 140, collected: true).visibility(from: here, viewer: me) == .revealed,
               "a collected seed is always revealed")
+    }
 
-        // MARK: Withheld tracks — what a backend sends beyond 80 m
-
+    // Withheld tracks — what a backend sends beyond 80 m
+    func testWithheldTracks() {
         let stripped = seed(metresAway: 140).withholdingTrack()
         check(stripped.isTrackWithheld, "a withheld copy knows it is withheld")
         check(stripped.track.title != "Test" && stripped.message == nil, "a withheld copy carries no song or message")
         check(seed().isTrackWithheld == false, "a normal seed is not withheld")
         check(seed().withholdingTrack().visibility(from: here, viewer: me) == .mystery,
               "a withheld copy stays a mystery even underfoot, until it is refetched")
-
-        print("Passed \(passed) seed reach checks.")
     }
+}
 
-    // MARK: - Fixtures
+// MARK: - Fixtures
 
-    /// A seed `metresAway` due north, planted by someone else, unexpired and
-    /// uncollected — then varied one field at a time by the callers above.
-    static func seed(metresAway: CLLocationDistance = 0,
-                     expiresIn: TimeInterval = 3600,
-                     planter: UUID = someoneElse,
-                     collected: Bool = false) -> Seed {
-        // 1 degree of latitude is ~111_320 m; north only, so longitude is untouched.
-        let latitude = here.latitude + (metresAway / 111_320)
-        return Seed(
-            id: UUID(),
-            planterID: planter,
-            track: MusicTrack(provider: .previewCatalog,
-                              providerTrackID: "1",
-                              title: "Test",
-                              artistName: "Test"),
-            latitude: latitude,
-            longitude: here.longitude,
-            createdAt: now.addingTimeInterval(-3600),
-            expiresAt: now.addingTimeInterval(expiresIn),
-            isCollectedByMe: collected)
-    }
-
-    // MARK: - Harness
-
-    private static var passed = 0
-
-    private static func check(_ condition: @autoclosure () -> Bool, _ name: String) {
-        if !condition() { fail(name) }
-        passed += 1
-    }
-
-    private static func fail(_ name: String) -> Never {
-        FileHandle.standardError.write(Data("Failed: \(name)\n".utf8))
-        exit(1)
-    }
+/// A seed `metresAway` due north, planted by someone else, unexpired and
+/// uncollected — then varied one field at a time by the callers above.
+fileprivate func seed(metresAway: CLLocationDistance = 0,
+                 expiresIn: TimeInterval = 3600,
+                 planter: UUID = someoneElse,
+                 collected: Bool = false) -> Seed {
+    // 1 degree of latitude is ~111_320 m; north only, so longitude is untouched.
+    let latitude = here.latitude + (metresAway / 111_320)
+    return Seed(
+        id: UUID(),
+        planterID: planter,
+        track: MusicTrack(provider: .previewCatalog,
+                          providerTrackID: "1",
+                          title: "Test",
+                          artistName: "Test"),
+        latitude: latitude,
+        longitude: here.longitude,
+        createdAt: now.addingTimeInterval(-3600),
+        expiresAt: now.addingTimeInterval(expiresIn),
+        isCollectedByMe: collected)
 }
