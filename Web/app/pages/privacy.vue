@@ -170,7 +170,7 @@ const sections: LegalSection[] = [
         requested, the result, and the start of your device's user agent. These
         logs do not contain IP addresses. We use this for security, abuse prevention and fixing
         faults, and we do not build advertising or behavioural profiles from it.
-        When you sign in, the sign-in service records the IP address and device type for that session, so a stolen session can be noticed. It is deleted when you sign out, when the session expires, and when you delete your account.
+        When you sign in, the sign-in service records the IP address and device type for that session, so a stolen session can be noticed. It is deleted when you sign out and when you delete your account.
       </p>
     </template>
 
