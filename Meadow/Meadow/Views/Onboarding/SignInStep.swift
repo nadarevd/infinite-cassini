@@ -128,7 +128,7 @@ struct SignInStep: View {
             try await auth.signIn(email: email.trimmingCharacters(in: .whitespaces),
                                   password: password)
             await model.didSignIn()
-            model.settings.hasOnboarded = true
+            model.finishOnboarding()
         } catch {
             // Some refusals arrive with no message at all, which left a red
             // box and nothing saying what was wrong with it.

@@ -160,7 +160,7 @@ struct OnboardingFlow: View {
     /// The account step is skipped because Apple already supplied credentials.
     private func finishAppleSignIn() {
         guard let me = model.me, me.joinedAt > .now.addingTimeInterval(-10 * 60) else {
-            model.settings.hasOnboarded = true
+            model.finishOnboarding()
             return
         }
         displayName = me.displayName
@@ -331,7 +331,7 @@ struct OnboardingFlow: View {
             }
             try await applyProfileDetails()
             PendingProfileDraft.clear()
-            model.settings.hasOnboarded = true
+            model.finishOnboarding()
         } catch {
             failure = error.localizedDescription
             // Keep the draft and let the person retry, edit, or remove a photo.

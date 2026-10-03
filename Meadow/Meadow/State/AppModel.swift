@@ -993,6 +993,19 @@ final class AppModel {
         // sign-in skips straight past the funnel — so a brand-new Apple
         // account landed on a blank profile with no name or handle.
         settings.hasOnboarded = false
+        // The tab outlives the account too. Signing out or deleting happens
+        // from Profile, and this model is the same object when the next
+        // account finishes signup, so that account opened on Profile.
+        selectedTab = .explore
+    }
+
+    /// The one way out of onboarding, whichever door it was left by: the end
+    /// of the funnel, logging in, or Apple recognising a returning planter.
+    /// Always the map first. That is where Meadow starts, and a profile with
+    /// nothing planted yet is the emptiest screen in the app to arrive on.
+    func finishOnboarding() {
+        selectedTab = .explore
+        settings.hasOnboarded = true
     }
 
     // MARK: - Profile
