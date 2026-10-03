@@ -37,8 +37,9 @@ for these things.
 ## 2. The Idea In Five Sentences
 
 1. A person plants a song at a real place.
-2. You see that song on your map when you come within **200 metres** of it.
-3. You collect that song when you come within **25 metres** of it.
+2. You see a seed on your map when you come within **150 metres** of it. You
+   see which song it is when you come within **80 metres** of it.
+3. You collect that song when you come within **50 metres** of it.
 4. The song then stays in your garden. Nothing removes it.
 5. You plant songs of your own for the people who come after you.
 
@@ -104,7 +105,8 @@ Press the group to see the list. Zoom in to separate the seeds again.
 
 ### 4.5 The genre filter
 
-The genre list shows only the genres that are within 200 metres of you now. The
+The genre list shows only the genres of the songs you can see near you now
+(within 80 metres, plus your own and collected seeds). The
 list is not a fixed menu. The list changes as you walk.
 
 ---
@@ -116,7 +118,7 @@ list is not a fixed menu. The list changes as you walk.
 Automatic collection is on when you install the app. You do not have to press
 anything.
 
-1. You walk within 25 metres of a seed.
+1. You walk within 50 metres of a seed.
 2. The app collects the seed.
 3. The song goes into your garden.
 
@@ -129,7 +131,7 @@ This also works when the app is closed. For this you must give the app the
 2. The seed sheet opens.
 3. Press **Collect**.
 
-The button shows **Too far away** when you are more than 25 metres from the
+The button shows **Too far away** when you are more than 50 metres from the
 seed. Walk closer. The distance on the sheet counts down while you walk.
 
 ### 5.3 What the seed sheet shows

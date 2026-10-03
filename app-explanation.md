@@ -18,8 +18,8 @@
 **A song, left in a real place, found by walking there.**
 
 You plant a track at a coordinate. It stays there. Somebody else has to
-physically be within 200 metres to see it, hear it, and take it. Think Pokémon
-Go, but the thing you catch is music somebody chose to leave for you.
+physically be within 150 metres to see it, 80 metres to hear it, and 50
+metres to take it. Think Pokémon Go, but the thing you catch is music somebody chose to leave for you.
 
 The loop, in full:
 
@@ -27,7 +27,7 @@ The loop, in full:
    note if you want. Free accounts get a weekly allowance; Meadow+ does not.
 2. **Grow.** A seed passes through *sprout → bloom → tree* as it ages and as
    people pick it up. The marker on the map changes with it.
-3. **Discover.** Walk. Seeds inside 200 m appear on your map. Outside it, they
+3. **Discover.** Walk. Seeds inside 150 m appear on your map. Outside it, they
    do not exist for you — no browsing the world from your sofa.
 4. **Collect.** Standing close enough, you can take it. It joins your garden.
 5. **Talk.** Seeds carry comments. Posts carry replies, likes and reposts.

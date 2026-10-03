@@ -38,7 +38,7 @@ import Callout from '../components/Callout.vue'
 
     <h3>2 · Never show an empty map</h3>
     <p>
-      When nothing sits within the 200 m discovery radius, widen the query and show the nearest seeds
+      When nothing sits within the 150 m discovery radius, widen the query and show the nearest seeds
       dimmed, with a distance and a direction — "3 seeds, 900 m northwest". A dead screen becomes a
       reason to walk. Pair it with a launch <em>neighbourhood</em> rather than a launch city, and
       curated trails so a solo user has something to do on day one.

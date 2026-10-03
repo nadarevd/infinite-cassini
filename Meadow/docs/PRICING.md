@@ -32,7 +32,7 @@ feel they were using a demo.
 **Finding — no limits, ever**
 - Collect **unlimited** songs. No daily cap, no weekly cap, no garden cap.
 - Auto-collect while you walk, including while the app is closed.
-- The full 200 m discovery radius and 25 m collect radius — identical to paid.
+- The full 150 m discovery, 80 m reveal and 50 m collect radii — identical to paid.
 - All four map looks: Meadow, Standard, Hybrid, Satellite.
 - Clustering, the genre filter, the live distance counter, growth stages.
 

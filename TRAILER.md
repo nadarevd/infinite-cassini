@@ -125,7 +125,7 @@ The scenes, handled in `MainTabView.runAutopilot()` in `Meadow/Meadow/App/RootVi
 - `plant`: opens the plant sheet. `MusicSearchSheet` then types `Autopilot.plantQuery` letter by letter and opens the confirm screen for the first result. The query was "Golden Hour", whose artwork looked grey and dull; switch it to something with vivid cover art. Consider also auto-confirming "Plant Seed Here" to capture the planting animation.
 - `garden`, `feed`, `profile`: switch to that tab.
 
-**Known gap:** the garden and profile are empty, because the demo user has collected nothing. Do **not** bypass the app's collect range check. Use the app's real mechanics instead: the app auto-collects seeds within 25 m, so move the simulator GPS past the seed coordinates (`xcrun simctl location $D start` with waypoints near the offsets in `MockFixtures.nearbyBlueprints`), or use the debug "Simulate walk" on the Explore map.
+**Known gap:** the garden and profile are empty, because the demo user has collected nothing. Do **not** bypass the app's collect range check. Use the app's real mechanics instead: the app auto-collects seeds within 50 m, so move the simulator GPS past the seed coordinates (`xcrun simctl location $D start` with waypoints near the offsets in `MockFixtures.nearbyBlueprints`), or use the debug "Simulate walk" on the Explore map.
 
 If some Autopilot code is not on the machine you're using, recreate it from this description. Keep everything inside `#if DEBUG`.
 

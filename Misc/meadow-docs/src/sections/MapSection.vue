@@ -12,7 +12,7 @@ import DocSection from '../components/DocSection.vue'
     <ul>
       <li><b>Custom annotations:</b> each seed is an <code>Annotation</code> hosting <code>SeedMarkerView</code> — album art
         in a growth-colored ring with a stem, sized 40→52 pt as the seed grows. Your collected seeds get a green ring + checkmark.</li>
-      <li><b>Discovery radius:</b> a <code>MapCircle</code> at 200 m, softly tinted, so the game boundary is always visible.</li>
+      <li><b>Discovery radius:</b> a <code>MapCircle</code> at 150 m, softly tinted, so the game boundary is always visible.</li>
       <li><b>The user dot:</b> a custom pulsing blue dot (<code>UserDotView</code>) rather than the system indicator, so the
         simulator can drive it too.</li>
       <li><b>Camera follow with manual-pan detection:</b> the camera tracks you while <code>isFollowing</code> is true.
@@ -44,7 +44,7 @@ import DocSection from '../components/DocSection.vue'
         <tr><td>First GPS fix</td><td>Bootstrap the demo world around it</td><td>Seeds spawn near <em>you</em>, not a hardcoded city</td></tr>
         <tr><td>No fix after 6 s</td><td>Bootstrap around a Toronto fallback anchor</td><td>Simulator / permission-denied still works</td></tr>
         <tr><td>Moved ≥ 60 m</td><td>Refetch nearby seeds</td><td>Fresh world without hammering the backend</td></tr>
-        <tr><td>Within 25 m of a seed</td><td>Auto-collect (if enabled)</td><td>The Pokémon-Go moment — the phone buzzes as you walk</td></tr>
+        <tr><td>Within 50 m of a seed</td><td>Auto-collect (if enabled)</td><td>The Pokémon-Go moment — the phone buzzes as you walk</td></tr>
       </tbody>
     </table></div>
   </DocSection>

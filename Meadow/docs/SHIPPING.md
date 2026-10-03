@@ -29,7 +29,7 @@ see, and a short list of tasks that need a card or a browser.
 
 ### 1. A reviewer will see an empty map — Guideline 2.1
 
-App Review runs in Cupertino. Meadow shows seeds within 200 m. There will be
+App Review runs in Cupertino. Meadow shows seeds within 150 m. There will be
 none, so a reviewer sees a blank map and concludes the app does not work.
 
 1. **The interactive tour already exists** and demonstrates the loop without

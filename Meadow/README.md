@@ -36,8 +36,8 @@ auto-collect, quests and the odometer all react as if you were outside.
 ## What's implemented
 
 - **Explore map** — MapKit, custom seed markers (album art, growth stages:
-  sprout → bloom → tree), 200m discovery radius, pulsing user dot,
-  auto-collect within 25m, genre filter, camera follow w/ manual-pan detection.
+  sprout → bloom → tree), 150m discovery radius, 80m song reveal, pulsing user dot,
+  auto-collect within 50m, genre filter, camera follow w/ manual-pan detection.
 - **Plant flow** — song search (debounced), 30s preview playback, message,
   weekly drop limit (5 free / unlimited premium), 7-day expiry (30 premium).
 - **Seed detail** — preview player, like, comments, planter profile, distance,

@@ -73,7 +73,7 @@ final class</span> <span class="t">AppModel</span> {
         <code>.onChange(of: model.location.currentCoordinate)</code> — it recenters the camera (if following) and calls
         <code>model.handleLocationChange(coordinate)</code>.</small></div></li>
       <li><div><b>AppModel decides.</b> <small>It refetches nearby seeds if you moved ≥ 60 m, then (if auto-collect is on)
-        filters seeds within 25 m that aren't yours, expired, or already collected.</small></div></li>
+        filters seeds within 50 m that aren't yours, expired, or already collected.</small></div></li>
       <li><div><b>The backend validates.</b> <small><code>backend.collect(seedID)</code> returns a
         <code>CollectResult</code> — <code>.collected</code>, <code>.ownSeed</code>, <code>.expired</code>, <code>.alreadyCollected</code>, or <code>.tooFar</code>.
         The server (or mock) is the authority, not the UI.</small></div></li>

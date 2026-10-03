@@ -57,7 +57,7 @@ Allow the initial demo-world artwork to finish loading before recording.
 Inspect every take before reusing the source trims: catalog and image loading
 have variable latency. The existing demo world persists, so repeated planting
 consumes its normal weekly allowance. The walk visits six real seed offsets;
-collection still uses the app's normal 25 m rule. It never edits the database.
+collection still uses the app's normal 50 m rule. It never edits the database.
 Setup changes the simulator's Meadow settings and simulated GPS/status bar.
 
 ## Edit

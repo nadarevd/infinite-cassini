@@ -22,8 +22,9 @@ Conventions used below:
 The whole product in five sentences:
 
 1. Songs ("seeds") are planted at real GPS coordinates by real people.
-2. You can only see them when you are within **200 m**.
-3. You can only collect them when you are within **25 m**.
+2. You can only see them when you are within **150 m**, and only see which
+   song they are within **80 m**.
+3. You can only collect them when you are within **50 m**.
 4. Collected songs go to your **garden**, which is permanent.
 5. Free accounts can plant **5 a week**, and each planted song lives **7 days**
    before it disappears.
@@ -38,8 +39,9 @@ All from `Meadow/Meadow/Models/Seed.swift` → `enum GameRules`.
 
 | Rule | Value | Free / paid |
 |---|---|---|
-| Discovery radius — seeds become visible | **200 m** | same for everyone |
-| Collect radius — seeds become collectable | **25 m** | same for everyone |
+| Discovery radius — seeds become visible | **150 m** | same for everyone |
+| Reveal radius — the song becomes visible | **80 m** | same for everyone |
+| Collect radius — seeds become collectable | **50 m** | same for everyone |
 | Refetch distance — walking this far reloads nearby seeds | **60 m** | same for everyone |
 | Weekly planting allowance | **5 per week** | free only; Meadow+ unlimited |
 | Seed lifetime | **7 days** free / **30 days** Meadow+ | the gate |
@@ -109,17 +111,18 @@ don't overlap exactly. The PostgREST backend does not.
 ## 3. Collecting 🟢
 
 **Automatic** — on by default (Settings → "Auto-collect"). Every location fix,
-anything within **25 m** that you don't already own and haven't collected is
+anything within **50 m** that you don't already own and haven't collected is
 picked up. Walking through a cluster collects all of them.
 
-**Manual** — from the seed sheet, distance-validated. Beyond 25 m the button
-reads "Too far away" and a toast says *"Walk closer to collect — within 25m."*
+**Manual** — from the seed sheet, distance-validated. Beyond 50 m the button
+reads "Too far away" and a toast says *"<distance> away — get within 50m to collect."*
 
 **Outcomes**: `collected`, `alreadyCollected`, `tooFar`, `ownSeed`, `expired`.
 
-🟡 **The 25 m rule is client-side only on the real backend.** The mock enforces
-own-seed, expired and already-collected server-side; PostgREST currently only
-catches duplicate collection. Any collect error is also reported to the user as
+🟢 **The 50 m rule is enforced on the server** by `collect_seed` in
+`005_seed_distance.sql`, which also refuses expired and own seeds (see
+`docs/sql/README.md`). Until old builds are gone, direct inserts into
+`collections` still bypass it. Any collect error is also reported to the user as
 "too far", which is misleading.
 
 ---
@@ -133,7 +136,7 @@ catches duplicate collection. Any collect error is also reported to the user as
   glass ones.
 - **Follow mode** re-centres on you as you walk, preserving your zoom, heading
   and tilt; it breaks automatically once you pan more than **40 m** away.
-- **Discovery ring** — a translucent 200 m circle around you, so the rule is
+- **Discovery ring** — a translucent 150 m circle around you, so the rule is
   visible rather than explained.
 - **User dot** — blue dot with a pulsing halo.
 - **Locate button** — recentres, resumes following. (Resets zoom to 900 m,
@@ -166,7 +169,7 @@ top, up to two peeking behind it, and a count. Tapping opens a list.
 ### Genre filter 🟢
 
 Filters the map to one genre. The genre list is **only the genres actually
-present within 200 m of you right now** — not a fixed menu. Ordered by your
+visible to you right now** (revealed within 80 m, plus your own and collected seeds) — not a fixed menu. Ordered by your
 Settings priorities.
 
 🟡 The filter is session-only and not persisted, and it survives walking into an
@@ -360,7 +363,7 @@ codebase grants, times or expires any of them.
   collected it or how long it has left (orange under 24 h), plus inline
   preview playback.
 - **Two distinct empty states** — "nothing matches those filters" (with a Clear
-  button) and genuinely empty ("Walk within 25m of a seed to collect it").
+  button) and genuinely empty ("Find a seed on the map and walk within 50 m to collect it.").
 - Pull to refresh.
 
 🟡 The Garden's genre filter is alphabetical and ignores your genre priorities,

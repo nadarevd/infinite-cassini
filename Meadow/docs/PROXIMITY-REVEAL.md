@@ -1,7 +1,13 @@
 # Proposal: hide what a seed is until you're close
 
-**Status:** evaluated, recommended, not built.
-**Question asked:** should the 200 m discovery radius be split into two — one
+**Status:** built. `GameRules` in `Meadow/Meadow/Models/Seed.swift` sets
+`discoveryRadius` 150 m, `revealRadius` 80 m and `collectRadius` 50 m. Beyond
+80 m a seed is a mystery marker (`SeedReach`, `SeedMarkerView`), and the server
+withholds its track and message (`nearby_seeds` in `005_seed_distance.sql`).
+The proposal below is kept for its reasoning; its distances have been updated
+to the shipped values (the original draft proposed 200 m / 60 m / 25 m).
+
+**Question asked:** should the discovery radius be split into two — one
 that tells you *something is there*, and a closer one that tells you *what it
 is*?
 
@@ -12,13 +18,13 @@ product. Three bands, not two. Do not ever sell it.**
 
 ## The problem it fixes
 
-Today the map reveals everything within 200 m: album art, title, artist, genre,
+Before this change, the map revealed everything within the discovery radius: album art, title, artist, genre,
 how many people picked it up, and how long it has left. The genre filter goes
 further and lets you narrow the map to only the kind of music you already like.
 
 Read that as a behaviour and it is alarming. **The app currently helps you
 decide which songs are not worth walking to.** A user standing still can survey
-a 200 m circle, evaluate six seeds on artwork and artist alone, reject five of
+the discovery circle, evaluate six seeds on artwork and artist alone, reject five of
 them, and walk to one — or, quite often, to none.
 
 That is exactly backwards. Meadow's only real asset is that it makes people
@@ -35,13 +41,13 @@ uncertainty is the engine.
 
 | Band | Distance | What you see |
 |---|---|---|
-| **Sensed** | 200 m → 60 m | An anonymous marker. Growth stage only — sprout, bloom or tree. No art, no title, no artist, no genre. |
-| **Revealed** | 60 m → 25 m | The album art resolves and the title appears. By now you have already committed to the walk. |
-| **Collectable** | ≤ 25 m | Unchanged. |
+| **Sensed** | 150 m → 80 m | An anonymous marker. Growth stage only — sprout, bloom or tree. No art, no title, no artist, no genre. |
+| **Revealed** | 80 m → 50 m | The album art resolves and the title appears. By now you have already committed to the walk. |
+| **Collectable** | ≤ 50 m | Unchanged. |
 
 Two bands would work. Three is better, because the middle band is where the
-payoff lands — the moment the cover fades in at sixty metres is the reward for
-the decision you made at two hundred, and putting that moment at the same
+payoff lands — the moment the cover fades in at eighty metres is the reward for
+the decision you made at a hundred and fifty, and putting that moment at the same
 instant as collection wastes it.
 
 ### Why growth stage survives the anonymity
@@ -81,7 +87,7 @@ alive rather than as a list of pins.
 
 ### It breaks the genre filter
 
-If a seed's genre is hidden until 60 m, the Explore map's genre filter cannot
+If a seed's genre is hidden until 80 m, the Explore map's genre filter cannot
 work at distance. There are three options and only one is right:
 
 - ~~Leak genre at distance.~~ Undermines the whole change; genre is most of what
@@ -96,7 +102,7 @@ That is a real feature removal and should be treated as one.
 
 ### Some users will resent it
 
-"I walked 200 m for a song I hate" is a genuine complaint and it will be left in
+"I walked 150 m for a song I hate" is a genuine complaint and it will be left in
 reviews. Mitigations, in order of how much they help:
 
 1. **The growth stage signal** above — most of the fix.
@@ -112,9 +118,9 @@ reviews. Mitigations, in order of how much they help:
 
 | Area | Effect |
 |---|---|
-| Auto-collect | Unchanged. It fires at 25 m, well inside the revealed band. |
+| Auto-collect | Unchanged. It fires at 50 m, inside the revealed band. |
 | Clustering | **Improves.** Anonymous markers cluster far more cleanly than album art, because there is no "which cover is on top" problem. |
-| The seed sheet | Should refuse to open in the sensed band, or open in a redacted state. Opening a full sheet from 200 m would restore exactly what this removes. |
+| The seed sheet | Should refuse to open in the sensed band, or open in a redacted state. Opening a full sheet from 150 m would restore exactly what this removes. |
 | The community feed | Already correct — it names the room and never the point. This change makes the feed and the map consistent rather than in tension. |
 | Screenshots / App Store | Slightly harder. The current map screenshots sell the product well. Shoot the reveal as a sequence instead. |
 
@@ -123,7 +129,7 @@ reviews. Mitigations, in order of how much they help:
 ## Do not sell this
 
 There is an obvious and very bad monetisation idea here: **sell a bigger reveal
-radius.** Meadow+ users see what a seed is from 200 m; free users have to walk.
+radius.** Meadow+ users see what a seed is from 150 m; free users have to walk.
 
 Do not do it, for three reasons:
 
@@ -144,12 +150,12 @@ game rule, not a lever.
 
 Ship it with these numbers and expect to change them:
 
-- **Sense at 200 m** — unchanged from today, so the discovery ring on the map
+- **Sense at 150 m** — the discovery radius, so the discovery ring on the map
   still means what it means.
-- **Reveal at 60 m** — deliberately the same as `GameRules.refetchDistance`, so
-  a reveal and a refetch happen on the same walking cadence. About 45 seconds
+- **Reveal at 80 m** — `GameRules.revealRadius`. Crossing it triggers its own
+  refetch, separate from `GameRules.refetchDistance` (60 m). About 50 seconds
   of walking from the edge of the ring.
-- **Collect at 25 m** — unchanged.
+- **Collect at 50 m** — `GameRules.collectRadius`.
 
 All three belong in `GameRules` beside the existing constants, and the reveal
 distance should be the first thing you tune once real users are walking.

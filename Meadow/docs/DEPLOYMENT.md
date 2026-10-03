@@ -267,8 +267,8 @@ The app has already been written against these; the server has not caught up.
 | 4 | **`is_premium BOOLEAN`** on `profiles` | The + badge can never render on a real profile without it |
 | 5 | **`favorite_track JSONB`** on `profiles` | Chosen during signup, silently dropped on every server round trip |
 | 6 | **Media upload endpoint** + swap `AppModel.media` to `RemoteProfileMediaStore` | Avatars and banners currently never leave the device — your photo means nothing to anyone else |
-| 7 | Server-side **collect validation** (distance, expiry, own-seed) | Only duplicate-collection is enforced today; the 25 m rule is client-side and trivially bypassed |
-| 8 | **Server-side redaction** of unrevealed seed metadata | Only if `PROXIMITY-REVEAL.md` is adopted. Hiding in the UI alone is a suggestion, not a mechanic |
+| 7 | Server-side **collect validation** (distance, expiry, own-seed) | Built in `005_seed_distance.sql` (`collect_seed` refuses beyond 50 m, expired, own seed). Follow-up: revoke direct inserts on `collections` once old builds are gone |
+| 8 | **Server-side redaction** of unrevealed seed metadata | Built in `005_seed_distance.sql`: `nearby_seeds` nulls track and message beyond 80 m |
 
 Items 1–3 are the big one and should land together. Item 7 matters the moment
 anyone has a reason to cheat.
