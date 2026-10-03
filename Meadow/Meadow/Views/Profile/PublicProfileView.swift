@@ -181,6 +181,32 @@ struct ProfileHeaderView<Accessory: View>: View {
         }
     }
 
+    @Namespace private var photoZoom
+    @State private var isViewingAvatar = false
+
+    /// Tapping the photo opens it large, the way every native profile does.
+    /// Only here, never in the feed: a feed avatar is a way to the profile,
+    /// and a photo viewer would get in front of that. The placeholder mark is
+    /// not a photo, so it stays a plain image with nothing to tap.
+    @ViewBuilder
+    private var avatar: some View {
+        let ringed = AvatarView(profile: profile, size: 84)
+            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 4))
+        if let photo = ProfileMediaFiles.resolve(profile.avatarURL) {
+            Button { isViewingAvatar = true } label: { ringed }
+                .buttonStyle(.plain)
+                .matchedTransitionSource(id: "avatar", in: photoZoom)
+                .accessibilityLabel("\(profile.displayName)'s profile photo")
+                .accessibilityHint("Opens the photo larger")
+                .fullScreenCover(isPresented: $isViewingAvatar) {
+                    ProfilePhotoViewer(url: photo, name: profile.displayName)
+                        .navigationTransition(.zoom(sourceID: "avatar", in: photoZoom))
+                }
+        } else {
+            ringed
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottomLeading) {
@@ -192,8 +218,7 @@ struct ProfileHeaderView<Accessory: View>: View {
                     .clipped()
 
                 HStack(alignment: .bottom) {
-                    AvatarView(profile: profile, size: 84)
-                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 4))
+                    avatar
                         .offset(y: 40)
                     Spacer()
                     accessory()
@@ -378,5 +403,54 @@ struct MemberBadge: View {
             .frame(width: size, height: size)
             .background(Theme.meadowGreen, in: Circle())
             .accessibilityLabel("Meadow Plus member")
+    }
+}
+
+
+/// A profile photo, large, on black. Zooms out of the avatar it was tapped
+/// from and back into it; a tap anywhere or a swipe down puts it away, as in
+/// Photos and Contacts, so there is no close button to find.
+struct ProfilePhotoViewer: View {
+    var url: URL
+    var name: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var drag: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height) - 32
+            ZStack {
+                Color.black.opacity(1 - min(abs(drag) / 400, 0.6)).ignoresSafeArea()
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    ProgressView().tint(.white)
+                }
+                .frame(width: side, height: side)
+                .clipShape(Circle())
+                .offset(y: drag)
+                .scaleEffect(1 - min(abs(drag) / 1500, 0.2))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { dismiss() }
+        .gesture(
+            DragGesture()
+                .onChanged { drag = max($0.translation.height, -60) }
+                .onEnded { value in
+                    if value.translation.height > 120 || value.predictedEndTranslation.height > 300 {
+                        dismiss()
+                    } else {
+                        withAnimation(.spring(duration: 0.3)) { drag = 0 }
+                    }
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name)'s profile photo")
+        .accessibilityAddTraits(.isImage)
+        .accessibilityAction(.escape) { dismiss() }
+        .accessibilityAction(named: "Close") { dismiss() }
+        .statusBarHidden()
     }
 }
