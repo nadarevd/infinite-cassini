@@ -64,6 +64,8 @@ struct SignupSongView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // A short result list never scrolls, so never sees the swipe.
+            .scrollBounceBehavior(.always)
             .environment(\.listInset, Meadow.margin)
         }
         .task(id: provider) { await start() }

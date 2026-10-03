@@ -67,7 +67,8 @@ struct PasswordResetSheet: View {
         MeadowField(label: "Email", helper: failure, status: failure == nil ? .neutral : .error,
                     accessory: .clear { address = "" }, hasText: !address.isEmpty,
                     isFocused: focused, onActivate: { focused = true }) {
-            TextField("you@example.com", text: $address)
+            // Verbatim: as a string key, an address is Markdown and renders as a blue link.
+                TextField(String(), text: $address, prompt: Text(verbatim: "you@example.com"))
                 .focused($focused)
                 .textContentType(.emailAddress)
                 .keyboardType(.emailAddress)

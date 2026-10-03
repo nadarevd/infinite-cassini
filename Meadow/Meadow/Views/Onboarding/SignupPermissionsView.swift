@@ -280,8 +280,9 @@ struct SignupPermissionsView: View {
 /// is on (the rings are listening), grey when it is off — the seeds are still
 /// out there, Meadow just cannot see them.
 ///
-/// Replaces the cover radar. Album covers in the rings promised songs that are
-/// not actually nearby; plain seeds promise only what location gives.
+/// The seeds are the map's own markers with the tour's real covers in them, so
+/// this is a preview of the thing location unlocks rather than a diagram of
+/// it. Off, they go grey: still out there, just not visible to you.
 struct SeedsAroundYou: View {
     enum State { case waiting, live, off }
 
@@ -293,14 +294,12 @@ struct SeedsAroundYou: View {
     private static let size: CGFloat = 200
     /// Angle (degrees) and distance (fraction of the outer radius) per seed.
     private static let seeds: [(angle: Double, distance: CGFloat)] = [
-        (-150, 1.12), (-25, 1.1), (5, 1.3), (35, 0.98), (140, 0.92), (190, 1.2)
+        (-150, 1.0), (-35, 1.05), (10, 1.3), (60, 0.95), (140, 0.92), (195, 1.25)
     ]
+    /// Smaller than on the map: six of them share a 280pt stage.
+    private static let markerScale: CGFloat = 0.62
 
     private var tint: Color { state == .off ? Meadow.inkSecondary : Meadow.accent }
-    private var seedColor: Color {
-        state == .off ? Meadow.inkSecondary.opacity(0.5)
-            : Color(red: 0.788, green: 0.635, blue: 0.420)
-    }
 
     var body: some View {
         ZStack {
@@ -331,14 +330,16 @@ struct SeedsAroundYou: View {
             ForEach(Self.seeds.indices, id: \.self) { index in
                 let seed = Self.seeds[index]
                 let radius = Self.size / 2 * seed.distance
-                Circle()
-                    .fill(seedColor)
-                    .frame(width: 9, height: 9)
+                let fixtures = TourFixtures.seeds
+                SeedMarkerView(seed: fixtures[index % fixtures.count])
+                    .scaleEffect(Self.markerScale)
+                    .saturation(state == .off ? 0 : 1)
+                    .opacity(state == .off ? 0.45 : 1)
                     .offset(x: cos(seed.angle * .pi / 180) * radius,
                             y: sin(seed.angle * .pi / 180) * radius)
             }
         }
-        .frame(width: Self.size * 1.4, height: Self.size * 1.05)
+        .frame(width: Self.size * 1.5, height: Self.size * 1.25)
         .animation(Meadow.Motion.enter(0.3), value: state)
         .onChange(of: state, initial: true) { _, new in
             pulse = false

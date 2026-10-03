@@ -215,7 +215,8 @@ struct OnboardingFlow: View {
                         accessory: .clear { email = "" }, hasText: !email.isEmpty,
                         isFocused: accountFocus == .email,
                         onActivate: { accountFocus = .email }) {
-                TextField("you@example.com", text: $email)
+                // Verbatim: as a string key, an address is Markdown and renders as a blue link.
+                TextField(String(), text: $email, prompt: Text(verbatim: "you@example.com"))
                     .focused($accountFocus, equals: .email)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)

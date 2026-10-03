@@ -59,7 +59,10 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
                     .padding(.top, Meadow.Space.l)
                     .padding(.bottom, Meadow.Space.xl)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                // `.always`, not `.basedOnSize`: a short form never scrolls,
+                // and a scroll view that does not scroll never sees the
+                // swipe down that puts the keyboard away.
+                .scrollBounceBehavior(.always)
                 .scrollDismissesKeyboard(.interactively)
             } else {
                 VStack(alignment: .leading, spacing: 0) {

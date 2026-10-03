@@ -22,33 +22,34 @@ enum Meadow {
 
     // MARK: - Colour
 
-    /// Page background. Warm paper in light, near-black with a green cast in
-    /// dark — never pure #FFF or #000, which read as unfinished.
-    static let paper = adaptive(light: (0.988, 0.980, 0.965), dark: (0.043, 0.059, 0.047))
+    /// Page background. Warm paper in light; in dark, Apple's own system
+    /// black and greys (#000, #1C1C1E, #2C2C2E) for every surface below. The
+    /// green-cast blacks read as a theme rather than as iOS.
+    static let paper = adaptive(light: (0.988, 0.980, 0.965), dark: (0.0, 0.0, 0.0))
 
     /// Cards, fields, and anything raised off the page.
-    static let surface = adaptive(light: (1.0, 1.0, 1.0), dark: (0.094, 0.114, 0.098))
+    static let surface = adaptive(light: (1.0, 1.0, 1.0), dark: (0.110, 0.110, 0.118))
 
     /// A second step up — used for pressed states and nested rows.
-    static let surfaceRaised = adaptive(light: (0.965, 0.969, 0.957), dark: (0.137, 0.161, 0.141))
+    static let surfaceRaised = adaptive(light: (0.965, 0.969, 0.957), dark: (0.173, 0.173, 0.180))
 
     /// Inputs. Recessed rather than raised — a text field is a well you type
     /// into, and `surface` being pure white on off-white paper left every field
     /// reading as a hairline outline with nothing inside it.
-    static let field = adaptive(light: (0.937, 0.941, 0.925), dark: (0.114, 0.137, 0.118))
+    static let field = adaptive(light: (0.937, 0.941, 0.925), dark: (0.110, 0.110, 0.118))
 
     /// A control that is present but not yet available. Distinct from `border`
     /// so that a disabled button is unmistakably a button.
-    static let disabledFill = adaptive(light: (0.878, 0.886, 0.867), dark: (0.176, 0.200, 0.180))
+    static let disabledFill = adaptive(light: (0.878, 0.886, 0.867), dark: (0.173, 0.173, 0.180))
 
     /// Hairlines and dividers.
-    static let border = adaptive(light: (0.878, 0.886, 0.867), dark: (0.196, 0.220, 0.200))
+    static let border = adaptive(light: (0.878, 0.886, 0.867), dark: (0.220, 0.220, 0.227))
 
     /// Primary type.
     static let ink = adaptive(light: (0.055, 0.075, 0.059), dark: (0.965, 0.973, 0.961))
 
     /// Supporting type — captions, helper text, inactive labels.
-    static let inkSecondary = adaptive(light: (0.365, 0.396, 0.373), dark: (0.635, 0.667, 0.643))
+    static let inkSecondary = adaptive(light: (0.365, 0.396, 0.373), dark: (0.596, 0.596, 0.616))
 
     /// A panel sitting *inside* glass.
     ///
@@ -91,14 +92,14 @@ enum Meadow {
     // the design file so a value can be checked against Figma by name.
 
     /// A raised panel: the chosen song, the back button.
-    static let raised = adaptive(light: (1.0, 1.0, 1.0), dark: (0.078, 0.102, 0.086))
+    static let raised = adaptive(light: (1.0, 1.0, 1.0), dark: (0.110, 0.110, 0.118))
 
     /// Inside a text field at rest. Lighter than the page by a step, so the
     /// box reads as a box before the hairline does any work.
-    static let fieldFill = adaptive(light: (1.0, 1.0, 1.0), dark: (0.082, 0.106, 0.090))
+    static let fieldFill = adaptive(light: (1.0, 1.0, 1.0), dark: (0.110, 0.110, 0.118))
 
     /// Inside a text field that has the keyboard.
-    static let fieldFillFocused = adaptive(light: (1.0, 1.0, 1.0), dark: (0.094, 0.129, 0.106))
+    static let fieldFillFocused = adaptive(light: (1.0, 1.0, 1.0), dark: (0.137, 0.137, 0.145))
 
     /// The hairline around a field at rest. Translucent, so it sits on any fill.
     static let fieldBorder = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.12, 0.10))
@@ -120,7 +121,7 @@ enum Meadow {
 
     /// A primary button that is not available yet. Solid, never a ghost: a
     /// disabled button is still a button, it is just not one you can press.
-    static let buttonDisabledFill = adaptive(light: (0.894, 0.910, 0.894), dark: (0.129, 0.165, 0.141))
+    static let buttonDisabledFill = adaptive(light: (0.894, 0.910, 0.894), dark: (0.173, 0.173, 0.180))
 
     /// The label on `buttonDisabledFill`. Quiet, but still legible, which is
     /// the difference from the near-invisible label this replaced.
@@ -131,7 +132,7 @@ enum Meadow {
     static let onBrand = Color(red: 0.024, green: 0.129, blue: 0.059)
 
     /// Fills the "you are here" portion of a progress bar.
-    static let progressTrack = adaptive(light: (0.886, 0.894, 0.875), dark: (0.180, 0.204, 0.184))
+    static let progressTrack = adaptive(light: (0.886, 0.894, 0.875), dark: (0.227, 0.227, 0.235))
 
     // MARK: - Type
     //

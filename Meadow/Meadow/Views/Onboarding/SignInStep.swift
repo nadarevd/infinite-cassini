@@ -36,7 +36,8 @@ struct SignInStep: View {
             VStack(alignment: .leading, spacing: Meadow.Space.l) {
                 MeadowField(label: "Email", accessory: .clear { email = "" }, hasText: !email.isEmpty,
                             isFocused: focus == .email, onActivate: { focus = .email }) {
-                    TextField("you@example.com", text: $email)
+                    // Verbatim: as a string key, an address is Markdown and renders as a blue link.
+                TextField(String(), text: $email, prompt: Text(verbatim: "you@example.com"))
                         .focused($focus, equals: .email)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
