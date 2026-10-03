@@ -28,7 +28,8 @@ const OPERATOR_BASIS = "an individual operating as a sole proprietor in Toronto,
 /** Signup is 18+. The reasoning is in the Privacy Policy's Children section. */
 const MIN_AGE = "18";
 
-const updated = "15 September 2026";
+const updated = "October 3, 2026";
+const CONTACT = "support@plantasong.com";
 
 const sections: LegalSection[] = [
   { id: "short-version", title: "The short version" },
@@ -61,8 +62,8 @@ const sections: LegalSection[] = [
       <div class="callout">
         <p>
           <strong>Collecting is free, forever.</strong> Meadow+ is an optional
-          subscription billed by Apple, and you cancel it through your Apple
-          Account.
+          subscription billed by Apple. It is not on sale during the current
+          beta.
         </p>
         <p>
           <strong>You keep ownership of what you plant and post</strong>, and you
@@ -117,7 +118,9 @@ const sections: LegalSection[] = [
 
     <template #account>
       <p>
-        You need an account to plant, collect or post. You agree to give accurate
+        You need an account to plant, collect or post. You can sign up with an
+        email address and password, or with Sign in with Apple. Your email
+        address is never shown to other people. You agree to give accurate
         information when you sign up, to keep your password to yourself, and to
         tell us promptly if you think someone else has got into your account.
         You are responsible for what happens under your account.
@@ -128,13 +131,22 @@ const sections: LegalSection[] = [
       </p>
       <p>
         <strong>You can delete your account at any time</strong> from Settings →
-        Account inside the app. Deletion removes your profile and cascades to
-        your seeds, posts, comments and likes. Songs other people already
-        collected stay in their gardens.
+        Account inside the app. Deletion permanently removes your profile,
+        seeds, posts, comments, likes, follows, collections, notifications and
+        uploaded photos and videos. Songs other people collected from your
+        seeds leave their gardens too. If you signed in with Apple, we also
+        revoke Meadow's Sign in with Apple access with Apple. The
+        <NuxtLink to="/privacy">Privacy Policy</NuxtLink> lists exactly what is
+        deleted and what is kept.
       </p>
     </template>
 
     <template #subscriptions>
+      <p>
+        <strong>Meadow+ is not on sale during the current beta</strong>, and
+        everyone uses the free plan. This section describes how Meadow+ will
+        work when it is offered.
+      </p>
       <h3>What it costs</h3>
       <p>
         Meadow+ is <strong>$3.99 per month</strong> or
@@ -213,7 +225,7 @@ const sections: LegalSection[] = [
       </p>
       <p>
         If you believe something on Meadow infringes your copyright, write to
-        <a href="mailto:admin@plantasong.com">admin@plantasong.com</a> with
+        <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a> with
         enough detail to identify the work and the content.
       </p>
     </template>
@@ -244,13 +256,15 @@ const sections: LegalSection[] = [
         You can <strong>block</strong> someone (you stop seeing each other),
         <strong>mute</strong> them (you stop seeing them, quietly), or
         <strong>report</strong> a seed, post, comment or account. Reports carry a
-        reason — spam, harassment, hate speech, sexual content, violence,
-        self-harm, illegal activity, impersonation, or something else — and go to
-        a moderation queue.
+        reason (spam, harassment, hate speech, sexual content, violence,
+        self-harm, illegal activity, impersonation, or something else). What
+        you report disappears from your own app at once, and the report is
+        emailed to the Meadow team, who aim to review every report within 24
+        hours.
       </p>
       <p>
-        We may remove content, limit an account's reach, suspend it, or terminate
-        it where we believe these terms have been broken, where the law requires
+        We may remove content, or ban an account, which deletes it and
+        everything in it, where we believe these terms have been broken, where the law requires
         it, or where someone's safety is at risk. Where it is reasonable and
         lawful to do so, we will tell you why and give you a way to respond.
       </p>
@@ -267,13 +281,15 @@ const sections: LegalSection[] = [
         licensing reality of music, not a feature we have yet to build.
       </p>
       <p>
-        Previews come either from Apple's public catalogue search, which works
-        for everyone without an account, or from Apple Music, which needs your
-        own Apple Music subscription. Your use of Apple Music through Meadow is
-        also governed by Apple's terms.
+        Previews come from Apple's public catalogue, which works for everyone
+        without an account. Connecting Apple Music is optional and needs your
+        own Apple Music subscription; Meadow then uses it to search, to show
+        your recently played songs and the charts, and to save songs to a
+        playlist in your own library. Your use of Apple Music through Meadow is
+        governed by Apple's terms.
       </p>
       <p>
-        With Meadow+ you can export your garden to an Apple Music playlist. That
+        When Meadow+ is offered, it will let you export your garden to an Apple Music playlist. That
         playlist lives in your Apple Music account and is subject to your
         subscription there — if that subscription ends, what happens to the
         playlist is between you and Apple.
@@ -300,9 +316,10 @@ const sections: LegalSection[] = [
         judgement about whether somewhere is worth going to at all.
       </p>
       <p>
-        Think about what you reveal. Meadow never shows your exact location to
-        other people in the feed, but a seed planted at your home, repeatedly,
-        says something about where you live. Plant accordingly.
+        Think about what you reveal. Meadow never shows your live location to
+        other people, and the feed names only a neighbourhood or city. But
+        anyone who collects a seed sees exactly where it was planted, so a seed
+        planted at your home says where you live. Plant accordingly.
       </p>
       <p>
         <strong>You are responsible for your own safety while using Meadow.</strong>
@@ -397,9 +414,9 @@ const sections: LegalSection[] = [
     <template #contact>
       <p>
         Questions about these terms:
-        <a href="mailto:admin@plantasong.com">admin@plantasong.com</a>. For
+        <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a>. For
         anything about safety or another user's behaviour, use the report option
-        in the app — it reaches the moderation queue directly.
+        in the app, which reaches the Meadow team directly.
       </p>
       <p>
         You can also read the
