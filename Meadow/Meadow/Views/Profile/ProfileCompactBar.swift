@@ -18,20 +18,30 @@ struct ProfileCompactBar: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
-                backdrop
-                    .frame(height: height)
-                    .opacity(isCollapsed ? 1 : 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    // `height` is measured from the top of the screen, so the
-                    // backdrop starts there too, under the status bar.
-                    .ignoresSafeArea(edges: .top)
+                // Only in the tree while collapsed. At opacity 0 it was still
+                // a full-size banner decode behind an 18-point blur, kept
+                // alive over the whole scroll for nothing.
+                ZStack {
+                    if isCollapsed {
+                        backdrop
+                            .transition(.opacity)
+                    }
+                }
+                .frame(height: height)
+                .frame(maxWidth: .infinity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                // `height` is measured from the top of the screen, so the
+                // backdrop starts there too, under the status bar.
+                .ignoresSafeArea(edges: .top)
+                .animation(Meadow.Motion.enter(0.2), value: isCollapsed)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     title
                         .opacity(isCollapsed ? 1 : 0)
                         .accessibilityHidden(!isCollapsed)
+                        .animation(Meadow.Motion.enter(0.2), value: isCollapsed)
                 }
                 .sharedBackgroundVisibility(.hidden)
 
@@ -39,7 +49,10 @@ struct ProfileCompactBar: ViewModifier {
                     Button("Search posts", systemImage: "magnifyingglass", action: onSearch)
                 }
             }
-            .animation(Meadow.Motion.enter(0.2), value: isCollapsed)
+        // The animation used to sit here, on `content`: the entire profile
+        // scroll view. Every collapse then animated whatever else changed in
+        // that transaction, lane rows included, mid-scroll. It now covers
+        // only the backdrop and the title, the two things that fade.
     }
 
     @ViewBuilder

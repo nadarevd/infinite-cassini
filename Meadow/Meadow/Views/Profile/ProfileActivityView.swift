@@ -85,8 +85,6 @@ struct ProfileActivityView: View {
 
     @Environment(AppModel.self) private var model
     @State private var tab: ProfileTab? = .lane(.posts)
-    /// The tab bar's resting position in the profile's scroll view.
-    @State private var tabBarY: CGFloat = 0
     /// Horizontal scroll position in pages, fractional mid-drag. Drives the
     /// indicator and the height, so both follow the finger.
     @State private var progress: CGFloat = 0
@@ -105,13 +103,15 @@ struct ProfileActivityView: View {
         VStack(spacing: 0) {
             // A fixed slot keeps the layout still; the bar drawn in it slides
             // down to stay pinned once the slot scrolls under the top bars.
-            Color.clear
-                .frame(height: 46)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.frame(in: .named(ProfileScroll.space)).minY
-                } action: { tabBarY = $0 }
-                .overlay(alignment: .top) { stickyTabBar }
-                .zIndex(1)
+            //
+            // Its own view, because once pinned its offset changes on every
+            // frame of a scroll. Measured here, it was `@State` on this view,
+            // so each frame re-ran this body and with it the pager and every
+            // lane. Now a frame only redraws the 46-point bar.
+            ProfileStickyTabBar(tabs: visibleTabs, progress: progress, pinnedTop: pinnedTop) { item in
+                withAnimation(.snappy(duration: 0.3)) { tab = item }
+            }
+            .zIndex(1)
             pager
         }
         .padding(.top, 16)
@@ -154,15 +154,25 @@ struct ProfileActivityView: View {
 
     @ViewBuilder
     private func page(_ item: ProfileTab) -> some View {
-        let isActive = visibleTabs.firstIndex(of: item) == Int(progress.rounded())
+        let index = CGFloat(visibleTabs.firstIndex(of: item) ?? 0)
+        let isActive = Int(index) == Int(progress.rounded())
+        // Only the page on screen, and its neighbour mid-drag, draw their
+        // rows. The pager lays every page out at full height, side by side,
+        // and none of them are lazy in it (the scroll view they sit in runs
+        // the other way), so a profile used to build and scroll every row of
+        // all four lanes to show one. The others keep their stores and their
+        // measured height, so the pager neither refetches nor jumps.
+        let isOnScreen = abs(index - progress) < 1
         switch item {
         case .lane(let lane):
             ProfileLanePage(userID: userID, lane: lane, reloadToken: reloadToken,
-                            isActive: isActive,
+                            isActive: isActive, isOnScreen: isOnScreen,
+                            restingHeight: heights[item],
                             onOpenPost: { openPost = $0 },
                             onOpenProfile: { openProfile = $0 })
         case .seeds:
-            ProfileSeedsPage(userID: userID, reloadToken: reloadToken, isActive: isActive)
+            ProfileSeedsPage(userID: userID, reloadToken: reloadToken, isActive: isActive,
+                             isOnScreen: isOnScreen, restingHeight: heights[item])
         }
     }
 
@@ -178,28 +188,48 @@ struct ProfileActivityView: View {
         return max(200, a + (b - a) * fraction)
     }
 
-    private var stick: CGFloat { max(0, pinnedTop - tabBarY) }
+}
 
-    private var stickyTabBar: some View {
-        tabBar
-            .background(alignment: .bottom) {
-                // Pinned, the bar also fills the strip above it, so rows do
-                // not scroll by behind the status and navigation bars.
-                Color(.systemBackground)
-                    .frame(height: 46 + (stick > 0 ? pinnedTop : 0))
+/// The profile's tab bar, in a fixed 46-point slot, sliding down to stay
+/// pinned under the top bars once the slot scrolls beneath them.
+private struct ProfileStickyTabBar: View {
+    var tabs: [ProfileTab]
+    var progress: CGFloat
+    var pinnedTop: CGFloat
+    var onSelect: (ProfileTab) -> Void
+
+    /// How far the bar is pushed down to stay pinned. Clamped inside the
+    /// geometry closure, so while the slot is still below the bars it stays 0
+    /// and nothing is written at all.
+    @State private var stick: CGFloat = 0
+
+    var body: some View {
+        // A fixed slot keeps the layout still; the bar drawn in it slides.
+        Color.clear
+            .frame(height: 46)
+            .onGeometryChange(for: CGFloat.self) {
+                max(0, pinnedTop - $0.frame(in: .named(ProfileScroll.space)).minY)
+            } action: { stick = $0 }
+            .overlay(alignment: .top) {
+                tabBar
+                    .background(alignment: .bottom) {
+                        // Pinned, the bar also fills the strip above it, so rows
+                        // do not scroll by behind the status and navigation bars.
+                        Color(.systemBackground)
+                            .frame(height: 46 + (stick > 0 ? pinnedTop : 0))
+                    }
+                    .offset(y: stick)
             }
-            .offset(y: stick)
     }
 
     private var tabBar: some View {
-        let tabs = visibleTabs
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             ForEach(Array(tabs.enumerated()), id: \.element) { index, item in
                 // Nearest page wins, so the icon turns over at the half-way
                 // point of a drag rather than on release.
                 let isCurrent = Int(progress.rounded()) == index
                 Button {
-                    withAnimation(.snappy(duration: 0.3)) { tab = item }
+                    onSelect(item)
                 } label: {
                     Image(systemName: item.symbol)
                         .font(.body.weight(isCurrent ? .bold : .regular))
@@ -237,6 +267,10 @@ private struct ProfileLanePage: View {
     /// Only the tab on screen pages. The others sit beside it at the same
     /// height, so they would all read as "near the bottom" at once.
     var isActive: Bool
+    /// Off screen, the page holds its place at `restingHeight` instead of
+    /// drawing rows. See `ProfileActivityView.page`.
+    var isOnScreen: Bool
+    var restingHeight: CGFloat?
     var onOpenPost: (Activity) -> Void
     var onOpenProfile: (UUID) -> Void
 
@@ -249,7 +283,9 @@ private struct ProfileLanePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let store, !store.items.isEmpty {
+            if !isOnScreen {
+                Color.clear.frame(height: restingHeight ?? 200)
+            } else if let store, !store.items.isEmpty {
                 LazyVStack(spacing: 0) {
                     ForEach(store.items, id: \.timelineID) { activity in
                         ActivityRow(
@@ -309,6 +345,9 @@ private struct ProfileSeedsPage: View {
     var userID: UUID
     var reloadToken: Int
     var isActive: Bool
+    /// See `ProfileLanePage.isOnScreen`.
+    var isOnScreen: Bool
+    var restingHeight: CGFloat?
 
     @Environment(AppModel.self) private var model
     @State private var seeds: [Seed]?
@@ -318,7 +357,9 @@ private struct ProfileSeedsPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if failed, seeds?.isEmpty ?? true {
+            if !isOnScreen {
+                Color.clear.frame(height: restingHeight ?? 200)
+            } else if failed, seeds?.isEmpty ?? true {
                 LaneRetry { await loadFirst() }
             } else if let seeds, !seeds.isEmpty {
                 LazyVStack(alignment: .leading, spacing: 4) {

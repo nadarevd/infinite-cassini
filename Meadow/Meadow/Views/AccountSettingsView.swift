@@ -7,6 +7,8 @@ struct AccountSettingsView: View {
 
     @State private var showSignOut = false
     @State private var showDeleteFirst = false
+    /// "Continue" was chosen; the alert follows once the dialog has gone.
+    @State private var continueDelete = false
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var failure: String?
@@ -36,6 +38,15 @@ struct AccountSettingsView: View {
                 } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
+                // On the button, not the List. iOS 26 presents a dialog from
+                // the view it is attached to: hung off the List, its source
+                // was the whole screen, so it floated up near the top instead
+                // of rising from the row that asked for it.
+                .confirmationDialog("Sign out of Meadow?",
+                                    isPresented: $showSignOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    Button("Cancel", role: .cancel) {}
+                }
             } footer: {
                 Text("Your seeds stay planted and your garden is waiting when you sign back in.")
             }
@@ -54,6 +65,16 @@ struct AccountSettingsView: View {
                     }
                 }
                 .disabled(isDeleting)
+                // Two steps, because this is irreversible and the button sits
+                // one tap away from ordinary settings. Anchored to the button
+                // for the same reason as Sign out's.
+                .confirmationDialog("Delete your account?",
+                                    isPresented: $showDeleteFirst, titleVisibility: .visible) {
+                    Button("Continue", role: .destructive) { continueDelete = true }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Everything you've planted and collected will be permanently removed.")
+                }
             } header: {
                 Text("Danger zone")
             } footer: {
@@ -62,19 +83,15 @@ struct AccountSettingsView: View {
         }
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Sign out of Meadow?",
-                            isPresented: $showSignOut, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
-            Button("Cancel", role: .cancel) {}
-        }
-        // Two steps, because this is irreversible and the button sits one tap
-        // away from ordinary settings.
-        .confirmationDialog("Delete your account?",
-                            isPresented: $showDeleteFirst, titleVisibility: .visible) {
-            Button("Continue", role: .destructive) { showDeleteConfirm = true }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Everything you've planted and collected will be permanently removed.")
+        // The second step waits for the first to be gone. "Continue" used to
+        // raise the alert from inside the dialog's own action, while the
+        // dialog was still dismissing, and UIKit drops a presentation asked
+        // for mid-dismissal: nothing appeared, and it took a second tap on
+        // Delete to get there.
+        .onChange(of: showDeleteFirst) { _, isShowing in
+            guard !isShowing, continueDelete else { return }
+            continueDelete = false
+            showDeleteConfirm = true
         }
         .alert("This can't be undone", isPresented: $showDeleteConfirm) {
             Button("Delete forever", role: .destructive) { Task { await delete() } }

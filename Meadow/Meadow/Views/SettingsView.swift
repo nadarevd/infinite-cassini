@@ -49,6 +49,10 @@ struct SettingsView: View {
                                     .foregroundStyle(Color.accentColor)
                             }
                         }
+                        // `.plain` hit-tests only what is drawn, so the gap the
+                        // Spacer leaves between the name and the checkmark
+                        // swallowed taps: most of the row did nothing.
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
@@ -228,6 +232,16 @@ struct SettingsView: View {
                 } label: {
                     Label("Reset all data", systemImage: "trash")
                 }
+                // On the button, so iOS 26 raises it from this row rather than
+                // from the top of the Form. See `AccountSettingsView`.
+                .confirmationDialog("Reset everything?", isPresented: $showResetConfirm,
+                                    titleVisibility: .visible) {
+                    Button("Reset all data", role: .destructive) {
+                        Task { await model.resetAllData() }
+                    }
+                } message: {
+                    Text("Deletes your profile, seeds, collections and settings on this device.")
+                }
             }
             }
 
@@ -270,13 +284,6 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
             OnboardingTourView(onFinish: { showTour = false }, onSignIn: {}, finishTitle: "Done")
-        }
-        .confirmationDialog("Reset everything?", isPresented: $showResetConfirm, titleVisibility: .visible) {
-            Button("Reset all data", role: .destructive) {
-                Task { await model.resetAllData() }
-            }
-        } message: {
-            Text("Deletes your profile, seeds, collections and settings on this device.")
         }
     }
 }
