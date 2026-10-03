@@ -196,7 +196,7 @@ struct DistanceSection: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .stride(by: xStride)) { _ in
+            AxisMarks(values: .stride(by: xStride, count: xStrideCount)) { _ in
                 AxisGridLine().foregroundStyle(Color.primary.opacity(0.05))
                 AxisValueLabel(format: xLabelFormat)
                     .font(.caption2)
@@ -228,9 +228,18 @@ struct DistanceSection: View {
         }
     }
 
+    /// A label every six hours for a day. One per hour put twenty-four
+    /// "12 AM"-wide labels on a 402pt phone and they ran into each other
+    /// until nothing could be read; four marks (12a, 6a, 12p, 6p) are what
+    /// Health and Screen Time show for the same span. The other ranges top
+    /// out at twelve one-letter months, which already fit.
+    private var xStrideCount: Int {
+        timeframe == .day ? 6 : 1
+    }
+
     private var xLabelFormat: Date.FormatStyle {
         switch timeframe {
-        case .day:       return .dateTime.hour()
+        case .day:       return .dateTime.hour(.defaultDigits(amPM: .narrow))
         case .week:      return .dateTime.weekday(.narrow)
         case .month:     return .dateTime.day()
         case .sixMonths: return .dateTime.month(.narrow)
