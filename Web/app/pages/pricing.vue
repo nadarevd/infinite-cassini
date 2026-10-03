@@ -112,7 +112,7 @@ const questions = [
   {
     question: "Do I need an Apple Music subscription?",
     answer:
-      "No. Meadow’s Preview Catalog works without one. An Apple Music subscription is required only to use the Apple Music catalogue provider and to export playlists with Meadow+.",
+      "No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription. Exporting your garden to an Apple Music playlist, planned for Meadow+, will need one.",
   },
   {
     question: "Can I cancel whenever I want?",

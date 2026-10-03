@@ -9,12 +9,12 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "What is a seed?",
     answer:
-      "A seed is a song someone plants at their real location, with an optional personal note. You can discover it within 200 metres, hear a 30-second preview, and collect it when you are within 25 metres.",
+      "A seed is a song someone plants at their real location, with an optional personal note. It shows on your map as an unopened seed once you are within 150 metres. Within 80 metres you can see which song it is and hear a 30-second preview, and within 50 metres you can collect it.",
   },
   {
     question: "Do I need an Apple Music subscription?",
     answer:
-      "No. Meadow’s Preview Catalog works without an Apple Music subscription. An Apple Music subscription is required to use the Apple Music catalogue provider and export playlists with Meadow+.",
+      "No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription or account. To hear the whole song, open it in Apple Music from the seed.",
   },
   {
     question: "Is collecting really free?",
