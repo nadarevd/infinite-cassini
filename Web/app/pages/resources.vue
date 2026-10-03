@@ -2,7 +2,7 @@
 import { Mail, ShieldCheck, FileText } from '@lucide/vue'
 useMeadowSeo({ title: 'Resources & support — Meadow', description: 'Get in touch with Meadow, read our privacy policy, and find answers to common questions.' })
 const questions = [
-  { question: 'Do I need Apple Music?', answer: 'No. The Preview Catalog works without an Apple Music subscription. An Apple Music subscription is needed for the Apple Music catalogue provider and playlist export.' },
+  { question: 'Do I need Apple Music?', answer: 'No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription. To hear the whole song, open it in Apple Music from the seed.' },
   { question: 'Can I listen to full songs?', answer: 'Meadow plays 30-second previews, not full recordings. It does not host or sell music.' },
   { question: 'Can I explore seeds in another city?', answer: 'You need to be physically within 150 metres for a seed to appear on your map. You cannot browse distant seeds remotely.' },
   { question: 'Where can I get Meadow?', answer: 'Meadow is coming to iOS. There is no public App Store listing yet. You can request launch updates on the Sign Up page.' },
