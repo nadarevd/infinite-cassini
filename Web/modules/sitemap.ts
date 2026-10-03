@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { writeFile } from 'node:fs/promises'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineNuxtModule } from '@nuxt/kit'
 import type { NuxtPage } from '@nuxt/schema'
@@ -70,24 +70,23 @@ export default defineNuxtModule({
 
     const cwd = nuxt.options.rootDir
     const fullHistory = git(['rev-parse', '--is-shallow-repository'], cwd) === 'false'
-    let entries: SitemapEntry[] = []
+    // Registered as a public-asset directory rather than written into the
+    // output afterwards: Nitro lists its public files when it bundles the
+    // server, and a file added after that is a 404 under `nuxt preview`.
+    const outDir = join(nuxt.options.buildDir, 'meadow-seo')
+    nuxt.options.nitro.publicAssets = [...(nuxt.options.nitro.publicAssets ?? []), { dir: outDir, baseURL: '/' }]
 
     nuxt.hook('pages:resolved', (pages) => {
-      entries = staticPages(pages)
+      const entries: SitemapEntry[] = staticPages(pages)
         .filter(page => !NOINDEX_PATHS.includes(page.path))
         .sort((a, b) => a.path.localeCompare(b.path))
         .map((page) => {
           const lastmod = fullHistory && page.file ? git(['log', '-1', '--format=%cs', '--', page.file], cwd) : ''
           return lastmod ? { path: page.path, lastmod } : { path: page.path }
         })
-    })
-
-    nuxt.hook('nitro:init', (nitro) => {
-      nitro.hooks.hook('compiled', async () => {
-        const dir = nitro.options.output.publicDir
-        await writeFile(join(dir, 'sitemap.xml'), sitemapXml(entries))
-        await writeFile(join(dir, 'robots.txt'), robotsTxt())
-      })
+      mkdirSync(outDir, { recursive: true })
+      writeFileSync(join(outDir, 'sitemap.xml'), sitemapXml(entries))
+      writeFileSync(join(outDir, 'robots.txt'), robotsTxt())
     })
   },
 })
