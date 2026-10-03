@@ -38,6 +38,8 @@ struct SeedDetailSheet: View {
                     actionRow
                     if let planter {
                         planterRow(planter)
+                    } else if let gone = liveSeed.deletedAuthor {
+                        deletedPlanterRow(gone)
                     }
                     commentsSection
                 }
@@ -57,7 +59,11 @@ struct SeedDetailSheet: View {
                 }
             }
             .task {
-                planter = try? await model.backend.profile(liveSeed.planterID)
+                // A deleted planter has no profile, so no row link and no
+                // moderation-by-author either; the seed stays reportable.
+                if let planterID = liveSeed.planterID {
+                    planter = try? await model.backend.profile(planterID)
+                }
                 await loadComments()
             }
         }
@@ -187,6 +193,26 @@ struct SeedDetailSheet: View {
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+
+    /// The planter row for an account that no longer exists: the same
+    /// shape, a neutral avatar, and nothing to tap through to.
+    private func deletedPlanterRow(_ gone: DeletedAuthor) -> some View {
+        HStack(spacing: 12) {
+            AvatarPlaceholder(size: 40)
+                .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: gone.label)
+                    .font(.subheadline.weight(.semibold))
+                Text("planted \(liveSeed.createdAt.relativeShort)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Color(.secondarySystemBackground),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Comments
