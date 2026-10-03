@@ -113,9 +113,14 @@ Why each one, if asked:
 - **Photos**: profile pictures, banners and post photos.
 - **Other user content**: seeds, notes, comments and posts.
 - **Product interaction**: first-party analytics (screens opened, features
-  used). It can be switched off in Settings, carries no location or free text,
-  and goes to Meadow's own server only. That is also why there is no App
-  Tracking Transparency prompt.
+  used, permission outcomes, where sign-up stops). It can be switched off in
+  Settings, carries no location or free text, and goes to Meadow's own server
+  only. That is also why there is no App Tracking Transparency prompt. Each
+  event stores the account id when signed in (hence **linked**, and why
+  **User ID** lists Analytics), a per-launch session id, the event name, up to
+  8 short enum or number properties, the app version and the iOS major
+  version. Events sent before sign-in carry no account id. Kept 180 days,
+  deleted with the account, readable only by the developer.
 
 ---
 

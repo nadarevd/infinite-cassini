@@ -14,7 +14,8 @@ import os
 ///
 /// - **No coordinates, ever.** Meadow knows where everybody is standing, which
 ///   is exactly why that must not reach an analytics row. The server rejects a
-///   property whose key looks like a location — see `003_analytics.sql`.
+///   property whose key looks like a location — see the server's
+///   `services/meadow/sql/018_analytics.sql`.
 /// - **No free text.** No notes, no search queries, no song titles, no
 ///   handles. Properties are enum cases, counts and flags. The server caps a
 ///   string property at 64 characters so a sentence cannot fit.
@@ -26,7 +27,7 @@ import os
 ///
 /// How many seeds were planted and collected, by how many people, how often:
 /// all of that is already in `seeds` and `collections` because the product
-/// needs it, and `003_analytics.sql` derives it there. **Do not add an event
+/// needs it, and the owner can count it there. **Do not add an event
 /// for something the product tables already record.** An event is for what
 /// leaves no trace: a screen opened, a filter used, a flow abandoned.
 ///
@@ -41,7 +42,7 @@ final class Analytics {
 
     /// Every event the app may send.
     ///
-    /// Mirrors the `analytics_event_names` allow-list in `003_analytics.sql`,
+    /// Mirrors the `analytics_event_names` allow-list in the server's `018_analytics.sql`,
     /// which has a foreign key onto it: an event missing from the server's
     /// table is rejected at insert. Adding one means adding it in both places,
     /// on purpose. That friction is the point — it puts the decision "should
@@ -239,6 +240,10 @@ final class Analytics {
         do {
             try await sink.send(batch)
             writeSpill()
+        } catch AnalyticsError.refused {
+            // Dropped, not requeued: a batch the server refuses would sit at
+            // the front of the buffer and block every event behind it.
+            writeSpill()
         } catch {
             // Back on the front: these happened before anything logged since.
             pending.insert(contentsOf: batch, at: 0)
@@ -323,7 +328,8 @@ struct ConsoleAnalyticsSink: AnalyticsSink {
 /// Posts to the `analytics_events` table through PostgREST.
 ///
 /// Insert-only by grant, so a bug here cannot read anybody's events — see the
-/// RLS policy in `003_analytics.sql`.
+/// RLS policy in the server's `018_analytics.sql`, which also refuses a
+/// `user_id` that is not the caller's own.
 struct PostgRESTAnalyticsSink: AnalyticsSink {
     let baseURL: URL
     let token: @Sendable () async -> String?
@@ -341,7 +347,10 @@ struct PostgRESTAnalyticsSink: AnalyticsSink {
                 "os_major":    record.osMajor,
                 "occurred_at": formatter.string(from: record.occurredAt),
             ]
-            if let userID = record.userID { row["user_id"] = userID.uuidString }
+            // Always present, null when signed out: PostgREST refuses a bulk
+            // insert whose objects have different keys (PGRST102), so leaving
+            // it out on some rows rejected every mixed batch.
+            row["user_id"] = record.userID?.uuidString ?? NSNull()
             return row
         }
 
@@ -357,12 +366,26 @@ struct PostgRESTAnalyticsSink: AnalyticsSink {
         request.httpBody = try JSONSerialization.data(withJSONObject: rows)
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        guard let http = response as? HTTPURLResponse else {
+            throw AnalyticsError.rejected("no HTTP response")
+        }
+        switch http.statusCode {
+        case 200..<300:
+            return
+        case 400..<500:
+            // The server read the batch and said no: an id from an account
+            // that has since signed out, an event this server does not know,
+            // the hourly ceiling. Sending it again gets the same answer.
+            throw AnalyticsError.refused(String(data: data, encoding: .utf8) ?? "unknown")
+        default:
             throw AnalyticsError.rejected(String(data: data, encoding: .utf8) ?? "unknown")
         }
     }
 }
 
 enum AnalyticsError: Error {
+    /// Worth retrying: offline, or the server failed.
     case rejected(String)
+    /// Never worth retrying: the server refused the batch itself.
+    case refused(String)
 }

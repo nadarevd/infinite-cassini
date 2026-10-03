@@ -3,7 +3,7 @@
 How Meadow measures its own use, what it refuses to collect, and why that line
 is where it is.
 
-**Status:** schema and client shipped. No dashboard yet — query with SQL.
+**Status:** client shipped; the server table is `services/meadow/sql/018_analytics.sql` in sheepjet (the draft below was never applied). No dashboard yet — query with SQL.
 
 ---
 
@@ -17,7 +17,7 @@ is where it is.
 | Location in analytics | Never. The database rejects it. |
 | Free text in analytics | Never. The database rejects it. |
 | Opt-out | Settings → Privacy → Share anonymous usage data. |
-| Retention | 180 days of raw events, then deleted by a cron job. |
+| Retention | 180 days of raw events. `meadow_purge_analytics(180)` deletes older ones; the owner runs it by hand or from a cron. |
 
 Files: `docs/sql/003_analytics.sql`, `Meadow/Services/Analytics.swift`.
 

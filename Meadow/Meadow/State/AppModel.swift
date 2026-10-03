@@ -889,6 +889,7 @@ final class AppModel {
 
     /// Pulls down everything belonging to the account that just signed in.
     func didSignIn() async {
+        analytics.userID = auth?.userID
         // First-run permission choices belong to signup, including "not now".
         // Returning users still receive the existing map-time request.
         if settings.hasOnboarded { location.requestPermission() }
@@ -969,6 +970,9 @@ final class AppModel {
     /// Everything that belongs to the account rather than the device, cleared
     /// so the next person to sign in on this phone starts from nothing.
     private func forgetAccount() {
+        // Before anything else logs: an event credited to an account that is
+        // no longer signed in is refused by the server.
+        analytics.userID = nil
         collectSession.end(.stopped)
         seedPlayer.dismiss()
         me = nil
