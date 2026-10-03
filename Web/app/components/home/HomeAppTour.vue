@@ -19,7 +19,7 @@ const chapters = [
     key: "nearby",
     side: "left",
     title: "Find songs hidden around you",
-    body: "A seed stays an anonymous dot until you walk within 200 metres of it.",
+    body: "A seed stays an anonymous dot until you walk within 80 metres of it.",
     shot: "map-seed-selected",
     alt: "The Meadow map with song markers nearby and one seed opened, showing pickups, likes, time left and distance.",
   },

@@ -57,12 +57,16 @@ export const DEMO_CENTRE = { lat: 43.6465, lng: -79.4133 };
 export const DEMO_PLACE_NAME = "Trinity Bellwoods";
 
 /**
- * Mirrors `GameRules` in the iOS app. The two radii are the whole game:
- * see it at 200 m, take it at 25 m.
+ * Mirrors `GameRules` in the iOS app: a seed appears at 150 m, shows its song
+ * at 80 m, and can be taken at 50 m.
+ *
+ * One deliberate difference: the app hides seeds beyond 150 m entirely, while
+ * the demo keeps them as unopened dots so a visitor can see where to walk.
  */
 export const GAME_RULES = {
-  discoveryRadius: 200,
-  collectRadius: 25,
+  discoveryRadius: 150,
+  revealRadius: 80,
+  collectRadius: 50,
   freeWeeklyDropLimit: 5,
   freeSeedLifetimeHours: 7 * 24,
 } as const;
@@ -162,7 +166,7 @@ export const PEOPLE: DemoPerson[] = [
 /**
  * Seven seeds, placed so the walk is the point.
  *
- * Exactly one sits inside the opening 200 m radius, so the map is never empty
+ * Exactly one sits inside the opening 80 m reveal radius (71 m away), so the map is never empty
  * and the first payoff is a few seconds away. Every other seed is beyond it —
  * visible as an anonymous dot, resolvable only by walking. If they all started
  * resolved the demo would have nothing to teach.

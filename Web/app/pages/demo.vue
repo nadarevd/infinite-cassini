@@ -16,8 +16,8 @@ useMeadowSeo({
 
 const steps = [
   { icon: Footprints, title: "Walk", body: "Tap the map to move. Your position drags the radius with it." },
-  { icon: MapPin, title: "Find", body: "Seeds stay anonymous until you're within 200 m of them." },
-  { icon: Music2, title: "Collect", body: "Get within 25 m and the song is yours to keep." },
+  { icon: MapPin, title: "Find", body: "Seeds stay anonymous until you're within 80 m of them." },
+  { icon: Music2, title: "Collect", body: "Get within 50 m and the song is yours to keep." },
   { icon: Sprout, title: "Plant", body: "Leave one of your own, with a note, where you're standing." },
 ];
 </script>

@@ -71,7 +71,7 @@ const sections: LegalSection[] = [
         <p>
           <strong>Meadow needs your location to work, and that is the most
           sensitive thing we handle.</strong> We use it to show you seeds within
-          200 metres, to let you plant your own, and — only if you allow it — to
+          150 metres, to let you plant your own, and — only if you allow it — to
           pick up seeds you walk past while the app is closed.
         </p>
         <p>

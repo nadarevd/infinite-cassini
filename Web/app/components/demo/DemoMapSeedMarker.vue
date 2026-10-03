@@ -10,7 +10,7 @@ import { distanceLabel, growthStage, type DemoSeed } from "~/stores/demo";
  *
  * - **Unresolved** — outside your discovery radius. You can see that something
  *   is there and nothing else. No artist, no artwork, no title.
- * - **Resolved** — you got within 200 m, so it opens into album art in a ring
+ * - **Resolved** — you got within 80 m, so it opens into album art in a ring
  *   coloured by growth stage, with a stem so it reads as planted.
  *
  * Mirrors `SeedMarkerView.swift`: ring colour and artwork size both come from

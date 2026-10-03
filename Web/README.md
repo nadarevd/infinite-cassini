@@ -32,10 +32,10 @@ real listing before launch. The current `id0000000000` URL is intentionally a
 placeholder and does not resolve to Meadow.
 
 Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,
-with discovery (200 m), collection (25 m), and free planting (5/week) checked
-against `GameRules`. Older native README claims about auth and subscriptions
-are stale. Do not market the proposed proximity-reveal bands or production
-notifications as available features.
+with discovery (150 m), reveal (80 m), collection (50 m), and free planting
+(5/week) checked against `GameRules` in `Meadow/Models/Seed.swift`. Older
+native README claims about auth and subscriptions are stale. Do not market
+production notifications as an available feature.
 
 Early-access requests open the visitor's email app addressed to
 **admin@plantasong.com**. This site does not store email addresses or provide
@@ -73,8 +73,8 @@ Decide this before the first deploy, not after.
 ### 2. What the app actually is
 
 A song, left in a real place, found by walking there. You plant a track at a
-coordinate; somebody else has to physically be within **200 metres** to see it,
-hear it and take it.
+coordinate; somebody else sees an unopened seed within **150 metres**, learns
+the song within **80 metres**, and can take it within **50 metres**.
 
 Full detail in [`../app-explanation.md`](../app-explanation.md). Read it — it is
 current and it will stop you writing copy that describes a different product.
@@ -99,7 +99,9 @@ The line the app's own paywall uses, and the spine of the pitch:
 
 Meadow+ is $3.99/month or $24.99/year, with **$0.99 for the first month** on the
 monthly plan. Five things: unlimited planting, 30-day seeds instead of 7,
-Apple Music playlist export, full stats history, and cosmetic markers.
+Apple Music playlist export, full stats history, and cosmetic markers. Export
+and markers are not working in the current build (FEATURES.md sections 10 and
+16), so the pricing page labels them "soon".
 
 One strategic note that should shape the whole site: **Meadow is worthless
 without local density.** A visitor who installs it somewhere with no seeds sees
