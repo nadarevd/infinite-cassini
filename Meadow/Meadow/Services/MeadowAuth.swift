@@ -39,6 +39,10 @@ protocol MeadowAuth: AnyObject {
     func requestPasswordReset(email: String) async throws
     /// Sends the confirmation email again, for somebody who never got the first.
     func resendVerification(email: String) async throws
+    /// Whether an address already has an account, and how it signs in. Never
+    /// throws: anything short of a clear answer is `.unknown`, and sign-up
+    /// itself stays the real gate.
+    func emailStatus(_ email: String) async -> EmailStatus
     /// Irreversibly deletes the account and everything attached to it.
     /// An account that signed in with Apple needs a fresh authorization code
     /// so the server can revoke the grant; without one this throws
@@ -60,6 +64,20 @@ enum SignUpOutcome: Sendable {
     case signedIn
     /// The account exists; a confirmation email has to be opened first.
     case needsVerification
+}
+
+/// What the server knows about an address before an account is made for it.
+enum EmailStatus: Equatable, Sendable {
+    /// How the existing account signs in, which decides what to offer instead.
+    enum Method: String, Sendable { case apple, email }
+
+    case available
+    case taken(Method)
+    /// No answer: offline, rate-limited, or a server that predates
+    /// `/email-status` (a 404). Treated as "go on" — refusing an address
+    /// because a check could not run would strand somebody on the account
+    /// step, and Better Auth refuses a real duplicate at the end anyway.
+    case unknown
 }
 
 enum AuthError: LocalizedError {
@@ -196,6 +214,32 @@ final class BetterAuthClient: MeadowAuth {
 
     func resendVerification(email: String) async throws {
         try await post(path: "send-verification-email", payload: ["email": email])
+    }
+
+    func emailStatus(_ email: String) async -> EmailStatus {
+        var request = URLRequest(url: authURL.appending(path: "email-status"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Short: this runs while somebody types, and a slow answer is worth
+        // less than no answer — the final sign-up decides either way.
+        request.timeoutInterval = 8
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let body = try? JSONSerialization.data(withJSONObject: ["email": address]),
+              let (data, response) = try? await Self.network.upload(for: request, from: body),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let available = json["available"] as? Bool
+        else { return .unknown }
+        if available { return .available }
+        return .taken(EmailStatus.Method(rawValue: json["method"] as? String ?? "") ?? .email)
+    }
+
+    /// Better Auth's refusal of a sign-up for an address that already has an
+    /// account (422, USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL). There is no typed
+    /// error to match, so the wording is the signal, as with verification.
+    static func isAlreadyRegistered(_ error: Error) -> Bool {
+        let text = error.localizedDescription.lowercased()
+        return text.contains("already exists") || text.contains("user_already_exists")
     }
 
     /// A POST that returns nothing worth reading — only whether it worked.

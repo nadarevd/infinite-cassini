@@ -48,6 +48,16 @@ struct OnboardingFlow: View {
     /// that forbid objectionable content before they can post any.
     @State private var acceptedTerms = false
 
+    /// The server's last word on an address, and which address it was about.
+    /// Kept as a pair so an answer for "bosdenis@hotmail.co" is never read as
+    /// one for "bosdenis@hotmail.com".
+    private struct EmailVerdict: Equatable { var email: String; var status: EmailStatus }
+    @State private var emailVerdict: EmailVerdict?
+    /// The address a check is out for right now, which drives the spinner.
+    @State private var emailInFlight: String?
+    /// Continue was tapped and is waiting on a check, so the button spins.
+    @State private var isConfirmingEmail = false
+
     /// Advances to whatever comes next in `OnboardingStep.order`, or creates
     /// the account when the sequence runs out — so adding a final step needs
     /// no change here.
@@ -73,7 +83,8 @@ struct OnboardingFlow: View {
                 OnboardingTourView(onFinish: { startFunnel() }, onSignIn: { go(.signIn) })
 
             case .signIn:
-                SignInStep(onBack: back)
+                SignInStep(onBack: back, initialEmail: normalizedEmail,
+                           onAppleSignedIn: { finishAppleSignIn() })
 
             case .step(let step):
                 switch step {
@@ -82,8 +93,9 @@ struct OnboardingFlow: View {
                         step: step, title: step.title, subtitle: step.subtitle,
                         continueLabel: step.continueLabel,
                         canContinue: isSatisfied(step),
+                        isBusy: isConfirmingEmail,
                         onBack: back,
-                        onContinue: { advance(from: step) }
+                        onContinue: { Task { await continueFromAccount() } }
                     ) {
                         accountFields
                     } footer: {
@@ -163,6 +175,9 @@ struct OnboardingFlow: View {
             model.finishOnboarding()
             return
         }
+        // An Apple account, so whatever the email step decided about the
+        // address it held is moot.
+        emailVerdict = nil
         displayName = me.displayName
         handle = me.handle
         handleEdited = true
@@ -172,6 +187,7 @@ struct OnboardingFlow: View {
     private func isSatisfied(_ step: OnboardingStep) -> Bool {
         switch step {
         case .account:
+            if case .taken = currentEmailStatus { return false }
             return email.contains("@") && email.contains(".") && password.count >= 8 && acceptedTerms
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
@@ -211,8 +227,9 @@ struct OnboardingFlow: View {
         // Both credentials in one form: AutoFill and the Keychain save
         // prompt only work when they can see the pair together.
         VStack(alignment: .leading, spacing: Meadow.Space.l) {
+            VStack(alignment: .leading, spacing: Meadow.Space.m) {
             MeadowField(label: "Email", helper: emailHelper.text, status: emailHelper.status,
-                        accessory: .clear { email = "" }, hasText: !email.isEmpty,
+                        accessory: emailAccessory, hasText: !email.isEmpty,
                         isFocused: accountFocus == .email,
                         onActivate: { accountFocus = .email }) {
                 // Verbatim: as a string key, an address is Markdown and renders as a blue link.
@@ -225,8 +242,20 @@ struct OnboardingFlow: View {
                     .submitLabel(.next)
                     .onSubmit { accountFocus = .password }
                     .accessibilityLabel("Email address")
+                    .accessibilityIdentifier("signup.email")
+            }
+            emailTakenAction
             }
             .staggered(0)
+            // Debounced: the check runs once typing pauses, and a new
+            // keystroke cancels the wait. `id` is the normalised address, so
+            // a stray space or a capital does not ask again.
+            .task(id: normalizedEmail) {
+                guard isEmailValid, currentEmailStatus == nil else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled else { return }
+                await checkEmail()
+            }
 
             MeadowField(label: "Password", helper: passwordHelper.text, status: passwordHelper.status,
                         accessory: .reveal(isRevealed: revealsPassword) { togglePasswordReveal() },
@@ -265,9 +294,88 @@ struct OnboardingFlow: View {
 
     private var isEmailValid: Bool { email.contains("@") && email.contains(".") }
 
+    /// Trimmed and lowercased, the way the server stores and compares it.
+    private var normalizedEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// The server's answer for what is in the box now, or nil if there is
+    /// none yet.
+    private var currentEmailStatus: EmailStatus? {
+        emailVerdict?.email == normalizedEmail ? emailVerdict?.status : nil
+    }
+
+    private var isCheckingEmail: Bool { emailInFlight != nil && emailInFlight == normalizedEmail }
+
+    private var emailAccessory: MeadowFieldAccessory {
+        if isCheckingEmail { return .checking }
+        if case .taken = currentEmailStatus { return .error }
+        return .clear { email = "" }
+    }
+
+    /// What to do instead, right under the refusal. Somebody told "this email
+    /// is taken" with no way forward goes back to the start and guesses.
+    @ViewBuilder
+    private var emailTakenAction: some View {
+        switch currentEmailStatus {
+        case .taken(.apple) where AppConfig.appleSignInEnabled:
+            AppleSignInButton(onFinished: { finishAppleSignIn() }, adaptsToScheme: true)
+                .accessibilityIdentifier("signup.email.apple")
+        case .taken:
+            Button { go(.signIn) } label: {
+                Text("Log in instead")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Meadow.accent)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("signup.email.login")
+        default:
+            EmptyView()
+        }
+    }
+
+    /// Asks the server about the address in the box. An answer that arrives
+    /// after the box has changed is dropped, not shown against the new text.
+    private func checkEmail() async {
+        let address = normalizedEmail
+        guard isEmailValid, let auth = model.auth else { return }
+        emailInFlight = address
+        let status = await auth.emailStatus(address)
+        if emailInFlight == address { emailInFlight = nil }
+        guard address == normalizedEmail else { return }
+        emailVerdict = EmailVerdict(email: address, status: status)
+    }
+
+    /// The final check, on Continue. The debounced one has usually answered
+    /// already; if it has not, or was still waiting out the pause, this asks
+    /// now and spins the button while it does. `.unknown` lets the person on:
+    /// the endpoint may not be deployed, and sign-up refuses a duplicate.
+    private func continueFromAccount() async {
+        guard !isConfirmingEmail else { return }
+        if currentEmailStatus == nil {
+            isConfirmingEmail = true
+            await checkEmail()
+            isConfirmingEmail = false
+        }
+        if case .taken = currentEmailStatus {
+            accountFocus = .email
+            return
+        }
+        advance(from: .account)
+    }
+
     /// Judged only once somebody has left the field. Calling an address
     /// invalid while it is still being typed is scolding, not help.
     private var emailHelper: (text: String, status: MeadowFieldStatus) {
+        switch currentEmailStatus {
+        case .taken(.apple):
+            return ("This email uses Sign in with Apple.", .error)
+        case .taken(.email):
+            return ("An account with this email already exists.", .error)
+        default:
+            break
+        }
         if !email.isEmpty, accountFocus != .email, !isEmailValid {
             return ("That doesn't look like an email address.", .error)
         }
@@ -333,7 +441,19 @@ struct OnboardingFlow: View {
             PendingProfileDraft.clear()
             model.finishOnboarding()
         } catch {
-            failure = error.localizedDescription
+            if BetterAuthClient.isAlreadyRegistered(error) {
+                // The backstop for a check that could not run (an older
+                // server, or no network on the account step). Shown on the
+                // email field, as the check would have, rather than as an
+                // alert quoting Better Auth's error code. The method is asked
+                // for once more; without an answer it is the password advice.
+                let address = normalizedEmail
+                var method = EmailStatus.Method.email
+                if case .taken(let known) = await model.auth?.emailStatus(address) { method = known }
+                emailVerdict = EmailVerdict(email: address, status: .taken(method))
+            } else {
+                failure = error.localizedDescription
+            }
             // Keep the draft and let the person retry, edit, or remove a photo.
             let recovery: OnboardingStep = model.auth.map { $0.isSignedIn } == false ? .account : .permissions
             stage = .step(recovery)
