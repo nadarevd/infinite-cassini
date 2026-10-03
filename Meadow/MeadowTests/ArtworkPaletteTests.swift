@@ -1,23 +1,21 @@
-import Foundation
+import XCTest
 import CoreGraphics
+@testable import Meadow
 
-/// Standalone checks for the album-colour palette: no app bundle, network, or
-/// simulator.
+fileprivate let red: (Double, Double, Double) = (1, 0, 0)
+fileprivate let blue: (Double, Double, Double) = (0, 0, 1)
+
+/// Tests for the album-colour palette.
 ///
 /// The extractor is pure arithmetic over a `CGImage`, so every case here paints
 /// its own image and knows the right answer in advance. The two things that
 /// matter most are that the same cover always gives the same colours (a seed
 /// must not change colour between two openings) and that no cover, however
 /// dull, gives a background white text cannot sit on.
-@main
-struct ArtworkPaletteChecks {
+final class ArtworkPaletteTests: XCTestCase {
 
-    static let red: (Double, Double, Double) = (1, 0, 0)
-    static let blue: (Double, Double, Double) = (0, 0, 1)
-
-    static func main() {
-        // MARK: Conversions
-
+    // Conversions
+    func testConversions() {
         let white = PaletteExtractor.oklab(sRGB: (1, 1, 1))
         check(abs(white.L - 1) < 1e-4 && white.chroma < 1e-4, "sRGB white is OKLab L 1, no chroma")
 
@@ -37,9 +35,10 @@ struct ArtworkPaletteChecks {
         check([tooBlue.r, tooBlue.g, tooBlue.b].allSatisfy { (0...1).contains($0) },
               "an out-of-gamut colour comes back inside 0…1")
         check(tooBlue.b > tooBlue.r && tooBlue.b > tooBlue.g, "gamut mapping keeps a blue blue")
+    }
 
-        // MARK: Determinism
-
+    // Determinism
+    func testDeterminism() {
         let noisy = image(side: 64) { x, y in
             // A fixed hash, not a random number generator: the image itself
             // must be the same on every run for "same output" to mean anything.
@@ -59,9 +58,10 @@ struct ArtworkPaletteChecks {
               "k-means is deterministic, seeds included")
         check(clustersA.map(\.population).reduce(0, +) == pixels.count,
               "every sampled pixel lands in exactly one cluster")
+    }
 
-        // MARK: Two colours
-
+    // Two colours
+    func testTwoColours() {
         let halves = image(side: 64) { x, _ in x < 32 ? red : blue }
         let split = PaletteExtractor.extract(from: halves)
         let splitRGB = split.map(PaletteExtractor.sRGB)
@@ -82,9 +82,10 @@ struct ArtworkPaletteChecks {
         let logoRGB = PaletteExtractor.extract(from: logo).map(PaletteExtractor.sRGB)
         check(logoRGB.contains { $0.r > $0.g + 0.3 && $0.r > $0.b + 0.3 },
               "a small vivid logo on a grey field still shows up")
+    }
 
-        // MARK: Grey and extremes
-
+    // Grey and extremes
+    func testGreyAndExtremes() {
         for (name, level) in [("mid grey", 0.5), ("black", 0.0), ("white", 1.0)] {
             let flat = PaletteExtractor.extract(from: image(side: 32) { _, _ in (level, level, level) })
             check(flat.count >= 3, "a flat \(name) cover still gives at least three colours")
@@ -99,9 +100,10 @@ struct ArtworkPaletteChecks {
         let dark = PaletteExtractor.extract(from: image(side: 32) { x, _ in x < 16 ? (0.05, 0.02, 0.1) : (0.02, 0.02, 0.02) })
         check(dark.allSatisfy { PaletteExtractor.lightnessRange.contains($0.L) },
               "a near-black cover is lifted into range")
+    }
 
-        // MARK: Transparency
-
+    // Transparency
+    func testTransparency() {
         let clear = image(side: 32, alpha: 0) { _, _ in red }
         check(PaletteExtractor.extract(from: clear).isEmpty,
               "a fully transparent image gives no colours, so the caller falls back")
@@ -110,56 +112,43 @@ struct ArtworkPaletteChecks {
         let halfClearRGB = PaletteExtractor.extract(from: halfClear).map(PaletteExtractor.sRGB)
         check(halfClearRGB.first.map { $0.b > $0.r } ?? false,
               "near-transparent pixels are ignored: the opaque blue leads")
-
-        print("Passed \(passed) artwork palette checks.")
     }
+}
 
-    // MARK: - Fixtures
+// MARK: - Fixtures
 
-    static let blueHue = PaletteExtractor.oklab(sRGB: (0, 0, 1)).hue
+fileprivate let blueHue = PaletteExtractor.oklab(sRGB: (0, 0, 1)).hue
 
-    /// A square sRGB image painted pixel by pixel. `y` counts from the top.
-    static func image(side: Int,
-                      alpha: Double = 1,
-                      _ colour: (Int, Int) -> (Double, Double, Double)) -> CGImage {
-        image(side: side, colour, alpha: { _, _ in alpha })
-    }
+/// A square sRGB image painted pixel by pixel. `y` counts from the top.
+fileprivate func image(side: Int,
+              alpha: Double = 1,
+              _ colour: (Int, Int) -> (Double, Double, Double)) -> CGImage {
+    image(side: side, colour, alpha: { _, _ in alpha })
+}
 
-    static func image(side: Int,
-                      _ colour: (Int, Int) -> (Double, Double, Double),
-                      alpha: (Int, Int) -> Double) -> CGImage {
-        var bytes = [UInt8](repeating: 0, count: side * side * 4)
-        for y in 0..<side {
-            for x in 0..<side {
-                let (r, g, b) = colour(x, y)
-                let a = alpha(x, y)
-                let offset = (y * side + x) * 4
-                // Premultiplied, to match the bitmap info below.
-                bytes[offset] = UInt8((r * a * 255).rounded())
-                bytes[offset + 1] = UInt8((g * a * 255).rounded())
-                bytes[offset + 2] = UInt8((b * a * 255).rounded())
-                bytes[offset + 3] = UInt8((a * 255).rounded())
-            }
+fileprivate func image(side: Int,
+              _ colour: (Int, Int) -> (Double, Double, Double),
+              alpha: (Int, Int) -> Double) -> CGImage {
+    var bytes = [UInt8](repeating: 0, count: side * side * 4)
+    for y in 0..<side {
+        for x in 0..<side {
+            let (r, g, b) = colour(x, y)
+            let a = alpha(x, y)
+            let offset = (y * side + x) * 4
+            // Premultiplied, to match the bitmap info below.
+            bytes[offset] = UInt8((r * a * 255).rounded())
+            bytes[offset + 1] = UInt8((g * a * 255).rounded())
+            bytes[offset + 2] = UInt8((b * a * 255).rounded())
+            bytes[offset + 3] = UInt8((a * 255).rounded())
         }
-        let provider = CGDataProvider(data: Data(bytes) as CFData)!
-        return CGImage(
+    }
+    guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+          let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let image = CGImage(
             width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32,
-            bytesPerRow: side * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bytesPerRow: side * 4, space: space,
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
-    }
-
-    // MARK: - Harness
-
-    private static var passed = 0
-
-    private static func check(_ condition: @autoclosure () -> Bool, _ name: String) {
-        if !condition() { fail(name) }
-        passed += 1
-    }
-
-    private static func fail(_ name: String) -> Never {
-        FileHandle.standardError.write(Data("Failed: \(name)\n".utf8))
-        exit(1)
-    }
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    else { preconditionFailure("could not paint a \(side)px test image") }
+    return image
 }
