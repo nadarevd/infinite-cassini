@@ -14,6 +14,8 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
+    /// The Apple Music playlist collected songs go to. See `AppModel+MyMeadow`.
+    let myMeadow: MyMeadowPlaylist
     /// The timed auto-collect session, and its Live Activity.
     let collectSession: CollectSession
     /// Where profile photos go.
@@ -86,11 +88,10 @@ final class AppModel {
         /// for: it needs Media Library permission, and reading someone's
         /// listening is not something to start doing by default.
         var showsAppleMusic = false
-        /// The Apple Music library playlist "Meadow Finds", once it exists.
-        /// Nil until the first append creates it, and again if it was deleted
-        /// in the Music app, in which case the next append makes a new one.
-        var bufferPlaylistID: String?
-        /// When finds were last appended to Meadow Finds. Seeds collected
+        /// Put each collected song in the "My Meadow" playlist as it is
+        /// collected. Only consulted while the playlist is offered at all.
+        var autoAddToMyMeadow = true
+        /// When finds were last appended to My Meadow. Seeds collected
         /// after this are the pending ones; nil means everything is pending.
         var lastBufferExportAt: Date?
         /// The Explore map's tilt, heading and zoom, saved when the camera
@@ -120,7 +121,7 @@ final class AppModel {
             genrePriorities      = value(.genrePriorities, [])
             analyticsEnabled     = value(.analyticsEnabled, true)
             showsAppleMusic      = value(.showsAppleMusic, false)
-            bufferPlaylistID     = value(.bufferPlaylistID, nil)
+            autoAddToMyMeadow    = value(.autoAddToMyMeadow, true)
             lastBufferExportAt   = value(.lastBufferExportAt, nil)
             mapCamera            = value(.mapCamera, nil)
             // Reads the old key too, but defaults to the server either way:
@@ -434,6 +435,11 @@ final class AppModel {
         analytics.isEnabled = loadedSettings.analyticsEnabled
 
         notifications = NotificationInbox(backend: resolvedBackend)
+        // The demo world has no Apple Music account behind it, so it keeps
+        // its playlist in memory rather than writing to a real library.
+        myMeadow = MyMeadowPlaylist(library: resolvedBackend is MockBackend
+                                    ? DemoMusicLibrary() as any MusicLibraryWriting
+                                    : AppleMusicLibrary())
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
@@ -452,6 +458,7 @@ final class AppModel {
             homePlace = stored
         }
         startCommunitySimulation()
+        Task { await myMeadow.refreshAccess() }
         observeReactions()
     }
 
@@ -769,6 +776,7 @@ final class AppModel {
                 markCollected(seed.id)
                 collectSession.recordCollect(title: seed.track.title, artist: seed.track.artistName)
                 toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
+                autoAddToMyMeadow(seed.track)
                 await loadGarden()
                 refreshQuests()
             }
@@ -1005,7 +1013,7 @@ final class AppModel {
         player.stop()
         completedQuestIDs = []
         UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
-        settings.bufferPlaylistID = nil
+        myMeadow.forget()
         settings.lastBufferExportAt = nil
         plantsThisWeek = 0
         quests = QuestFactory.weeklyQuests()
@@ -1068,6 +1076,7 @@ final class AppModel {
         }
         settings.provider = kind
         catalog = MusicCatalogFactory.catalog(for: kind)
+        Task { await myMeadow.refreshAccess() }
         toasts.show("Music provider: \(kind.displayName)", symbol: kind.symbolName)
     }
 
@@ -1086,59 +1095,6 @@ final class AppModel {
         do {
             let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, to: .newPlaylist(name: name))
             toasts.show("Added \(summary.added) songs to “\(summary.playlistName)” in Apple Music", symbol: "music.note.list")
-        } catch {
-            toasts.error(error.localizedDescription)
-        }
-    }
-
-    // MARK: - Meadow Finds
-
-    /// The name of the one rolling playlist new finds are appended to.
-    static let bufferPlaylistName = "Meadow Finds"
-
-    /// Collected seeds that have not been appended to Meadow Finds yet,
-    /// oldest first so the playlist reads in the order they were found.
-    var pendingBufferFinds: [Seed] {
-        let marker = settings.lastBufferExportAt ?? .distantPast
-        return collectedSeeds
-            .filter { ($0.collectedAt ?? .distantPast) > marker }
-            .sorted { ($0.collectedAt ?? .distantPast) < ($1.collectedAt ?? .distantPast) }
-    }
-
-    /// How many finds the next append would add. The hook a session's end
-    /// uses to ask "Add 7 new finds to Meadow Finds?"; zero means don't ask.
-    var pendingBufferFindsCount: Int { pendingBufferFinds.count }
-
-    /// Appends every seed collected since the last append to Meadow Finds,
-    /// creating the playlist on first use.
-    ///
-    /// Not behind Meadow+, unlike `exportCollectedToPlaylist`: one rolling
-    /// playlist is the free way to keep what you found. Songs already in the
-    /// playlist are skipped, so running it twice, or after a failure halfway
-    /// through, doesn't double anything up. The marker only moves on success:
-    /// a failed append leaves the same finds pending for the next try.
-    ///
-    /// Until the MusicKit service is enabled for the bundle, the exporter
-    /// throws its "not available" message and that is what the toast shows.
-    func addNewFindsToBuffer() async {
-        let finds = pendingBufferFinds
-        guard !finds.isEmpty else {
-            toasts.show("No new finds since the last time 🌱", symbol: "basket")
-            return
-        }
-        // Captured before the await, so a seed collected mid-append is still
-        // pending afterwards rather than skipped by the moved marker.
-        let marker = finds.compactMap(\.collectedAt).max() ?? .now
-        do {
-            let result = try await AppleMusicPlaylistExporter.appendToBuffer(
-                tracks: finds.map(\.track),
-                playlistID: settings.bufferPlaylistID,
-                name: Self.bufferPlaylistName)
-            settings.bufferPlaylistID = result.playlistID
-            settings.lastBufferExportAt = marker
-            let songs = result.summary.added == 1 ? "song" : "songs"
-            toasts.show("Added \(result.summary.added) \(songs) to “\(result.summary.playlistName)”",
-                        symbol: "music.note.list")
         } catch {
             toasts.error(error.localizedDescription)
         }

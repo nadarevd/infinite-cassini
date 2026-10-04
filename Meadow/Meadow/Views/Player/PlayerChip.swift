@@ -217,6 +217,10 @@ struct PlayerChipRow: View {
                 .accessibilityLabel("Play on Apple Music")
             }
 
+            if staging == nil, model.offersMyMeadow {
+                MyMeadowChip(track: seed.track)
+            }
+
             Button { showsInfo = true } label: {
                 PlayerChip(icon: Image(.information))
             }
@@ -314,4 +318,24 @@ private struct PlayerInfoPopover: View {
     }
     .padding()
     .background(.black)
+}
+
+/// Adds the seed's song to the "My Meadow" playlist. A checkmark once it is
+/// there; still tappable, because the playlist may have been edited in the
+/// Music app since, and the library is what decides.
+private struct MyMeadowChip: View {
+    var track: MusicTrack
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let added = model.myMeadow.contains(track)
+        Button {
+            Task { await model.addToMyMeadow(track) }
+        } label: {
+            PlayerChip(icon: Image(systemName: added ? "checkmark" : "text.badge.plus"))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.myMeadow.isAdding(track))
+        .accessibilityLabel(added ? "In \(MyMeadowPlaylist.name)" : "Add to \(MyMeadowPlaylist.name)")
+    }
 }

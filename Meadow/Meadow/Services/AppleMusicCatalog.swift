@@ -106,7 +106,7 @@ enum AppleMusicPlaylistExporter {
         }
     }
 
-    private static func authorize() async throws {
+    static func authorize() async throws {
         let status = await MusicAuthorization.request()
         guard status == .authorized else {
             throw MusicCatalogError.notAuthorized(
@@ -180,102 +180,16 @@ enum AppleMusicPlaylistExporter {
         return ExportSummary(playlistName: destination.displayName, added: songs.count, skipped: skipped)
     }
 
-    /// Appends to the rolling "Meadow Finds" playlist, creating it when
-    /// `playlistID` is nil or no longer names a library playlist.
-    ///
-    /// Songs already in the playlist are left out, read from the playlist's
-    /// own entries rather than from a local record, so a song added by hand
-    /// in the Music app counts too. Returns the playlist's id for the caller
-    /// to remember. Finds that are all duplicates are a success that added
-    /// nothing, not an error, so the caller's marker still moves.
-    static func appendToBuffer(tracks: [MusicTrack],
-                               playlistID: String?,
-                               name: String) async throws -> (summary: ExportSummary, playlistID: String) {
-        try await authorize()
-
-        var songs: [Song] = []
-        var skipped = 0
-        for track in tracks {
-            let request = MusicCatalogResourceRequest<Song>(
-                matching: \.id, equalTo: MusicItemID(track.providerTrackID))
-            // A lookup that fails (offline, say) is not a song missing from
-            // the catalog. Counting it as skipped reported "Added 0" and
-            // moved the caller's marker past finds that were never added.
-            let response: MusicCatalogResourceResponse<Song>
-            do {
-                response = try await request.response()
-            } catch {
-                throw MusicCatalogError.unavailable(
-                    "Couldn't reach Apple Music. Your finds will be added next time. (\(error.localizedDescription))")
-            }
-            if let song = response.items.first {
-                songs.append(song)
-            } else {
-                skipped += 1
-            }
-        }
-
-        do {
-            var existing: Playlist?
-            if let playlistID {
-                var request = MusicLibraryRequest<Playlist>()
-                request.filter(matching: \.id, equalTo: MusicItemID(playlistID))
-                existing = try await request.response().items.first
-            }
-
-            guard let playlist = existing else {
-                guard !songs.isEmpty else {
-                    throw MusicCatalogError.unavailable("None of the new finds could be matched in the Apple Music catalog.")
-                }
-                let created = try await MusicLibrary.shared.createPlaylist(
-                    name: name,
-                    description: "Every song you collect in Meadow, added as you find them.",
-                    items: uniqued(songs))
-                return (ExportSummary(playlistName: name, added: uniqued(songs).count, skipped: skipped),
-                        created.id.rawValue)
-            }
-
-            // A library entry's id is not the catalog id, so compare on the
-            // catalog id where the entry carries one and on ISRC otherwise.
-            let entries = try await playlist.with([.tracks]).tracks ?? []
-            var present = Set(entries.map { $0.id.rawValue })
-            var presentISRC = Set<String>()
-            for entry in entries {
-                if case .song(let song) = entry {
-                    if let catalogID = song.playParameters.flatMap(catalogID(of:)) { present.insert(catalogID) }
-                    if let isrc = song.isrc { presentISRC.insert(isrc) }
-                }
-            }
-
-            var added = 0
-            for song in songs {
-                if present.contains(song.id.rawValue) { continue }
-                if let isrc = song.isrc, presentISRC.contains(isrc) { continue }
-                try await MusicLibrary.shared.add(song, to: playlist)
-                present.insert(song.id.rawValue)
-                if let isrc = song.isrc { presentISRC.insert(isrc) }
-                added += 1
-            }
-            return (ExportSummary(playlistName: playlist.name, added: added, skipped: skipped),
-                    playlist.id.rawValue)
-        } catch let error as MusicCatalogError {
-            throw error
-        } catch {
-            throw MusicCatalogError.unavailable(
-                "Apple Music rejected the write — MusicKit needs a paid developer membership with the MusicKit service enabled. (\(error.localizedDescription))")
-        }
-    }
-
     /// Songs in first-seen order with repeats removed: collecting the same
     /// song twice is two finds but one playlist entry.
-    private static func uniqued(_ songs: [Song]) -> [Song] {
+    static func uniqued(_ songs: [Song]) -> [Song] {
         var seen = Set<MusicItemID>()
         return songs.filter { seen.insert($0.id).inserted }
     }
 
     /// The catalog id inside a library song's play parameters, which MusicKit
     /// exposes only through its encoded form.
-    private static func catalogID(of parameters: PlayParameters) -> String? {
+    static func catalogID(of parameters: PlayParameters) -> String? {
         guard let data = try? JSONEncoder().encode(parameters),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }

@@ -152,6 +152,13 @@ struct GardenView: View {
                                         .padding(.horizontal, 16)
                                 }
                                 .buttonStyle(.plain)
+                                .contextMenu {
+                                    if model.offersMyMeadow {
+                                        Button("Add to \(MyMeadowPlaylist.name)", systemImage: "text.badge.plus") {
+                                            Task { await model.addToMyMeadow(seed.track) }
+                                        }
+                                    }
+                                }
                                 .id(seed.id)
                                 Divider().padding(.leading, 80)
                             }
@@ -191,7 +198,7 @@ struct GardenView: View {
                 // The free, rolling counterpart to export: one playlist that
                 // new finds are appended to. Shown only when there is
                 // something to add, with the count, so it reads as news.
-                if mode == .collected, model.pendingBufferFindsCount > 0 {
+                if mode == .collected, model.offersMyMeadow, model.pendingBufferFindsCount > 0 {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
                             Task {
@@ -200,7 +207,7 @@ struct GardenView: View {
                                 isExporting = false
                             }
                         } label: {
-                            Label("Add \(model.pendingBufferFindsCount) new finds to \(AppModel.bufferPlaylistName)",
+                            Label("Add \(model.pendingBufferFindsCount) new finds to \(MyMeadowPlaylist.name)",
                                   systemImage: "text.badge.plus")
                         }
                         .badge(model.pendingBufferFindsCount)

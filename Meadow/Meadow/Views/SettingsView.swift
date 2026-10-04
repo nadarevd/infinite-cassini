@@ -62,6 +62,13 @@ struct SettingsView: View {
                 Text("Switching never changes your seeds or your garden. The free Preview Catalog works for everyone; Apple Music needs your own subscription and lets you save songs to your playlists.")
             }
 
+            if model.offersMyMeadow {
+                Section {
+                    Toggle("Add collected songs to \(MyMeadowPlaylist.name)",
+                           isOn: $model.settings.autoAddToMyMeadow)
+                }
+            }
+
             // Its own section because it works whichever provider is picked:
             // it reads the Music app, not the catalogue Meadow searches.
             Section {
