@@ -16,6 +16,11 @@ struct ExploreMapView: View {
     @State private var cameraHeading: Double = 0
     @State private var cameraCenter: CLLocationCoordinate2D?
     @State private var isFollowing = true
+    /// False until the camera has been put on the person with the saved
+    /// tilt, heading and zoom. Before that the map shows MapKit's flat
+    /// `.automatic` world view, and adopting it would overwrite the saved
+    /// camera with pitch 0 on every launch.
+    @State private var hasPlacedCamera = false
     @State private var selectedCluster: SeedCluster?
     /// Bumped on every tap on a mystery marker, for the light haptic.
     @State private var mysteryTaps = 0
@@ -106,6 +111,11 @@ struct ExploreMapView: View {
             })
         .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
         .onMapCameraChange(frequency: .onEnd) { context in
+            // One degree of latitude is ~111 km anywhere on Earth, which is
+            // accurate enough to decide whether two markers would collide.
+            let metresTall = context.region.span.latitudeDelta * 111_000
+            metersPerPoint = mapHeight > 0 ? metresTall / mapHeight : 1
+            guard hasPlacedCamera else { return }
             cameraDistance = context.camera.distance
             cameraPitch = context.camera.pitch
             cameraHeading = context.camera.heading
@@ -116,10 +126,6 @@ struct ExploreMapView: View {
             let saved = SavedMapCamera(pitch: cameraPitch, heading: cameraHeading,
                                        distance: cameraDistance).clamped
             if model.settings.mapCamera != saved { model.settings.mapCamera = saved }
-            // One degree of latitude is ~111 km anywhere on Earth, which is
-            // accurate enough to decide whether two markers would collide.
-            let metresTall = context.region.span.latitudeDelta * 111_000
-            metersPerPoint = mapHeight > 0 ? metresTall / mapHeight : 1
         }
         // Following stops the moment a finger pans the map, as in Apple Maps.
         // It used to stop when the settled camera was more than 40m from the
@@ -141,6 +147,7 @@ struct ExploreMapView: View {
             if let user = model.location.currentCoordinate {
                 camera = .camera(MapCamera(centerCoordinate: user, distance: saved.distance,
                                            heading: saved.heading, pitch: saved.pitch))
+                hasPlacedCamera = true
             }
         }
         .onChange(of: model.location.currentCoordinate) { _, newValue in
@@ -152,6 +159,7 @@ struct ExploreMapView: View {
                                                heading: cameraHeading,
                                                pitch: cameraPitch))
                 }
+                hasPlacedCamera = true
             }
         }
         #if DEBUG
