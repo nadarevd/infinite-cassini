@@ -82,6 +82,8 @@ struct RestrictedListView: View {
                 try await model.backend.setBlocked(false, userID: person.id)
             }
             withAnimation { people.removeAll { $0.id == person.id } }
+            // Their seeds are allowed back on the map.
+            await model.refreshNearby(force: true)
             model.toasts.show(muted ? "Unmuted \(person.handleFormatted)"
                                     : "Unblocked \(person.handleFormatted)",
                               symbol: "person.crop.circle.badge.checkmark")

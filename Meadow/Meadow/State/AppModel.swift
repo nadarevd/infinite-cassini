@@ -609,6 +609,21 @@ final class AppModel {
 
     // MARK: - Seeds
 
+    /// Takes a person's seeds off the map the moment they are blocked or
+    /// muted. The server already filters them, but the map holds what it
+    /// fetched before that, so without this they stayed until a relaunch.
+    /// A seed open in the player goes with them.
+    func hideSeeds(plantedBy userID: UUID) {
+        nearbySeeds.removeAll { $0.planterID == userID }
+        if seedPlayer.seed?.planterID == userID { seedPlayer.dismiss() }
+    }
+
+    /// One reported seed, gone from the map at once, like `hideSeeds`.
+    func hideSeed(_ seedID: UUID) {
+        nearbySeeds.removeAll { $0.id == seedID }
+        if seedPlayer.seed?.id == seedID { seedPlayer.dismiss() }
+    }
+
     func refreshNearby(force: Bool = false) async {
         guard let coordinate = location.currentCoordinate else { return }
         if !force, lastFetchCoordinate != nil { return }

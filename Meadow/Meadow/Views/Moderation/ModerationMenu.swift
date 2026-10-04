@@ -98,7 +98,13 @@ struct ModerationMenu: View {
             state.isBlocked = blocked
             model.toasts.show(blocked ? "Blocked \(author.handleFormatted)" : "Unblocked \(author.handleFormatted)",
                               symbol: blocked ? "hand.raised.fill" : "person.crop.circle.badge.checkmark")
-            if blocked { onHidden() }
+            if blocked {
+                model.hideSeeds(plantedBy: author.id)
+                onHidden()
+            } else {
+                // Their seeds are allowed back; fetch rather than guess.
+                await model.refreshNearby(force: true)
+            }
         } catch {
             model.toasts.error("That didn't go through. Try again.")
         }
@@ -113,7 +119,12 @@ struct ModerationMenu: View {
             model.toasts.show(muted ? "Muted \(author.handleFormatted) · they aren't told"
                                     : "Unmuted \(author.handleFormatted)",
                               symbol: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-            if muted { onHidden() }
+            if muted {
+                model.hideSeeds(plantedBy: author.id)
+                onHidden()
+            } else {
+                await model.refreshNearby(force: true)
+            }
         } catch {
             model.toasts.error("That didn't go through. Try again.")
         }
@@ -218,6 +229,7 @@ struct ReportSheet: View {
             // Waiting for a moderator to agree makes a report feel ignored,
             // and the person already said they did not want to see it.
             model.toasts.show("Reported · you won't see it again", symbol: "flag.fill")
+            if case .seed(let seedID) = subject { model.hideSeed(seedID) }
             onFiled()
             dismiss()
         } catch {
