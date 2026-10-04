@@ -93,6 +93,9 @@ final class AppModel {
         /// When finds were last appended to Meadow Finds. Seeds collected
         /// after this are the pending ones; nil means everything is pending.
         var lastBufferExportAt: Date?
+        /// The Explore map's tilt, heading and zoom, saved when the camera
+        /// settles. Nil until the person first moves the map.
+        var mapCamera: SavedMapCamera?
 
         init() {}
 
@@ -119,6 +122,7 @@ final class AppModel {
             showsAppleMusic      = value(.showsAppleMusic, false)
             bufferPlaylistID     = value(.bufferPlaylistID, nil)
             lastBufferExportAt   = value(.lastBufferExportAt, nil)
+            mapCamera            = value(.mapCamera, nil)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.

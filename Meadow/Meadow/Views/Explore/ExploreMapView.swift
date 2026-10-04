@@ -110,6 +110,12 @@ struct ExploreMapView: View {
             cameraPitch = context.camera.pitch
             cameraHeading = context.camera.heading
             cameraCenter = context.camera.centerCoordinate
+            // Saved only when the camera settles, so a pinch does not write
+            // settings every frame. Unchanged values are skipped so a follow
+            // step does not re-encode settings for nothing.
+            let saved = SavedMapCamera(pitch: cameraPitch, heading: cameraHeading,
+                                       distance: cameraDistance).clamped
+            if model.settings.mapCamera != saved { model.settings.mapCamera = saved }
             // One degree of latitude is ~111 km anywhere on Earth, which is
             // accurate enough to decide whether two markers would collide.
             let metresTall = context.region.span.latitudeDelta * 111_000
@@ -119,6 +125,18 @@ struct ExploreMapView: View {
                 let drift = CLLocation(latitude: center.latitude, longitude: center.longitude)
                     .distance(from: CLLocation(latitude: user.latitude, longitude: user.longitude))
                 if drift > 40 { isFollowing = false }
+            }
+        }
+        // The camera shape comes back from the last session; the centre is
+        // always where the person is now (see `SavedMapCamera`).
+        .onAppear {
+            let saved = (model.settings.mapCamera ?? .standard).clamped
+            cameraPitch = saved.pitch
+            cameraHeading = saved.heading
+            cameraDistance = saved.distance
+            if let user = model.location.currentCoordinate {
+                camera = .camera(MapCamera(centerCoordinate: user, distance: saved.distance,
+                                           heading: saved.heading, pitch: saved.pitch))
             }
         }
         .onChange(of: model.location.currentCoordinate) { _, newValue in
