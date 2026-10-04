@@ -91,9 +91,7 @@ extension TimeInterval {
 }
 
 extension CLLocationDistance {
-    var walkLabel: String {
-        self < 1000 ? "\(Int(self)) m" : String(format: "%.1f km", self / 1000)
-    }
+    var walkLabel: String { DistanceText.format(self) }
 }
 
 extension CLLocationCoordinate2D: @retroactive Equatable {

@@ -240,7 +240,18 @@ struct PlayerChipRow: View {
         }
     }
 
+    /// Every stat at its full width, or, when a far seed's distance
+    /// ("5,729 km") leaves no room, without the comment count: the comments
+    /// are listed right under the row. Squeezing all three clipped the counts
+    /// to a single unreadable glyph each.
     private var stats: some View {
+        ViewThatFits(in: .horizontal) {
+            statsRow(showsComments: true)
+            statsRow(showsComments: false)
+        }
+    }
+
+    private func statsRow(showsComments: Bool) -> some View {
         HStack(spacing: 0) {
             // The pickups count becomes the way to add to it, but only while
             // collecting would actually work. Every other verdict — too far,
@@ -254,8 +265,10 @@ struct PlayerChipRow: View {
                            accessibilityText: seed.pickUpCount == 1 ? "1 pickup" : "\(seed.pickUpCount) pickups")
             }
 
-            PlayerStat(icon: Image(.commentText), text: seed.commentCount.compactCount,
-                       accessibilityText: seed.commentCount == 1 ? "1 comment" : "\(seed.commentCount) comments")
+            if showsComments {
+                PlayerStat(icon: Image(.commentText), text: seed.commentCount.compactCount,
+                           accessibilityText: seed.commentCount == 1 ? "1 comment" : "\(seed.commentCount) comments")
+            }
 
             if let staged = staging?.distance {
                 PlayerStat(icon: Image(.locationArrow), text: staged,
@@ -268,8 +281,9 @@ struct PlayerChipRow: View {
                            accessibilityText: "\(distance) away", iconInset: 2)
             }
         }
-        .minimumScaleFactor(0.8)
         .lineLimit(1)
+        // Never truncated: "5,728…" without its unit says nothing.
+        .fixedSize()
     }
 }
 

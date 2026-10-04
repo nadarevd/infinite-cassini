@@ -28,13 +28,10 @@ struct NearestSeed: Equatable, Decodable {
         NearestSeed(distanceMeters: coarseDistance(metres), bearing: CompassPoint(degrees: degrees))
     }
 
-    /// "400 m", "2.4 km", "12 km". Uses the person's locale for the decimal
-    /// separator; the rounding already happened on the server.
+    /// "400 m", "2.4 km", "12 km", through the app's one distance
+    /// formatter; the rounding already happened on the server.
     func distanceText(locale: Locale = .current) -> String {
-        if distanceMeters < 1_000 { return "\(distanceMeters) m" }
-        let kilometres = Double(distanceMeters) / 1_000
-        let digits = distanceMeters < 10_000 ? 1 : 0
-        return kilometres.formatted(.number.precision(.fractionLength(digits)).locale(locale)) + " km"
+        DistanceText.format(Double(distanceMeters), locale: locale)
     }
 
     var headline: String { "The nearest seed is \(distanceText()) away" }
