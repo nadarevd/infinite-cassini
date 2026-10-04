@@ -197,8 +197,6 @@ struct SettingsView: View {
                 }
             } header: {
                 Text("Safety")
-            } footer: {
-                Text("Report anything from the ••• on a post, seed, comment or profile. Reported content disappears from your Meadow straight away.")
             }
 
             // Development only (`FeatureFlags.backendSwitch`). A release build
