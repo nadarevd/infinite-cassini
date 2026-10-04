@@ -107,8 +107,6 @@ struct EditProfileSheet: View {
                     }
                 } header: {
                     Text("On repeat")
-                } footer: {
-                    Text("The song pinned to your profile — picked at signup, changed here.")
                 }
 
                 Section("Banner") {
