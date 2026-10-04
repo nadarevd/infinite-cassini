@@ -101,13 +101,21 @@ enum AuthError: LocalizedError {
     /// Sign-up refused the address (HTTP 403, code EMAIL_BLOCKED). Mapped to
     /// Meadow's own wording so debug builds show the same sentence.
     case emailBlocked
+    /// Sign-up's schema refused the address ("[body.email] invalid email
+    /// address"). The client checks first with `EmailAddress`; this is the
+    /// backstop for anything the two ever disagree on.
+    case invalidEmail
     case server(String)
 
     static let emailBlockedMessage = "This email can't be used to create an account."
 
     /// The auth service's error codes that Meadow words itself.
-    static func known(code: String?) -> AuthError? {
-        code == "EMAIL_BLOCKED" ? .emailBlocked : nil
+    static func known(code: String?, message: String? = nil) -> AuthError? {
+        if code == "EMAIL_BLOCKED" { return .emailBlocked }
+        if code == "INVALID_EMAIL" || message?.localizedCaseInsensitiveContains("invalid email") == true {
+            return .invalidEmail
+        }
+        return nil
     }
 
     var errorDescription: String? {
@@ -117,6 +125,7 @@ enum AuthError: LocalizedError {
         case .sessionRejected: return "Your session has ended. Sign in again."
         case .needsAppleAuthorization: return "Confirm with Apple to delete this account."
         case .emailBlocked: return Self.emailBlockedMessage
+        case .invalidEmail: return EmailAddress.invalidMessage
         case .server(let m): return m
         }
     }
@@ -420,7 +429,8 @@ final class BetterAuthClient: MeadowAuth {
         guard (200..<300).contains(http.statusCode) else {
             // Better Auth returns { message } / { error }; fall back to raw text.
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if let known = AuthError.known(code: json?["code"] as? String) { throw known }
+            if let known = AuthError.known(code: json?["code"] as? String,
+                                             message: json?["message"] as? String) { throw known }
             let detail = (json?["message"] as? String)
                 ?? (json?["error"] as? String)
                 ?? String(data: data, encoding: .utf8)?.prefix(160).trimmingCharacters(in: .whitespacesAndNewlines)

@@ -187,7 +187,7 @@ struct OnboardingFlow: View {
         switch step {
         case .account:
             if case .taken = currentEmailStatus { return false }
-            return email.contains("@") && email.contains(".") && password.count >= 8 && acceptedTerms
+            return isEmailValid && password.count >= 8 && acceptedTerms
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
         case .song, .catalog, .permissions, .launch:
@@ -300,7 +300,7 @@ struct OnboardingFlow: View {
         if wasFocused { accountFocus = .password }
     }
 
-    private var isEmailValid: Bool { email.contains("@") && email.contains(".") }
+    private var isEmailValid: Bool { EmailAddress.isValid(email) }
 
     /// Trimmed and lowercased, the way the server stores and compares it.
     private var normalizedEmail: String {
@@ -390,7 +390,7 @@ struct OnboardingFlow: View {
             break
         }
         if !email.isEmpty, accountFocus != .email, !isEmailValid {
-            return ("That doesn't look like an email address.", .error)
+            return (EmailAddress.invalidMessage, .error)
         }
         return ("Never shown on your profile.", .neutral)
     }
