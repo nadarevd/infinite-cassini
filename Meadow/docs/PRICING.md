@@ -44,7 +44,7 @@ feel they were using a demo.
 - The garden map.
 
 **Planting — a real taste, not a tease**
-- **5 seeds a week**, resetting Monday.
+- **10 seeds a week**, resetting Monday.
 - Each lives **7 days**.
 - A 140-character note on each one.
 - Your seeds grow through Sprout → Bloom → Tree as people find them.
@@ -72,7 +72,7 @@ Deliberately five. A long list reads as padding and converts worse than a short
 one that means something.
 
 ### 1. Plant as often as you want
-No weekly allowance, no counting, no Monday. *(Free: 5 per week.)*
+No weekly allowance, no counting, no Monday. *(Free: 10 per week.)*
 
 ### 2. Your seeds live 30 days instead of 7
 The headline feature, and the one that needs explaining because its real value

@@ -232,6 +232,7 @@ struct ProfileHeaderView<Accessory: View>: View {
                     Text(profile.displayName)
                         .font(.title3.bold())
                         .lineLimit(1)
+                    if profile.isCurator { CuratorBadge() }
                     if profile.isPremium, BetaMode.showsPaidFeatures { MemberBadge() }
                     if let badge { badge }
                     Spacer(minLength: 0)

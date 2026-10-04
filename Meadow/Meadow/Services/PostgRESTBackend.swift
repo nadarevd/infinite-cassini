@@ -137,6 +137,20 @@ final class PostgRESTBackend: MeadowBackend {
         return "Something went wrong. Try again in a moment."
     }
 
+    /// The typed spelling of `rpc(_:params:)`, for new calls: the body is
+    /// `Encodable`, so nothing new goes through `JSONSerialization`.
+    private func rpc<T: Decodable, Body: Encodable>(_ name: String, body: Body) async throws -> T {
+        let data = try await request("rpc/\(name)", method: "POST", body: try JSONEncoder().encode(body))
+        return try decoder.decode(T.self, from: data)
+    }
+
+    private struct NoParams: Encodable {}
+
+    private struct Position: Encodable {
+        var lat: Double
+        var lon: Double
+    }
+
     private func rpc<T: Decodable>(_ name: String, params: [String: Any]) async throws -> T {
         let body = try JSONSerialization.data(withJSONObject: params)
         let data = try await request("rpc/\(name)", method: "POST", body: body)
@@ -175,6 +189,8 @@ final class PostgRESTBackend: MeadowBackend {
         /// Only `nearby_seeds` returns this — the garden is a list, not
         /// markers — so it is optional rather than assumed.
         var planter_marker_skin: String?
+        /// Also `nearby_seeds` only (021).
+        var planter_is_curator: Bool?
 
         func asSeed() -> Seed {
             // No track id means the server held the song back (beyond 80 m).
@@ -209,6 +225,7 @@ final class PostgRESTBackend: MeadowBackend {
             seed.isCollectedByMe = collected_by_me ?? false
             seed.isLikedByMe = liked_by_me ?? false
             seed.planterMarkerSkin = MarkerSkin(rawValue: planter_marker_skin ?? "") ?? .classic
+            seed.planterIsCurator = planter_is_curator ?? false
             return seed
         }
     }
@@ -223,6 +240,7 @@ final class PostgRESTBackend: MeadowBackend {
         var marker_skin: String?
         var favorite_track: MusicTrack?
         var is_premium: Bool?
+        var is_curator: Bool?
         var created_at: Date
         var follower_count: Int?
         var following_count: Int?
@@ -241,6 +259,7 @@ final class PostgRESTBackend: MeadowBackend {
                 markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
                 joinedAt: created_at,
                 isPremium: is_premium ?? false,
+                isCurator: is_curator ?? false,
                 followerCount: follower_count ?? 0,
                 followingCount: following_count ?? 0,
                 seedsPlanted: seeds_planted ?? 0,
@@ -434,10 +453,20 @@ final class PostgRESTBackend: MeadowBackend {
         return row.asSeed()
     }
 
-    /// The server's count since Monday 00:00 UTC, the same rule `plant_seed`
-    /// enforces, so the two can never disagree about "this week".
-    func plantsThisWeek() async throws -> Int {
-        try await rpc("plants_this_week", params: [:])
+    /// The server's count since Monday 00:00 UTC and this account's limit,
+    /// the same rules `plant_seed` enforces, so the two can never disagree
+    /// about "this week" or about how many (021).
+    func plantingAllowance() async throws -> PlantingAllowance {
+        let rows: [PlantingAllowance] = try await rpc("planting_allowance", body: NoParams())
+        return rows.first ?? .standard
+    }
+
+    /// Rounded and coarse on the server (`nearest_seed`, 021). An empty
+    /// answer means nothing findable within 25 km.
+    func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed? {
+        let rows: [NearestSeed] = try await rpc("nearest_seed",
+                                                body: Position(lat: coordinate.latitude, lon: coordinate.longitude))
+        return rows.first
     }
 
     /// The map and the seed sheet still speak in seed ids. A planted seed's

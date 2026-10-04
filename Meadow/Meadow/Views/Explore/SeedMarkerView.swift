@@ -70,6 +70,16 @@ struct SeedMarkerView: View {
                         .offset(x: 4, y: -2)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                // Meadow's own seed, even as a mystery: who planted it was
+                // never the secret, and a curated pick must not pass for a
+                // stranger's.
+                if seed.planterIsCurator {
+                    CuratorBadge(size: 18, fill: .white, glyph: .black)
+                        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                        .offset(x: -5, y: -3)
+                }
+            }
 
             // Stem
             Rectangle()
@@ -80,7 +90,12 @@ struct SeedMarkerView: View {
                 .frame(width: 8, height: 4)
                 .scaleEffect(x: 1.4)
         }
-        .accessibilityLabel(visibility == .mystery ? "Something's planted here. Get closer to see what." : seed.track.title)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let what = visibility == .mystery ? "Something's planted here. Get closer to see what." : seed.track.title
+        return seed.planterIsCurator ? "\(what) Curated by Meadow." : what
     }
 
     @ViewBuilder private var artwork: some View {

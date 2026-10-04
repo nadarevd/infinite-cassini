@@ -175,6 +175,28 @@ enum MockFixtures {
                       offsetMeters: (-190, 150), ageHours: 20, pickUps: 10, likes: 16),
     ]
 
+    /// The official account, as `curator.sh grant` makes it on the server.
+    /// Not a persona: personas are persisted with the demo world, and a
+    /// world saved before curators existed would never learn about this one.
+    /// No photo, so it shows the Meadow mark like any photoless account.
+    static let meadowCurator = UserProfile(
+        // "MEADOW" in hex, then a fixed tail: stable across launches.
+        id: UUID(uuid: (0x4d, 0x45, 0x41, 0x44, 0x4f, 0x57, 0x40, 0x00, 0x80, 0x00, 0, 0, 0, 0, 0, 0x01)),
+        handle: "meadow", displayName: "Meadow",
+        bio: "Songs picked by the Meadow team, planted around downtown Toronto.",
+        joinedAt: .now.addingTimeInterval(-120 * 24 * 3600),
+        isCurator: true,
+        followerCount: 2_480, followingCount: 0, seedsPlanted: 64, seedsCollected: 0)
+
+    /// Meadow's own seeds in the demo world. Planted by `meadowCurator`;
+    /// `personaIndex` is unused for these.
+    static let curatedBlueprints: [SeedBlueprint] = [
+        SeedBlueprint(query: "Harvest Moon Neil Young", fallbackTitle: "Harvest Moon",
+                      fallbackArtist: "Neil Young", fallbackGenre: "Rock",
+                      message: "Our pick for this corner. Welcome to Meadow.", personaIndex: 0,
+                      offsetMeters: (-110, -60), ageHours: 6, pickUps: 21, likes: 30)
+    ]
+
     /// Sample comments sprinkled on the busier demo seeds.
     static let commentTemplates: [(personaIndex: Int, text: String)] = [
         (1, "Picked this up on my lunch walk — instant add."),

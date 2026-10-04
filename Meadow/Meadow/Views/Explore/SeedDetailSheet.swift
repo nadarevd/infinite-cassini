@@ -177,8 +177,11 @@ struct SeedDetailSheet: View {
             HStack(spacing: 12) {
                 AvatarView(profile: planter, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(planter.displayName)
-                        .font(.subheadline.weight(.semibold))
+                    HStack(spacing: 6) {
+                        Text(planter.displayName)
+                            .font(.subheadline.weight(.semibold))
+                        if planter.isCurator { CuratorBadge(size: 15) }
+                    }
                     Text("\(planter.handleFormatted) · planted \(liveSeed.createdAt.relativeShort)")
                         .font(.caption)
                         .foregroundStyle(.secondary)

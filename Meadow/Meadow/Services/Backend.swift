@@ -28,7 +28,12 @@ protocol MeadowBackend: AnyObject {
     /// client's word for it, which matters once collecting runs in the
     /// background with nobody watching.
     func collect(seedID: UUID, at coordinate: CLLocationCoordinate2D) async throws -> CollectResult
-    func plantsThisWeek() async throws -> Int
+    /// This week's plantings and this account's own limit (021: a curator
+    /// can have more than `GameRules.freeWeeklyDropLimit`).
+    func plantingAllowance() async throws -> PlantingAllowance
+    /// The closest seed you could go and find, coarse on purpose, for the
+    /// empty map. Nil when there is none within 25 km.
+    func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed?
     /// One seed by id. Needed wherever something refers to a seed it does not
     /// carry — a notification row holds an id and a song title, which is
     /// enough to describe the seed and not enough to open it.

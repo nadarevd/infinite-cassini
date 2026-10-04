@@ -78,13 +78,14 @@ struct PlayerFullContent<Handle: Gesture>: View {
         // A deleted planter keeps the row's shape so the thread does not
         // jump, but it is plain text: there is no profile left to open.
         if let gone = seed.deletedAuthor {
-            planterIdentity(name: gone.label, handle: nil) { AvatarPlaceholder(size: 31) }
+            planterIdentity(name: gone.label, handle: nil, isCurator: false) { AvatarPlaceholder(size: 31) }
                 .accessibilityElement(children: .combine)
         } else {
             Button(action: openPlanter) {
                 HStack(spacing: 4) {
                     planterIdentity(name: planter?.displayName ?? " ",
-                                    handle: planter?.handleFormatted) {
+                                    handle: planter?.handleFormatted,
+                                    isCurator: planter?.isCurator ?? seed.planterIsCurator) {
                         AvatarView(profile: planter, size: 31)
                     }
                     Image(systemName: "chevron.right")
@@ -100,7 +101,7 @@ struct PlayerFullContent<Handle: Gesture>: View {
         }
     }
 
-    private func planterIdentity<Avatar: View>(name: String, handle: String?,
+    private func planterIdentity<Avatar: View>(name: String, handle: String?, isCurator: Bool,
                                                @ViewBuilder avatar: () -> Avatar) -> some View {
         HStack(spacing: 4) {
             avatar()
@@ -112,6 +113,9 @@ struct PlayerFullContent<Handle: Gesture>: View {
                         .font(.system(size: 15))
                         .foregroundStyle(.white)
                         .layoutPriority(1)
+                    // Meadow's own seed says so beside the name, so the
+                    // team's pick never reads as a stranger's.
+                    if isCurator { CuratorBadge(size: 15, fill: .white, glyph: .black) }
                     if let handle {
                         Text(verbatim: handle)
                             .font(.system(size: 13))

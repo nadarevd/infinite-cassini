@@ -67,7 +67,7 @@ export const GAME_RULES = {
   discoveryRadius: 150,
   revealRadius: 80,
   collectRadius: 50,
-  freeWeeklyDropLimit: 5,
+  freeWeeklyDropLimit: 10,
   freeSeedLifetimeHours: 7 * 24,
 } as const;
 

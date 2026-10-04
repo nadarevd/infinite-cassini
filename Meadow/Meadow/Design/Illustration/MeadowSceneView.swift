@@ -67,10 +67,17 @@ struct MeadowSceneView: View {
     /// The row sits on the front hill, tallest in the middle, spread wider the
     /// more seeds there are.
     private func drawSeeds(in context: inout GraphicsContext) {
-        let count = max(seedCount, 1)
+        // The row was drawn for five. Ten (021) and a curator's hundreds would
+        // overlap into a hedge, so at most `maxDrawnSprouts` are drawn and they
+        // shrink until they fit the row with a small gap between them.
+        let count = min(max(seedCount, 1), Self.maxDrawnSprouts)
+        let planted = plantedCount >= seedCount ? count : min(plantedCount, count)
         let rowWidth = min(max(70 * CGFloat(count) - 20, 150), 350)
         let baseline: CGFloat = 235
-        let sizes = (0..<count).map { CGFloat(Self.sizeVariation[$0 % Self.sizeVariation.count]) * 1.4 }
+        let natural = (0..<count).map { CGFloat(Self.sizeVariation[$0 % Self.sizeVariation.count]) * 1.4 }
+        let naturalWidth = natural.reduce(0) { $0 + SproutView.artboard.width * $1 }
+        let fit = min(1, (rowWidth - 4 * CGFloat(count - 1)) / naturalWidth)
+        let sizes = natural.map { $0 * fit }
         let widths = sizes.map { SproutView.artboard.width * $0 }
         let gap = count > 1 ? (rowWidth - widths.reduce(0, +)) / CGFloat(count - 1) : 0
         var x = (Self.artboard.width - rowWidth) / 2
@@ -80,7 +87,7 @@ struct MeadowSceneView: View {
             var sprout = context
             sprout.translateBy(x: x, y: baseline - SproutView.artboard.height * scale)
             sprout.scaleBy(x: scale, y: scale)
-            SproutView.draw(index < plantedCount ? Self.kind(at: index, of: count) : .available, in: &sprout)
+            SproutView.draw(index < planted ? Self.kind(at: index, of: count) : .available, in: &sprout)
             x += widths[index] + gap
         }
     }
@@ -95,6 +102,8 @@ struct MeadowSceneView: View {
         default: return distance.isMultiple(of: 2) ? .curl : .cotyledon
         }
     }
+
+    static let maxDrawnSprouts = 10
 
     private static let sizeVariation = [0.92, 1, 1.08, 0.96, 0.9, 1.04, 0.94]
 

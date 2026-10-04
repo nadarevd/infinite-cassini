@@ -23,7 +23,7 @@ const steps = [
     eyebrow: "Plant",
     title: "Leave a song",
     body: "Choose a track, drop it where you are standing, and add a note for whoever finds it. A favourite corner becomes a small discovery waiting for somebody else.",
-    note: "Five plants a week on the free plan. Seeds live for seven days.",
+    note: "Ten plants a week on the free plan. Seeds live for seven days.",
     scene: "plant",
   },
   {

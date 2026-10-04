@@ -38,7 +38,7 @@ have:
 | View | Answers |
 |---|---|
 | `metrics_daily_activity` | Seeds planted and collected per day, and by how many distinct people. |
-| `metrics_weekly_allowance_use` | How many of the 5 weekly drops each person actually uses. |
+| `metrics_weekly_allowance_use` | How many of the 10 weekly drops each person actually uses. |
 | `metrics_seed_reach` | What share of planted seeds anybody ever found. |
 
 Data you already hold, for a reason the product requires, costs nothing extra

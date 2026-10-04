@@ -250,6 +250,10 @@ struct ExploreMapView: View {
                 dropsRemainingPill(remaining)
             }
 
+            if model.nearbySeeds.isEmpty {
+                NearestSeedHintView(hint: model.nearestSeed, mapHeading: cameraHeading)
+            }
+
             if !appleMusicExplainerDismissed, !model.settings.showsAppleMusic {
                 appleMusicExplainer
             }
@@ -367,32 +371,6 @@ struct ExploreMapView: View {
     /// `Picker` wants a plain binding; `settings` is a struct behind a `didSet`.
     private var mapLookSelection: Binding<MapLook> {
         Binding { model.settings.mapLook } set: { model.settings.mapLook = $0 }
-    }
-
-    private var genreFilter: some View {
-        Menu {
-            Button("All genres") { model.activeGenreFilter = nil }
-            Divider()
-            ForEach(model.nearbyGenres, id: \.self) { genre in
-                Button {
-                    model.activeGenreFilter = genre
-                } label: {
-                    if model.activeGenreFilter == genre {
-                        Label(genre, systemImage: "checkmark")
-                    } else {
-                        Text(genre)
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: model.activeGenreFilter == nil
-                  ? "line.3.horizontal.decrease.circle"
-                  : "line.3.horizontal.decrease.circle.fill")
-                .font(.title3)
-                .frame(width: 40, height: 40)
-        }
-        .glassEffect(model.activeGenreFilter == nil ? .regular : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
-        .accessibilityLabel("Filter by genre")
     }
 
     /// Quests live here rather than in the tab bar — they're a thing you do

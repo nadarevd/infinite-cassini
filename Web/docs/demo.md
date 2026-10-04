@@ -126,7 +126,7 @@ contents, so anything that hangs outside it — the header's mobile drawer —
 lives beside the glass, not inside it.
 
 **Rules are mirrored, not reinvented.** 150 m to see, 80 m to hear, 50 m to take, growth by
-pickup count, five free plants a week, seven-day lifetime, and the settled-vs-
+pickup count, ten free plants a week, seven-day lifetime, and the settled-vs-
 unsettled `SeedReach` distinction all come from the Swift source. The store is
 the only place they are written down.
 

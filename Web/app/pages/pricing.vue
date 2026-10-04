@@ -31,7 +31,7 @@ const betaTruths = [
   {
     icon: Hammer,
     title: "Free-tier limits apply",
-    body: "Five seeds a week, each living seven days. Collecting stays unlimited. The paid extras are not switched on for anyone yet, including us.",
+    body: "Ten seeds a week, each living seven days. Collecting stays unlimited. The paid extras are not switched on for anyone yet, including us.",
   },
   {
     icon: Clock,
@@ -97,7 +97,7 @@ const questions = [
   {
     question: "Meadow is in beta. What does that actually cost me?",
     answer:
-      "Nothing, and there is nothing in the app to buy. The beta is the free version of Meadow: five seeds a week, unlimited collecting, and the whole social side. The plans on this page are what pricing will look like once the beta ends, published early so none of it is a surprise later.",
+      "Nothing, and there is nothing in the app to buy. The beta is the free version of Meadow: ten seeds a week, unlimited collecting, and the whole social side. The plans on this page are what pricing will look like once the beta ends, published early so none of it is a surprise later.",
   },
   {
     question: "What do I get for joining during the beta?",
@@ -107,7 +107,7 @@ const questions = [
   {
     question: "Is collecting really free?",
     answer:
-      "Yes. There is no daily collecting limit and no garden cap. Free accounts also get five plants each week, and those seeds stay in the world for seven days.",
+      "Yes. There is no daily collecting limit and no garden cap. Free accounts also get ten plants each week, and those seeds stay in the world for seven days.",
   },
   {
     question: "Do I need an Apple Music subscription?",

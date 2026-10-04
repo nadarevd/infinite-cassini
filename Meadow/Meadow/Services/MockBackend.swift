@@ -117,7 +117,7 @@ final class MockBackend: MeadowBackend {
     /// the activity stream resolves each row's author through this table and
     /// drops the ones it cannot find, so every post you wrote and every seed
     /// you planted vanished from the feed and from your own profile.
-    private var allProfiles: [UserProfile] { [db.me] + db.profiles + MockFixtures.crowd }
+    private var allProfiles: [UserProfile] { [db.me] + db.profiles + [MockFixtures.meadowCurator] + MockFixtures.crowd }
 
     /// Everyone but you — for follow lists and suggestions.
     private var otherProfiles: [UserProfile] { db.profiles + MockFixtures.crowd }
@@ -177,11 +177,12 @@ final class MockBackend: MeadowBackend {
     private func scatterWorld(around anchor: CLLocationCoordinate2D, places: [Place]) async {
         let catalog = ITunesCatalog()
 
+        let blueprints = MockFixtures.nearbyBlueprints + MockFixtures.curatedBlueprints
         // Resolve blueprint queries against the live preview catalog so demo
         // seeds have real artwork + playable previews. Fall back gracefully.
         var resolved: [Int: MusicTrack] = [:]
         await withTaskGroup(of: (Int, MusicTrack?).self) { group in
-            for (index, blueprint) in MockFixtures.nearbyBlueprints.enumerated() {
+            for (index, blueprint) in blueprints.enumerated() {
                 group.addTask {
                     let track = try? await catalog.search(blueprint.query, limit: 1).first
                     return (index, track)
@@ -193,13 +194,15 @@ final class MockBackend: MeadowBackend {
         }
 
         var newSeeds: [Seed] = []
-        for (index, blueprint) in MockFixtures.nearbyBlueprints.enumerated() {
-            let persona = MockFixtures.personas[blueprint.personaIndex]
+        for (index, blueprint) in blueprints.enumerated() {
+            let planterID = index < MockFixtures.nearbyBlueprints.count
+                ? MockFixtures.personas[blueprint.personaIndex].id
+                : MockFixtures.meadowCurator.id
             let coordinate = MockFixtures.offset(anchor, east: blueprint.offsetMeters.east, north: blueprint.offsetMeters.north)
             let created = Date.now.addingTimeInterval(-blueprint.ageHours * 3600)
             let seed = Seed(
                 id: UUID(),
-                planterID: persona.id,
+                planterID: planterID,
                 track: resolved[index] ?? MockFixtures.fallbackTrack(for: blueprint),
                 message: blueprint.message,
                 latitude: coordinate.latitude,
@@ -257,11 +260,9 @@ final class MockBackend: MeadowBackend {
         seed.collectedAt = db.myCollections[seed.id]
         // Resolved from the planter, the way the server's join does it, so a
         // skin chosen now applies to seeds already planted.
-        if let planter = allProfiles.first(where: { $0.id == seed.planterID }), planter.isPremium {
-            seed.planterMarkerSkin = planter.markerSkin
-        } else {
-            seed.planterMarkerSkin = .classic
-        }
+        let planter = allProfiles.first { $0.id == seed.planterID }
+        seed.planterMarkerSkin = planter?.isPremium == true ? planter?.markerSkin ?? .classic : .classic
+        seed.planterIsCurator = planter?.isCurator ?? false
         return seed
     }
 
@@ -345,9 +346,25 @@ final class MockBackend: MeadowBackend {
         return decorated(seed)
     }
 
-    func plantsThisWeek() async throws -> Int {
+    func plantingAllowance() async throws -> PlantingAllowance {
         let weekStart = QuestFactory.currentWeekStart
-        return db.seeds.filter { $0.planterID == db.me.id && $0.createdAt >= weekStart }.count
+        let used = db.seeds.filter { $0.planterID == db.me.id && $0.createdAt >= weekStart }.count
+        return PlantingAllowance(used: used, weeklyLimit: GameRules.freeWeeklyDropLimit)
+    }
+
+    /// What `nearest_seed` answers (021): the closest seed you could still
+    /// go and collect, hidden ones excluded, coarsened by the same rules.
+    func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed? {
+        let nearest = db.seeds
+            .filter { $0.planterID != nil && $0.planterID != db.me.id && !$0.isExpired()
+                      && db.myCollections[$0.id] == nil && !isHidden($0) }
+            .map { (seed: $0, metres: $0.distance(from: coordinate)) }
+            .filter { $0.metres <= 25_000 }
+            .min { $0.metres < $1.metres }
+        return nearest.map {
+            NearestSeed.coarsened(metres: $0.metres,
+                                  azimuth: CompassPoint.azimuth(from: coordinate, to: $0.seed.coordinate))
+        }
     }
 
     // MARK: - Social

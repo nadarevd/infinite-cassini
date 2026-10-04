@@ -354,7 +354,12 @@ final class AppModel {
     private(set) var nearbySeeds: [Seed] = []
     private(set) var plantedSeeds: [Seed] = []
     private(set) var collectedSeeds: [Seed] = []
-    private(set) var plantsThisWeek = 0
+    /// This week's plantings and this account's limit, from the server.
+    private(set) var allowance = PlantingAllowance.standard
+    var plantsThisWeek: Int { allowance.used }
+    /// What the empty map says about the closest seed further away.
+    private(set) var nearestSeed: NearestSeedHint = .unknown
+    private var nearestAskedAt: Date?
     private(set) var quests: [Quest] = QuestFactory.weeklyQuests()
     private(set) var activity: [DailyActivity] = []
 
@@ -643,6 +648,23 @@ final class AppModel {
             lastFetchCoordinate = coordinate
         } catch {
             toasts.error(error.localizedDescription)
+            return
+        }
+        await refreshNearestSeed(around: coordinate)
+    }
+
+    /// The empty map's hint (021). Asked only when nothing is in range, and
+    /// at most every `NearestSeedPolicy.minimumInterval`, which keeps the app
+    /// inside the server's 20 an hour however much somebody walks.
+    private func refreshNearestSeed(around coordinate: CLLocationCoordinate2D) async {
+        guard nearbySeeds.isEmpty else { return }
+        guard NearestSeedPolicy.shouldAsk(lastAskedAt: nearestAskedAt) else { return }
+        nearestAskedAt = .now
+        do {
+            nearestSeed = NearestSeedHint(try await backend.nearestSeed(to: coordinate))
+        } catch {
+            // A hint nobody asked for: a refusal (slow down, a location jump)
+            // keeps the last answer on screen instead of raising a toast.
         }
     }
 
@@ -677,7 +699,7 @@ final class AppModel {
     }
 
     var remainingDropsThisWeek: Int? {
-        isPremium ? nil : max(0, GameRules.freeWeeklyDropLimit - plantsThisWeek)
+        isPremium ? nil : allowance.remaining
     }
 
     /// The result of a plant. A failure carries its reason for the planting
@@ -697,7 +719,7 @@ final class AppModel {
         }
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
-            return .failed("That's all \(GameRules.freeWeeklyDropLimit) of your seeds for this week. They come back Monday.")
+            return .failed("That's all \(allowance.weeklyLimit) of your seeds for this week. They come back Monday.")
         }
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
@@ -709,7 +731,7 @@ final class AppModel {
                 lifetime: lifetime)
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
-            plantsThisWeek += 1
+            allowance.used += 1
             toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill")
             refreshQuests()
             return .planted
@@ -1015,7 +1037,9 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
         myMeadow.forget()
         settings.lastBufferExportAt = nil
-        plantsThisWeek = 0
+        allowance = .standard
+        nearestSeed = .unknown
+        nearestAskedAt = nil
         quests = QuestFactory.weeklyQuests()
         homePlace = nil
         distance.clear()
@@ -1107,7 +1131,7 @@ final class AppModel {
     }
 
     private func refreshWeeklyCounters() async {
-        plantsThisWeek = (try? await backend.plantsThisWeek()) ?? 0
+        allowance = (try? await backend.plantingAllowance()) ?? .standard
     }
 
     func refreshQuests() {

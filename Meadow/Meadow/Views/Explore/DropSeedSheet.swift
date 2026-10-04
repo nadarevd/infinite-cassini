@@ -21,7 +21,7 @@ struct DropSeedSheet: View {
             // Out of seeds takes the whole step: a note and a plant button
             // that cannot do anything until Monday are only in the way.
             if outOfDrops {
-                OutOfSeedsView(track: track, weeklyLimit: GameRules.freeWeeklyDropLimit, action: upsell)
+                OutOfSeedsView(track: track, weeklyLimit: model.allowance.weeklyLimit, action: upsell)
             } else {
                 plantingForm
             }
@@ -115,7 +115,7 @@ struct DropSeedSheet: View {
 
             if let remaining = model.remainingDropsThisWeek {
                 // Only ever positive here: none left shows `OutOfSeedsView`.
-                Label("\(remaining) of \(GameRules.freeWeeklyDropLimit) weekly drops remaining",
+                Label("\(remaining) of \(model.allowance.weeklyLimit) weekly drops remaining",
                       systemImage: "leaf.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

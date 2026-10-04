@@ -150,7 +150,7 @@ The time left turns orange when the seed has less than 24 hours.
 
 ## 6. Planting A Song
 
-You have **5 drops each week**. The count returns to 5 every Monday.
+You have **10 drops each week**. The count returns to 10 every Monday.
 
 ### 6.1 The steps
 
@@ -379,7 +379,7 @@ but switched off:
 | Not in the beta | Why |
 |---|---|
 | The Meadow+ subscription | Nothing in the app can be bought. |
-| Unlimited planting | Everybody has 5 drops each week. |
+| Unlimited planting | Everybody has 10 drops each week. |
 | 30-day seeds | Every seed lives 7 days. |
 | Export to an Apple Music playlist | Needs a paid Apple developer membership. |
 | Month, 6-month and year distance history | Day and Week only. |

@@ -39,7 +39,7 @@ auto-collect, quests and the odometer all react as if you were outside.
   sprout → bloom → tree), 150m discovery radius, 80m song reveal, pulsing user dot,
   auto-collect within 50m, genre filter, camera follow w/ manual-pan detection.
 - **Plant flow** — song search (debounced), 30s preview playback, message,
-  weekly drop limit (5 free / unlimited premium), 7-day expiry (30 premium).
+  weekly drop limit (10 free / unlimited premium; curator accounts can have their own, server-side), 7-day expiry (30 premium).
 - **Seed detail** — preview player, like, comments, planter profile, distance,
   expiry countdown, collect button with range validation.
 - **Garden** — planted/collected toggle, map + list, export to Apple Music

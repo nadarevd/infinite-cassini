@@ -16,6 +16,10 @@ struct Seed: Identifiable, Codable, Hashable {
     /// bought today applies to seeds planted last week. `.classic` whenever the
     /// planter has no subscription — the cosmetic lapses with it.
     var planterMarkerSkin: MarkerSkin = .classic
+    /// Planted by one of Meadow's own accounts (`profiles.is_curator`, set
+    /// only by the owner on the server). The map and player badge these as
+    /// Meadow's, so a curated seed never reads as a stranger's.
+    var planterIsCurator: Bool = false
     var track: MusicTrack
     var message: String?
     var latitude: Double
@@ -155,6 +159,7 @@ extension Seed {
             planterID: value(.planterID, nil),
             deletedAuthorTag: value(.deletedAuthorTag, nil),
             planterMarkerSkin: value(.planterMarkerSkin, .classic),
+            planterIsCurator: value(.planterIsCurator, false),
             track: try container.decode(MusicTrack.self, forKey: .track),
             message: value(.message, nil),
             latitude: value(.latitude, 0),
@@ -186,8 +191,10 @@ enum GameRules {
     /// Re-fetch nearby seeds after moving this far from the last fetch. Kept
     /// below `discoveryRadius`; reveals crossing 80 m trigger their own refetch.
     static let refetchDistance: CLLocationDistance = 60
-    /// Free-tier weekly seed drop allowance. Meadow+ is unlimited.
-    static let freeWeeklyDropLimit = 5
+    /// Free-tier weekly seed drop allowance. Meadow+ is unlimited. Mirrors
+    /// `meadow_weekly_drop_limit()` (021). Only a fallback until the server's
+    /// `planting_allowance` answers, since one account can have its own limit.
+    static let freeWeeklyDropLimit = 10
     /// Seed lifetime.
     static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
     static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600

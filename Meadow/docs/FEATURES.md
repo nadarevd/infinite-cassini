@@ -26,7 +26,7 @@ The whole product in five sentences:
    song they are within **80 m**.
 3. You can only collect them when you are within **50 m**.
 4. Collected songs go to your **garden**, which is permanent.
-5. Free accounts can plant **5 a week**, and each planted song lives **7 days**
+5. Free accounts can plant **10 a week**, and each planted song lives **7 days**
    before it disappears.
 
 Everything else in this document supports those five sentences.
@@ -43,7 +43,7 @@ All from `Meadow/Meadow/Models/Seed.swift` → `enum GameRules`.
 | Reveal radius — the song becomes visible | **80 m** | same for everyone |
 | Collect radius — seeds become collectable | **50 m** | same for everyone |
 | Refetch distance — walking this far reloads nearby seeds | **60 m** | same for everyone |
-| Weekly planting allowance | **5 per week** | free only; Meadow+ unlimited |
+| Weekly planting allowance | **10 per week** | free only; Meadow+ unlimited |
 | Seed lifetime | **7 days** free / **30 days** Meadow+ | the gate |
 | Allowance reset | **Monday 00:00 local** | `QuestFactory.currentWeekStart` |
 
@@ -86,7 +86,7 @@ chooses a track and then gets blocked.
 
 **Step 2 — confirm** (`DropSeedSheet`)
 - Optional note, hard cap **140 characters**, live counter.
-- Shows the remaining allowance ("3 of 5 weekly drops remaining"), or
+- Shows the remaining allowance ("3 of 10 weekly drops remaining"), or
   "Meadow+ · unlimited drops".
 - A 240 pt cover with play/pause on it, so the song can be heard again
   before it is planted.
@@ -328,7 +328,7 @@ This is the complete list. Five gates, one of which does nothing.
 
 | Gate | Free | Meadow+ | State |
 |---|---|---|---|
-| Weekly plantings | 5 / week | unlimited | 🟢 |
+| Weekly plantings | 10 / week | unlimited | 🟢 |
 | Seed lifetime | 7 days | 30 days | 🟢 |
 | Stats history | Day, Week | + Month, 6 Months, Year | 🟢 |
 | Apple Music playlist import | ✗ | ✓ | 🟡 needs a paid Apple developer membership |
