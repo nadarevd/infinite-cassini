@@ -120,13 +120,17 @@ struct ExploreMapView: View {
             // accurate enough to decide whether two markers would collide.
             let metresTall = context.region.span.latitudeDelta * 111_000
             metersPerPoint = mapHeight > 0 ? metresTall / mapHeight : 1
-            if isFollowing, let user = model.location.currentCoordinate {
-                let center = context.camera.centerCoordinate
-                let drift = CLLocation(latitude: center.latitude, longitude: center.longitude)
-                    .distance(from: CLLocation(latitude: user.latitude, longitude: user.longitude))
-                if drift > 40 { isFollowing = false }
-            }
         }
+        // Following stops the moment a finger pans the map, as in Apple Maps.
+        // It used to stop when the settled camera was more than 40m from the
+        // user, which also fired on Meadow's own follow animations whenever a
+        // location fix jumped, so tapping the button often seemed to do
+        // nothing. A real drag is the only signal that means "let me look
+        // elsewhere"; pinches and rotations keep following.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12).onChanged { _ in
+                if isFollowing { isFollowing = false }
+            })
         // The camera shape comes back from the last session; the centre is
         // always where the person is now (see `SavedMapCamera`).
         .onAppear {
@@ -421,10 +425,12 @@ struct ExploreMapView: View {
         Button {
             model.location.stopSimulation()
             isFollowing = true
+            // Keeps the zoom, tilt and heading the person chose; it used to
+            // reset the zoom to 900m on every tap.
             if let user = model.location.currentCoordinate {
                 withAnimation(.easeInOut) {
                     camera = .camera(MapCamera(centerCoordinate: user,
-                                               distance: 900,
+                                               distance: cameraDistance,
                                                heading: cameraHeading,
                                                pitch: cameraPitch))
                 }
@@ -432,14 +438,19 @@ struct ExploreMapView: View {
         } label: {
             Image(systemName: isFollowing ? "location.fill" : "location")
                 .font(.title3)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
+                // A plain button hit-tests only the drawn glyph, so taps on
+                // the glass around the arrow went to the map instead.
+                .contentShape(.circle)
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
         .glassEffect(isFollowing
                      ? .regular.tint(Color.accentColor.opacity(0.5))
                      : .regular, in: .circle)
-        .accessibilityLabel("Recenter on me")
+        .accessibilityLabel("Follow my location")
+        .accessibilityValue(isFollowing ? "On" : "Off")
+        .accessibilityIdentifier("explore.locate")
     }
 
     /// Small glass circle used by every top-bar map control.
