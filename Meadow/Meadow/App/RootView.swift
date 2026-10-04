@@ -201,7 +201,7 @@ struct MainTabView: View {
             model.collectSession.start(.oneHour)
         case .garden: model.selectedTab = .garden
         case .feed: model.selectedTab = .feed
-        case .profile: model.selectedTab = .profile
+        case .profile, .editProfile: model.selectedTab = .profile
         case .plant, .search: showPlant = true
         case .seed, .expanded:
             // The map's seeds arrive after the first location fix, which on a

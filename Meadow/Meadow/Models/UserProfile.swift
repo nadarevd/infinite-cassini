@@ -12,6 +12,11 @@ struct UserProfile: Identifiable, Codable, Hashable {
     var avatarURL: URL?
     /// Uploaded banner photo. Falls back to a neutral house gradient when nil.
     var bannerURL: URL?
+    /// Their own web page, http or https only (`ProfileLinks.website`).
+    var website: URL?
+    /// A place they chose to name, typed as free text. Never derived from
+    /// GPS: where somebody lives is theirs to share or not.
+    var location: String?
     /// The song pinned to this profile. Chosen during signup and played when
     /// someone lands on you.
     ///
@@ -55,6 +60,8 @@ struct UserProfile: Identifiable, Codable, Hashable {
         bio             = value(.bio, "")
         avatarURL       = value(.avatarURL, nil)
         bannerURL       = value(.bannerURL, nil)
+        website         = value(.website, nil)
+        location        = value(.location, nil)
         favoriteTrack   = value(.favoriteTrack, nil)
         markerSkin      = value(.markerSkin, .classic)
         joinedAt        = value(.joinedAt, .now)
@@ -69,7 +76,8 @@ struct UserProfile: Identifiable, Codable, Hashable {
     }
 
     init(id: UUID, handle: String, displayName: String, bio: String = "",
-         avatarURL: URL? = nil, bannerURL: URL? = nil, favoriteTrack: MusicTrack? = nil,
+         avatarURL: URL? = nil, bannerURL: URL? = nil,
+         website: URL? = nil, location: String? = nil, favoriteTrack: MusicTrack? = nil,
          markerSkin: MarkerSkin = .classic, joinedAt: Date = .now, isPremium: Bool = false,
          isCurator: Bool = false,
          followerCount: Int = 0, followingCount: Int = 0,
@@ -81,6 +89,8 @@ struct UserProfile: Identifiable, Codable, Hashable {
         self.bio = bio
         self.avatarURL = avatarURL
         self.bannerURL = bannerURL
+        self.website = website
+        self.location = location
         self.favoriteTrack = favoriteTrack
         self.markerSkin = markerSkin
         self.joinedAt = joinedAt

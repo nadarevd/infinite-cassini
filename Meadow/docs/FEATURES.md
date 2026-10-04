@@ -256,6 +256,9 @@ Two scopes: **Following** and the **room**.
 - Every row: reply, repost, like — with optimistic updates that roll back if
   the write fails, and a broadcast so the same item stays consistent across the
   feed, profile lanes and the seed sheet.
+- Links in posts, replies, comments and seed notes are detected (http and
+  https only, a bare "example.com" opens as https) and open in the browser.
+  Nothing else in people's text is formatted: Markdown stays as typed.
 
 ### Post types
 
@@ -297,7 +300,9 @@ bodies, track titles, artists, album names and handles.
 ### Your own
 
 - Banner (2:1) and avatar, both uploaded and cropped in-app.
-- Display name, `@handle`, bio, "Wandering since <month year>".
+- Display name, `@handle`, bio, then one wrapping line of icon and label
+  pairs: "Joined <Mon year>", an optional location (free text the person
+  types, never GPS) and an optional website (host only, tappable, http(s)).
 - **Favourite track** — one song pinned to your profile, chosen at signup or in
   Edit Profile, playable from the profile.
 - **Meadow+ pill** beside your name when you're not subscribed; a **+ badge**
@@ -623,7 +628,9 @@ Reduce Transparency, plan rows with yearly pre-selected, intro-offer-aware CTA.
 
 ## 23. Profiles, cosmetics and follow — additions
 
-**Edit Profile** — identity (name, handle, bio, no bio cap), avatar, banner,
+**Edit Profile** — identity (name, handle, bio, no bio cap), website (http or
+https, "example.com" saved as https, 100 characters) and location (free text,
+40 characters), avatar, banner,
 favourite track, marker skin. Photos go through a real cropper: pan and pinch,
 zoom clamped 1–6×, the crop window can never show empty corners, 1:1 circular
 for avatars and 2:1 for banners so nothing is re-cropped later. Orphaned

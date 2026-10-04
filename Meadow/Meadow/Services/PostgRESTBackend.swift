@@ -237,6 +237,8 @@ final class PostgRESTBackend: MeadowBackend {
         var bio: String?
         var avatar_url: String?
         var banner_url: String?
+        var website: String?
+        var location: String?
         var marker_skin: String?
         var favorite_track: MusicTrack?
         var is_premium: Bool?
@@ -255,6 +257,8 @@ final class PostgRESTBackend: MeadowBackend {
                 bio: bio ?? "",
                 avatarURL: avatar_url.flatMap(URL.init(string:)),
                 bannerURL: banner_url.flatMap(URL.init(string:)),
+                website: ProfileLinks.openableWebsite(website.flatMap(URL.init(string:))),
+                location: location.flatMap(ProfileLinks.location),
                 favoriteTrack: favorite_track,
                 markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
                 joinedAt: created_at,
@@ -965,24 +969,7 @@ final class PostgRESTBackend: MeadowBackend {
         // their file URLs mean nothing to another device. Only remote URLs are
         // written here; a `RemoteProfileMediaStore` on the auth service is the
         // missing half — it uploads the JPEG and hands back an https URL.
-        var payload: [String: Any] = [
-            "handle": profile.handle,
-            "display_name": profile.displayName,
-            "bio": profile.bio,
-            "avatar_url": Self.remoteURLString(profile.avatarURL),
-            "banner_url": Self.remoteURLString(profile.bannerURL),
-            "marker_skin": profile.markerSkin.rawValue,
-        ]
-        // The pinned song, as the whole track payload — so changing music
-        // provider is not a migration.
-        if let track = profile.favoriteTrack,
-           let encoded = try? JSONEncoder().encode(track),
-           let object = try? JSONSerialization.jsonObject(with: encoded) {
-            payload["favorite_track"] = object
-        } else {
-            payload["favorite_track"] = NSNull()
-        }
-        let body = try JSONSerialization.data(withJSONObject: payload)
+        let body = try JSONEncoder().encode(ProfilePatch(profile))
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],
                               body: body)
@@ -1108,11 +1095,6 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(currentUserID.uuidString)")],
                               body: body)
-    }
-
-    private static func remoteURLString(_ url: URL?) -> Any {
-        guard let url, !url.isFileURL else { return NSNull() }
-        return url.absoluteString
     }
 
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile] {

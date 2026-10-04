@@ -252,9 +252,7 @@ struct ProfileHeaderView<Accessory: View>: View {
                         .padding(.top, 2)
                 }
 
-                Text("Wandering since \(profile.joinedAt.formatted(.dateTime.month(.wide).year()))")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                ProfileMetaRow(profile: profile)
                     .padding(.top, 8)
 
                 ProfileStatsRow(profile: profile,

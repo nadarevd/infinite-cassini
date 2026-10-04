@@ -16,6 +16,8 @@ enum MockFixtures {
             handle: "torontomusiclover", displayName: "Riya",
             bio: "Leaving songs around College Park like breadcrumbs. Indie + K-pop.",
             avatarURL: demoPhoto("1544005313-94ddf0286df2", width: 320),
+            website: URL(string: "https://www.riyaplays.ca/mixes"),
+            location: "College Park, Toronto",
             markerSkin: .classic,
             joinedAt: .now.addingTimeInterval(-90 * 24 * 3600),
             followerCount: 214, followingCount: 180, seedsPlanted: 42, seedsCollected: 130),
@@ -24,6 +26,7 @@ enum MockFixtures {
             handle: "northyorkbeats", displayName: "Marcus",
             bio: "House sets and boom bap. If you found my seed at a bus stop, hi.",
             avatarURL: demoPhoto("1507003211169-0a1dd7228f2d", width: 320),
+            location: "North York",
             markerSkin: .vinyl,
             joinedAt: .now.addingTimeInterval(-200 * 24 * 3600),
             isPremium: true,
@@ -203,6 +206,7 @@ enum MockFixtures {
         (0, "Whoever planted this has taste 🌱"),
         (3, "This block just got 10x better."),
         (2, "Been sleeping on this artist, thanks for the wake-up."),
+        (1, "The full live set is at https://bandcamp.com if you want more."),
     ]
 
     static func fallbackTrack(for blueprint: SeedBlueprint) -> MusicTrack {

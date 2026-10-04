@@ -81,6 +81,9 @@ struct MyProfileView: View {
                 await model.loadGarden()
             }
             .task {
+                #if DEBUG
+                if Autopilot.scene == .editProfile { showEdit = true }
+                #endif
                 await model.reloadProfile()
                 await loadPostCount()
                 await model.loadGarden(maxAge: 60)

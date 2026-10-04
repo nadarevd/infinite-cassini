@@ -515,6 +515,8 @@ final class MockBackend: MeadowBackend {
         guard !voices.isEmpty else { return }
 
         let scripts: [(String, Int, PostMedia.Kind)] = [
+            // Bare and https links, so the demo feed shows link detection.
+            ("Tonight's busker lineup by the water is up at waterfrontsessions.ca/tonight. Go early.", 0, .photo),
             ("Left something on the bench by the water.\n\nIf you find it, it's yours.", 1, .photo),
             ("Three hours of walking and the only thing I collected was sunburn. Worth it.", 2, .photo),
             ("The stretch under the bridge has turned into a whole genre of its own", 4, .photo),

@@ -13,6 +13,8 @@ struct EditProfileSheet: View {
     @State private var handle = ""
     @State private var availability: HandleAvailability?
     @State private var bio = ""
+    @State private var website = ""
+    @State private var location = ""
     @State private var markerSkin: MarkerSkin = .classic
     @State private var favoriteTrack: MusicTrack?
     @State private var showPaywall = false
@@ -61,6 +63,10 @@ struct EditProfileSheet: View {
                     }
                     TextField("Bio", text: $bio, axis: .vertical)
                         .lineLimit(2...4)
+                }
+
+                Section("About") {
+                    ProfileLinksFields(website: $website, location: $location)
                 }
 
                 Section {
@@ -149,6 +155,7 @@ struct EditProfileSheet: View {
                     Text("How your planted seeds look on everyone's map.")
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -167,7 +174,8 @@ struct EditProfileSheet: View {
                         }
                     }
                     .disabled(displayName.isEmpty || handle.isEmpty
-                              || !(availability?.state ?? .empty).allowsSubmit)
+                              || !(availability?.state ?? .empty).allowsSubmit
+                              || !ProfileLinks.website(website).canSave)
                 }
             }
             .onAppear {
@@ -186,6 +194,8 @@ struct EditProfileSheet: View {
                 // who has changed nothing about their handle at all.
                 checker.check(me.handle)
                 bio = me.bio
+                website = me.website?.absoluteString ?? ""
+                location = me.location ?? ""
                 avatarURL = me.avatarURL
                 bannerURL = me.bannerURL
                 markerSkin = me.markerSkin
@@ -353,6 +363,8 @@ struct EditProfileSheet: View {
         me.displayName = displayName
         me.handle = handle
         me.bio = bio
+        me.website = ProfileLinks.website(website).url
+        me.location = ProfileLinks.location(location)
         me.avatarURL = avatarURL
         me.bannerURL = bannerURL
         me.markerSkin = markerSkin
