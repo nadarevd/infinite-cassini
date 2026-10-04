@@ -204,11 +204,19 @@ struct MainTabView: View {
         case .profile: model.selectedTab = .profile
         case .plant, .search: showPlant = true
         case .seed, .expanded:
+            // The map's seeds arrive after the first location fix, which on a
+            // cold simulator can take longer than the delay above.
+            for _ in 0..<40 where model.nearbySeeds.isEmpty {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
             // The busiest seed with a note, so the sheet has something to say.
             let seed = model.nearbySeeds
                 .filter { $0.message != nil }
                 .max { $0.likeCount < $1.likeCount }
-            if let seed {
+            // A demo world scattered somewhere else has nothing nearby; a
+            // collected seed still shows the player.
+            if seed == nil, model.collectedSeeds.isEmpty { await model.loadGarden() }
+            if let seed = seed ?? model.collectedSeeds.first {
                 model.open(seed)
                 try? await Task.sleep(for: .seconds(0.7))
                 model.seedPlayer.set(scene == .expanded ? .expanded : .full)
