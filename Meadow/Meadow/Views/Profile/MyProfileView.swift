@@ -88,6 +88,13 @@ struct MyProfileView: View {
                 await loadPostCount()
                 await model.loadGarden(maxAge: 60)
             }
+            // Your own posts change from anywhere (the tab bar's composer, a
+            // post's menu), and the header's count follows without a reload.
+            .onReceive(NotificationCenter.default.publisher(for: .meadowPostDidChange)) { note in
+                if let change = PostChange.from(note), let id = model.me?.id, let count = postCount {
+                    postCount = max(0, count + change.postCountDelta(for: id))
+                }
+            }
             .sheet(isPresented: $showEdit) {
                 EditProfileSheet()
             }

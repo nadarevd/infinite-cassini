@@ -128,15 +128,17 @@ struct MainTabView: View {
         .task { await runAutopilot() }
         #endif
         .sheet(isPresented: $showCompose) {
-            ComposePostView { text, media, seed in
+            ComposePostView(initial: model.posts.failedDraft) { draft in
+                guard let author = model.me?.actor else { throw AuthError.notSignedIn }
                 // A post belongs to the room it was written in. Optional, so a
                 // post with no fix still sends — it simply has no room yet.
                 let location = model.location.currentCoordinate.map {
                     WriteLocation(latitude: $0.latitude, longitude: $0.longitude,
                                   places: model.placeChain)
                 }
-                try await model.backend.post(text, media: media, seedID: seed?.id, at: location)
-                NotificationCenter.default.post(name: .meadowFeedDidChange, object: nil)
+                // Optimistic: the sheet closes and the post is on the feed and
+                // your profile at once. See `PostActions.publish`.
+                model.posts.publish(draft, by: author, at: location)
             }
         }
     }

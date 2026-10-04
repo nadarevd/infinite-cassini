@@ -59,6 +59,19 @@ struct PostDetailView: View {
                   change.activityID == live.id else { return }
             change.apply(to: &live)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .meadowPostDidChange)) { note in
+            guard let change = PostChange.from(note) else { return }
+            switch change {
+            // Deleted from this screen's own menu, or anywhere else: there is
+            // nothing left to show.
+            case .removed(let post) where post.id == live.id:
+                dismiss()
+            case .pinned(let authorID, let post) where authorID == live.actor.id:
+                live.isPinned = post?.id == live.id
+            default:
+                break
+            }
+        }
     }
 
     // MARK: - The post
@@ -66,7 +79,7 @@ struct PostDetailView: View {
     private var author: some View {
         HStack(spacing: 4) {
             authorButton
-            ModerationMenu(subject: live.reportSubject, author: live.actor,
+            ModerationMenu(subject: live.reportSubject, author: live.actor, post: live,
                            onHidden: { dismiss() })
         }
     }
@@ -76,9 +89,13 @@ struct PostDetailView: View {
             HStack(spacing: 12) {
                 avatar
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(live.actor.displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 4) {
+                        Text(live.actor.displayName)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        UserBadges(live.actor, size: 15)
+                    }
                     Text(live.actor.handleFormatted)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -237,18 +254,8 @@ struct PostDetailView: View {
                         .clipShape(Circle())
 
                         VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 5) {
-                                Text(comment.authorDisplayName)
-                                    .font(.footnote.weight(.semibold))
-                                Text("@\(comment.authorHandle)")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                                Text("·").foregroundStyle(.tertiary)
-                                Text(comment.createdAt.relativeShort)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .lineLimit(1)
+                            UserNameLine(actor: comment.author, date: comment.createdAt,
+                                         font: .footnote, badgeSize: 13)
                             Text(UserTextLinks.attributed(comment.text))
                                 .font(.subheadline)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -335,16 +342,30 @@ struct PostDetailView: View {
     private func send() async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        guard let author = model.me else { return }
+        // Optimistic, like every post action: the reply shows now, counts
+        // everywhere move, and a failure takes it back and returns the words.
+        let pending = SeedComment(id: UUID(), seedID: live.id, authorID: author.id,
+                                  authorHandle: author.handle, authorDisplayName: author.displayName,
+                                  authorAvatarURL: author.avatarURL, text: text, createdAt: .now,
+                                  authorIsCurator: author.isCurator, authorIsOfficial: author.isOfficial)
+        comments.append(pending)
+        live.counts.comments += 1
+        draft = ""
+        writing = false
         isSending = true
         defer { isSending = false }
-        do {
-            let comment = try await model.backend.addComment(text, to: live.id)
-            comments.append(comment)
-            live.counts.comments = comments.count
-            draft = ""
-            writing = false
-        } catch {
-            model.toasts.error(error.localizedDescription)
+        let backend = model.backend
+        let parentID = live.id
+        let sent = await model.posts.reply(text, to: live, by: author.actor) {
+            try await backend.addComment(text, to: parentID)
+        }.value
+        if let sent, let index = comments.firstIndex(where: { $0.id == pending.id }) {
+            comments[index] = sent
+        } else if sent == nil {
+            comments.removeAll { $0.id == pending.id }
+            live.counts.comments = max(0, live.counts.comments - 1)
+            draft = text
         }
     }
 }

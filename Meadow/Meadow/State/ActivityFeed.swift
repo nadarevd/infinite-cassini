@@ -116,11 +116,10 @@ final class ActivityFeed: ActivityReacting {
         items.removeFirst(items.count - Self.windowLimit)
     }
 
-    /// A new post goes straight to the top rather than waiting for a refetch —
-    /// seeing your own words appear instantly is most of what makes posting
-    /// feel like it worked.
-    func publish(_ body: String, media: [PostMedia], seed: Seed?, at location: WriteLocation?) async throws {
-        let activity = try await backend.post(body, media: media, seedID: seed?.id, at: location)
-        items.insert(activity, at: 0)
+    /// A post written, deleted, pinned or replied to anywhere in the app,
+    /// folded in without a refetch: seeing your own words appear at once is
+    /// most of what makes posting feel like it worked.
+    func absorb(_ change: PostChange) {
+        PostTimeline.apply(change, to: &items, in: .feed(scope, place: place), reachedEnd: reachedEnd)
     }
 }

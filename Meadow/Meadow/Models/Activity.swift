@@ -50,6 +50,16 @@ struct Activity: Identifiable, Hashable, Sendable {
     var isLikedByMe: Bool = false
     var isRepostedByMe: Bool = false
 
+    /// The one post its author pinned to the top of their profile (023).
+    /// Carried on every copy so the author's menu can offer Pin or Unpin
+    /// wherever they meet the post; only the profile's Posts tab draws it.
+    var isPinned: Bool = false
+
+    /// Written on this phone and not yet confirmed by the server: shown at
+    /// once so posting feels instant, but nothing can act on it until the
+    /// server's row (with its real id) replaces it. See `PostChange`.
+    var isPending: Bool = false
+
     enum Payload: Hashable, Sendable {
         case planted(Seed)
         case collected(Seed)
@@ -152,6 +162,10 @@ struct ActivityActor: Identifiable, Hashable, Codable, Sendable {
     /// profile — so the badge travels with the row rather than needing a
     /// profile fetch to decide whether to draw it.
     var isPremium: Bool = false
+    /// Meadow's badges (021, 023), denormalised for the same reason: the feed
+    /// draws `Name [badges] @handle` on every row.
+    var isCurator: Bool = false
+    var isOfficial: Bool = false
 
     var handleFormatted: String { "@\(handle)" }
 
@@ -175,6 +189,8 @@ extension ActivityActor {
         handle = (try? container.decodeIfPresent(String.self, forKey: .handle)) .flatMap { $0 } ?? "someone"
         avatarURL = (try? container.decodeIfPresent(URL.self, forKey: .avatarURL)) .flatMap { $0 }
         isPremium = (try? container.decodeIfPresent(Bool.self, forKey: .isPremium)) .flatMap { $0 } ?? false
+        isCurator = (try? container.decodeIfPresent(Bool.self, forKey: .isCurator)) .flatMap { $0 } ?? false
+        isOfficial = (try? container.decodeIfPresent(Bool.self, forKey: .isOfficial)) .flatMap { $0 } ?? false
     }
 }
 

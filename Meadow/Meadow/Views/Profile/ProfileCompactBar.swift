@@ -106,6 +106,6 @@ extension View {
 extension UserProfile {
     /// This person as the feed refers to them, for a search scoped to them.
     var asActor: ActivityActor {
-        ActivityActor(id: id, displayName: displayName, handle: handle, avatarURL: avatarURL)
+        actor
     }
 }

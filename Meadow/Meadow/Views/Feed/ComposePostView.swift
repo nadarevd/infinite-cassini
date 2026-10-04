@@ -9,7 +9,9 @@ import UniformTypeIdentifiers
 /// surface immediately under your own face, and the attachment row pinned above
 /// the keyboard rather than hidden behind a menu.
 struct ComposePostView: View {
-    var onPublish: (String, [PostMedia], Seed?) async throws -> Void
+    /// Words that failed to send last time, offered again.
+    var initial: PostActions.Draft?
+    var onPublish: (PostActions.Draft) async throws -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -89,7 +91,15 @@ struct ComposePostView: View {
                 }
             }
         }
-        .onAppear { writing = true }
+        .onAppear {
+            writing = true
+            // Once, on open: a failed post comes back as it was written.
+            if let initial, text.isEmpty, media.isEmpty, attached == nil {
+                text = initial.text
+                media = initial.media
+                attached = initial.seed
+            }
+        }
     }
 
     // MARK: - Attachments
@@ -233,7 +243,7 @@ struct ComposePostView: View {
         isSending = true
         failure = nil
         do {
-            try await onPublish(trimmed, media, attached)
+            try await onPublish(PostActions.Draft(text: trimmed, media: media, seed: attached))
             dismiss()
         } catch {
             failure = error.localizedDescription

@@ -16,6 +16,19 @@ disagree, the code wins and you fix this file.
   hardcode a colour, spacing or radius that a token covers. Shared controls
   live in `Design/Components/` (`MeadowField`, `MeadowButton`, ...).
 
+## Shared list state
+
+- A post exists by value in many lists (feed, profile lanes, search, an open
+  thread). A change to it is announced once: reactions as
+  `ActivityReactionChange`, everything else (create, delete, pin, reply) as
+  `PostChange` from `AppModel.posts` (`PostActions`). Each list folds it in
+  with `PostTimeline.apply`, which is pure and unit-tested. Never refetch a
+  list to show your own change, and never reach into another screen's store.
+- Post actions are optimistic: announce, write, and on failure announce the
+  rollback and show a toast. Pass the write in as a closure so tests can fail it.
+- A name with badges is `UserBadges` (official, curator, member, in that
+  order); a post's first line is `UserNameLine`.
+
 ## Comments
 
 - Comments explain **why**, in full sentences, in the voice of the existing

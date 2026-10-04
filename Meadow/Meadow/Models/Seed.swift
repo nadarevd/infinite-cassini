@@ -20,6 +20,8 @@ struct Seed: Identifiable, Codable, Hashable {
     /// only by the owner on the server). The map and player badge these as
     /// Meadow's, so a curated seed never reads as a stranger's.
     var planterIsCurator: Bool = false
+    /// The planter is Meadow's official account (023).
+    var planterIsOfficial: Bool = false
     var track: MusicTrack
     var message: String?
     var latitude: Double
@@ -142,6 +144,31 @@ struct SeedComment: Identifiable, Codable, Hashable {
     var authorAvatarURL: URL?
     var text: String
     var createdAt: Date
+    /// The author's badges, so a reply reads `Name [badges] @handle` like a
+    /// post does (023).
+    var authorIsCurator: Bool = false
+    var authorIsOfficial: Bool = false
+}
+
+extension SeedComment {
+    /// Tolerant decoding, for the reason `Seed`'s has one: the demo world
+    /// saves comments to disk, and the badge fields arrived later.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? container.decodeIfPresent(T.self, forKey: key)).flatMap { $0 } ?? fallback
+        }
+        self.init(id: try container.decode(UUID.self, forKey: .id),
+                  seedID: try container.decode(UUID.self, forKey: .seedID),
+                  authorID: try container.decode(UUID.self, forKey: .authorID),
+                  authorHandle: value(.authorHandle, "someone"),
+                  authorDisplayName: value(.authorDisplayName, "Someone"),
+                  authorAvatarURL: value(.authorAvatarURL, nil),
+                  text: value(.text, ""),
+                  createdAt: value(.createdAt, .now),
+                  authorIsCurator: value(.authorIsCurator, false),
+                  authorIsOfficial: value(.authorIsOfficial, false))
+    }
 }
 
 extension Seed {
@@ -160,6 +187,7 @@ extension Seed {
             deletedAuthorTag: value(.deletedAuthorTag, nil),
             planterMarkerSkin: value(.planterMarkerSkin, .classic),
             planterIsCurator: value(.planterIsCurator, false),
+            planterIsOfficial: value(.planterIsOfficial, false),
             track: try container.decode(MusicTrack.self, forKey: .track),
             message: value(.message, nil),
             latitude: value(.latitude, 0),

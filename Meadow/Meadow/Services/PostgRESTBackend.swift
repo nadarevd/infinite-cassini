@@ -191,6 +191,7 @@ final class PostgRESTBackend: MeadowBackend {
         var planter_marker_skin: String?
         /// Also `nearby_seeds` only (021).
         var planter_is_curator: Bool?
+        var planter_is_official: Bool?
 
         func asSeed() -> Seed {
             // No track id means the server held the song back (beyond 80 m).
@@ -226,6 +227,7 @@ final class PostgRESTBackend: MeadowBackend {
             seed.isLikedByMe = liked_by_me ?? false
             seed.planterMarkerSkin = MarkerSkin(rawValue: planter_marker_skin ?? "") ?? .classic
             seed.planterIsCurator = planter_is_curator ?? false
+            seed.planterIsOfficial = planter_is_official ?? false
             return seed
         }
     }
@@ -243,6 +245,7 @@ final class PostgRESTBackend: MeadowBackend {
         var favorite_track: MusicTrack?
         var is_premium: Bool?
         var is_curator: Bool?
+        var is_official: Bool?
         var created_at: Date
         var follower_count: Int?
         var following_count: Int?
@@ -264,6 +267,7 @@ final class PostgRESTBackend: MeadowBackend {
                 joinedAt: created_at,
                 isPremium: is_premium ?? false,
                 isCurator: is_curator ?? false,
+                isOfficial: is_official ?? false,
                 followerCount: follower_count ?? 0,
                 followingCount: following_count ?? 0,
                 seedsPlanted: seeds_planted ?? 0,
@@ -281,6 +285,8 @@ final class PostgRESTBackend: MeadowBackend {
         var author_display_name: String?
         var text: String
         var created_at: Date
+        var author_is_curator: Bool?
+        var author_is_official: Bool?
 
         func asComment() -> SeedComment {
             SeedComment(
@@ -292,7 +298,9 @@ final class PostgRESTBackend: MeadowBackend {
                 authorHandle: author_handle ?? "someone",
                 authorDisplayName: author_display_name ?? "Someone",
                 authorAvatarURL: author_avatar_url.flatMap(URL.init(string:)),
-                text: text, createdAt: created_at)
+                text: text, createdAt: created_at,
+                authorIsCurator: author_is_curator ?? false,
+                authorIsOfficial: author_is_official ?? false)
         }
     }
 
@@ -559,6 +567,9 @@ final class PostgRESTBackend: MeadowBackend {
         var actor_is_premium: Bool?
         var is_liked_by_me: Bool?
         var is_reposted_by_me: Bool?
+        var actor_is_curator: Bool?
+        var actor_is_official: Bool?
+        var is_pinned: Bool?
 
         struct MediaRow: Decodable {
             var id: UUID
@@ -593,13 +604,16 @@ final class PostgRESTBackend: MeadowBackend {
                                      displayName: actor_display_name,
                                      handle: actor_handle,
                                      avatarURL: actor_avatar_url.flatMap(URL.init(string:)),
-                                     isPremium: actor_is_premium ?? false),
+                                     isPremium: actor_is_premium ?? false,
+                                     isCurator: actor_is_curator ?? false,
+                                     isOfficial: actor_is_official ?? false),
                 createdAt: created_at,
                 payload: payload,
                 counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),
                 placeName: place_name,
                 isLikedByMe: is_liked_by_me ?? false,
-                isRepostedByMe: is_reposted_by_me ?? false)
+                isRepostedByMe: is_reposted_by_me ?? false,
+                isPinned: is_pinned ?? false)
         }
     }
 
@@ -761,10 +775,19 @@ final class PostgRESTBackend: MeadowBackend {
         let authored = try await page(query, limit: limit).items
 
         let passedOn = try await passedOn(by: userID, limit: limit, before: before, hints: authored)
-
-        return Array((authored + passedOn)
+        let merged = (authored + passedOn)
             .sorted { ($0.repostedAt ?? $0.createdAt) > ($1.repostedAt ?? $1.createdAt) }
-            .prefix(limit))
+
+        // The pinned post heads the first page only. Read through the feed
+        // view, so a blocked author's pin or one the viewer reported stays
+        // hidden like the rest of their posts.
+        guard before == nil else { return Array(merged.prefix(limit)) }
+        let pinned = try await page([
+            URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "is_pinned", value: "is.true"),
+            URLQueryItem(name: "limit", value: "1")
+        ], limit: 1).items.first
+        return PostTimeline.wallPage(pinned: pinned, merged: merged, limit: limit)
     }
 
     /// What somebody said under other people's posts and seeds.
@@ -886,6 +909,24 @@ final class PostgRESTBackend: MeadowBackend {
 
     func setReposted(_ reposted: Bool, activityID: UUID) async throws {
         try await setReaction("activity_reposts", on: activityID, present: reposted)
+    }
+
+    /// RLS limits the delete to your own rows, so somebody else's post comes
+    /// back as an empty list rather than an error. The app only offers this
+    /// on your own posts, and an already-deleted post is the same answer.
+    func deletePost(_ activityID: UUID) async throws {
+        _ = try await request("activity", method: "DELETE", query: [
+            URLQueryItem(name: "id", value: "eq.\(activityID.uuidString)"),
+            URLQueryItem(name: "select", value: "id")
+        ])
+    }
+
+    func setPinnedPost(_ activityID: UUID?) async throws {
+        // A dictionary rather than a struct, so an unpin sends
+        // `"target": null`: a struct's synthesised encoding drops a nil key,
+        // and PostgREST then finds no function with that signature.
+        let body: [String: UUID?] = ["target": activityID]
+        let _: UUID? = try await rpc("set_pinned_post", body: body)
     }
 
     /// Likes are keyed on the activity — and a planted seed's activity id is

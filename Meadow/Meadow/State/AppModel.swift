@@ -43,6 +43,9 @@ final class AppModel {
     /// where it matters.
     private(set) var notifications: NotificationInbox
 
+    /// Writing, replying to, deleting and pinning your own posts. See there.
+    private(set) var posts: PostActions
+
     /// Which tab is showing. On the model rather than in `MainTabView` so a
     /// screen can send you somewhere else — the map's avatar goes to Profile.
     var selectedTab: AppTab = .explore
@@ -440,6 +443,7 @@ final class AppModel {
         analytics.isEnabled = loadedSettings.analyticsEnabled
 
         notifications = NotificationInbox(backend: resolvedBackend)
+        posts = PostActions(backend: resolvedBackend, toasts: toasts)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
         myMeadow = MyMeadowPlaylist(library: resolvedBackend is MockBackend

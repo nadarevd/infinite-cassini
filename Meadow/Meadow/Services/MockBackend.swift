@@ -34,6 +34,9 @@ final class MockBackend: MeadowBackend {
         /// moment it was passed on rather than at the post's own date.
         var myRepostDates: [UUID: Date] = [:]
         var repostCounts: [UUID: Int] = [:]
+        /// Each person's pinned post, author id to activity id (023's
+        /// `profiles.pinned_activity_id`).
+        var pinnedPosts: [UUID: UUID] = [:]
         /// Your inbox. Collapsed rows, so this grows with the number of
         /// things that happen *to* you rather than with the number of events.
         var notifications: [MeadowNotification] = []
@@ -71,6 +74,7 @@ final class MockBackend: MeadowBackend {
             myReposts     = value(.myReposts, [])
             myRepostDates = value(.myRepostDates, [:])
             repostCounts  = value(.repostCounts, [:])
+            pinnedPosts   = value(.pinnedPosts, [:])
             notifications = value(.notifications, [])
             worldSeeded   = value(.worldSeeded, false)
         }
@@ -263,6 +267,7 @@ final class MockBackend: MeadowBackend {
         let planter = allProfiles.first { $0.id == seed.planterID }
         seed.planterMarkerSkin = planter?.isPremium == true ? planter?.markerSkin ?? .classic : .classic
         seed.planterIsCurator = planter?.isCurator ?? false
+        seed.planterIsOfficial = planter?.isOfficial ?? false
         return seed
     }
 
@@ -415,7 +420,9 @@ final class MockBackend: MeadowBackend {
             authorDisplayName: db.me.displayName,
             authorAvatarURL: db.me.avatarURL,
             text: text,
-            createdAt: Date())
+            createdAt: Date(),
+            authorIsCurator: db.me.isCurator,
+            authorIsOfficial: db.me.isOfficial)
         db.comments.append(comment)
         recountComments()
         save()
@@ -492,15 +499,15 @@ final class MockBackend: MeadowBackend {
                           likes: Int, comments: Int) -> Activity {
         Activity(
             id: id,
-            actor: ActivityActor(id: author.id, displayName: author.displayName,
-                                 handle: author.handle, avatarURL: author.avatarURL),
+            actor: author.actor,
             createdAt: date,
             payload: payload,
             counts: .init(likes: likes, comments: comments,
                           reposts: db.repostCounts[id] ?? 0),
             placeName: place,
             isLikedByMe: db.myLikes.contains(id),
-            isRepostedByMe: db.myReposts.contains(id))
+            isRepostedByMe: db.myReposts.contains(id),
+            isPinned: db.pinnedPosts[author.id] == id)
     }
 
     /// A handful of written posts so the feed opens on a conversation rather
@@ -542,6 +549,31 @@ final class MockBackend: MeadowBackend {
                 placeName: places.first?.name,
                 media: media))
         }
+        seedMeadowPosts(places: places)
+    }
+
+    /// Meadow's own account speaks too, with an older welcome pinned above a
+    /// newer post, so the demo world shows the official and curator badges
+    /// side by side and a pinned post that is not simply the newest one.
+    private func seedMeadowPosts(places: [Place]) {
+        let meadow = MockFixtures.meadowCurator.id
+        let lines = [
+            ("Welcome to Meadow. Songs are planted around the city: walk to one and it's yours to keep. "
+             + "Our picks are downtown.", 3.0),
+            ("New this week: ten seeds along the waterfront. Bring headphones.", 0.5)
+        ]
+        var welcome: UUID?
+        for (body, days) in lines {
+            let id = UUID()
+            welcome = welcome ?? id
+            db.posts.append(StoredPost(
+                id: id, authorID: meadow, body: body, seedID: nil,
+                createdAt: Date().addingTimeInterval(-days * 86_400),
+                likes: Int(days * 40), comments: 0,
+                placeIDs: places.map(\.id), placeName: places.first?.name))
+        }
+        // By id: the conversation above can give Meadow a post of its own too.
+        db.pinnedPosts[meadow] = welcome
     }
 
     /// One real photograph from the demo set, cropped to the same one-of-three
@@ -585,29 +617,14 @@ final class MockBackend: MeadowBackend {
         let matched: [Activity]
         switch lane {
         case .posts:
-            // Yours *and* what you passed on, which is how a timeline reads
-            // everywhere: a repost is a thing you said, not a private
-            // bookmark. `repostedBy` is what makes the row say so.
-            //
-            // A repost is a second entry rather than a filter over the first,
-            // so reposting your own old post resurfaces it while the original
-            // stays at the date it was written — the whole point of doing it.
-            let authored = everything.filter { $0.actor.id == userID }
-            var passedOn: [Activity] = []
-            if userID == db.me.id, let reposter = allProfiles.first(where: { $0.id == userID }) {
-                let actor = ActivityActor(
-                    id: reposter.id, displayName: reposter.displayName,
-                    handle: reposter.handle, avatarURL: reposter.avatarURL)
-                passedOn = everything.compactMap { activity in
-                    guard db.myReposts.contains(activity.id) else { return nil }
-                    var copy = activity
-                    copy.repostedBy = actor
-                    copy.repostedAt = db.myRepostDates[activity.id] ?? activity.createdAt
-                    return copy
-                }
+            let merged = wall(of: userID, from: everything)
+            // As the server does: the pinned post heads the first page only.
+            guard before == nil else {
+                matched = merged
+                break
             }
-            matched = (authored + passedOn)
-                .sorted { ($0.repostedAt ?? $0.createdAt) > ($1.repostedAt ?? $1.createdAt) }
+            let pinned = merged.first { $0.isPinned && $0.repostedBy == nil }
+            return PostTimeline.wallPage(pinned: pinned, merged: merged, limit: limit)
         case .replies:
             // What they said under other people's seeds, each carrying the
             // thing it answers — the mock only records seed comments, so the
@@ -644,6 +661,29 @@ final class MockBackend: MeadowBackend {
         return Array(matched.filter { before == nil || $0.pageDate < before! }.prefix(limit))
     }
 
+    /// Yours *and* what you passed on, which is how a timeline reads
+    /// everywhere: a repost is a thing you said, not a private bookmark.
+    /// `repostedBy` is what makes the row say so.
+    ///
+    /// A repost is a second entry rather than a filter over the first, so
+    /// reposting your own old post resurfaces it while the original stays at
+    /// the date it was written — the whole point of doing it.
+    private func wall(of userID: UUID, from everything: [Activity]) -> [Activity] {
+        let authored = everything.filter { $0.actor.id == userID }
+        var passedOn: [Activity] = []
+        if userID == db.me.id, let reposter = allProfiles.first(where: { $0.id == userID }) {
+            passedOn = everything.compactMap { activity in
+                guard db.myReposts.contains(activity.id) else { return nil }
+                var copy = activity
+                copy.repostedBy = reposter.actor
+                copy.repostedAt = db.myRepostDates[activity.id] ?? activity.createdAt
+                return copy
+            }
+        }
+        return (authored + passedOn)
+            .sorted { ($0.repostedAt ?? $0.createdAt) > ($1.repostedAt ?? $1.createdAt) }
+    }
+
     /// Keyword search over the same stream the feed reads — post bodies, track
     /// titles, artists and handles. Linear here; a `tsvector` index there.
     func postCount(of userID: UUID) async throws -> Int {
@@ -678,6 +718,36 @@ final class MockBackend: MeadowBackend {
             db.myRepostDates[activityID] = nil
         }
         db.repostCounts[activityID] = max(0, (db.repostCounts[activityID] ?? 0) + (reposted ? 1 : -1))
+        save()
+    }
+
+    /// Your own written posts only, as RLS allows. What hangs off the post
+    /// goes with it, as 002's cascades and 012's trigger do on the server.
+    func deletePost(_ activityID: UUID) async throws {
+        let mine = db.posts.firstIndex { $0.id == activityID && $0.authorID == db.me.id }
+        guard let index = mine else { return }
+        db.posts.remove(at: index)
+        db.comments.removeAll { $0.seedID == activityID }
+        db.myLikes.remove(activityID)
+        db.myReposts.remove(activityID)
+        db.myRepostDates[activityID] = nil
+        db.repostCounts[activityID] = nil
+        db.notifications.removeAll { $0.subject.postID == activityID }
+        if db.pinnedPosts[db.me.id] == activityID { db.pinnedPosts[db.me.id] = nil }
+        save()
+    }
+
+    /// Mirrors `set_pinned_post`: one per person, your own posts and
+    /// plantings only, refused with the server's words otherwise.
+    func setPinnedPost(_ activityID: UUID?) async throws {
+        if let activityID {
+            let isMine = db.posts.contains { $0.id == activityID && $0.authorID == db.me.id }
+                || db.seeds.contains { $0.id == activityID && $0.planterID == db.me.id }
+            guard isMine else {
+                throw BackendError.constraint(code: "MW007", message: "You can only pin your own posts.")
+            }
+        }
+        db.pinnedPosts[db.me.id] = activityID
         save()
     }
 

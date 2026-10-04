@@ -12,6 +12,9 @@ import SwiftUI
 struct ModerationMenu: View {
     var subject: ReportSubject
     var author: ActivityActor
+    /// The post this menu sits on, when it is one. On your own post the menu
+    /// offers Pin and Delete instead of Report, Mute and Block.
+    var post: Activity?
     /// Called once the person is gone from this screen's data, so the list can
     /// drop the row instead of leaving a ghost that reappears on scroll.
     var onHidden: () -> Void = {}
@@ -25,6 +28,7 @@ struct ModerationMenu: View {
     @State private var state = ModerationState()
     @State private var reporting = false
     @State private var confirmingBlock = false
+    @State private var confirmingDelete = false
 
     /// Never offer to block yourself.
     private var isMe: Bool { author.id == model.me?.id }
@@ -55,6 +59,23 @@ struct ModerationMenu: View {
                     Label(state.isBlocked ? "Unblock \(author.handleFormatted)" : "Block \(author.handleFormatted)",
                           systemImage: state.isBlocked ? "person.crop.circle.badge.checkmark" : "hand.raised")
                 }
+            } else if let post, post.isOwnPostCandidate {
+                Button {
+                    model.posts.setPinned(!post.isPinned, post)
+                } label: {
+                    Label(post.isPinned ? "Unpin from profile" : "Pin to your profile",
+                          systemImage: post.isPinned ? "pin.slash" : "pin")
+                }
+                if post.isDeletable {
+                    // Only raises a flag: the dialog presents from this
+                    // control once the menu has gone, never from another
+                    // dialog's action.
+                    Button(role: .destructive) {
+                        confirmingDelete = true
+                    } label: {
+                        Label("Delete post", systemImage: "trash")
+                    }
+                }
             } else {
                 // Your own content still gets a menu, so the button does not
                 // appear and disappear down a list.
@@ -78,6 +99,8 @@ struct ModerationMenu: View {
         }
         .buttonStyle(.plain)
         .task(id: author.id) {
+            // Nothing to look up about yourself.
+            guard !isMe else { return }
             state = (try? await model.backend.moderationState(for: author.id)) ?? ModerationState()
         }
         .sheet(isPresented: $reporting) {
@@ -89,6 +112,15 @@ struct ModerationMenu: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You won't see each other's posts, seeds or profiles, and any follow between you is removed. They aren't told, but they will notice.")
+        }
+        .confirmationDialog("Delete post?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let post { model.posts.delete(post) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It will be removed from your profile, the feed and search, "
+                 + "along with its replies, likes and reposts. This can't be undone.")
         }
     }
 

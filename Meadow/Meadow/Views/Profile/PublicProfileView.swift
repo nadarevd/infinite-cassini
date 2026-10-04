@@ -100,6 +100,11 @@ struct PublicProfileView: View {
             reloadToken &+= 1
         }
         .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .meadowPostDidChange)) { note in
+            if let change = PostChange.from(note), let count = postCount {
+                postCount = max(0, count + change.postCountDelta(for: userID))
+            }
+        }
             }
 
     /// Keeps what is on screen when a refresh fails; only a first load that
@@ -232,8 +237,7 @@ struct ProfileHeaderView<Accessory: View>: View {
                     Text(profile.displayName)
                         .font(.title3.bold())
                         .lineLimit(1)
-                    if profile.isCurator { CuratorBadge() }
-                    if profile.isPremium, BetaMode.showsPaidFeatures { MemberBadge() }
+                    UserBadges(profile)
                     if let badge { badge }
                     Spacer(minLength: 0)
                 }
@@ -387,21 +391,6 @@ struct FavoriteTrackChip: View {
         text.count > limit
             ? text.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…"
             : text
-    }
-}
-
-/// The "+" that marks a Meadow+ member, sitting next to their display name the
-/// way a verification badge would.
-struct MemberBadge: View {
-    var size: CGFloat = 18
-
-    var body: some View {
-        Image(systemName: "plus")
-            .font(.system(size: size * 0.6, weight: .black))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.meadowGreen, in: Circle())
-            .accessibilityLabel("Meadow Plus member")
     }
 }
 

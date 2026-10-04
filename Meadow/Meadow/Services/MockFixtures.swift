@@ -188,7 +188,7 @@ enum MockFixtures {
         handle: "meadow", displayName: "Meadow",
         bio: "Songs picked by the Meadow team, planted around downtown Toronto.",
         joinedAt: .now.addingTimeInterval(-120 * 24 * 3600),
-        isCurator: true,
+        isCurator: true, isOfficial: true,
         followerCount: 2_480, followingCount: 0, seedsPlanted: 64, seedsCollected: 0)
 
     /// Meadow's own seeds in the demo world. Planted by `meadowCurator`;

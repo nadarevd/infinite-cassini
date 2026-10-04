@@ -126,13 +126,15 @@ struct ModerationState: Hashable, Sendable {
 extension SeedComment {
     var author: ActivityActor {
         ActivityActor(id: authorID, displayName: authorDisplayName,
-                      handle: authorHandle, avatarURL: authorAvatarURL)
+                      handle: authorHandle, avatarURL: authorAvatarURL,
+                      isCurator: authorIsCurator, isOfficial: authorIsOfficial)
     }
 }
 
 extension UserProfile {
     var actor: ActivityActor {
-        ActivityActor(id: id, displayName: displayName, handle: handle, avatarURL: avatarURL)
+        ActivityActor(id: id, displayName: displayName, handle: handle, avatarURL: avatarURL,
+                      isPremium: isPremium, isCurator: isCurator, isOfficial: isOfficial)
     }
 }
 

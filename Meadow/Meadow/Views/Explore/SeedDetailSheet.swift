@@ -180,7 +180,7 @@ struct SeedDetailSheet: View {
                     HStack(spacing: 6) {
                         Text(planter.displayName)
                             .font(.subheadline.weight(.semibold))
-                        if planter.isCurator { CuratorBadge(size: 15) }
+                        UserBadges(planter, size: 15)
                     }
                     Text("\(planter.handleFormatted) · planted \(liveSeed.createdAt.relativeShort)")
                         .font(.caption)

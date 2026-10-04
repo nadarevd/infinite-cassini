@@ -41,6 +41,9 @@ extension Int {
 extension Date {
     /// "2h ago", "3d ago"
     var relativeShort: String {
+        // A post written a moment ago read "in 0 secs": its date is a few
+        // milliseconds ahead of the clock the formatter compares against.
+        if abs(timeIntervalSinceNow) < 60 { return "just now" }
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: self, relativeTo: .now)

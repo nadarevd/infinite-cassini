@@ -41,6 +41,10 @@ struct FeedSearchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openPost) { PostDetailView(activity: $0) }
         .navigationDestination(item: $openProfile) { PublicProfileView(userID: $0) }
+        .onReceive(NotificationCenter.default.publisher(for: .meadowPostDidChange)) { note in
+            // A post deleted from its menu here leaves the results at once.
+            if let change = PostChange.from(note) { PostTimeline.apply(change, to: &results, in: .search) }
+        }
         .onChange(of: query) { _, value in schedule(value) }
         .onDisappear { searchTask?.cancel() }
     }

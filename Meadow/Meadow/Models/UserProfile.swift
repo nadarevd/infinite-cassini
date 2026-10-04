@@ -29,6 +29,9 @@ struct UserProfile: Identifiable, Codable, Hashable {
     /// One of Meadow's own accounts. Read-only: only the owner sets it, on
     /// the server (scripts/curator.sh), and the app shows the Meadow badge.
     var isCurator: Bool = false
+    /// The account that speaks for Meadow itself (023). Read-only like
+    /// `isCurator`; set with `curator.sh official grant <email>`.
+    var isOfficial: Bool = false
 
     // Social counters.
     var followerCount: Int = 0
@@ -67,6 +70,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
         joinedAt        = value(.joinedAt, .now)
         isPremium       = value(.isPremium, false)
         isCurator       = value(.isCurator, false)
+        isOfficial      = value(.isOfficial, false)
         followerCount   = value(.followerCount, 0)
         followingCount  = value(.followingCount, 0)
         seedsPlanted    = value(.seedsPlanted, 0)
@@ -79,7 +83,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
          avatarURL: URL? = nil, bannerURL: URL? = nil,
          website: URL? = nil, location: String? = nil, favoriteTrack: MusicTrack? = nil,
          markerSkin: MarkerSkin = .classic, joinedAt: Date = .now, isPremium: Bool = false,
-         isCurator: Bool = false,
+         isCurator: Bool = false, isOfficial: Bool = false,
          followerCount: Int = 0, followingCount: Int = 0,
          seedsPlanted: Int = 0, seedsCollected: Int = 0,
          isFollowedByMe: Bool = false, followsYou: Bool = false) {
@@ -96,6 +100,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
         self.joinedAt = joinedAt
         self.isPremium = isPremium
         self.isCurator = isCurator
+        self.isOfficial = isOfficial
         self.followerCount = followerCount
         self.followingCount = followingCount
         self.seedsPlanted = seedsPlanted

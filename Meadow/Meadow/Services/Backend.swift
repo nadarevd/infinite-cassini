@@ -82,6 +82,14 @@ protocol MeadowBackend: AnyObject {
 
     func setReposted(_ reposted: Bool, activityID: UUID) async throws
 
+    /// Deletes one of your own posts, with its likes, reposts and replies.
+    /// Deleting something already gone is not an error.
+    func deletePost(_ activityID: UUID) async throws
+
+    /// Pins one of your own posts to the top of your profile, replacing any
+    /// other; nil unpins. The server refuses anything not yours (MW007).
+    func setPinnedPost(_ activityID: UUID?) async throws
+
     // Notifications — things that happened to *you*.
     //
     // Separate from the feed on purpose. The feed is authored by people and
