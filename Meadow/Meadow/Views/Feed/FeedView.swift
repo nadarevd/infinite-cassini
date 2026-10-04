@@ -443,7 +443,7 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
             if !text.isEmpty {
                 // No line limit: paragraphs are the point, and a post that
                 // truncates its own body is a preview, not a post.
-                Text(text)
+                Text(UserTextLinks.attributed(text))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -454,7 +454,7 @@ if activity.actor.isPremium, BetaMode.showsPaidFeatures {
             // answered — the order you read it in.
             verb("replied to \(parent.actor.handleFormatted)",
                  symbol: "arrow.turn.up.left")
-            Text(text)
+            Text(UserTextLinks.attributed(text))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             parentQuote(parent).padding(.top, 6)

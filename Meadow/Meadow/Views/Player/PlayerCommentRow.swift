@@ -26,7 +26,7 @@ struct PlayerCommentRow: View {
                     .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
                     .padding(.top, 1.5)
-                Text(comment.text)
+                Text(UserTextLinks.attributed(comment.text))
                     .font(.system(size: 13))
                     .tracking(-0.23)
                     .lineSpacing(4.5)

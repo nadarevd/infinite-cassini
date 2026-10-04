@@ -120,7 +120,7 @@ struct PostDetailView: View {
             if !body.isEmpty {
                 // Bigger than in the feed. This is the post itself now, not a
                 // row competing with fifty others.
-                Text(body)
+                Text(UserTextLinks.attributed(body))
                     .font(.title3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -131,7 +131,7 @@ struct PostDetailView: View {
             // lane opens what it answers instead. See `Activity.openTarget`.
             verb("replied to \(parent.actor.handleFormatted)",
                  symbol: "arrow.turn.up.left")
-            Text(text)
+            Text(UserTextLinks.attributed(text))
                 .font(.title3)
                 .fixedSize(horizontal: false, vertical: true)
             if let seed = parent.seed { seedCard(seed) }
@@ -249,7 +249,7 @@ struct PostDetailView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .lineLimit(1)
-                            Text(comment.text)
+                            Text(UserTextLinks.attributed(comment.text))
                                 .font(.subheadline)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

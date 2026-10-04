@@ -122,7 +122,7 @@ struct SeedDetailSheet: View {
             Image(systemName: "quote.opening")
                 .font(.caption)
                 .foregroundStyle(Color.accentColor)
-            Text(message)
+            Text(UserTextLinks.attributed(message))
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -232,7 +232,7 @@ struct SeedDetailSheet: View {
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
                         }
-                        Text(comment.text)
+                        Text(UserTextLinks.attributed(comment.text))
                             .font(.callout)
                     }
                     Spacer(minLength: 0)

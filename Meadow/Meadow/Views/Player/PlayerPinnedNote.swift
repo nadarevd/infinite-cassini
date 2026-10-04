@@ -23,7 +23,7 @@ struct PlayerPinnedNote: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.5))
 
-                Text(message)
+                Text(UserTextLinks.attributed(message))
                     .font(.system(size: 13))
                     .tracking(-0.23)
                     .foregroundStyle(.white)
