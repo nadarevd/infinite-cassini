@@ -49,9 +49,8 @@ struct AppleSignInButton: View {
     private func handle(_ result: Result<ASAuthorization, Error>) {
         switch result {
         case .failure(let error):
-            // Cancelling isn't an error worth shouting about.
-            if (error as? ASAuthorizationError)?.code == .canceled { return }
-            failure = error.localizedDescription
+            // Cancelling maps to nothing: it isn't an error worth shouting about.
+            failure = FriendlyError.message(for: error, context: .appleSignIn)
 
         case .success(let authorization):
             guard
@@ -59,7 +58,7 @@ struct AppleSignInButton: View {
                 let tokenData = credential.identityToken,
                 let token = String(data: tokenData, encoding: .utf8)
             else {
-                failure = "Apple didn't return a usable identity token."
+                failure = FriendlyError.appleFailed
                 return
             }
 
@@ -72,7 +71,7 @@ struct AppleSignInButton: View {
             Task {
                 defer { isSigningIn = false }
                 guard let auth = model.auth else {
-                    failure = "No backend is configured for this build."
+                    failure = FriendlyError.message(for: AuthError.notConfigured, context: .appleSignIn)
                     return
                 }
                 do {
@@ -82,7 +81,7 @@ struct AppleSignInButton: View {
                     await model.didSignIn()
                     onFinished()
                 } catch {
-                    failure = error.localizedDescription
+                    failure = FriendlyError.message(for: error, context: .appleSignIn)
                 }
             }
         }

@@ -97,7 +97,7 @@ struct PasswordResetSheet: View {
 
     private func send() async {
         guard let auth = model.auth else {
-            failure = "No backend is configured for this build."
+            failure = FriendlyError.message(for: AuthError.notConfigured, context: .passwordReset)
             return
         }
         isWorking = true
@@ -107,7 +107,7 @@ struct PasswordResetSheet: View {
             try await auth.requestPasswordReset(email: address.trimmingCharacters(in: .whitespaces))
             didSend = true
         } catch {
-            failure = error.localizedDescription
+            failure = FriendlyError.message(for: error, context: .passwordReset)
         }
     }
 }

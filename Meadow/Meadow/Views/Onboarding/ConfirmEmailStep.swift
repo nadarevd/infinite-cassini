@@ -111,7 +111,7 @@ struct ConfirmEmailStep: View {
             try await auth.resendVerification(email: email)
             model.toasts.show("Sent again — check your inbox", symbol: "envelope.fill")
         } catch {
-            failure = error.localizedDescription
+            failure = FriendlyError.message(for: error, context: .resendVerification)
         }
     }
 }

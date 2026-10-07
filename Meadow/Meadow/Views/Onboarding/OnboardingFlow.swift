@@ -469,7 +469,7 @@ struct OnboardingFlow: View {
                 if case .taken(let known) = await model.auth?.emailStatus(address) { method = known }
                 emailVerdict = EmailVerdict(email: address, status: .taken(method))
             } else {
-                failure = error.localizedDescription
+                failure = FriendlyError.message(for: error, context: .signUp)
             }
             // Keep the draft and let the person retry, edit, or remove a photo.
             let recovery: OnboardingStep = model.auth.map { $0.isSignedIn } == false ? .account : .permissions
@@ -506,7 +506,7 @@ struct OnboardingFlow: View {
         try await model.saveOnboardingProfile(me)
     }
 
-    private enum SignupSaveError: LocalizedError {
+    private enum SignupSaveError: HumanReadableError {
         case profileUnavailable, invalidIdentity, photoUnavailable
 
         var errorDescription: String? {
