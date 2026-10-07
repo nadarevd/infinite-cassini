@@ -71,7 +71,7 @@ enum WorldTexture {
     }
 
     /// The latitude Web Mercator stops at, where the projection runs to infinity.
-    private static let mercatorLimit = 85.05112877980659
+    private nonisolated static let mercatorLimit = 85.05112877980659
 
     /// Mercator's own vertical coordinate, as a fraction of the world from the
     /// north edge (0) to the south edge (1).
@@ -214,7 +214,7 @@ enum WorldTexture {
 
     // MARK: Reprojection
 
-    private static let textureSize = (width: 1024, height: 512)
+    private nonisolated static let textureSize = (width: 1024, height: 512)
 
     private static func build() async -> UIImage? {
         let tiles = await worldTiles()

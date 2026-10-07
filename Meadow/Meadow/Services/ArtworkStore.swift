@@ -70,8 +70,9 @@ actor ArtworkStore {
     }
 
     /// Mirror used by the nonisolated fast path. Same objects, so a hit here is
-    /// a hit there.
-    private nonisolated static let sharedMemory: NSCache<NSString, UIImage> = {
+    /// a hit there. `NSCache` is thread-safe, which is what makes the
+    /// `unsafe` opt-out sound.
+    private nonisolated(unsafe) static let sharedMemory: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 400
         cache.totalCostLimit = 64 * 1024 * 1024

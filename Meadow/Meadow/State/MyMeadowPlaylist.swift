@@ -42,7 +42,7 @@ struct PlaylistAppendResult: Equatable {
 @MainActor
 @Observable
 final class MyMeadowPlaylist {
-    static let name = "My Meadow"
+    nonisolated static let name = "My Meadow"
 
     enum Outcome: Equatable {
         case added(playlist: String)

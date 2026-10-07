@@ -467,8 +467,8 @@ final class BetterAuthClient: MeadowAuth {
 struct RemoteProfileMediaStore: ProfileMediaStore {
     /// Not Sendable-captured: the client is main-actor bound, so it's fetched
     /// through a main-actor accessor at call time.
-    let upload: @MainActor (Data, ProfileMediaKind) async throws -> URL
-    let uploadVideo: @MainActor (Data) async throws -> URL
+    let upload: @Sendable @MainActor (Data, ProfileMediaKind) async throws -> URL
+    let uploadVideo: @Sendable @MainActor (Data) async throws -> URL
 
     func store(_ imageData: Data, kind: ProfileMediaKind, for userID: UUID) async throws -> URL {
         let maxDimension = kind.maxDimension

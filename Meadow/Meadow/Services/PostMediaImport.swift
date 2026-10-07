@@ -104,10 +104,9 @@ enum PostMediaImport {
     /// in a container Safari will not play. This is the difference between a
     /// post that uploads on a train and one that does not upload at all.
     private static func export(_ asset: AVURLAsset) async throws -> URL {
-        let presets = AVAssetExportSession.exportPresets(compatibleWith: asset)
-        let preset = presets.contains(AVAssetExportPreset1280x720)
-            ? AVAssetExportPreset1280x720
-            : AVAssetExportPresetMediumQuality
+        let fits720p = await AVAssetExportSession.compatibility(
+            ofExportPreset: AVAssetExportPreset1280x720, with: asset, outputFileType: .mp4)
+        let preset = fits720p ? AVAssetExportPreset1280x720 : AVAssetExportPresetMediumQuality
 
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
             throw Failure.exportFailed("No compatible export preset.")
@@ -115,8 +114,6 @@ enum PostMediaImport {
         let output = URL.temporaryDirectory.appending(path: "meadow-export-\(UUID().uuidString).mp4")
         try? FileManager.default.removeItem(at: output)
 
-        session.outputURL = output
-        session.outputFileType = .mp4
         // Puts the moov atom at the front, so a player can start before the
         // whole file has arrived. Without it a feed video buffers to 100%
         // before showing a single frame.
@@ -125,15 +122,13 @@ enum PostMediaImport {
         // identifying metadata, keeping only what playback needs.
         session.metadataItemFilter = .forSharing()
 
-        await session.export()
-
-        switch session.status {
-        case .completed:
+        do {
+            try await session.export(to: output, as: .mp4)
             return output
-        case .cancelled:
+        } catch is CancellationError {
             throw Failure.exportFailed("It was cancelled.")
-        default:
-            throw Failure.exportFailed(session.error?.localizedDescription ?? "Unknown error.")
+        } catch {
+            throw Failure.exportFailed(error.localizedDescription)
         }
     }
 

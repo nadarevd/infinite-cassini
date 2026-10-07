@@ -122,9 +122,14 @@ final class AppleIDRequest: NSObject, ASAuthorizationControllerDelegate,
 
     nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
         MainActor.assumeIsolated {
-            UIApplication.shared.connectedScenes
-                .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-                .first ?? ASPresentationAnchor()
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            if let window = scenes.lazy.compactMap(\.keyWindow).first { return window }
+            // Sign in is only ever started from a visible screen, so there is
+            // always a scene; a window on it is the documented fallback.
+            guard let scene = scenes.first else {
+                preconditionFailure("Sign in with Apple presented with no window scene")
+            }
+            return ASPresentationAnchor(windowScene: scene)
         }
     }
 

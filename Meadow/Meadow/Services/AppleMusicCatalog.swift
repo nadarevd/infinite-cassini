@@ -37,7 +37,7 @@ struct AppleMusicCatalog: MusicCatalog {
     /// this feeds a shortcut above a search field, and a shortcut that isn't
     /// available should simply be absent.
     func recentlyPlayed(limit: Int = 10) async throws -> [MusicTrack] {
-        guard await MusicAuthorization.currentStatus == .authorized else { return [] }
+        guard MusicAuthorization.currentStatus == .authorized else { return [] }
         var request = MusicRecentlyPlayedRequest<Song>()
         request.limit = limit
         let response = try await request.response()
@@ -49,7 +49,7 @@ struct AppleMusicCatalog: MusicCatalog {
     /// Empty rather than throwing when Apple Music is not authorized, for the
     /// same reason as `recentlyPlayed`: it is a shelf, not a feature that can fail.
     func popularSongs(limit: Int = 12) async throws -> [MusicTrack] {
-        guard await MusicAuthorization.currentStatus == .authorized else { return [] }
+        guard MusicAuthorization.currentStatus == .authorized else { return [] }
         var request = MusicCatalogChartsRequest(kinds: [.mostPlayed], types: [Song.self])
         request.limit = limit
         let response = try await request.response()
