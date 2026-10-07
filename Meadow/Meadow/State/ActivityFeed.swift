@@ -27,6 +27,10 @@ final class ActivityFeed: ActivityReacting {
     /// the top is invisible because scrolling back that far re-fetches anyway.
     static let windowLimit = 400
 
+    /// UserDefaults key for "the person chose Everyone in the room menu".
+    /// The chosen room itself is `AppModel.homePlace`.
+    static let showsEveryoneKey = "meadow.feed.showsEveryone"
+
     /// Switching scope is a new list, not a filter of this one — each has its
     /// own cursor, and mixing them would corrupt both.
     /// The place scope by default. A brand-new account follows nobody, so

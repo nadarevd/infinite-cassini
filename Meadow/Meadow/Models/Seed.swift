@@ -223,6 +223,12 @@ enum GameRules {
     /// `meadow_weekly_drop_limit()` (021). Only a fallback until the server's
     /// `planting_allowance` answers, since one account can have its own limit.
     static let freeWeeklyDropLimit = 10
+    /// Whether the app applies a weekly planting limit at all. Off for now:
+    /// everybody plants as much as they like, nothing blocks planting, and the
+    /// confirm step says "Unlimited seeds" instead of a counter. Flip to `true`
+    /// (and the server switch from 026, `meadow_planting_unlimited()`, to
+    /// false) to bring the limit back exactly as it was.
+    static let weeklyPlantingLimitEnabled = false
     /// Seed lifetime.
     static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
     static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600

@@ -245,7 +245,7 @@ struct MainTabView: View {
         } else {
             // Still refuse to open the search sheet: picking a song and being
             // blocked at the final step is the thing this check exists to prevent.
-            model.toasts.show("That's all \(model.allowance.weeklyLimit) of your seeds for this week. They come back Monday.",
+            model.toasts.show("That's all \(model.allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.",
                               symbol: "clock.badge.checkmark")
         }
     }

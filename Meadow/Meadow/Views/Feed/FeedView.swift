@@ -14,6 +14,10 @@ struct FeedView: View {
     @State private var openProfile: UUID?
     @State private var isSearching = false
     @State private var showInbox = false
+    /// "Everyone" picked in the room menu, kept across launches. A room is
+    /// remembered as `AppModel.homePlace`; Everyone is the absence of one,
+    /// which on its own would be overwritten by the next location fix.
+    @AppStorage(ActivityFeed.showsEveryoneKey) private var showsEveryone = false
 
     var body: some View {
         NavigationStack {
@@ -68,7 +72,7 @@ struct FeedView: View {
         .task {
             if feed == nil {
                 let store = ActivityFeed(backend: model.backend)
-                store.place = model.homePlace
+                store.place = showsEveryone ? nil : model.homePlace
                 feed = store
             }
             guard let feed, feed.items.isEmpty else { return }
@@ -76,8 +80,10 @@ struct FeedView: View {
         }
         // The room resolves after a GPS fix and a gazetteer lookup, which is
         // usually a second or two after this screen first draws.
+        // Also follows a remembered room that no longer applies being
+        // replaced (see `AppModel.refreshPlaces`), unless Everyone was chosen.
         .onChange(of: model.homePlace) { _, room in
-            guard feed?.place == nil else { return }
+            guard !showsEveryone else { return }
             feed?.place = room
         }
     }
@@ -198,6 +204,7 @@ struct FeedView: View {
     private func roomOptions(_ feed: ActivityFeed) -> some View {
         ForEach(rooms(feed)) { room in
             Button {
+                showsEveryone = false
                 feed.place = room
                 model.homePlace = room
             } label: {
@@ -207,6 +214,7 @@ struct FeedView: View {
         }
         Divider()
         Button {
+            showsEveryone = true
             feed.place = nil
         } label: {
             Label("Everyone", systemImage: feed.place == nil ? "checkmark" : "globe")
