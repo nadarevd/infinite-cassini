@@ -726,6 +726,17 @@ final class MockBackend: MeadowBackend {
         }.prefix(limit))
     }
 
+    func searchPeople(_ query: String, limit: Int) async throws -> [ActivityActor] {
+        guard let term = PeopleSearchQuery.term(query) else { return [] }
+        let words = term.split(separator: " ").map(String.init)
+        return Array(allProfiles.filter { profile in
+            [profile.handle, profile.displayName].contains { field in
+                let haystack = field.lowercased()
+                return words.allSatisfy(haystack.contains)
+            }
+        }.prefix(limit).map(\.actor))
+    }
+
     func setReposted(_ reposted: Bool, activityID: UUID) async throws {
         let had = db.myReposts.contains(activityID)
         guard had != reposted else { return }

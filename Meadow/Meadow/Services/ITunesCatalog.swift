@@ -7,25 +7,72 @@ import Foundation
 struct ITunesCatalog: MusicCatalog {
     var kind: MusicProviderKind { .previewCatalog }
 
+    /// Songs matching the query, in the device's storefront.
+    ///
+    /// Two fixes over a bare `search?term=`: the request names the storefront
+    /// (without `country` the API answers from the US store, so songs that
+    /// play here could be missing and US-only ones offered), and a query that
+    /// names an artist also fetches that artist's own songs, because the plain
+    /// song search buries them under features and covers (`ITunesSearchMerge`).
     func search(_ query: String, limit: Int = 20) async throws -> [MusicTrack] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
 
-        var components = URLComponents(string: "https://itunes.apple.com/search")!
-        components.queryItems = [
-            URLQueryItem(name: "term", value: trimmed),
+        let local = Self.storefront
+        do {
+            let found = try await search(trimmed, limit: limit, in: local)
+            if !found.isEmpty || local == Self.fallbackStorefront { return found }
+        } catch where local != Self.fallbackStorefront {
+            // A storefront the public API does not serve answers with an
+            // error or with nothing; the US catalogue beats an empty sheet.
+        }
+        return try await search(trimmed, limit: limit, in: Self.fallbackStorefront)
+    }
+
+    private func search(_ term: String, limit: Int, in storefront: String) async throws -> [MusicTrack] {
+        async let songs = Self.get("search", [
+            URLQueryItem(name: "term", value: term),
             URLQueryItem(name: "media", value: "music"),
             URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: String(limit)),
-        ]
+            URLQueryItem(name: "country", value: storefront),
+        ])
+        // Best effort: the artist's songs only ever add to the plain search.
+        async let artistSongs = try? artistSongs(named: term, limit: limit, in: storefront)
+        let found = try await songs.results.compactMap { $0.asTrack() }
+        return ITunesSearchMerge.merge(artistSongs: await artistSongs ?? [],
+                                       searchResults: found, limit: limit)
+    }
 
+    /// The songs of the artist the term names, or nothing when it names none.
+    private func artistSongs(named term: String, limit: Int, in storefront: String) async throws -> [MusicTrack] {
+        let artists = try await Self.get("search", [
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "musicArtist"),
+            URLQueryItem(name: "limit", value: "1"),
+            URLQueryItem(name: "country", value: storefront),
+        ])
+        guard let artist = artists.results.first, let artistID = artist.artistId,
+              let name = artist.artistName,
+              ITunesSearchMerge.queryNamesArtist(term, artistName: name) else { return [] }
+        let songs = try await Self.get("lookup", [
+            URLQueryItem(name: "id", value: String(artistID)),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "country", value: storefront),
+        ])
+        return songs.results.compactMap { $0.asTrack() }
+    }
+
+    private static func get(_ endpoint: String, _ query: [URLQueryItem]) async throws -> SearchResponse {
+        var components = URLComponents(string: "https://itunes.apple.com/\(endpoint)")!
+        components.queryItems = query
         let (data, response) = try await URLSession.shared.data(from: components.url!)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw MusicCatalogError.badResponse
         }
-
-        let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
-        return decoded.results.compactMap { $0.asTrack() }
+        return try JSONDecoder().decode(SearchResponse.self, from: data)
     }
 
     /// One song by its catalogue id, or nil if the store has no such song.
@@ -137,6 +184,7 @@ struct ITunesCatalog: MusicCatalog {
     }
 
     private struct Item: Decodable {
+        let artistId: Int?
         let trackId: Int?
         let trackName: String?
         let artistName: String?

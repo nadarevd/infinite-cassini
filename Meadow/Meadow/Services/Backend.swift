@@ -83,6 +83,11 @@ protocol MeadowBackend: AnyObject {
     /// `author` narrows it to one person's own activity, for searching a profile.
     func searchActivity(_ query: String, author: UUID?, limit: Int) async throws -> [Activity]
 
+    /// People whose handle or display name contains the query, ignoring case.
+    /// Separate from `searchActivity` because that only reaches people who
+    /// have posted: somebody who just joined is otherwise unfindable.
+    func searchPeople(_ query: String, limit: Int) async throws -> [ActivityActor]
+
     /// How many things somebody has put on the feed, for their profile header.
     func postCount(of userID: UUID) async throws -> Int
 
