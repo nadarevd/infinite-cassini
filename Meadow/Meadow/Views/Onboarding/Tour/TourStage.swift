@@ -109,7 +109,9 @@ struct TourStage: View {
 
     private var globeLayer: some View {
         TourGlobeStage(isSpinning: director.isOrbiting(reduceMotion: reduceMotion)
-                       && scenePhase == .active)
+                       && scenePhase == .active,
+                       topInset: topInset + 12,
+                       bottomInset: bottomInset)
             .transition(.opacity.animation(Meadow.Motion.enter(0.4).delay(0.08)))
     }
 

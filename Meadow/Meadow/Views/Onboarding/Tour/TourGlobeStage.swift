@@ -9,13 +9,34 @@ struct TourGlobeStage: View {
     /// Set to fall out of orbit onto a place.
     var focus: CLLocationCoordinate2D? = nil
     var descent: Double = 1.25
+    /// Room the copy above the globe occupies, so the globe sits below the
+    /// headline rather than behind it on short screens or at large text sizes.
+    var topInset: CGFloat = 0
+    /// Room the controls below the globe occupy.
+    var bottomInset: CGFloat = 0
 
     var body: some View {
         ZStack {
             starfield
-            TourGlobeView(seeds: seeds, isSpinning: isSpinning, focus: focus, descent: descent)
-                .padding(.bottom, 34)
+            if topInset > 0 || bottomInset > 0 {
+                // Laid out in the space the chrome leaves, as a square that
+                // fits it, so the sphere shrinks before it reaches the copy
+                // instead of relying on a fixed offset that suits one screen.
+                globe
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.top, topInset)
+                    .padding(.bottom, bottomInset)
+            } else {
+                // Full frame, so a descent can fill the screen unclipped.
+                globe
+                    .padding(.bottom, 34)
+            }
         }
+    }
+
+    private var globe: some View {
+        TourGlobeView(seeds: seeds, isSpinning: isSpinning, focus: focus, descent: descent)
     }
 
     /// Space. Generated from a fixed seed so it is the same sky on every run
