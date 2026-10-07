@@ -2,12 +2,24 @@ import SwiftUI
 
 /// The opened seed at a glance: the track, how far through it is, and the row of
 /// counts that decide whether it is worth walking to.
-struct PlayerCardContent: View {
+///
+/// Equatable on what it draws, not on its actions: the panel re-evaluates on
+/// every frame of a held drag, and the card it is sliding over has not
+/// changed. Its closures act on `seed`, which is compared, so a stale one is
+/// never kept.
+struct PlayerCardContent: View, Equatable {
     var seed: Seed
-    var elapsed: TimeInterval
-    var duration: TimeInterval
+    /// A fixed position, for a card drawn from fixture data (the tour). Nil
+    /// reads the live one.
+    var stagedProgress: (elapsed: TimeInterval, duration: TimeInterval)? = nil
     var toggleLike: () -> Void
     var collect: () async -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.seed == rhs.seed
+            && lhs.stagedProgress?.elapsed == rhs.stagedProgress?.elapsed
+            && lhs.stagedProgress?.duration == rhs.stagedProgress?.duration
+    }
 
     var body: some View {
         VStack(spacing: 9) {
@@ -16,7 +28,13 @@ struct PlayerCardContent: View {
             PlayerTrackRow(track: seed.track, seed: seed)
                 .padding(.trailing, 10)
 
-            PlaybackProgressBar(elapsed: elapsed, duration: duration)
+            Group {
+                if let stagedProgress {
+                    PlaybackProgressBar(elapsed: stagedProgress.elapsed, duration: stagedProgress.duration)
+                } else {
+                    LivePlaybackProgressBar(track: seed.track)
+                }
+            }
                 .padding(.horizontal, 4)
                 .padding(.top, 7)
 

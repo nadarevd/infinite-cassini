@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// One comment: avatar, name over handle over text, and its age on the right.
-struct PlayerCommentRow: View {
+struct PlayerCommentRow: View, Equatable {
     var comment: SeedComment
     /// Called once the author is muted or blocked, so the list can drop them.
     var onHidden: () -> Void
+
+    /// The comment alone: `onHidden` only ever drops this comment's author.
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.comment == rhs.comment }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {

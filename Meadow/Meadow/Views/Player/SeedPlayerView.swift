@@ -18,6 +18,10 @@ struct SeedPlayerView: View {
 
     /// Live drag, added to the resting height.
     @State private var drag: CGFloat = 0
+    /// The space the player is laid out in, for what has to work out the
+    /// geometry outside the body: the drag's end, and the wash's size.
+    @State private var screenHeight: CGFloat = 0
+    @State private var screenWidth: CGFloat = 0
     /// Ties every size of the container to one glass shape, so the system
     /// morphs it rather than cross-fading two different views.
     @Namespace private var glass
@@ -143,6 +147,32 @@ struct SeedPlayerView: View {
                         cornerRadius: radius)
     }
 
+    /// The width the full panel's content is laid out at: the panel's at the
+    /// size it rests at, not the live one.
+    ///
+    /// Between the full and expanded sizes the panel widens by the tab bar's
+    /// margins. Content following it was laid out afresh at a new width on
+    /// every frame of the drag (every comment re-wrapped, the composer's text
+    /// view re-measured), which was most of what those frames cost. Held at
+    /// the resting width it is laid out once per size, centred, and takes the
+    /// new width as the drag lands. Mid-drag it is at most `sideMargin` a side
+    /// narrower or wider than the panel, inside its own 20pt padding.
+    private var contentWidth: CGFloat? {
+        guard screenWidth > 0 else { return nil }
+        return screenWidth - 2 * (player.detent == .expanded ? 0 : Self.sideMargin)
+    }
+
+    /// The panel's width at `g`: the screen's, less the tab bar's margins
+    /// until it has expanded.
+    private func panelWidth(_ g: Geometry) -> CGFloat {
+        max(screenWidth - 2 * g.sideInset, 1)
+    }
+
+    /// The one size the wash is drawn at. See `surface`.
+    private var washSize: CGSize {
+        CGSize(width: max(screenWidth, 1), height: max(screenHeight, 1))
+    }
+
     private func restingReach(full: CGFloat, expanded: CGFloat) -> CGFloat {
         switch player.detent {
         case .full: return full
@@ -200,6 +230,10 @@ struct SeedPlayerView: View {
                 .padding(.bottom, g.bottomInset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .onChange(of: geo.size, initial: true) { _, size in
+                screenHeight = size.height
+                screenWidth = size.width
+            }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.86),
                    value: player.detent)
@@ -300,9 +334,20 @@ struct SeedPlayerView: View {
                 // 30 fps and the panel follows the finger at the display's
                 // rate; both at once reads as judder, and nobody watches the
                 // colours drift mid-drag. It resumes from where it stopped.
+                //
+                // Drawn at one fixed size, the screen's, and scaled to the
+                // panel's. A mesh gradient is laid out in unit space, so this
+                // is the same picture; but resized, it was re-rasterised on
+                // every frame the panel changed size, and at the expanded
+                // sizes that was what dropped frames mid-drag. Scaled, the
+                // drag moves a transform instead.
                 LavaLampBackground(palette: palette,
                                    isAnimating: player.detent != .hidden && scenePhase == .active
                                        && drag == 0)
+                    .frame(width: washSize.width, height: washSize.height)
+                    .scaleEffect(x: panelWidth(g) / washSize.width, y: g.height / washSize.height,
+                                 anchor: .topLeading)
+                    .frame(width: panelWidth(g), height: g.height, alignment: .topLeading)
                     .opacity(NowPlayingWash.opacity)
                 Color.black.opacity(NowPlayingWash.dimming)
             }
@@ -351,7 +396,7 @@ struct SeedPlayerView: View {
     @ViewBuilder
     private func content(_ g: Geometry) -> some View {
         if player.detent != .hidden {
-            let handle = dragGesture(g)
+            let handle = dragGesture
             let stage = stageOpacity(g)
             let insets = windowInsets
 
@@ -375,10 +420,10 @@ struct SeedPlayerView: View {
                    stage.card > 0 || player.detent == .card || player.detent == .pill {
                     // Figma centres 143pt of content in the 186pt card under 14pt
                     // of grabber, which lands the track row 28.5pt down.
-                    PlayerCardContent(seed: seed, elapsed: elapsed(of: seed.track),
-                                      duration: duration(of: seed.track),
+                    PlayerCardContent(seed: seed,
                                       toggleLike: { toggleLike(seed) },
                                       collect: { await collect(seed) })
+                        .equatable()
                         .padding(.top, 28.5)
                         .frame(maxWidth: .infinity)
                         .frame(height: cardHeight, alignment: .top)
@@ -390,9 +435,8 @@ struct SeedPlayerView: View {
                           stage.card > 0 || player.detent == .card || player.detent == .pill {
                     PlayerRepeatCardContent(song: song,
                                             commentCount: player.repeatSong?.id == song.id
-                                                ? repeatThread.comments?.count : nil,
-                                            elapsed: elapsed(of: song.track),
-                                            duration: duration(of: song.track))
+                                                ? repeatThread.comments?.count : nil)
+                        .equatable()
                         .padding(.top, 28.5)
                         .frame(maxWidth: .infinity)
                         .frame(height: cardHeight, alignment: .top)
@@ -403,9 +447,8 @@ struct SeedPlayerView: View {
                 } else if isUnplanted, let appleTrack,
                           stage.card > 0 || player.detent == .card || player.detent == .pill {
                     PlayerPlantCardContent(track: appleTrack,
-                                           elapsed: elapsed(of: appleTrack),
-                                           duration: duration(of: appleTrack),
                                            plant: { plantTrack = appleTrack })
+                        .equatable()
                         .padding(.top, 28.5)
                         .frame(maxWidth: .infinity)
                         .frame(height: cardHeight, alignment: .top)
@@ -422,8 +465,6 @@ struct SeedPlayerView: View {
                     PlayerFullContent(seed: seed,
                                       planter: planterProfile?.id == seed.planterID ? planterProfile : nil,
                                       comments: comments,
-                                      elapsed: elapsed(of: seed.track),
-                                      duration: duration(of: seed.track),
                                       handle: handle,
                                       openPlanter: { seed.planterID.map { openProfile = ProfileRoute(id: $0) } },
                                       toggleLike: { toggleLike(seed) },
@@ -433,6 +474,9 @@ struct SeedPlayerView: View {
                                       hideSeed: { player.dismiss() },
                                       onScrollOffset: scrolled,
                                       expansion: g.expansion)
+                        // Equatable, and the width held: see `contentWidth`.
+                        .equatable()
+                        .frame(width: contentWidth)
                         // Clear of the status bar and home indicator as the
                         // panel grows under them.
                         .padding(.top, insets.top * g.expansion)
@@ -446,14 +490,14 @@ struct SeedPlayerView: View {
                 } else if let song = player.repeatSong, stage.full > 0 || player.detent >= .card {
                     PlayerRepeatFullContent(song: song,
                                             thread: repeatThread,
-                                            elapsed: elapsed(of: song.track),
-                                            duration: duration(of: song.track),
                                             handle: handle,
                                             openOwner: { openProfile = ProfileRoute(id: song.owner.id) },
                                             send: { await send($0, on: song) },
                                             hideAuthor: { author in hideRepeatAuthor(author) },
                                             onScrollOffset: scrolled,
                                             expansion: g.expansion)
+                        .equatable()
+                        .frame(width: contentWidth)
                         .padding(.top, insets.top * g.expansion)
                         .padding(.bottom, insets.bottom * g.expansion)
                         .frame(height: max(g.fullReach, g.height), alignment: .top)
@@ -477,24 +521,6 @@ struct SeedPlayerView: View {
             .frame(width: 144, height: 5)
             .padding(.top, 9.5)
             .accessibilityHidden(true)
-    }
-
-    // MARK: - Playback
-
-    /// How far into `track` playback is — zero unless it is the one loaded.
-    /// The Music app's song reads the system player, and runs the whole song
-    /// rather than thirty seconds.
-    private func elapsed(of track: MusicTrack) -> TimeInterval {
-        if appleTrack?.id == track.id { return model.systemMusic.elapsed }
-        return model.player.isCurrent(track) ? model.player.elapsed : 0
-    }
-
-    private func duration(of track: MusicTrack) -> TimeInterval {
-        if appleTrack?.id == track.id, let current = model.systemMusic.current {
-            return current.duration
-        }
-        return (model.player.isCurrent(track) ? model.player.duration : nil)
-            ?? PlaybackProgressBar.previewLength
     }
 
     // MARK: - Actions
@@ -548,7 +574,11 @@ struct SeedPlayerView: View {
 
     // MARK: - Drag
 
-    private func dragGesture(_ g: Geometry) -> some Gesture {
+    /// Built from nothing that changes during the drag, and working out the
+    /// geometry afresh when it ends: the panels it is handed to skip
+    /// re-evaluation while only their frame changes, so they keep the copy
+    /// they were first given.
+    private var dragGesture: some Gesture {
         // `.global`, not the default `.local`. The panel is anchored to the
         // bottom, so growing it moves its top edge — and the grab area with it,
         // right out from under the finger. Measured locally, that movement gets
@@ -564,6 +594,7 @@ struct SeedPlayerView: View {
                 if player.detent == .pill, !canGrowFromPill { drag = min(drag, 0) }
             }
             .onEnded { value in
+                let g = geometry(screen: screenHeight)
                 let ended = g.reach
 
                 // Velocity decides as much as position: a firm flick should

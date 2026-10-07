@@ -5,11 +5,13 @@ import SwiftUI
 /// The same track row and progress bar as `PlayerCardContent`, so the two read
 /// as one card, but the stat row gives way to the one thing there is to do:
 /// there is no seed yet, so there are no pickups, likes or distance to count.
-struct PlayerPlantCardContent: View {
+///
+/// Equatable on the track alone, for the same reason as `PlayerCardContent`.
+struct PlayerPlantCardContent: View, Equatable {
     var track: MusicTrack
-    var elapsed: TimeInterval
-    var duration: TimeInterval
     var plant: () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.track == rhs.track }
 
     /// A library-only song has no catalogue id, and a seed is a catalogue id
     /// somewhere on the map, so there would be nothing for anyone to play.
@@ -20,7 +22,7 @@ struct PlayerPlantCardContent: View {
             PlayerTrackRow(track: track)
                 .padding(.trailing, 10)
 
-            PlaybackProgressBar(elapsed: elapsed, duration: duration)
+            LivePlaybackProgressBar(track: track)
                 .padding(.horizontal, 4)
                 .padding(.top, 7)
 
