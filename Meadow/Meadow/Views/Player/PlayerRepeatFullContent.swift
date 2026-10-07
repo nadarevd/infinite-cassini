@@ -4,11 +4,12 @@ import SwiftUI
 /// song it is and the conversation. The seed panel's layout (see
 /// `PlayerFullContent`) with the place taken out: no planting date, no note,
 /// nothing to collect.
-struct PlayerRepeatFullContent<Handle: Gesture>: View {
+///
+/// Equatable on what it draws, as `PlayerFullContent` is, and for the same
+/// reason.
+struct PlayerRepeatFullContent<Handle: Gesture>: View, Equatable {
     var song: RepeatSong
     var thread: RepeatSongThread
-    var elapsed: TimeInterval
-    var duration: TimeInterval
     /// On everything above the comments, as in `PlayerFullContent`.
     var handle: Handle
     var openOwner: () -> Void
@@ -16,6 +17,10 @@ struct PlayerRepeatFullContent<Handle: Gesture>: View {
     var hideAuthor: (UUID) -> Void
     var onScrollOffset: (CGFloat) -> Void = { _ in }
     var expansion: CGFloat = 0
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.song == rhs.song && lhs.thread == rhs.thread && lhs.expansion == rhs.expansion
+    }
 
     private static var secondary: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
     private static var composerClearance: CGFloat { 46 + 17 + 10 }
@@ -25,7 +30,7 @@ struct PlayerRepeatFullContent<Handle: Gesture>: View {
             VStack(alignment: .leading, spacing: 9) {
                 PlayerTrackRow(track: song.track, repeatSong: song, buttonAlignment: .top,
                                expansion: expansion)
-                PlaybackProgressBar(elapsed: elapsed, duration: duration)
+                LivePlaybackProgressBar(track: song.track)
                     .padding(.horizontal, 4)
                     .padding(.top, 7)
                 PlayerRepeatChipRow(song: song, commentCount: thread.comments?.count)
@@ -41,7 +46,8 @@ struct PlayerRepeatFullContent<Handle: Gesture>: View {
         .overlay(alignment: .bottom) {
             // No field to write in while the server has nowhere to keep it.
             if thread.acceptsComments {
-                PlayerComposer(send: send)
+                PlayerComposer(target: song.id, send: send)
+                    .equatable()
                     .padding(.horizontal, 20)
                     .padding(.bottom, 17)
             }
@@ -113,6 +119,7 @@ struct PlayerRepeatFullContent<Handle: Gesture>: View {
                     VStack(spacing: 10) {
                         ForEach(comments) { comment in
                             PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
+                                .equatable()
                         }
                     }
                     .padding(.vertical, 10)

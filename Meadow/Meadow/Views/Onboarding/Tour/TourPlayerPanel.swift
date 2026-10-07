@@ -40,7 +40,7 @@ struct TourPlayerPanel: View {
         PlayerCardContent(seed: shown,
                           // A song caught part-way through, as Figma draws it,
                           // so the bar reads as a bar rather than a hairline.
-                          elapsed: 13, duration: 167,
+                          stagedProgress: (elapsed: 13, duration: 167),
                           toggleLike: toggleLike,
                           collect: collect)
             .padding(.top, 28.5)

@@ -5,13 +5,17 @@ import SwiftUI
 ///
 /// Generic over the drag handle so the panel can hand its own gesture to the
 /// part that should carry it — see `handle`.
-struct PlayerFullContent<Handle: Gesture>: View {
+///
+/// Equatable on what it draws, not on its actions or handle. Without that,
+/// every frame of a held drag re-evaluated the whole panel and every comment
+/// in it, though only the panel's frame had changed. The actions act on
+/// values that are compared here (`seed`, `planter`), or read the player's
+/// live state, so the copies kept from an earlier frame are never stale.
+struct PlayerFullContent<Handle: Gesture>: View, Equatable {
     var seed: Seed
     /// Loaded alongside the comments; nil until then, and the row waits.
     var planter: UserProfile?
     var comments: [SeedComment]
-    var elapsed: TimeInterval
-    var duration: TimeInterval
     /// Attached to everything above the comments, and only that. On the whole
     /// panel the comments' scroll view won every swipe; this way the top half
     /// drags and the bottom half scrolls.
@@ -31,6 +35,11 @@ struct PlayerFullContent<Handle: Gesture>: View {
     /// the hero layout, which only the expanded size has.
     var expansion: CGFloat = 0
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.seed == rhs.seed && lhs.planter == rhs.planter
+            && lhs.comments == rhs.comments && lhs.expansion == rhs.expansion
+    }
+
     private static var planted: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
 
     /// Room the floating composer takes over the end of the list: its 46pt,
@@ -45,7 +54,7 @@ struct PlayerFullContent<Handle: Gesture>: View {
             VStack(alignment: .leading, spacing: 9) {
                 PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top,
                                expansion: expansion)
-                PlaybackProgressBar(elapsed: elapsed, duration: duration)
+                LivePlaybackProgressBar(track: seed.track)
                     .padding(.horizontal, 4)
                     .padding(.top, 7)
                 // Reporting lives in Info rather than as a "…" on the
@@ -65,7 +74,8 @@ struct PlayerFullContent<Handle: Gesture>: View {
                 .padding(.top, 24)
         }
         .overlay(alignment: .bottom) {
-            PlayerComposer(send: send)
+            PlayerComposer(target: seed.id, send: send)
+                .equatable()
                 .padding(.horizontal, 20)
                 .padding(.bottom, 17)
         }
@@ -168,6 +178,7 @@ struct PlayerFullContent<Handle: Gesture>: View {
                         }
                         ForEach(comments) { comment in
                             PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
+                                .equatable()
                         }
                     }
                     .padding(.vertical, 10)

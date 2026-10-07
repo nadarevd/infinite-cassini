@@ -6,10 +6,18 @@ import SwiftUI
 /// It floats over the comments rather than sitting under them. Replying is
 /// the reason the panel is open at this size, so the field never scrolls out
 /// of reach, and the comments stay visible running underneath it.
-struct PlayerComposer: View {
+///
+/// Equatable on `target`, what `send` posts to, rather than on `send` itself,
+/// which is a new closure every time the panel above it is re-evaluated.
+struct PlayerComposer: View, Equatable {
+    /// What the comments go to: the seed's or the song's id. A new target
+    /// is a new `send`.
+    var target: AnyHashable
     /// Posts the text. Returns whether it went, so the draft is only cleared
     /// once there is somewhere else it lives.
     var send: (String) async -> Bool
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.target == rhs.target }
 
     @State private var draft = ""
     @State private var isSending = false
