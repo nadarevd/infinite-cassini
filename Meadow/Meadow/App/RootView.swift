@@ -117,6 +117,9 @@ struct MainTabView: View {
             // the player the instant you pressed play.
             if id != nil { model.seedPlayer.showPill() }
         }
+        // Any tab change, however it happened (a tap, meadow://garden), shrinks
+        // an open player back to the pill. The detent's own animation runs it.
+        .onChange(of: model.selectedTab) { model.seedPlayer.collapseToPill() }
         .sheet(isPresented: $showPlant) {
             SongSearchSheet()
         }
@@ -265,6 +268,8 @@ struct MainTabView: View {
                     model.analytics.log(.screenViewed,
                                         ["screen": .string(String(describing: newValue))])
                 }
+                // Re-tapping the current tab changes nothing to observe.
+                if newValue == selection { model.seedPlayer.collapseToPill() }
                 model.selectedTab = newValue
             }
         }
