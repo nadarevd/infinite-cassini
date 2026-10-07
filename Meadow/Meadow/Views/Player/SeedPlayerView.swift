@@ -232,6 +232,11 @@ struct SeedPlayerView: View {
         // The Music app moved on to another song. A card still describing the
         // last one, planted or not, would be describing the wrong song; a seed
         // opened from the map is left alone, since it never was about the music.
+        // A new preview from somewhere other than the open seed: drop the
+        // stale seed, so the pill expands into what it is showing.
+        .onChange(of: model.player.nowPlaying?.id) { _, _ in
+            player.playbackChanged(to: model.player.nowPlaying)
+        }
         .onChange(of: appleTrack?.id) { old, new in
             guard new != nil, player.detent > .pill,
                   player.seed == nil || player.seed?.track.id == old else { return }

@@ -119,6 +119,17 @@ final class SeedPlayer {
         detent = .pill
     }
 
+    /// Something else started playing while the player sat at the pill (a
+    /// profile's repeat song, a search preview). The seed or song kept from
+    /// before no longer matches the pill, so it is let go; expanding then opens
+    /// whatever is actually playing. Only at the pill: an open card is the
+    /// thing being looked at, whatever plays underneath it.
+    func playbackChanged(to track: MusicTrack?) {
+        guard detent == .pill, let track else { return }
+        if let seed, seed.track.id != track.id { self.seed = nil }
+        if let repeatSong, repeatSong.track.id != track.id { self.repeatSong = nil }
+    }
+
     /// The seed is gone, but the music may not be.
     func closeSeed(isPlaying: Bool) {
         seed = nil
