@@ -531,6 +531,88 @@ final class PostgRESTBackend: MeadowBackend {
         return row.asComment()
     }
 
+    // MARK: Repeat song comments (024)
+
+    /// A repeat-song thread's row. It carries the owner rather than an
+    /// activity; the comment's `seedID` holds the owner's id, which nothing in
+    /// a comment row reads.
+    private struct RepeatCommentRow: Decodable {
+        var id: UUID
+        var owner_id: UUID
+        var user_id: UUID
+        var author_avatar_url: String?
+        var author_handle: String?
+        var author_display_name: String?
+        var text: String
+        var created_at: Date
+        var author_is_curator: Bool?
+        var author_is_official: Bool?
+
+        func asComment() -> SeedComment {
+            SeedComment(
+                id: id, seedID: owner_id, authorID: user_id,
+                authorHandle: author_handle ?? "someone",
+                authorDisplayName: author_display_name ?? "Someone",
+                authorAvatarURL: author_avatar_url.flatMap(URL.init(string:)),
+                text: text, createdAt: created_at,
+                authorIsCurator: author_is_curator ?? false,
+                authorIsOfficial: author_is_official ?? false)
+        }
+    }
+
+    /// What PostgREST answers for a table or view it has never heard of: the
+    /// schema-cache miss (PGRST205, PGRST200 on older versions) and Postgres's
+    /// own undefined table. Each means 024 has not been applied yet.
+    private static let missingRelationCodes: Set<String> = ["PGRST205", "PGRST200", "42P01"]
+
+    /// Runs a repeat-song request, turning "no such table" into `unsupported`
+    /// so the app can ship before the migration does.
+    private func repeatThread<T>(_ work: () async throws -> T) async throws -> T {
+        do {
+            return try await work()
+        } catch BackendError.constraint(let code, _) where Self.missingRelationCodes.contains(code) {
+            throw MeadowBackendError.unsupported("Comments on repeat songs aren't available yet.")
+        }
+    }
+
+    func comments(on repeatSong: RepeatSong) async throws -> [SeedComment] {
+        try await repeatThread {
+            let data = try await request("repeat_song_comments_with_authors", query: [
+                URLQueryItem(name: "owner_id", value: "eq.\(repeatSong.owner.id.uuidString)"),
+                URLQueryItem(name: "track_id", value: "eq.\(repeatSong.track.id)"),
+                URLQueryItem(name: "order", value: "created_at.asc"),
+            ])
+            return try decoder.decode([RepeatCommentRow].self, from: data).map { $0.asComment() }
+        }
+    }
+
+    func addComment(_ text: String, on repeatSong: RepeatSong) async throws -> SeedComment {
+        try await repeatThread {
+            let body = try JSONSerialization.data(withJSONObject: [
+                "owner_id": repeatSong.owner.id.uuidString,
+                "track_id": repeatSong.track.id,
+                "user_id": currentUserID.uuidString,
+                "text": text,
+            ])
+            // Only the id, then read back through the view, as
+            // `addComment(_:to:)` does and for the same reason: the author's
+            // name is a join an insert never goes through.
+            let data = try await request("repeat_song_comments", method: "POST",
+                                         query: [URLQueryItem(name: "select", value: "id")], body: body)
+            struct InsertedID: Decodable { var id: UUID }
+            guard let inserted = try decoder.decode([InsertedID].self, from: data).first else {
+                throw BackendError.network("Insert returned no row.")
+            }
+            let view = try await request("repeat_song_comments_with_authors", query: [
+                URLQueryItem(name: "id", value: "eq.\(inserted.id.uuidString)"),
+            ])
+            guard let row = try decoder.decode([RepeatCommentRow].self, from: view).first else {
+                throw BackendError.network("Comment was posted but could not be read back.")
+            }
+            return row.asComment()
+        }
+    }
+
     func likesGivenThisWeek() async throws -> Int {
         let iso = ISO8601DateFormatter().string(from: QuestFactory.currentWeekStart)
         let data = try await request("activity_likes", query: [

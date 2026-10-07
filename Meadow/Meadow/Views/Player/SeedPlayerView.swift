@@ -26,6 +26,8 @@ struct SeedPlayerView: View {
     /// Loaded with the comments: the full panel's planter row, and the name a
     /// seed is reported by.
     @State private var planterProfile: UserProfile?
+    /// The open repeat song's conversation.
+    @State private var repeatThread: RepeatSongThread = .loading
     @State private var openProfile: ProfileRoute?
     /// The colours of the cover on show, for the wash behind the glass.
     @State private var palette = ArtworkPalette.fallback
@@ -43,6 +45,7 @@ struct SeedPlayerView: View {
     /// playing described neither.
     private var track: MusicTrack? {
         if player.detent > .pill, let seed = player.seed { return seed.track }
+        if player.detent > .pill, let song = player.repeatSong { return song.track }
         return appleTrack ?? model.player.nowPlaying ?? player.seed?.track
     }
 
@@ -55,6 +58,16 @@ struct SeedPlayerView: View {
     /// song carries your nearest planting of it, if you have one.
     private var openableSeed: Seed? {
         player.seed ?? appleTrack.flatMap(model.nearestPlanting) ?? model.player.nowPlayingSeed
+    }
+
+    /// The profile song the player could open, the way `openableSeed` is the
+    /// seed. Only while that song is what is playing, and never over a seed.
+    private var openableRepeat: RepeatSong? {
+        if let song = player.repeatSong { return song }
+        guard player.seed == nil, appleTrack == nil,
+              let song = model.player.nowPlayingRepeat,
+              model.player.isCurrent(song.track) else { return nil }
+        return song
     }
 
     /// A Music app song with no seed behind it: two sizes, and the card offers
@@ -211,6 +224,7 @@ struct SeedPlayerView: View {
             }
         }
         .task(id: player.seed?.id) { await loadComments() }
+        .task(id: player.repeatSong?.id) { await loadRepeatThread() }
         // Planting the song makes a seed, and the third size comes back.
         .onChange(of: isUnplanted, initial: true) { _, unplanted in
             player.allowsFull = !unplanted
@@ -328,8 +342,9 @@ struct SeedPlayerView: View {
 
             ZStack(alignment: .top) {
                 if stage.pill > 0 || player.detent == .pill {
-                    PlayerPillContent(track: track, seed: openableSeed,
-                                      isPreviewOnly: player.seed == nil && appleTrack == nil)
+                    PlayerPillContent(track: track, seed: openableSeed, repeatSong: openableRepeat,
+                                      isPreviewOnly: player.seed == nil && appleTrack == nil
+                                          && openableRepeat == nil)
                         .frame(height: pillHeight)
                         .contentShape(.rect)
                         .onTapGesture(perform: openFromPill)
@@ -349,6 +364,20 @@ struct SeedPlayerView: View {
                                       duration: duration(of: seed.track),
                                       toggleLike: { toggleLike(seed) },
                                       collect: { await collect(seed) })
+                        .padding(.top, 28.5)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: cardHeight, alignment: .top)
+                        .contentShape(.rect)
+                        .gesture(handle)
+                        .opacity(stage.card)
+                        .allowsHitTesting(player.detent == .card)
+                } else if let song = openableRepeat,
+                          stage.card > 0 || player.detent == .card || player.detent == .pill {
+                    PlayerRepeatCardContent(song: song,
+                                            commentCount: player.repeatSong?.id == song.id
+                                                ? repeatThread.comments?.count : nil,
+                                            elapsed: elapsed(of: song.track),
+                                            duration: duration(of: song.track))
                         .padding(.top, 28.5)
                         .frame(maxWidth: .infinity)
                         .frame(height: cardHeight, alignment: .top)
@@ -399,6 +428,22 @@ struct SeedPlayerView: View {
                         .frame(height: max(g.fullReach, g.height), alignment: .top)
                         .opacity(stage.full)
                         .allowsHitTesting(player.detent >= .full)
+                } else if let song = player.repeatSong, stage.full > 0 || player.detent >= .card {
+                    PlayerRepeatFullContent(song: song,
+                                            thread: repeatThread,
+                                            elapsed: elapsed(of: song.track),
+                                            duration: duration(of: song.track),
+                                            handle: handle,
+                                            openOwner: { openProfile = ProfileRoute(id: song.owner.id) },
+                                            send: { await send($0, on: song) },
+                                            hideAuthor: { author in hideRepeatAuthor(author) },
+                                            onScrollOffset: scrolled,
+                                            expansion: g.expansion)
+                        .padding(.top, insets.top * g.expansion)
+                        .padding(.bottom, insets.bottom * g.expansion)
+                        .frame(height: max(g.fullReach, g.height), alignment: .top)
+                        .opacity(stage.full)
+                        .allowsHitTesting(player.detent >= .full)
                 }
 
                 if max(stage.card, stage.full) > 0 {
@@ -442,8 +487,11 @@ struct SeedPlayerView: View {
     /// The pill is the way in; above it, the content is a drag handle, not a
     /// second control.
     private func openFromPill() {
-        if player.seed != nil {
+        if player.isDescribing {
             player.tapped()
+        } else if let song = openableRepeat {
+            // Played from a profile: opens like a seed, with no place to show.
+            player.open(song)
         } else if let seed = openableSeed {
             // Played from a row, or in the Music app, rather than opened from
             // the map — the seed is known, it just was not what started the
@@ -457,7 +505,7 @@ struct SeedPlayerView: View {
     /// What the old ✕ did, for VoiceOver and Voice Control now that closing is
     /// a swipe: an open seed closes back to the music, and the pill stops it.
     private func close() {
-        if player.seed != nil, player.detent > .pill {
+        if player.isDescribing, player.detent > .pill {
             player.closeSeed(isPlaying: model.player.isPlaying || appleTrack != nil)
         } else {
             model.player.stop()
@@ -519,6 +567,9 @@ struct SeedPlayerView: View {
                     } else if let seed = openableSeed {
                         player.open(seed)
                         target = .card
+                    } else if let song = openableRepeat {
+                        player.open(song)
+                        target = .card
                     } else if isUnplanted {
                         target = .card
                     } else {
@@ -542,7 +593,7 @@ struct SeedPlayerView: View {
     }
 
     /// Whether the pill has anything bigger to become.
-    private var canGrowFromPill: Bool { openableSeed != nil || isUnplanted }
+    private var canGrowFromPill: Bool { openableSeed != nil || openableRepeat != nil || isUnplanted }
 
     /// Swiping the pill away is how it closes — there is no ✕. Past 40pt or a
     /// downward flick; anything less springs back, so brushing it while
@@ -563,8 +614,9 @@ struct SeedPlayerView: View {
     private func nearest(to reach: CGFloat, _ g: Geometry) -> SeedPlayer.Detent {
         var candidates: [(SeedPlayer.Detent, CGFloat)] = []
         if model.hasMusicForPill { candidates.append((.pill, pillHeight)) }
-        if openableSeed != nil || isUnplanted { candidates.append((.card, cardHeight)) }
-        if openableSeed != nil, player.allowsFull {
+        let describable = openableSeed != nil || openableRepeat != nil
+        if describable || isUnplanted { candidates.append((.card, cardHeight)) }
+        if describable, player.allowsFull {
             candidates.append((.full, g.fullReach))
             candidates.append((.expanded, g.expandedReach))
         }
@@ -587,8 +639,12 @@ struct SeedPlayerView: View {
 
     private func commit(_ target: SeedPlayer.Detent) {
         // A card with no seed would render a header and four missing numbers.
-        if target > .pill, player.seed == nil, let seed = openableSeed {
-            player.open(seed)
+        if target > .pill, !player.isDescribing {
+            if let seed = openableSeed {
+                player.open(seed)
+            } else if let song = openableRepeat {
+                player.open(song)
+            }
         }
         if target == .hidden {
             model.player.stop()
@@ -608,6 +664,43 @@ struct SeedPlayerView: View {
         // A deleted planter has no profile to fetch; asking would only fail.
         guard let planterID = seed.planterID else { planterProfile = nil; return }
         planterProfile = try? await model.backend.profile(planterID)
+    }
+
+    /// A repeat song's thread. `unavailable` while the server has none (024),
+    /// which the panel shows as a note rather than an error.
+    private func loadRepeatThread() async {
+        guard let song = player.repeatSong else { return }
+        repeatThread = .loading
+        do {
+            repeatThread = .loaded(try await model.backend.comments(on: song))
+        } catch is CancellationError {
+            return
+        } catch MeadowBackendError.unsupported {
+            repeatThread = .unavailable
+        } catch {
+            repeatThread = .failed
+        }
+    }
+
+    private func send(_ text: String, on song: RepeatSong) async -> Bool {
+        do {
+            let comment = try await model.backend.addComment(text, on: song)
+            if case .loaded(let comments) = repeatThread, player.repeatSong?.id == song.id {
+                repeatThread = .loaded(comments + [comment])
+            }
+            return true
+        } catch MeadowBackendError.unsupported {
+            repeatThread = .unavailable
+            return false
+        } catch {
+            model.toasts.error(error.localizedDescription)
+            return false
+        }
+    }
+
+    private func hideRepeatAuthor(_ author: UUID) {
+        guard case .loaded(let comments) = repeatThread else { return }
+        repeatThread = .loaded(comments.filter { $0.authorID != author })
     }
 
     private func send(_ text: String, to seed: Seed) async -> Bool {
