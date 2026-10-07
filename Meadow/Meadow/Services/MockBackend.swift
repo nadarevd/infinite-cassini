@@ -354,7 +354,9 @@ final class MockBackend: MeadowBackend {
     func plantingAllowance() async throws -> PlantingAllowance {
         let weekStart = QuestFactory.currentWeekStart
         let used = db.seeds.filter { $0.planterID == db.me.id && $0.createdAt >= weekStart }.count
-        return PlantingAllowance(used: used, weeklyLimit: GameRules.freeWeeklyDropLimit)
+        // Mirrors 026: the server answers a null limit while planting is unlimited.
+        return PlantingAllowance(used: used,
+                                 weeklyLimit: GameRules.weeklyPlantingLimitEnabled ? GameRules.freeWeeklyDropLimit : nil)
     }
 
     /// What `nearest_seed` answers (021): the closest seed you could still

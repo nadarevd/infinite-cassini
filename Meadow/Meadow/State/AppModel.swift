@@ -509,7 +509,20 @@ final class AppModel {
         let chain = await placeResolver.places(at: coordinate)
         guard !chain.isEmpty else { return }
         placeChain = chain
-        if homePlace == nil { homePlace = chain.last }
+        let kept = Self.homePlace(keeping: homePlace, in: chain)
+        if kept != homePlace { homePlace = kept }
+    }
+
+    /// The room to keep once the chain resolves. A remembered room you are
+    /// still in stays. One you are no longer in (you moved city, or walked
+    /// into another neighbourhood) gives way to the room of the same size
+    /// here, so "my neighbourhood" stays a neighbourhood, and failing that to
+    /// the widest room, the same default a first launch gets.
+    static func homePlace(keeping saved: Place?, in chain: [Place]) -> Place? {
+        guard !chain.isEmpty else { return saved }
+        if let saved, chain.contains(saved) { return saved }
+        if let saved, let sameSize = chain.first(where: { $0.level == saved.level }) { return sameSize }
+        return chain.last
     }
 
     private func persistSettings() {
@@ -723,7 +736,7 @@ final class AppModel {
         }
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
-            return .failed("That's all \(allowance.weeklyLimit) of your seeds for this week. They come back Monday.")
+            return .failed("That's all \(allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.")
         }
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
@@ -1047,6 +1060,7 @@ final class AppModel {
         nearestAskedAt = nil
         quests = QuestFactory.weeklyQuests()
         homePlace = nil
+        UserDefaults.standard.removeObject(forKey: ActivityFeed.showsEveryoneKey)
         distance.clear()
         notifications.clear()
         // Onboarding belongs to an account, not the device. Left set, the next

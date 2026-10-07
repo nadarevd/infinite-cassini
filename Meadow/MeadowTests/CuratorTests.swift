@@ -15,15 +15,34 @@ final class CuratorTests: XCTestCase {
     }
 
     func testRemainingFollowsTheAccountsLimit() {
-        XCTAssertEqual(PlantingAllowance(used: 3, weeklyLimit: 10).remaining, 7)
-        XCTAssertEqual(PlantingAllowance(used: 11, weeklyLimit: 500).remaining, 489, "a curator plants past ten")
-        XCTAssertEqual(PlantingAllowance(used: 12, weeklyLimit: 10).remaining, 0, "never negative")
+        XCTAssertEqual(PlantingAllowance(used: 3, weeklyLimit: 10).remaining(enforcing: true), 7)
+        XCTAssertEqual(PlantingAllowance(used: 11, weeklyLimit: 500).remaining(enforcing: true), 489, "a curator plants past ten")
+        XCTAssertEqual(PlantingAllowance(used: 12, weeklyLimit: 10).remaining(enforcing: true), 0, "never negative")
+    }
+
+    func testPlantingIsUnlimitedForNow() {
+        XCTAssertFalse(GameRules.weeklyPlantingLimitEnabled, "the limit is off for the tester round")
+        let spent = PlantingAllowance(used: 12, weeklyLimit: 10)
+        XCTAssertNil(spent.remaining, "an old server's limit is ignored while the switch is off")
+        XCTAssertTrue(spent.isUnlimited)
+        XCTAssertNil(spent.remaining(enforcing: false))
+    }
+
+    func testNullLimitIsUnlimitedEvenWhenEnforcing() {
+        XCTAssertNil(PlantingAllowance(used: 40, weeklyLimit: nil).remaining(enforcing: true),
+                     "026 answers weekly_limit null: no limit")
     }
 
     func testDecodesPlantingAllowance() throws {
         let rows = try JSONDecoder().decode([PlantingAllowance].self,
                                             from: Data(#"[{"used":4,"weekly_limit":500}]"#.utf8))
         XCTAssertEqual(rows.first, PlantingAllowance(used: 4, weeklyLimit: 500))
+    }
+
+    func testDecodesUnlimitedAllowance() throws {
+        let rows = try JSONDecoder().decode([PlantingAllowance].self,
+                                            from: Data(#"[{"used":4,"weekly_limit":null}]"#.utf8))
+        XCTAssertEqual(rows.first, PlantingAllowance(used: 4, weeklyLimit: nil))
     }
 
     func testMarkerRowCarriesTheCuratorFlag() throws {
