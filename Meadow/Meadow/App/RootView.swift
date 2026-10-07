@@ -124,6 +124,12 @@ struct MainTabView: View {
         // here, so this is where the map gets its location. Asking only from
         // `start()` missed a reinstall or sign-out followed by signing in.
         .task { model.requestLocationIfNeeded() }
+        // meadow://garden, from the auto-collect Live Activity's
+        // "Open Garden" button.
+        .onOpenURL { url in
+            guard url.scheme == "meadow" else { return }
+            if url.host() == "garden" { model.selectedTab = .garden }
+        }
         #if DEBUG
         .task { await runAutopilot() }
         #endif

@@ -800,7 +800,8 @@ final class AppModel {
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
                 markCollected(seed.id)
-                collectSession.recordCollect(title: seed.track.title, artist: seed.track.artistName)
+                collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
+                                             artist: seed.track.artistName, artworkURL: seed.track.artworkURL)
                 toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
                 autoAddToMyMeadow(seed.track)
                 await loadGarden()

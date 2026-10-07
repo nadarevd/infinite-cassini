@@ -2,6 +2,7 @@ import ActivityKit
 import CoreLocation
 import Foundation
 import Observation
+import UIKit
 
 /// A timed stretch of auto-collecting, the one time Meadow keeps listening
 /// with the app closed.
@@ -54,6 +55,7 @@ final class CollectSession {
         var endsAt: Date?
         var collectedCount: Int
         var lastSeed: LastSeed?
+        var trail: [CollectActivityAttributes.TrailSeed]?
     }
 
     private(set) var isRunning = false
@@ -62,6 +64,16 @@ final class CollectSession {
     private(set) var endsAt: Date?
     private(set) var collectedCount = 0
     private(set) var lastSeed: LastSeed?
+    /// The latest few seeds as the Live Activity draws them.
+    private var trail: [CollectActivityAttributes.TrailSeed] = []
+    /// Whether the activity has been redrawn for the last five minutes.
+    private var markedFinalMinutes = false
+    /// Pickup alerts are limited to one per `alertInterval`; these track the
+    /// count the open alert announced and the pickups waiting for the next.
+    private var shownPickups = 0
+    private var pendingPickups = 0
+    private var alertWindowTask: Task<Void, Never>?
+    private static let alertInterval: Swift.Duration = .seconds(10)
 
     private let location: LocationService
     private let toasts: ToastCenter
@@ -97,6 +109,10 @@ final class CollectSession {
         endsAt = duration.interval.map { now.addingTimeInterval($0) }
         collectedCount = 0
         lastSeed = nil
+        trail = []
+        markedFinalMinutes = false
+        resetPickupAlerts()
+        CollectArtwork.removeAll()
         isRunning = true
         persist()
         begin()
@@ -137,17 +153,39 @@ final class CollectSession {
     /// Ends the session if its time is up. Called on every fix and by the
     /// foreground timer, so an expired session never collects one more seed.
     func checkExpiry() {
-        guard isRunning, let endsAt, Date.now >= endsAt else { return }
-        end(.timeUp)
+        guard isRunning, let endsAt else { return }
+        if Date.now >= endsAt {
+            end(.timeUp)
+        } else if !markedFinalMinutes, endsAt.timeIntervalSinceNow <= CollectActivityAttributes.finalMinutes {
+            // The banner reads the clock only when it is redrawn, so nudge it
+            // once as the session enters its last minutes.
+            markedFinalMinutes = true
+            updateActivity()
+        }
     }
 
     /// Counts a collected seed and tells the Live Activity.
-    func recordCollect(title: String, artist: String) {
+    func recordCollect(seedID: UUID, title: String, artist: String, artworkURL: URL?) {
         guard isRunning else { return }
         collectedCount += 1
         lastSeed = LastSeed(title: title, artist: artist)
+        // Named up front; the banner draws a placeholder until the file lands,
+        // and the second update below redraws it with the cover. The title
+        // never waits on the network.
+        trail.append(.init(collectedAt: .now, artwork: CollectArtwork.fileName(for: seedID.uuidString)))
+        trail = Array(trail.suffix(CollectActivityAttributes.TrailSeed.limit))
         persist()
-        updateActivity()
+        pendingPickups += 1
+        announcePickups()
+        guard let artworkURL else { return }
+        Task {
+            let url = ArtworkView.sized(artworkURL, pixels: 192)
+            guard let image = await ArtworkStore.shared.image(for: url, maxPixel: 192),
+                  CollectArtwork.save(image, id: seedID.uuidString) != nil,
+                  isRunning
+            else { return }
+            updateActivity()
+        }
     }
 
     // MARK: - Internals
@@ -170,7 +208,7 @@ final class CollectSession {
     private func persist() {
         guard isRunning, let startedAt else { return }
         let stored = Stored(startedAt: startedAt, endsAt: endsAt,
-                            collectedCount: collectedCount, lastSeed: lastSeed)
+                            collectedCount: collectedCount, lastSeed: lastSeed, trail: trail)
         if let data = try? JSONEncoder().encode(stored) {
             UserDefaults.standard.set(data, forKey: Self.storageKey)
         }
@@ -190,6 +228,7 @@ final class CollectSession {
         endsAt = stored.endsAt
         collectedCount = stored.collectedCount
         lastSeed = stored.lastSeed
+        trail = stored.trail ?? []
         isRunning = true
         if let endsAt, Date.now >= endsAt {
             end(.timeUp)
@@ -202,10 +241,13 @@ final class CollectSession {
 
     // MARK: - Live Activity
 
-    private var contentState: CollectActivityAttributes.ContentState {
+    private func contentState(endedAt: Date? = nil) -> CollectActivityAttributes.ContentState {
         .init(collectedCount: collectedCount,
               lastSeedTitle: lastSeed?.title,
-              lastSeedArtist: lastSeed?.artist)
+              lastSeedArtist: lastSeed?.artist,
+              trail: trail,
+              endedAt: endedAt,
+              pickedUp: endedAt == nil ? shownPickups : 0)
     }
 
     private func startActivity() {
@@ -214,23 +256,78 @@ final class CollectSession {
         let attributes = CollectActivityAttributes(startedAt: startedAt, endsAt: endsAt)
         activity = try? ActivityKit.Activity.request(
             attributes: attributes,
-            content: .init(state: contentState, staleDate: endsAt))
+            content: .init(state: contentState(), staleDate: endsAt))
     }
 
-    private func updateActivity() {
+    private func updateActivity(alert: AlertConfiguration? = nil) {
         guard let activity else { return }
-        let content = ActivityContent(state: contentState, staleDate: endsAt)
-        Task { await activity.update(content) }
+        let content = ActivityContent(state: contentState(), staleDate: endsAt)
+        Task { await activity.update(content, alertConfiguration: alert) }
     }
 
+    /// Tells the island about pickups, expanding it at most once per
+    /// `alertInterval`. A pickup inside the window updates the content
+    /// silently and waits; when the window closes, everything that waited is
+    /// announced together ("Picked up 3"), which opens a new window.
+    private func announcePickups() {
+        guard alertWindowTask == nil else {
+            updateActivity()
+            return
+        }
+        guard pendingPickups > 0 else { return }
+        shownPickups = pendingPickups
+        pendingPickups = 0
+        let title: LocalizedStringResource = shownPickups == 1 ? "Picked up a seed" : "Picked up \(shownPickups) seeds"
+        let body: LocalizedStringResource = "\(lastSeed?.title ?? "") · \(lastSeed?.artist ?? "")"
+        updateActivity(alert: AlertConfiguration(title: title, body: body, sound: .default))
+        alertWindowTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.alertInterval)
+            guard let self, !Task.isCancelled, self.isRunning else { return }
+            self.alertWindowTask = nil
+            self.shownPickups = 0
+            if self.pendingPickups > 0 {
+                self.announcePickups()
+            } else {
+                // Drops the "Picked up" label from the expanded view.
+                self.updateActivity()
+            }
+        }
+    }
+
+    private func resetPickupAlerts() {
+        alertWindowTask?.cancel()
+        alertWindowTask = nil
+        shownPickups = 0
+        pendingPickups = 0
+    }
+
+    /// Ends the activity in two steps: an update with an alert, so the island
+    /// expands to "Session done" for a moment, then the end itself a few
+    /// seconds later, which clears the island and leaves the summary on the
+    /// Lock Screen for the system's default time (up to four hours).
     private func endActivity() {
-        let content = ActivityContent(state: contentState, staleDate: nil)
+        resetPickupAlerts()
+        let content = ActivityContent(state: contentState(endedAt: .now), staleDate: nil)
         let ending = ActivityKit.Activity<CollectActivityAttributes>.activities
         activity = nil
+        guard !ending.isEmpty else { return }
+        let seeds = collectedCount == 1 ? "1 seed" : "\(collectedCount) seeds"
+        let alert = AlertConfiguration(
+            title: "Auto-collect done",
+            body: collectedCount == 0 ? "No seeds this time" : "\(seeds) collected",
+            sound: .default)
+        // A manual Stop can leave the app in the background with nothing
+        // else keeping it awake, so hold on long enough to finish both steps.
+        let background = UIApplication.shared.beginBackgroundTask(withName: "End auto-collect activity")
         Task {
+            for activity in ending {
+                await activity.update(content, alertConfiguration: alert)
+            }
+            try? await Task.sleep(for: .seconds(4))
             for activity in ending {
                 await activity.end(content, dismissalPolicy: .default)
             }
+            UIApplication.shared.endBackgroundTask(background)
         }
     }
 

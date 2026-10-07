@@ -7,6 +7,19 @@
 	     iPhone, which is what made dragging the now-playing panel feel rough. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- meadow://garden opens the Garden tab; used by the auto-collect
+	     Live Activity's "Open Garden" button. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.dnadarevic.Meadow</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>meadow</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

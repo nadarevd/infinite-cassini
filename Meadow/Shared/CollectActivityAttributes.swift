@@ -17,7 +17,38 @@ struct CollectActivityAttributes: ActivityAttributes {
         var lastSeedTitle: String?
         /// The artist of that seed, shown under the title where there is room.
         var lastSeedArtist: String?
+        /// The latest seeds, oldest first, newest last, at most
+        /// `TrailSeed.limit`. Covers are files in the App Group container,
+        /// never image data: an activity payload has to stay under 4KB.
+        var trail: [TrailSeed] = []
+        /// Set on the final update, so the banner left behind reads as a
+        /// summary rather than a session still running.
+        var endedAt: Date?
+        /// Seeds announced by the current pickup alert ("Picked up 3"), 0
+        /// outside an alert's window. Several pickups inside the 10 second
+        /// alert limit are grouped into the next one.
+        var pickedUp: Int = 0
+
+        var isEnded: Bool { endedAt != nil }
+
+        /// The newest seed's cover file, if it has one on disk yet.
+        var lastSeedArtwork: String? { trail.last?.artwork }
     }
+
+    /// One seed on the trail along the bottom of the banner.
+    struct TrailSeed: Codable, Hashable {
+        static let limit = 5
+
+        /// When it was collected, which places it along the session's time.
+        var collectedAt: Date
+        /// A file name inside `CollectArtwork.directory`. The file may not be
+        /// there yet, or ever for a seed with no cover; the banner then draws
+        /// a placeholder.
+        var artwork: String?
+    }
+
+    /// How close to `endsAt` the banner switches to its last-minutes look.
+    static let finalMinutes: TimeInterval = 5 * 60
 
     /// When the session began. With `endsAt`, what the minimal ring measures.
     var startedAt: Date
