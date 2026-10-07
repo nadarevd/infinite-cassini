@@ -454,6 +454,26 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("rpc/mark_all_notifications_read", method: "POST", body: body)
     }
 
+    /// Both reads go through views the feed already uses (`activity_feed`,
+    /// `activity_comments_with_authors`), so this needs no migration: the
+    /// notification view's `subject_title` stays the fallback.
+    func activities(ids: [UUID]) async throws -> [Activity] {
+        guard !ids.isEmpty else { return [] }
+        let list = Set(ids).map(\.uuidString).joined(separator: ",")
+        return try await page([URLQueryItem(name: "id", value: "in.(\(list))")], limit: .max).items
+    }
+
+    func recentComments(on activityIDs: [UUID], limit: Int) async throws -> [SeedComment] {
+        guard !activityIDs.isEmpty else { return [] }
+        let list = Set(activityIDs).map(\.uuidString).joined(separator: ",")
+        let data = try await request("activity_comments_with_authors", query: [
+            URLQueryItem(name: "activity_id", value: "in.(\(list))"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ])
+        return try decoder.decode([CommentRow].self, from: data).map { $0.asComment() }
+    }
+
     func seed(_ id: UUID) async throws -> Seed {
         let data = try await request("seed_cards", query: [
             URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),

@@ -203,12 +203,12 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore: break
+        case .explore, .inbox: break
         case .collect:
             model.location.startSimulation()
             model.collectSession.start(.oneHour)
         case .garden: model.selectedTab = .garden
-        case .feed: model.selectedTab = .feed
+        case .feed, .activity: model.selectedTab = .feed
         case .profile, .editProfile: model.selectedTab = .profile
         case .plant, .search: showPlant = true
         case .seed, .expanded:

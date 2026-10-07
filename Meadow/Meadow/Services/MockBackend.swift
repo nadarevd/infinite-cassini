@@ -166,6 +166,7 @@ final class MockBackend: MeadowBackend {
         let anchor = coordinate ?? MockFixtures.torontoAnchor
         await scatterWorld(around: anchor, places: places)
         seedConversation(places: places)
+        seedSampleInbox(places: places)
         db.worldSeeded = true
         save()
     }
@@ -1006,6 +1007,73 @@ final class MockBackend: MeadowBackend {
                 lastEventAt: date))
         }
         save()
+    }
+
+    func activities(ids: [UUID]) async throws -> [Activity] {
+        let wanted = Set(ids)
+        return try await activityFeed(scope: .place, place: nil, after: nil, limit: .max)
+            .items.filter { wanted.contains($0.id) }
+    }
+
+    func recentComments(on activityIDs: [UUID], limit: Int) async throws -> [SeedComment] {
+        let wanted = Set(activityIDs)
+        return Array(db.comments.filter { wanted.contains($0.seedID) }
+            .sorted { $0.createdAt > $1.createdAt }
+            .prefix(limit))
+    }
+
+    /// A first inbox for the demo world, covering every shape a row can take:
+    /// a written post, a photo with no words, a song shared with no words, a
+    /// comment, a follow, and the seed milestones. Without it the inbox is
+    /// empty until the community simulator happens to land on your seeds.
+    private func seedSampleInbox(places: [Place]) {
+        guard db.notifications.isEmpty else { return }
+        let people = Array(MockFixtures.personas.prefix(5))
+        guard people.count >= 4 else { return }
+        let hour: TimeInterval = 3_600
+
+        func myPost(_ body: String, media: [StoredMedia] = [], seedID: UUID? = nil, hoursAgo: Double) -> UUID {
+            let id = UUID()
+            db.posts.append(StoredPost(
+                id: id, authorID: db.me.id, body: body, seedID: seedID,
+                createdAt: Date().addingTimeInterval(-hoursAgo * hour),
+                likes: 4, comments: 0,
+                placeIDs: places.map(\.id), placeName: places.first?.name, media: media))
+            return id
+        }
+
+        let song = db.seeds.first { $0.planterID != nil && $0.planterID != db.me.id }
+        let written = myPost("Found this one under the bridge, worth the detour.", hoursAgo: 30)
+        let photo = myPost("", media: [Self.demoMedia(kind: .photo, seed: 3)], hoursAgo: 40)
+        let shared = myPost("", seedID: song?.id, hoursAgo: 50)
+
+        let commenter = people[1]
+        db.comments.append(SeedComment(
+            id: UUID(), seedID: written, authorID: commenter.id,
+            authorHandle: commenter.handle, authorDisplayName: commenter.displayName,
+            authorAvatarURL: commenter.avatarURL,
+            text: "Walked twenty minutes for this and it was worth every step.",
+            createdAt: Date().addingTimeInterval(-0.3 * hour)))
+        recountComments()
+
+        let ago = { (hours: Double) in Date().addingTimeInterval(-hours * hour) }
+        record(.liked, about: .post(id: written, excerpt: ""), by: actor(people[2]), at: ago(2))
+        record(.liked, about: .post(id: written, excerpt: ""), by: actor(people[0]), at: ago(0.05))
+        record(.commented, about: .post(id: written, excerpt: ""), by: actor(commenter), at: ago(0.3))
+        record(.liked, about: .post(id: photo, excerpt: ""), by: actor(people[3]), at: ago(1))
+        if song != nil {
+            record(.reposted, about: .post(id: shared, excerpt: ""), by: actor(people[0]), at: ago(5))
+        }
+        record(.followed, about: .you, by: actor(people[2]), at: ago(3))
+        if let seed = song {
+            let subject = MeadowNotification.Subject.seed(id: seed.id, title: seed.track.title)
+            record(.pickedUp, about: subject, by: actor(people[3]), at: ago(8))
+            record(.grew(.bloom), about: subject, at: ago(26))
+        }
+        // Older rows are already read, as they would be by now.
+        for index in db.notifications.indices where db.notifications[index].lastEventAt < ago(4) {
+            db.notifications[index].isRead = true
+        }
     }
 
     /// A persona as the inbox names them.
