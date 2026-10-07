@@ -111,6 +111,14 @@ final class SeedPlayer {
         if isDescribing { detent = .card }
     }
 
+    /// Leaving the screen the player was opened over (a tab switch). Shrinks
+    /// back to the pill but keeps the seed, so tapping the pill reopens it,
+    /// and never touches playback. Hidden and pill are left alone.
+    func collapseToPill() {
+        guard detent > .pill else { return }
+        detent = .pill
+    }
+
     /// The seed is gone, but the music may not be.
     func closeSeed(isPlaying: Bool) {
         seed = nil
