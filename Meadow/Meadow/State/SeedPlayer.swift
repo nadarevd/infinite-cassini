@@ -119,11 +119,12 @@ final class SeedPlayer {
         detent = .pill
     }
 
-    /// Something else started playing while the player sat at the pill (a
-    /// profile's repeat song, a search preview). The seed or song kept from
-    /// before no longer matches the pill, so it is let go; expanding then opens
-    /// whatever is actually playing. Only at the pill: an open card is the
-    /// thing being looked at, whatever plays underneath it.
+    /// The pill always means the song that is playing. When it holds a seed
+    /// or repeat song that is not that song (a new preview started, or a seed
+    /// opened over the music was dismissed back to the pill), that one is let
+    /// go, so expanding opens what is actually playing. Nothing playing leaves
+    /// it alone. Only at the pill: an open card is the thing being looked at,
+    /// whatever plays underneath it.
     func playbackChanged(to track: MusicTrack?) {
         guard detent == .pill, let track else { return }
         if let seed, seed.track.id != track.id { self.seed = nil }

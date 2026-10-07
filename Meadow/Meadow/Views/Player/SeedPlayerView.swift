@@ -49,6 +49,10 @@ struct SeedPlayerView: View {
         return appleTrack ?? model.player.nowPlaying ?? player.seed?.track
     }
 
+    /// The song actually playing, which is what the pill shows: the Music
+    /// app's, else a Meadow preview's.
+    private var playingTrack: MusicTrack? { appleTrack ?? model.player.nowPlaying }
+
     /// The Music app's song, while it has the pill rather than a preview.
     private var appleTrack: MusicTrack? { model.appleMusicTrack }
 
@@ -232,10 +236,16 @@ struct SeedPlayerView: View {
         // The Music app moved on to another song. A card still describing the
         // last one, planted or not, would be describing the wrong song; a seed
         // opened from the map is left alone, since it never was about the music.
-        // A new preview from somewhere other than the open seed: drop the
-        // stale seed, so the pill expands into what it is showing.
+        // What is playing beats what was tapped on the map. Whenever the pill
+        // is showing one song and holding a different seed (a new preview
+        // started, or a seed was opened over the music and dismissed back to
+        // the pill), the seed is let go, so the pill expands into the song it
+        // is showing.
         .onChange(of: model.player.nowPlaying?.id) { _, _ in
-            player.playbackChanged(to: model.player.nowPlaying)
+            player.playbackChanged(to: playingTrack)
+        }
+        .onChange(of: player.detent) { _, detent in
+            if detent == .pill { player.playbackChanged(to: playingTrack) }
         }
         .onChange(of: appleTrack?.id) { old, new in
             guard new != nil, player.detent > .pill,

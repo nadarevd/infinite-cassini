@@ -51,6 +51,30 @@ final class SeedPlayerCollapseTests: XCTestCase {
         XCTAssertEqual(player.seed?.id, bts.id)
     }
 
+    /// Repeat song playing, open a seed over it without playing it, dismiss to
+    /// the pill: the pill shows the repeat song, so it must expand into it.
+    func testSeedOpenedOverMusicIsDroppedWhenDismissedToPill() {
+        let player = SeedPlayer()
+        let repeatTrack = Self.track("repeat")
+        player.showPill()
+        player.open(Self.seed(trackID: "bts"))
+        player.set(.card)
+
+        player.set(.pill)
+        player.playbackChanged(to: repeatTrack)
+
+        XCTAssertNil(player.seed)
+    }
+
+    func testNothingPlayingKeepsTappedSeed() {
+        let player = SeedPlayer()
+        let bts = Self.seed(trackID: "bts")
+        player.open(bts)
+        player.collapseToPill()
+        player.playbackChanged(to: nil)
+        XCTAssertEqual(player.seed?.id, bts.id)
+    }
+
     private static func track(_ id: String) -> MusicTrack {
         MusicTrack(provider: .previewCatalog, providerTrackID: id, title: id, artistName: "Artist",
                    artworkURL: nil, previewURL: nil)
