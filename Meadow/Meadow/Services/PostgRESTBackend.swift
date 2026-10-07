@@ -893,6 +893,35 @@ final class PostgRESTBackend: MeadowBackend {
         return try await page(query, limit: limit).items
     }
 
+    func searchPeople(_ query: String, limit: Int) async throws -> [ActivityActor] {
+        guard let term = PeopleSearchQuery.term(query) else { return [] }
+        struct Row: Decodable {
+            var id: UUID
+            var handle: String
+            var display_name: String
+            var avatar_url: String?
+            var is_premium: Bool?
+            var is_curator: Bool?
+            var is_official: Bool?
+        }
+        // `profiles` is readable by everyone (009), so nobody who exists is
+        // hidden here, unlike the activity search, which needs a post.
+        let data = try await request("profiles", query: [
+            URLQueryItem(name: "select", value: "id,handle,display_name,avatar_url,is_premium,is_curator,is_official"),
+            URLQueryItem(name: "or", value: PeopleSearchQuery.orFilter(for: term)),
+            URLQueryItem(name: "order", value: "handle.asc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ])
+        let actors = try decoder.decode([Row].self, from: data).map {
+            ActivityActor(id: $0.id, displayName: $0.display_name, handle: $0.handle,
+                          avatarURL: $0.avatar_url.flatMap(URL.init(string:)),
+                          isPremium: $0.is_premium ?? false,
+                          isCurator: $0.is_curator ?? false,
+                          isOfficial: $0.is_official ?? false)
+        }
+        return PeopleSearchQuery.ranked(actors, for: term)
+    }
+
     func postCount(of userID: UUID) async throws -> Int {
         // An exact count with no rows: PostgREST answers in `Content-Range`,
         // as "0-0/123", or "*/0" when there are none.
@@ -1114,7 +1143,8 @@ final class PostgRESTBackend: MeadowBackend {
             URLQueryItem(name: "select", value: "id"),
             // `ilike` rather than `eq`: the column is case-sensitive but a
             // handle is not, so "Denis" and "denis" must not both be free.
-            URLQueryItem(name: "handle", value: "ilike.\(normalized)"),
+            // Escaped, because `_` is a one-character wildcard to `ilike`.
+            URLQueryItem(name: "handle", value: "ilike.\(PeopleSearchQuery.literalPattern(normalized))"),
             URLQueryItem(name: "limit", value: "1"),
         ])
         let rows = ((try? JSONSerialization.jsonObject(with: data)) as? [Any]) ?? []
