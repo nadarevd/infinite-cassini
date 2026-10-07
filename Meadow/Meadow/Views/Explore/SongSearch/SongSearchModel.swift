@@ -12,7 +12,7 @@ import Observation
 final class SongSearchModel {
     /// Shorter queries match half the catalog and are not worth a request.
     static let minimumQueryLength = 2
-    static let resultLimit = 20
+    static let resultLimit = 25
     static let shelfLimit = 12
 
     /// The text in the search field. Every change re-plans the search.
