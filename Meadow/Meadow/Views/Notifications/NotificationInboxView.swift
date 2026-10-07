@@ -95,24 +95,30 @@ struct NotificationList: View {
                     .listRowBackground(Color.clear)
                     // No rule between the title and the first row.
                     .listRowSeparator(notification.id == shown.first?.id ? .hidden : .automatic, edges: .top)
+                    // Nor under the last one, unless "See all" follows it.
+                    .listRowSeparator(notification.id == shown.last?.id && !showsSeeAll ? .hidden : .automatic,
+                                      edges: .bottom)
                     .onAppear {
                         if limit == nil { inbox.loadMoreIfNeeded(currentItem: notification) }
                     }
                 }
 
-                if limit != nil, inbox.items.count > shown.count || !inbox.reachedEnd {
+                if showsSeeAll {
                     Button {
                         showsAll = true
                     } label: {
                         HStack {
                             Text("See all activity")
+                                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
                         .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, NotificationRowView.horizontalPadding)
+                        // Starts where the row text does, not at the sheet edge.
+                        .padding(.leading, NotificationRowView.textLeading)
+                        .padding(.trailing, NotificationRowView.horizontalPadding)
                         .padding(.vertical, 14)
                         .contentShape(.rect)
                     }
@@ -134,7 +140,14 @@ struct NotificationList: View {
             // on the system's own background.
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
+            // Room above the home indicator, so the last line is not pinned to
+            // the sheet's bottom edge.
+            .contentMargins(.bottom, 24, for: .scrollContent)
         }
+    }
+
+    private var showsSeeAll: Bool {
+        limit != nil && (inbox.items.count > shown.count || !inbox.reachedEnd)
     }
 
     /// A row is a way back to the thing it is about.

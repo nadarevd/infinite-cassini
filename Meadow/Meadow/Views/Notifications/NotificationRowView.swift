@@ -20,9 +20,13 @@ struct NotificationRowView: View {
     static let thumbnailSize: CGFloat = 44
     static let horizontalPadding: CGFloat = 16
     static let spacing: CGFloat = 12
+    /// Where the text column starts, for anything that lines up with it.
+    static var textLeading: CGFloat { horizontalPadding + avatarSize + spacing }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Self.spacing) {
+        // Centred, so a one-line row ("Dee followed you") sits level with its
+        // face instead of leaving a gap under the text.
+        HStack(alignment: .center, spacing: Self.spacing) {
             icon
 
             VStack(alignment: .leading, spacing: 2) {
