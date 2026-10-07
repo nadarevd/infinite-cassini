@@ -5,6 +5,8 @@ struct PlayerPillContent: View {
     var track: MusicTrack?
     /// The seed behind the music, if there is one, so play can keep it.
     var seed: Seed?
+    /// The profile song behind the music, if that is where it came from.
+    var repeatSong: RepeatSong? = nil
     /// Nothing is planted behind this track — it was auditioned from search.
     var isPreviewOnly: Bool
 
@@ -38,7 +40,7 @@ struct PlayerPillContent: View {
             .accessibilityElement(children: .combine)
 
             if let track, model.canPlay(track) {
-                PlayerPlayButton(track: track, seed: seed)
+                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong)
             }
         }
         .padding(.horizontal, 10)

@@ -10,6 +10,8 @@ import SwiftUI
 struct PlayerTrackRow: View {
     var track: MusicTrack
     var seed: Seed?
+    /// The profile song behind the track, so play keeps it, as `seed` does.
+    var repeatSong: RepeatSong?
     /// Where the play button sits against the 59pt cover. Figma centres it in
     /// the card and pins it to the top in the full panel.
     var buttonAlignment: VerticalAlignment = .center
@@ -102,7 +104,7 @@ struct PlayerTrackRow: View {
                         y: textY + Metric.titleHeight + Metric.lineGap)
 
             if playable {
-                PlayerPlayButton(track: track, seed: seed, size: play)
+                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: play)
                     // Drawn, not live: a tap would hand a fixture with no
                     // preview to the real audio player.
                     .allowsHitTesting(staging == nil)
@@ -143,6 +145,8 @@ struct PlayerTrackRow: View {
 struct PlayerPlayButton: View {
     var track: MusicTrack
     var seed: Seed?
+    /// The profile song behind the track, so play keeps it, as `seed` does.
+    var repeatSong: RepeatSong?
     var size: CGFloat = 40
 
     @Environment(AppModel.self) private var model
@@ -162,7 +166,7 @@ struct PlayerPlayButton: View {
             if isAppleMusic {
                 model.systemMusic.toggle()
             } else {
-                model.player.toggle(track, from: seed)
+                model.player.toggle(track, from: seed, repeatSong: repeatSong)
             }
         } label: {
             ZStack {

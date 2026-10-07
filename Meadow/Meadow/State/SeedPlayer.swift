@@ -70,10 +70,25 @@ final class SeedPlayer {
     /// a track auditioned from search has no seed behind it.
     private(set) var seed: Seed?
 
+    /// The profile song the player is describing instead of a seed. Never set
+    /// alongside `seed`: the panel describes one thing at a time.
+    private(set) var repeatSong: RepeatSong?
+
+    /// Whether the player is describing anything, a seed or a profile song.
+    var isDescribing: Bool { seed != nil || repeatSong != nil }
+
     /// Opens a seed. The same call from the map, the garden, a profile or a
     /// post, so the seed always arrives in the same place.
     func open(_ seed: Seed) {
         self.seed = seed
+        repeatSong = nil
+        if detent < .card { detent = .card }
+    }
+
+    /// Opens the song somebody has on repeat, in the same card a seed opens in.
+    func open(_ repeatSong: RepeatSong) {
+        self.repeatSong = repeatSong
+        seed = nil
         if detent < .card { detent = .card }
     }
 
@@ -86,24 +101,26 @@ final class SeedPlayer {
 
     func set(_ detent: Detent) {
         self.detent = allowsFull ? detent : min(detent, .card)
-        if detent == .hidden { seed = nil }
+        if detent == .hidden { seed = nil; repeatSong = nil }
     }
 
     /// Tapping the collapsed pill. If there is a seed behind the music it
     /// opens; if there is not, there is nothing to open and it stays put.
     func tapped() {
         guard detent == .pill else { return }
-        if seed != nil { detent = .card }
+        if isDescribing { detent = .card }
     }
 
     /// The seed is gone, but the music may not be.
     func closeSeed(isPlaying: Bool) {
         seed = nil
+        repeatSong = nil
         detent = isPlaying ? .pill : .hidden
     }
 
     func dismiss() {
         seed = nil
+        repeatSong = nil
         detent = .hidden
     }
 

@@ -263,9 +263,9 @@ struct ProfileHeaderView<Accessory: View>: View {
                                 onFollowers: onFollowers,
                                 onFollowing: onFollowing)
                     .padding(.top, 8)
-                if let track = profile.favoriteTrack {
+                if let song = RepeatSong(owner: profile) {
                     HStack {
-                        FavoriteTrackChip(track: track)
+                        FavoriteTrackChip(song: song)
                         Spacer(minLength: 0)
                     }
                     .padding(.top, 10)
@@ -334,10 +334,15 @@ struct ProfileStatsRow: View {
 /// Small and quiet — it sits under the bio rather than competing with it — but
 /// playable, because a profile that tells you what someone sounds like and then
 /// won't play it is a worse profile than one that says nothing.
+///
+/// Played through the now-playing bar, which shows it like a seed's song so it
+/// can be paused or stopped from anywhere, and opens into the same card.
 struct FavoriteTrackChip: View {
-    var track: MusicTrack
+    var song: RepeatSong
 
     @Environment(AppModel.self) private var model
+
+    private var track: MusicTrack { song.track }
 
     private var isPlaying: Bool {
         model.player.isCurrent(track) && model.player.isPlaying
@@ -346,7 +351,10 @@ struct FavoriteTrackChip: View {
     var body: some View {
         Button {
             guard track.previewURL != nil else { return }
-            model.player.toggle(track)
+            model.player.toggle(track, repeatSong: song)
+            // Also when resuming the same song, which the bar's own
+            // track-change hook in RootView does not see.
+            model.seedPlayer.showPill()
         } label: {
             HStack(spacing: 9) {
                 ArtworkView(url: track.artworkURL, size: 26, cornerRadius: 6)

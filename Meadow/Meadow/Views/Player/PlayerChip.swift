@@ -337,7 +337,7 @@ private struct PlayerInfoPopover: View {
 /// Adds the seed's song to the "My Meadow" playlist. A checkmark once it is
 /// there; still tappable, because the playlist may have been edited in the
 /// Music app since, and the library is what decides.
-private struct MyMeadowChip: View {
+struct MyMeadowChip: View {
     var track: MusicTrack
     @Environment(AppModel.self) private var model
 

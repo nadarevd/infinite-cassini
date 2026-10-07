@@ -69,6 +69,12 @@ struct SignupSongView: View {
             .environment(\.listInset, Meadow.margin)
         }
         .task(id: provider) { await start() }
+        // A new query replaces the list the playing row was in, and there is
+        // no now-playing bar before the account exists, so the row was the
+        // only pause button. Clearing the field left the song running with no
+        // way to stop it short of finding it again. The sound belongs to the
+        // row: when the row goes, so does the audition.
+        .onChange(of: search?.query) { stopAudition() }
         .onDisappear(perform: stop)
     }
 
@@ -148,6 +154,13 @@ struct SignupSongView: View {
         stop()
         withAnimation(reduceMotion ? nil : Meadow.Motion.enter(0.24)) { track = nil }
         isSearchFocused = true
+    }
+
+    /// Stops a preview auditioned from the list, but never the chosen song,
+    /// which stays pinned above the shelves with its own button.
+    private func stopAudition() {
+        guard let playing = model.player.nowPlaying, playing.id != track?.id else { return }
+        model.player.stop()
     }
 
     private func stop() {

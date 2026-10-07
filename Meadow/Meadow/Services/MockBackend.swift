@@ -110,6 +110,9 @@ final class MockBackend: MeadowBackend {
     }
 
     private var db: Database
+    /// Repeat-song threads, in memory only: the saved demo database has no
+    /// place for them, and a thread that resets on relaunch is fine for a demo.
+    private var repeatComments: [String: [SeedComment]] = [:]
     private let fileURL: URL
 
     var currentUserID: UUID { db.me.id }
@@ -426,6 +429,20 @@ final class MockBackend: MeadowBackend {
         db.comments.append(comment)
         recountComments()
         save()
+        return comment
+    }
+
+    func comments(on repeatSong: RepeatSong) async throws -> [SeedComment] {
+        repeatComments[repeatSong.id] ?? []
+    }
+
+    func addComment(_ text: String, on repeatSong: RepeatSong) async throws -> SeedComment {
+        let comment = SeedComment(
+            id: UUID(), seedID: repeatSong.owner.id, authorID: db.me.id,
+            authorHandle: db.me.handle, authorDisplayName: db.me.displayName,
+            authorAvatarURL: db.me.avatarURL, text: text, createdAt: Date(),
+            authorIsCurator: db.me.isCurator, authorIsOfficial: db.me.isOfficial)
+        repeatComments[repeatSong.id, default: []].append(comment)
         return comment
     }
 

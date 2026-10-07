@@ -18,6 +18,9 @@ final class PreviewPlayer {
     /// The seed the current track was played from, so the now-playing bar can
     /// open it. Nil when a track is auditioned from search.
     private(set) var nowPlayingSeed: Seed?
+    /// The profile song the current track was played from, so the now-playing
+    /// bar can open it the way it opens a seed. Nil otherwise.
+    private(set) var nowPlayingRepeat: RepeatSong?
     /// How far into the current preview playback is, in seconds. Ticks four
     /// times a second while playing, which is smooth enough for a progress bar
     /// and a "0:13" label without re-rendering the panel every frame.
@@ -42,10 +45,12 @@ final class PreviewPlayer {
     /// would interrupt it anyway, but the pill has to know it lost.
     var onWillPlay: (() -> Void)?
 
-    func play(_ track: MusicTrack, from seed: Seed? = nil) {
+    func play(_ track: MusicTrack, from seed: Seed? = nil, repeatSong: RepeatSong? = nil) {
         guard let url = track.previewURL else { return }
         onWillPlay?()
-        if seed != nil { nowPlayingSeed = seed }
+        // Whichever started it last is what the bar opens.
+        if seed != nil { nowPlayingSeed = seed; nowPlayingRepeat = nil }
+        if repeatSong != nil { nowPlayingRepeat = repeatSong; nowPlayingSeed = nil }
 
         // Same track already loaded — just resume.
         if nowPlaying?.id == track.id, let player {
@@ -62,6 +67,7 @@ final class PreviewPlayer {
         stop()
         nowPlaying = track
         nowPlayingSeed = seed
+        nowPlayingRepeat = repeatSong
         loadingTrackID = track.id
 
         loadTask = Task { [weak self] in
@@ -76,6 +82,7 @@ final class PreviewPlayer {
                 self.loadingTrackID = nil
                 self.nowPlaying = nil
                 self.nowPlayingSeed = nil
+                self.nowPlayingRepeat = nil
                 return
             }
 
@@ -118,11 +125,11 @@ final class PreviewPlayer {
         isPlaying = false
     }
 
-    func toggle(_ track: MusicTrack, from seed: Seed? = nil) {
+    func toggle(_ track: MusicTrack, from seed: Seed? = nil, repeatSong: RepeatSong? = nil) {
         if nowPlaying?.id == track.id, isPlaying {
             pause()
         } else {
-            play(track, from: seed)
+            play(track, from: seed, repeatSong: repeatSong)
         }
     }
 
@@ -139,6 +146,7 @@ final class PreviewPlayer {
         duration = nil
         nowPlaying = nil
         nowPlayingSeed = nil
+        nowPlayingRepeat = nil
         isPlaying = false
         didFinish = false
         loadingTrackID = nil

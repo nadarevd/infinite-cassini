@@ -48,6 +48,12 @@ protocol MeadowBackend: AnyObject {
     func setLiked(_ liked: Bool, activityID: UUID) async throws
     func comments(for seedID: UUID) async throws -> [SeedComment]
     func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment
+    /// The conversation under a profile's On repeat song, oldest first. Throws
+    /// `MeadowBackendError.unsupported` while the server has no such thread
+    /// (024_repeat_song_comments.sql not yet applied), so the player can say so
+    /// rather than showing an error.
+    func comments(on repeatSong: RepeatSong) async throws -> [SeedComment]
+    func addComment(_ text: String, on repeatSong: RepeatSong) async throws -> SeedComment
     func likesGivenThisWeek() async throws -> Int
 
     // Feed
