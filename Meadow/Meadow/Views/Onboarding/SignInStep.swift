@@ -140,7 +140,7 @@ struct SignInStep: View {
 
     private func signIn() async {
         guard let auth = model.auth else {
-            failure = "No backend is configured for this build."
+            failure = FriendlyError.message(for: AuthError.notConfigured, context: .signIn)
             return
         }
         isWorking = true
@@ -153,14 +153,10 @@ struct SignInStep: View {
             await model.didSignIn()
             model.finishOnboarding()
         } catch {
-            // Some refusals arrive with no message at all, which left a red
-            // box and nothing saying what was wrong with it.
-            let message = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-            failure = message.isEmpty ? "That email and password don't match. Try again or reset it." : message
-            // Better Auth says so in the message; there is no typed error to
-            // match on, so the wording is the signal.
-            let text = error.localizedDescription.lowercased()
-            needsVerification = text.contains("verif")
+            // Never the server's own words: those are logged, and the person
+            // gets a sentence about what to do next.
+            failure = FriendlyError.message(for: error, context: .signIn)
+            needsVerification = failure == FriendlyError.needsVerification
         }
     }
 
@@ -174,7 +170,7 @@ struct SignInStep: View {
             needsVerification = false
             model.toasts.show("Confirmation email sent", symbol: "envelope.fill")
         } catch {
-            failure = error.localizedDescription
+            failure = FriendlyError.message(for: error, context: .resendVerification)
         }
     }
 }

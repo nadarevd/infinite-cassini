@@ -106,6 +106,10 @@ enum AuthError: LocalizedError {
     /// backstop for anything the two ever disagree on.
     case invalidEmail
     case server(String)
+    /// Any other refusal from the auth service. The status and code are kept
+    /// apart from the wording so `FriendlyError` can choose what a person
+    /// reads; `detail` is the server's own words, for logs.
+    case http(status: Int, code: String?, detail: String)
 
     static let emailBlockedMessage = "This email can't be used to create an account."
 
@@ -127,6 +131,8 @@ enum AuthError: LocalizedError {
         case .emailBlocked: return Self.emailBlockedMessage
         case .invalidEmail: return EmailAddress.invalidMessage
         case .server(let m): return m
+        case .http(_, _, let detail):
+            return FriendlyError.copy(for: self, context: .signUp) ?? detail
         }
     }
 }
@@ -266,6 +272,10 @@ final class BetterAuthClient: MeadowAuth {
     /// account (422, USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL). There is no typed
     /// error to match, so the wording is the signal, as with verification.
     static func isAlreadyRegistered(_ error: Error) -> Bool {
+        if case AuthError.http(_, let code, let detail) = error {
+            return code?.uppercased().hasPrefix("USER_ALREADY_EXISTS") == true
+                || detail.lowercased().contains("already exists")
+        }
         let text = error.localizedDescription.lowercased()
         return text.contains("already exists") || text.contains("user_already_exists")
     }
@@ -438,26 +448,16 @@ final class BetterAuthClient: MeadowAuth {
 
             // The status and the responder are part of the error, not context
             // to be guessed at later. A bare message like "Missing or null
-            // origin" is unattributable — it could be the API, a CDN, or a
-            // corporate proxy, and those have completely different fixes.
-            // `via` names whichever middlebox answered.
+            // origin" is unattributable: it could be the API, a CDN, or a
+            // corporate proxy. `via` names whichever middlebox answered. It
+            // goes in the detail, which is logged, never shown.
             let host = http.url?.host() ?? "unknown host"
             let via = (http.value(forHTTPHeaderField: "Server")
                         ?? http.value(forHTTPHeaderField: "server"))
                         .map { " via \($0)" } ?? ""
-            // The responder is for whoever debugs it, not for someone whose
-            // password was wrong: development builds append it, shipped ones
-            // show the server's own words and nothing else.
-            #if DEBUG
-            throw AuthError.server(detail.isEmpty
-                ? "HTTP \(http.statusCode) from \(host)\(via)"
-                : "\(detail)\n\n(HTTP \(http.statusCode) from \(host)\(via))")
-            #else
-            _ = (host, via)
-            throw AuthError.server(detail.isEmpty
-                ? "Something went wrong. Try again in a moment."
-                : detail)
-            #endif
+            throw AuthError.http(status: http.statusCode,
+                                 code: json?["code"] as? String,
+                                 detail: "\(detail) (HTTP \(http.statusCode) from \(host)\(via))")
         }
     }
 }
