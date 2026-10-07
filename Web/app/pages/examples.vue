@@ -11,7 +11,7 @@ useMeadowSeo({ title: 'A few ways to wander — Meadow', description: 'Three exa
       <article><Sunrise :size="28" /><h2>The long way home</h2><p>Take a walk through the park and discover a seed nearby. Stop for a preview. Collect a song you might never have searched for.</p></article>
       <article><TrainFront :size="28" /><h2>A familiar route</h2><p>Plant the song that has been keeping you company on your commute. Someone who walks the same way to the station can collect it.</p></article>
     </section>
-    <AppStoreLink class="button button-primary page-cta">Get Meadow <ArrowRight :size="16" /></AppStoreLink>
+    <AppStoreLink class="button button-primary page-cta">Join the beta <ArrowRight :size="16" /></AppStoreLink>
     <MeadowFilm />
   </main>
 </template>

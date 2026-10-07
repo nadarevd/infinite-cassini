@@ -233,14 +233,17 @@ function position(index: number) {
       Where the tour lets out.
 
       Four cards make a case and then stop; without this the only next move on
-      the page is to keep scrolling. Meadow is not on the App Store yet, so the
-      primary button cannot be "download". It is the walkthrough, with the
+      the page is to keep scrolling. The site-wide CTA already points at the
+      TestFlight beta, so the primary button here joins it, with the walkthrough and the
       playable demo beside it for anyone who would rather try than read.
     -->
     <div class="tour-cta">
-      <p class="tour-cta-line">Meadow is not out yet. Here is the whole idea, in two minutes.</p>
+      <p class="tour-cta-line">Meadow is in public beta. Here is the whole idea, in two minutes.</p>
       <div class="tour-cta-actions">
-        <NuxtLink to="/product" class="button button-primary">
+        <AppStoreLink class="button button-primary">
+          Join the beta <ArrowRight :size="15" />
+        </AppStoreLink>
+        <NuxtLink to="/product" class="button button-ghost">
           See how Meadow works <ArrowRight :size="15" />
         </NuxtLink>
         <NuxtLink to="/demo" class="button button-ghost">

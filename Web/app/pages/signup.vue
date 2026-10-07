@@ -1,31 +1,24 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
-useMeadowSeo({ title: 'Get early access — Meadow', description: 'Request launch updates for Meadow on iOS.' })
-const email = ref('')
-function requestAccess() {
-  const subject = encodeURIComponent('Meadow launch updates')
-  const body = encodeURIComponent(`Hi Meadow,\n\nPlease let me know when Meadow launches on iOS.\n\nMy email: ${email.value}`)
-  window.location.href = `mailto:admin@plantasong.com?subject=${subject}&body=${body}`
-}
+useMeadowSeo({ title: 'Join the beta — Meadow', description: 'Meadow is in public beta on TestFlight. Install TestFlight on your iPhone, then open the Meadow invite.' })
 </script>
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">Early access</p><h1>Hear when Meadow launches</h1><p class="page-description">Meadow is coming to iOS. Send us your email to hear when it is on the App Store.</p></header>
-    <form class="signup-form" @submit.prevent="requestAccess">
-      <label for="email">Email address</label>
-      <input id="email" v-model="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-      <button type="submit" class="button button-primary">Request launch updates <ArrowRight :size="16" /></button>
-      <p class="form-note">Opens your email app so you can send your request. This website does not save your email or create an account.</p>
-    </form>
+    <header class="page-intro"><p class="eyebrow">Public beta on TestFlight</p><h1>Join the Meadow beta</h1><p class="page-description">Meadow is not on the App Store yet, but anyone with an iPhone can try it today through Apple's TestFlight.</p></header>
+    <ol class="beta-steps body-copy">
+      <li>On your iPhone, install <a class="text-link" href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener noreferrer">TestFlight</a> from the App Store. It is free and made by Apple.</li>
+      <li>Open the Meadow invite below on the same iPhone and tap Accept, then Install.</li>
+      <li>Head outside. Seeds show up on the map when you are nearby.</li>
+    </ol>
+    <AppStoreLink class="button button-primary page-cta">Join on TestFlight <ArrowRight :size="16" /></AppStoreLink>
+    <p class="form-note">iPhone only for now. Collecting is free, and the beta has nothing to buy.</p>
     <p class="body-copy">Already using Meadow? <NuxtLink to="/login" class="text-link">Sign in through the iOS app.</NuxtLink></p>
   </main>
 </template>
 
 <style scoped>
-.signup-form { max-width: 440px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
-label { font-size: 13px; font-weight: 500; }
-input { width: 100%; border: 1px solid #cdd5cd; background: white; border-radius: 6px; min-height: 50px; padding: 12px; font-size: 16px; }
-.signup-form .button { min-height: 48px; margin-top: 6px; }
-.form-note { margin: 0; }
+.beta-steps { max-width: 560px; padding-left: 1.25em; margin: 0 0 28px; display: flex; flex-direction: column; gap: 10px; }
+.page-cta { margin-bottom: 14px; }
+.form-note { margin: 0 0 32px; }
 </style>

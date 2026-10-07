@@ -27,13 +27,14 @@ reduced motion starts paused and disables transitions. Carousel colors inherit
 so a future theme toggle can update the same tokens.
 
 Navigation no longer exposes login/signup buttons. Acquisition CTAs use
-`AppStoreLink.vue`; replace `APP_STORE_URL` in `app/utils/appStore.ts` with the
+`AppStoreLink.vue`, which currently opens the public TestFlight beta
+(`TESTFLIGHT_URL`) in a new tab. At App Store launch, replace `APP_STORE_URL` in `app/utils/appStore.ts` with the
 real listing before launch. The current `id0000000000` URL is intentionally a
 placeholder and does not resolve to Meadow.
 
 Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,
 with discovery (150 m), reveal (80 m), collection (50 m), and free planting
-(5/week) checked against `GameRules` in `Meadow/Models/Seed.swift`. Older
+(10/week) checked against `GameRules` in `Meadow/Models/Seed.swift`. Older
 native README claims about auth and subscriptions are stale. Do not market
 production notifications as an available feature.
 

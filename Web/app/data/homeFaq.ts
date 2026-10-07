@@ -19,7 +19,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "Is collecting really free?",
     answer:
-      "Yes. There is no daily collecting limit and no garden cap. Free accounts also get five plants each week, and those seeds stay in the world for seven days.",
+      "Yes. There is no daily collecting limit and no garden cap. Free accounts also get ten plants each week, and those seeds stay in the world for seven days.",
   },
   {
     question: "Can I browse songs in another city?",
@@ -34,7 +34,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "When can I get Meadow?",
     answer:
-      "Meadow is coming to iOS. There is no public App Store listing yet. Request launch updates to hear when it is available. Android is not currently planned.",
+      "Right now, through the public beta on TestFlight. Install Apple's free TestFlight app on your iPhone, then open the Meadow invite link from this site. There is no App Store listing yet, and Android is not currently planned.",
   },
 ];
 

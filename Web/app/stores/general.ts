@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { APP_STORE_RELEASED, APP_STORE_URL } from "~/utils/appStore";
+import { CTA_URL } from "~/utils/appStore";
 
 /**
  * Site-wide behaviour that more than one component needs.
@@ -48,15 +48,12 @@ export const useGeneralStore = defineStore("general", () => {
    * Every call-to-action button routes through here — "Get Meadow",
    * "Get Meadow+", "Let's wander", "Find your soundtrack", and the rest.
    *
-   * Meadow is not on the App Store yet, so the honest answer is a toast.
-   * Flipping `APP_STORE_RELEASED` turns all of them into real links at once.
+   * AppStoreLink is now a real link, so this is only for code that needs to
+   * open the beta programmatically. It opens the TestFlight invite (or the
+   * App Store, once released) in a new tab.
    */
   function onCTAClick() {
-    if (APP_STORE_RELEASED) {
-      window.location.href = APP_STORE_URL;
-      return;
-    }
-    showToast("Meadow is coming soon.");
+    window.open(CTA_URL, "_blank", "noopener");
   }
 
   return { toast, showToast, dismissToast, onCTAClick };

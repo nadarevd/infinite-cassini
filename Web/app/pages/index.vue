@@ -2,6 +2,7 @@
 import DiscoveryHero from '~/components/DiscoveryHero.vue'
 import HomeSections from '~/components/HomeSections.vue'
 import { HOME_FAQ } from '~/data/homeFaq'
+import { TESTFLIGHT_URL } from '~/utils/appStore'
 useMeadowSeo({ title: 'Meadow — Songs left in real places', description: 'Meadow is an iOS app for leaving songs in real places. Walk within 80 m of a seed to hear it, and within 50 m to keep it.' })
 useHead({
   link: [
@@ -34,7 +35,7 @@ useHead({
  * MobileApplication states what Meadow is. One @graph, linked by @id, so the
  * publisher is stated once.
  *
- * No offers: Meadow is not on the App Store yet and /pricing says nothing is
+ * No offers: Meadow is a TestFlight beta, not on the App Store yet, and /pricing says nothing is
  * charged for, so a price here would be a claim the page does not make. No
  * rating either, for the same reason. The FAQPage is built from HOME_FAQ,
  * the same list the accordion renders.
@@ -74,6 +75,7 @@ useHead({
             url: homeUrl,
             image: `${SITE_URL}${DEFAULT_OG_IMAGE}`,
             description: 'Leave a song in a real place. Walk nearby to discover what someone else left behind, and collect it for good.',
+            installUrl: TESTFLIGHT_URL,
             publisher: { '@id': organizationId },
           },
           faqPageSchema(HOME_FAQ, homeUrl),

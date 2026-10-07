@@ -81,8 +81,8 @@ onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQ
       <h1 id="hero-title"><img src="/meadow-logo.svg" alt="Meadow" width="169" height="39" fetchpriority="high" /></h1>
       <p class="hero-promise">Songs left in places.<br />Found on foot.</p>
       <p class="hero-summary">Walk within 80 metres of a seed to hear it, and within 50 to keep it.<br class="desktop-break" /> Plant your own where you stand.</p>
-      <AppStoreLink class="button hero-cta">Get Meadow <ArrowRight :size="18" /></AppStoreLink>
-      <p class="ios-note">Coming to iOS · Collecting is free</p>
+      <AppStoreLink class="button hero-cta">Join the beta <ArrowRight :size="18" /></AppStoreLink>
+      <p class="ios-note">Public beta on TestFlight · iPhone · Collecting is free</p>
     </div>
     <div class="hero-bottom"><a href="#inside-meadow" aria-label="Explore Meadow" title="Explore Meadow"><ArrowDown :size="22" /></a><button class="motion-toggle" :title="paused ? 'Play background video' : 'Pause background video'" :aria-label="paused ? 'Play background video' : 'Pause background video'" @click="togglePlayback"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button></div>
   </section>

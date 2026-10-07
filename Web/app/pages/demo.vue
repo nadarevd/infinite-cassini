@@ -52,7 +52,7 @@ const steps = [
         </ol>
 
         <AppStoreLink class="button button-primary cta"
-          >Get Meadow for iOS <ArrowRight :size="16"
+          >Join the iOS beta <ArrowRight :size="16"
         /></AppStoreLink>
 
       </div>

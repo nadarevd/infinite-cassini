@@ -238,7 +238,10 @@ const questions = [
             </ul>
 
             <div class="mt-7 flex flex-wrap items-center gap-3">
-              <a class="button button-primary" v-bind="DISCORD_LINK_ATTRS">
+              <AppStoreLink class="button button-primary"
+                >Join the beta <ArrowUpRight :size="16"
+              /></AppStoreLink>
+              <a class="button button-ghost" v-bind="DISCORD_LINK_ATTRS">
                 <BaseDiscordIcon :size="16" /> Join the Community
               </a>
               <NuxtLink class="button button-ghost" to="/demo"
@@ -396,7 +399,7 @@ const questions = [
     <p
       class="mt-12 max-w-[460px] text-[11px] leading-[1.9] text-[var(--muted-foreground)]"
     >
-      Meadow is in beta and is not yet on the App Store. The beta contains no
+      Meadow is in public beta on TestFlight and is not yet on the App Store. The beta contains no
       subscription at all, so nothing on this page can be bought today. Prices shown are the planned pricing once the beta ends and
       may change before then. The founding-planter terms above will not.
       Introductory offer is for eligible new subscribers on the monthly plan;

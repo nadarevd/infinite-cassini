@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight, Menu, X } from '@lucide/vue'
 import MeadowFooter from '~/components/MeadowFooter.vue'
+import { CTA_URL } from '~/utils/appStore'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/700.css'
@@ -12,7 +13,7 @@ const links = [
   { label: 'Pricing', to: '/pricing' },
   { label: 'Resources', to: '/resources' },
   { label: 'Team', to: '/team' },
-  { label: 'Try it out now', to: '/demo' },
+  { label: 'Try it out now', to: CTA_URL, external: true },
 ]
 watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 
@@ -40,14 +41,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154"
               height="36" /></NuxtLink>
           <div class="desktop-nav">
-            <NuxtLink v-for="link in links" :key="link.to" :to="link.to" class="nav-link">{{ link.label }}</NuxtLink>
+            <NuxtLink v-for="link in links" :key="link.to" :to="link.to" :target="link.external ? '_blank' : undefined"
+              :rel="link.external ? 'noopener noreferrer' : undefined" class="nav-link">{{ link.label }}</NuxtLink>
           </div>
           <div class="desktop-actions">
             <a class="discord-icon" v-bind="DISCORD_LINK_ATTRS" title="Meadow on Discord"
               aria-label="Meadow on Discord">
               <BaseDiscordIcon :size="17" />
             </a>
-            <AppStoreLink class="button button-primary">Get Meadow
+            <AppStoreLink class="button button-primary">Join the beta
               <ArrowRight :size="15" />
             </AppStoreLink>
           </div>
@@ -70,14 +72,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
         :saturation="150" :aberration="0" over-light
         tint="linear-gradient(176deg, rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.91) 46%, rgb(255 255 255 / 0.94))">
         <nav id="mobile-navigation" class="mobile-nav-body" aria-label="Mobile navigation">
-          <NuxtLink v-for="(link, index) in links" :key="link.to" :to="link.to" class="nav-link"
+          <NuxtLink v-for="(link, index) in links" :key="link.to" :to="link.to" :target="link.external ? '_blank' : undefined"
+            :rel="link.external ? 'noopener noreferrer' : undefined" class="nav-link"
             :style="{ '--payload-index': index }">{{ link.label }}</NuxtLink>
           <div class="mobile-actions" :style="{ '--payload-index': links.length }">
             <a class="discord-icon" v-bind="DISCORD_LINK_ATTRS" title="Meadow on Discord"
               aria-label="Meadow on Discord">
               <BaseDiscordIcon :size="18" />
             </a>
-            <AppStoreLink class="button button-primary">Get Meadow
+            <AppStoreLink class="button button-primary">Join the beta
               <ArrowRight :size="15" />
             </AppStoreLink>
           </div>
