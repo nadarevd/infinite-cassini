@@ -19,6 +19,10 @@ enum Autopilot {
         /// Starts a one-hour auto-collect session on the simulated walk, for
         /// the Live Activity.
         case collect
+        /// Opens the Explore map's activity sheet (the latest five).
+        case inbox
+        /// Opens the Feed's full Activity sheet.
+        case activity
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)

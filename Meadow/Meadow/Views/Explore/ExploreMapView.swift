@@ -30,6 +30,7 @@ struct ExploreMapView: View {
     @State private var showQuests = false
     @State private var showAppleMusic = false
     @State private var showMapLook = false
+    @State private var showInbox = false
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
     @State private var mapHeight: Double = 1
@@ -203,6 +204,23 @@ struct ExploreMapView: View {
             @Bindable var model = model
             MapLookSheet(selection: $model.settings.mapLook)
         }
+        // The latest few, over the map rather than instead of it: a glance,
+        // with "See all" for the rest. No background of its own, so the
+        // partial detent gets the system's Liquid Glass, as Quests does.
+        .sheet(isPresented: $showInbox) {
+            NotificationInboxView(limit: 5)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .task {
+            await model.notifications.refreshUnreadCount()
+            #if DEBUG
+            if Autopilot.scene == .inbox {
+                try? await Task.sleep(for: .seconds(3))
+                showInbox = true
+            }
+            #endif
+        }
         .sheet(isPresented: $showQuests) {
             QuestsView()
                 .presentationDetents([.medium, .large])
@@ -228,6 +246,8 @@ struct ExploreMapView: View {
                     .accessibilityLabel("Your profile")
 
                     Spacer(minLength: 0)
+
+                    inboxButton
 
                     CollectSessionButton()
 
@@ -371,6 +391,34 @@ struct ExploreMapView: View {
     /// `Picker` wants a plain binding; `settings` is a struct behind a `didSet`.
     private var mapLookSelection: Binding<MapLook> {
         Binding { model.settings.mapLook } set: { model.settings.mapLook = $0 }
+    }
+
+    /// What happened to your seeds and posts, without leaving the map.
+    private var inboxButton: some View {
+        let unread = model.notifications.unreadCount
+
+        return Button {
+            showInbox = true
+        } label: {
+            Image(systemName: "bell")
+                .font(.title3)
+                .frame(width: 40, height: 40)
+                .overlay(alignment: .topTrailing) {
+                    if unread > 0 {
+                        Text(unread, format: .number)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor, in: Capsule())
+                            .offset(x: 6, y: -4)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+        }
+        .glassEffect(.regular, in: .circle)
+        .accessibilityLabel(unread > 0 ? "Activity, \(unread) unread" : "Activity")
+        .animation(.bouncy, value: unread)
     }
 
     /// Quests live here rather than in the tab bar — they're a thing you do

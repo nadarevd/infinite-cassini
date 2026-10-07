@@ -151,15 +151,27 @@ extension MeadowNotification {
     /// its labels: this exact sentence has to appear in two places — the inbox
     /// and, later, a push payload built on the server from the same event — and
     /// two copies of it would drift within a release.
-    var message: String {
+    var message: String { message(calling: nil) }
+
+    /// The sentence with the subject named more precisely than the payload
+    /// can ("your photo" rather than "your post"), once the row knows it.
+    func message(calling subject: String?) -> String {
+        let action = action(calling: subject)
+        return kind.hasActors ? "\(actorPhrase) \(action)" : action
+    }
+
+    /// The sentence without the people, so a row can set their names in bold.
+    func action(calling subject: String? = nil) -> String {
+        let name = subject ?? subjectName
         switch kind {
-        case .liked:     "\(actorPhrase) liked \(subjectName)"
-        case .commented: "\(actorPhrase) commented on \(subjectName)"
-        case .reposted:  "\(actorPhrase) reposted \(subjectName)"
-        case .followed:  "\(actorPhrase) followed you"
-        case .pickedUp:  "\(actorPhrase) picked up \(subjectName)"
-        case .trending:  "\(subjectName) is gaining traction"
-        case .grew(let stage): "\(subjectName) grew into a \(stage.label)"
+        case .liked:     return "liked \(name)"
+        case .commented: return "commented on \(name)"
+        case .reposted:  return "reposted \(name)"
+        case .followed:  return "followed you"
+        case .pickedUp:  return "picked up \(name)"
+        // No actor: the subject opens the sentence, so it is capitalised.
+        case .trending:  return "\(name.capitalizedFirst) is gaining traction"
+        case .grew(let stage): return "\(name.capitalizedFirst) grew into a \(stage.label)"
         }
     }
 
@@ -227,4 +239,8 @@ extension MeadowNotification {
         lastEventAt = max(lastEventAt, date)
         isRead = false
     }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

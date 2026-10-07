@@ -125,6 +125,17 @@ protocol MeadowBackend: AnyObject {
     /// client built. Each backend takes the parts it needs.
     func markNotificationsRead(_ notifications: [MeadowNotification]) async throws
 
+    /// The posts (and plantings, whose activity id is the seed id) a page of
+    /// notifications refers to, in one request. A notification row carries
+    /// only an id and a short title, which names nothing for a photo or a
+    /// song; this is what lets every row show *which* post it is about.
+    /// Ids that no longer resolve (deleted, blocked) are simply absent.
+    func activities(ids: [UUID]) async throws -> [Activity]
+
+    /// The newest comments under these activities, newest first, in one
+    /// request, so a "commented on" row can quote what was said.
+    func recentComments(on activityIDs: [UUID], limit: Int) async throws -> [SeedComment]
+
     /// Marks everything read, including rows never scrolled to. The explicit
     /// "clear" gesture, which is not the same as having seen a page.
     func markAllNotificationsRead() async throws

@@ -28,9 +28,12 @@ final class NotificationInbox {
     private var cursor: String?
     private var loadTask: Task<Void, Never>?
     unowned let backend: MeadowBackend
+    /// What each row is about, resolved in a batch per page.
+    let subjects: NotificationSubjects
 
     init(backend: MeadowBackend) {
         self.backend = backend
+        self.subjects = NotificationSubjects(backend: backend)
     }
 
     // MARK: - Loading
@@ -39,6 +42,7 @@ final class NotificationInbox {
     func clear() {
         loadTask?.cancel()
         items = []
+        subjects.clear()
         unreadCount = 0
         cursor = nil
         reachedEnd = false
@@ -76,6 +80,7 @@ final class NotificationInbox {
             reachedEnd = page.nextCursor == nil
             unreadCount = page.unreadCount
             failure = nil
+            await subjects.load(for: page.items)
         } catch is CancellationError {
             // A refresh superseding a load in flight is the feature working.
         } catch let error as URLError where error.code == .cancelled {

@@ -52,7 +52,12 @@ struct FeedView: View {
             // The badge has to be right before anyone opens the inbox, and
             // the moment it is most likely to be stale is the one where the
             // app has just come back.
-            .task { await model.notifications.refreshUnreadCount() }
+            .task {
+                #if DEBUG
+                if Autopilot.scene == .activity { showInbox = true }
+                #endif
+                await model.notifications.refreshUnreadCount()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
                 // Patched in place, never refetched: a like from a profile lane
                 // must not throw away the page you have scrolled through.

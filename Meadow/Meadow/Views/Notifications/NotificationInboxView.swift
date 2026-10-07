@@ -1,40 +1,73 @@
 import SwiftUI
 
 /// Everything that has happened to you, newest first.
+///
+/// One view for both ways in: the Feed's bell opens the whole list, and the
+/// Explore map's bell opens the latest few (`limit`) in a glass sheet with a
+/// "See all" that pushes the whole list into the same stack. Rows, routing and
+/// read-marking are shared, so the two cannot drift.
 struct NotificationInboxView: View {
-    @Environment(AppModel.self) private var model
+    /// Rows to show before "See all"; nil for the whole inbox.
+    var limit: Int?
 
-    private var inbox: NotificationInbox { model.notifications }
-
-    @State private var openProfile: UUID?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationDestination(item: $openProfile) { id in
-                    PublicProfileView(userID: id)
-                }
-                .navigationTitle("Activity")
-                .navigationBarTitleDisplayMode(.inline)
+            NotificationList(limit: limit, closeSheet: { dismiss() })
                 .toolbar {
-                    if inbox.unreadCount > 0 {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Mark all read", systemImage: "checkmark.circle") {
-                                Task { await inbox.markAllRead() }
-                            }
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+/// The list itself, and where each row leads.
+struct NotificationList: View {
+    var limit: Int?
+    /// Dismisses the sheet this lives in. A seed opens in the player, which
+    /// sits under every sheet, so the sheet has to get out of the way first.
+    var closeSheet: () -> Void
+
+    @Environment(AppModel.self) private var model
+    @State private var openPost: Activity?
+    @State private var openProfile: UUID?
+    @State private var showsAll = false
+
+    private var inbox: NotificationInbox { model.notifications }
+
+    private var shown: [MeadowNotification] {
+        limit.map { Array(inbox.items.prefix($0)) } ?? inbox.items
+    }
+
+    var body: some View {
+        content
+            .navigationTitle("Activity")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(item: $openPost) { PostDetailView(activity: $0) }
+            .navigationDestination(item: $openProfile) { PublicProfileView(userID: $0) }
+            .navigationDestination(isPresented: $showsAll) {
+                NotificationList(limit: nil, closeSheet: closeSheet)
+            }
+            .toolbar {
+                if inbox.unreadCount > 0 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Mark all read", systemImage: "checkmark") {
+                            Task { await inbox.markAllRead() }
                         }
                     }
                 }
-                .refreshable { await inbox.refresh() }
-                .task {
-                    await inbox.refresh()
-                    // Opening the inbox is the act of reading it. Only what is
-                    // actually on screen, though — a page never scrolled to
-                    // has not been seen, and "Mark all read" is the gesture
-                    // for deciding otherwise.
-                    await inbox.markRead(inbox.items)
-                }
-        }
+            }
+            .refreshable { await inbox.refresh() }
+            .task {
+                if inbox.items.isEmpty || limit != nil { await inbox.refresh() }
+                // Opening the inbox is the act of reading it. Only what is
+                // actually on screen, though: a page never scrolled to has
+                // not been seen, and "Mark all read" is the gesture for that.
+                await inbox.markRead(shown)
+            }
     }
 
     @ViewBuilder
@@ -50,36 +83,84 @@ struct NotificationInboxView: View {
                 description: Text("Likes, comments and pickups on what you plant show up here."))
         } else {
             List {
-                ForEach(inbox.items) { notification in
+                ForEach(shown) { notification in
                     Button {
                         open(notification)
                     } label: {
-                        NotificationRowView(notification: notification)
+                        NotificationRowView(notification: notification,
+                                            preview: inbox.subjects.preview(for: notification))
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(notification.isRead ? Color.clear : Color.accentColor.opacity(0.06))
-                    .onAppear { inbox.loadMoreIfNeeded(currentItem: notification) }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    // No rule between the title and the first row.
+                    .listRowSeparator(notification.id == shown.first?.id ? .hidden : .automatic, edges: .top)
+                    .onAppear {
+                        if limit == nil { inbox.loadMoreIfNeeded(currentItem: notification) }
+                    }
                 }
 
-                if inbox.isLoadingMore {
+                if limit != nil, inbox.items.count > shown.count || !inbox.reachedEnd {
+                    Button {
+                        showsAll = true
+                    } label: {
+                        HStack {
+                            Text("See all activity")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, NotificationRowView.horizontalPadding)
+                        .padding(.vertical, 14)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden, edges: .bottom)
+                }
+
+                if inbox.isLoadingMore, limit == nil {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
             .listStyle(.plain)
+            // Lets a glass sheet show through, and keeps the full-height sheet
+            // on the system's own background.
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
         }
     }
 
-    /// A row is a way back to the thing it is about. A follow has no object
-    /// beyond the person, so it opens them.
+    /// A row is a way back to the thing it is about.
     private func open(_ notification: MeadowNotification) {
         Task { await inbox.markRead([notification]) }
 
-        if let seedID = notification.subject.seedID {
-            model.openSeed(seedID)
-        } else if notification.subject == .you, let actor = notification.actors.first {
-            openProfile = actor.id
+        let post = notification.subject.wireID.flatMap { inbox.subjects.posts[$0] }
+        switch NotificationDestination.of(notification, post: post) {
+        case .post(let activity):
+            openPost = activity
+        case .seed(let id):
+            closeSheet()
+            if let seed = post?.seed, seed.id == id { model.open(seed) } else { model.openSeed(id) }
+        case .profile(let id):
+            openProfile = id
+        case .resolvePost(let id):
+            // The batch has not landed (or failed): fetch this one now.
+            Task {
+                if let activity = try? await model.backend.activities(ids: [id]).first {
+                    openPost = activity
+                } else {
+                    model.toasts.show("That post is gone now.", symbol: "clock.badge.xmark")
+                }
+            }
+        case nil:
+            break
         }
     }
 }
