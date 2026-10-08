@@ -82,6 +82,13 @@ struct SeedPlayerView: View {
     /// to plant it instead of describing a seed that does not exist.
     private var isUnplanted: Bool { appleTrack != nil && openableSeed == nil }
 
+    /// The Music app's song when it can be planted: unplanted, and a store
+    /// song (a library-only one has no catalogue id for anyone to play).
+    private var plantableAppleTrack: MusicTrack? {
+        guard isUnplanted, let appleTrack, appleTrack.provider != .appleMusic else { return nil }
+        return appleTrack
+    }
+
     /// The system player posts nothing as a song plays, so its position is
     /// read on a timer, and only while there is a bar on screen to show it.
     private var pollsAppleMusic: Bool {
@@ -412,7 +419,8 @@ struct SeedPlayerView: View {
                 if stage.pill > 0 || player.detent == .pill {
                     PlayerPillContent(track: track, seed: openableSeed, repeatSong: openableRepeat,
                                       isPreviewOnly: player.seed == nil && appleTrack == nil
-                                          && openableRepeat == nil)
+                                          && openableRepeat == nil,
+                                      plant: plantableAppleTrack.map { track in { plantTrack = track } })
                         .frame(height: pillHeight)
                         .contentShape(.rect)
                         .onTapGesture(perform: openFromPill)

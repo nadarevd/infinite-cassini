@@ -16,6 +16,8 @@ final class AppModel {
     let toasts = ToastCenter()
     /// The Apple Music playlist collected songs go to. See `AppModel+MyMeadow`.
     let myMeadow: MyMeadowPlaylist
+    /// "Add to Apple Music queue". See `AppModel+MyMeadow`.
+    let appleMusicQueue: AppleMusicQueue
     /// The timed auto-collect session, and its Live Activity.
     let collectSession: CollectSession
     /// Where profile photos go.
@@ -449,6 +451,9 @@ final class AppModel {
         myMeadow = MyMeadowPlaylist(library: resolvedBackend is MockBackend
                                     ? DemoMusicLibrary() as any MusicLibraryWriting
                                     : AppleMusicLibrary())
+        appleMusicQueue = AppleMusicQueue(player: resolvedBackend is MockBackend
+                                          ? DemoMusicQueue() as any MusicQueueing
+                                          : SystemMusicQueue())
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
@@ -468,6 +473,7 @@ final class AppModel {
         }
         startCommunitySimulation()
         Task { await myMeadow.refreshAccess() }
+        Task { await appleMusicQueue.refreshAccess() }
         observeReactions()
     }
 
@@ -1120,6 +1126,7 @@ final class AppModel {
         settings.provider = kind
         catalog = MusicCatalogFactory.catalog(for: kind)
         Task { await myMeadow.refreshAccess() }
+        Task { await appleMusicQueue.refreshAccess() }
         toasts.show("Music provider: \(kind.displayName)", symbol: kind.symbolName)
     }
 

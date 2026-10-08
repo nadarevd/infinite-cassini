@@ -158,6 +158,12 @@ struct GardenView: View {
                                             Task { await model.addToMyMeadow(seed.track) }
                                         }
                                     }
+                                    if model.offersAppleMusicQueue(for: seed.track) {
+                                        Button("Add to Apple Music Queue",
+                                               systemImage: "text.line.last.and.arrowtriangle.forward") {
+                                            Task { await model.addToAppleMusicQueue(seed.track) }
+                                        }
+                                    }
                                 }
                                 .id(seed.id)
                                 Divider().padding(.leading, 80)

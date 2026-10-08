@@ -56,6 +56,7 @@ private struct SongSearchScreen: View {
     var onClose: () -> Void
     var onSelect: (MusicTrack) -> Void
 
+    @Environment(AppModel.self) private var model
     @FocusState private var isSearchFocused: Bool
 
     // The field sits in a plain stack above the content, never in a
@@ -77,7 +78,10 @@ private struct SongSearchScreen: View {
             SongSearchContent(search: search, onSelect: onSelect)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .scrollDismissesKeyboard(.interactively)
+        // Matches feed search: touching the results dismisses the keyboard.
+        .scrollDismissesKeyboard(.immediately)
+        // So does starting a preview from a row.
+        .onChange(of: model.player.nowPlaying?.id) { isSearchFocused = false }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

@@ -56,10 +56,14 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                // Works whichever provider is picked: it reads the Music app,
+                // not the catalogue Meadow searches.
+                Toggle("Show what I'm playing in Apple Music", isOn: appleMusicBinding)
             } header: {
                 Text("Music provider")
             } footer: {
-                Text("Switching never changes your seeds or your garden. The free Preview Catalog works for everyone; Apple Music needs your own subscription and lets you save songs to your playlists.")
+                Text("Switching never changes your seeds or your garden. The free Preview Catalog works for everyone; Apple Music needs your own subscription and lets you save songs to your playlists and queue.\n\nShowing what you're playing puts the Music app's song in Meadow's player, where its play button controls it. If you've planted that song, it opens your nearest seed; if not, you can plant it.")
             }
 
             if model.offersMyMeadow {
@@ -67,14 +71,6 @@ struct SettingsView: View {
                     Toggle("Add collected songs to \(MyMeadowPlaylist.name)",
                            isOn: $model.settings.autoAddToMyMeadow)
                 }
-            }
-
-            // Its own section because it works whichever provider is picked:
-            // it reads the Music app, not the catalogue Meadow searches.
-            Section {
-                Toggle("Show what I'm playing in Apple Music", isOn: appleMusicBinding)
-            } footer: {
-                Text("The player shows the song the Music app is playing and its play button controls it. If you've planted that song, it opens your nearest seed; if not, you can plant it.")
             }
 
             Section {

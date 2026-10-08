@@ -34,9 +34,9 @@ struct ExploreMapView: View {
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
     @State private var mapHeight: Double = 1
-    /// The Apple Music explainer has been answered, either way. It asks once:
-    /// the Settings toggle is where the answer can be changed later.
-    @AppStorage("meadow.appleMusicExplainerDismissed") private var appleMusicExplainerDismissed = false
+    /// When the Apple Music explainer shows. A "Not now" earns one more look
+    /// a few days later; Settings → Music provider can change it any time.
+    @State private var appleMusicPrompt = AppleMusicPrompt.load()
 
     /// Marker size in points; seeds closer together than this on screen merge.
     private static let clusterRadiusPoints: Double = 46
@@ -274,7 +274,7 @@ struct ExploreMapView: View {
                 NearestSeedHintView(hint: model.nearestSeed, mapHeading: cameraHeading)
             }
 
-            if !appleMusicExplainerDismissed, !model.settings.showsAppleMusic {
+            if appleMusicPrompt.isShown(featureOn: model.settings.showsAppleMusic) {
                 appleMusicExplainer
             }
         }
@@ -291,18 +291,22 @@ struct ExploreMapView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Listening in Apple Music?")
                     .font(.subheadline.weight(.semibold))
-                Text("Meadow can show the song in its player, open your seed of it, or let you plant it here.")
+                Text("Meadow can show the song in its player and let you plant it right here. You can change this in Settings.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Show What I'm Playing") {
-                    appleMusicExplainerDismissed = true
+                    appleMusicPrompt.accept()
+                    appleMusicPrompt.save()
                     Task { await model.setShowsAppleMusic(true) }
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.small)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Not now", systemImage: "xmark") { appleMusicExplainerDismissed = true }
+            Button("Not now", systemImage: "xmark") {
+                appleMusicPrompt.dismiss()
+                appleMusicPrompt.save()
+            }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)

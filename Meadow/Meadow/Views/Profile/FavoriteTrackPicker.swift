@@ -16,6 +16,7 @@ struct FavoriteTrackPicker: View {
     @State private var isSearching = false
     @State private var searchTask: Task<Void, Never>?
     @State private var failure: String?
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         List {
@@ -47,6 +48,10 @@ struct FavoriteTrackPicker: View {
             }
         }
         .searchable(text: $query, prompt: "Song or artist")
+        .searchFocused($isSearchFocused)
+        .onSubmit(of: .search) { isSearchFocused = false }
+        // Matches feed search: touching the results dismisses the keyboard.
+        .scrollDismissesKeyboard(.immediately)
         .autocorrectionDisabled()
         .navigationTitle("On repeat")
         .navigationBarTitleDisplayMode(.inline)

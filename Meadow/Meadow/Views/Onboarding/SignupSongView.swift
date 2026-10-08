@@ -63,7 +63,9 @@ struct SignupSongView: View {
                     Spacer()
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            // Matches feed search: the first touch on the results is a request
+            // to read them, and the keyboard was covering them.
+            .scrollDismissesKeyboard(.immediately)
             // A short result list never scrolls, so never sees the swipe.
             .scrollBounceBehavior(.always)
             .environment(\.listInset, Meadow.margin)
@@ -75,6 +77,9 @@ struct SignupSongView: View {
         // way to stop it short of finding it again. The sound belongs to the
         // row: when the row goes, so does the audition.
         .onChange(of: search?.query) { stopAudition() }
+        // A preview started from a row means the results are being used, not
+        // typed into: the keyboard steps aside.
+        .onChange(of: model.player.nowPlaying?.id) { isSearchFocused = false }
         .onDisappear(perform: stop)
     }
 
