@@ -164,7 +164,7 @@ struct SeedPlayerView: View {
 
     /// The one size the wash is drawn at, a little over the largest phone's
     /// screen so it is only ever scaled down. See `surface`.
-    private static let washSize = CGSize(width: 440, height: 960)
+    private nonisolated static let washSize = CGSize(width: 440, height: 960)
 
     private func restingReach(full: CGFloat, expanded: CGFloat) -> CGFloat {
         switch player.detent {
