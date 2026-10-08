@@ -40,12 +40,6 @@ struct PlayerFullContent<Handle: Gesture>: View, Equatable {
             && lhs.comments == rhs.comments && lhs.expansion == rhs.expansion
     }
 
-    private static var planted: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
-
-    /// Room the floating composer takes over the end of the list: its 46pt,
-    /// the 17pt under it, and a little air so the last comment clears it.
-    private static var composerClearance: CGFloat { 46 + 17 + 10 }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The song on top and the people below, apart: Figma sets 34pt
@@ -64,13 +58,17 @@ struct PlayerFullContent<Handle: Gesture>: View, Equatable {
                               moderation: planter.flatMap { $0.id == seed.planterID ? $0.actor : nil },
                               hideSeed: hideSeed,
                               appleMusicURL: seed.track.externalURL)
+                    .equatable()
             }
             .padding(.horizontal, 20)
             .padding(.top, 30)
             .contentShape(.rect)
             .gesture(handle)
 
-            commentList
+            PlayerSeedThread(seed: seed, planter: planter, comments: comments,
+                             openPlanter: openPlanter, hideAuthor: hideAuthor,
+                             onScrollOffset: onScrollOffset)
+                .equatable()
                 .padding(.top, 24)
         }
         .overlay(alignment: .bottom) {
@@ -79,122 +77,5 @@ struct PlayerFullContent<Handle: Gesture>: View, Equatable {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 17)
         }
-    }
-
-    // MARK: - Planter
-
-    @ViewBuilder
-    private var planterRow: some View {
-        // A deleted planter keeps the row's shape so the thread does not
-        // jump, but it is plain text: there is no profile left to open.
-        if let gone = seed.deletedAuthor {
-            planterIdentity(name: gone.label, handle: nil, badges: nil) { AvatarPlaceholder(size: 31) }
-                .accessibilityElement(children: .combine)
-        } else {
-            Button(action: openPlanter) {
-                HStack(spacing: 4) {
-                    planterIdentity(name: planter?.displayName ?? " ",
-                                    handle: planter?.handleFormatted,
-                                    badges: UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
-                                                       isCurator: planter?.isCurator ?? seed.planterIsCurator,
-                                                       isPremium: planter?.isPremium ?? false,
-                                                       size: 15, onDark: true)) {
-                        AvatarView(profile: planter, size: 31)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 14, height: 20)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Opens their profile")
-        }
-    }
-
-    private func planterIdentity<Avatar: View>(name: String, handle: String?, badges: UserBadges?,
-                                               @ViewBuilder avatar: () -> Avatar) -> some View {
-        HStack(spacing: 4) {
-            avatar()
-                .frame(width: 31, height: 31)
-                .clipShape(Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 10) {
-                    Text(verbatim: name)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white)
-                        .layoutPriority(1)
-                    // Meadow's own seed says so beside the name, so the
-                    // team's pick never reads as a stranger's.
-                    if let badges, !badges.isEmpty { badges }
-                    if let handle {
-                        Text(verbatim: handle)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.5))
-                    }
-                }
-                .tracking(0.2)
-                .frame(height: 18)
-                Text("Planted \(seed.createdAt, format: .relative(presentation: .named))")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Self.planted)
-                    .frame(height: 16)
-            }
-            .lineLimit(1)
-            .padding(.leading, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    // MARK: - Comments
-
-    private var note: String? {
-        seed.message.flatMap { $0.isEmpty ? nil : $0 }
-    }
-
-    private var commentList: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 9) {
-                planterRow
-                Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
-                    .font(.system(size: 17, weight: .semibold))
-                    .tracking(-0.43)
-                    .foregroundStyle(.white)
-                    .frame(height: 22)
-
-                if note == nil && comments.isEmpty {
-                    Text("No comments yet — say something nice.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.5))
-                } else {
-                    VStack(spacing: 10) {
-                        // The note leads the thread rather than sitting under
-                        // the planter's name, but it is not a comment, so the
-                        // count above leaves it out.
-                        if let note {
-                            PlayerPinnedNote(message: note, planter: planter)
-                        }
-                        ForEach(comments) { comment in
-                            PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
-                                .equatable()
-                        }
-                    }
-                    .padding(.vertical, 10)
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .contentMargins(.bottom, Self.composerClearance, for: .scrollContent)
-        // Always bounces, so a short thread can still be pulled on to expand
-        // or collapse the panel.
-        .scrollBounceBehavior(.always)
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top
-        } action: { _, offset in
-            onScrollOffset(offset)
-        }
-        .scrollDismissesKeyboard(.interactively)
     }
 }
