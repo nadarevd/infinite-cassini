@@ -15,3 +15,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Agent scratch: parallel worktrees and the Playwright browser's snapshots
+.claude/worktrees/
+.playwright-mcp/

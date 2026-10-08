@@ -12,23 +12,34 @@ This is a **corporate laptop**.
    - `/Users/dnadarevic/personal/infinite-cassini` (the iOS app)
    - `/Users/dnadarevic/personal/sheepjet` (the server, in `services/meadow`)
    - the owner's home server over SSH: `ssh denisnadarevic@sheepjet.net`
-   - the Figma file `DiN66sfNtkYQWpypjr1vu7` (designer and marketing only)
+   - the Figma file `DiN66sfNtkYQWpypjr1vu7` (designer and marketing only),
+     and in it **only pages named `Meadow/*`**. The other pages belong to
+     unrelated projects: never read, move or edit them.
 3. **Clean up only what you created.** Remove your own containers, networks
    and volumes by name. Never run `docker volume prune`, `docker system prune`
    or any other prune: they delete other stacks' data too.
 4. **No Docker on this laptop.** Docker runs only on the home server, with
    `DOCKER_HOST=unix:///Users/denisnadarevic/.docker/run/docker.sock` and
    `/opt/homebrew/bin/docker`.
-5. **Production belongs to the owner.** Do not deploy, migrate, restart or
-   change production unless the owner asks for that specific action.
+5. **Production belongs to the owner.** Agents never run anything that could
+   change production: no deploy, migration, restart, write query, delete,
+   or `master` push. The owner runs those, from commands you prepare in the
+   format under "Production commands" below.
    - Pushing sheepjet `master` **deploys automatically** through GitHub
-     Actions. Never push `master` without the owner's approval. Take a backup
-     first (`~/sheepjet/scripts/backup-meadow.sh` on the server).
+     Actions, and applies every new file in `services/meadow/sql/` to the
+     live database.
    - Test database changes on a throwaway stack on the home server, never on
      `meadow-db`. See `services/meadow/sql-tests/README.md`.
+   - **Read-only diagnostics are allowed** over SSH without asking:
+     `docker ps`, `docker logs <container> --tail N`, disk and memory checks,
+     and `select` queries run in a read-only transaction
+     (`begin read only; ... rollback;`). Nothing else.
 6. **Never create real accounts** on the production server, and never sign in
-   to the owner's personal or marketing accounts.
-7. **Never push** a branch unless the owner asks.
+   to the owner's personal or marketing accounts. In the Playwright browser
+   the owner signs in; you only read.
+7. **Never push** a branch unless the owner asks. **Never push `main`**, and
+   never merge into it, without the owner's "ship" for that release: a push
+   to `main` sends a build to every tester. See `RELEASES.md`.
 8. **Check the branch before you commit.** The owner runs other sessions in
    these repos. Run `git branch --show-current` first, and do your own work
    in a separate worktree (`git worktree add`), never by switching branches
@@ -72,3 +83,34 @@ This is a **corporate laptop**.
   `authenticator`), Better Auth on Hono in `auth/src`, SQL migrations in
   `sql/`, applied by `migrate.sh`.
 - `node --check` every changed JS file.
+
+## Production commands
+
+Every step that touches production is a command **the owner runs**. Hand it
+over in exactly this shape, and never skip a part:
+
+1. **Why**: one sentence on what it changes and who it affects.
+2. **Backup first** (always, before any write):
+   ```
+   ssh denisnadarevic@sheepjet.net 'bash ~/sheepjet/scripts/backup-meadow.sh'
+   ```
+   It writes `~/backups/meadow/meadow-<time>.dump` and `media-<time>.tar.gz`
+   on the server. Tell the owner to note the file name it prints.
+3. **The command**, copy-paste ready, on one line, with full paths
+   (`/opt/homebrew/bin/docker`: non-interactive SSH has no Homebrew PATH).
+4. **Check**: a read-only command that proves it worked, and what the
+   owner should see.
+5. **Undo**: the command that reverses it. For a migration, its rollback
+   section. For anything else, a restore of the dump from step 2. A step
+   with no undo is not ready: say so and do not hand it over.
+
+Never hand over a command that deletes data, volumes, containers, images,
+databases or files unless the owner asked for that deletion, and say in
+plain words what it deletes. Never use `prune`, `rm -rf`, `drop database`,
+`truncate` or `delete` without a `where` in a production command. When in
+doubt, prepare the read-only check first and ask.
+
+There is no restore runbook in sheepjet yet. Until there is, a restore is:
+restore the dump into a **new** database on the server, check it, and only
+then swap. Write those exact commands for the owner; never restore over
+`meadow` directly.
