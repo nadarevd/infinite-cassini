@@ -27,7 +27,8 @@ struct AppleMusicLibrary: MusicLibraryWriting {
         try await AppleMusicPlaylistExporter.authorize()
         let (songs, skipped) = try await catalogSongs(for: tracks)
         do {
-            if let playlist = try await existingPlaylist(id: playlistID, name: name) {
+            if var playlist = try await existingPlaylist(id: playlistID, name: name) {
+                playlist = await labelled(playlist)
                 let added = try await appendMissing(songs, to: playlist)
                 return PlaylistAppendResult(playlistID: playlist.id.rawValue, playlistName: playlist.name,
                                             added: added, skipped: skipped)
@@ -38,13 +39,34 @@ struct AppleMusicLibrary: MusicLibraryWriting {
                                             added: 0, skipped: skipped)
             }
             let created = try await MusicLibrary.shared.createPlaylist(
-                name: name, description: "Every song you collect in Meadow.", items: unique)
+                name: name, description: Self.playlistDescription,
+                authorDisplayName: Self.playlistAuthor, items: unique)
             return PlaylistAppendResult(playlistID: created.id.rawValue, playlistName: name,
                                         added: unique.count, skipped: skipped)
         } catch {
             throw MusicCatalogError.unavailable(
                 "Apple Music didn't save that. Try again in a moment. (\(error.localizedDescription))")
         }
+    }
+
+    /// Apple Music has no way for an app to set a playlist's artwork (not in
+    /// MusicKit's create or edit, nor the Apple Music API's library playlist
+    /// endpoints), so the playlist tells itself apart from Shazam's and the
+    /// rest with its author line and description instead.
+    static let playlistAuthor = "Meadow"
+    static let playlistDescription = "Songs you found in Meadow, planted by people in real places. Made by the Meadow app."
+    /// What playlists made before the author line was set were described as.
+    private static let legacyDescription = "Every song you collect in Meadow."
+
+    /// Gives a playlist made by an older build the author line and the new
+    /// description. Only when it still has the description Meadow wrote (or
+    /// none), so a description somebody wrote themselves is never replaced.
+    /// The name and id are untouched. Best effort: a failure changes nothing.
+    private func labelled(_ playlist: Playlist) async -> Playlist {
+        let current = playlist.standardDescription
+        guard current == nil || current == Self.legacyDescription else { return playlist }
+        return (try? await MusicLibrary.shared.edit(playlist, description: Self.playlistDescription,
+                                                     authorDisplayName: Self.playlistAuthor)) ?? playlist
     }
 
     /// Looks each track up in the catalog. iTunes ids from the preview catalog

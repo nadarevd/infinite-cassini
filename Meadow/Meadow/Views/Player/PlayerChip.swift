@@ -227,6 +227,10 @@ struct PlayerChipRow: View, Equatable {
                 MyMeadowChip(track: seed.track)
             }
 
+            if staging == nil, model.offersAppleMusicQueue(for: seed.track) {
+                AppleMusicQueueChip(track: seed.track)
+            }
+
             Button { showsInfo = true } label: {
                 PlayerChip(icon: Image(.information))
             }
@@ -357,5 +361,23 @@ struct MyMeadowChip: View {
         .buttonStyle(.plain)
         .disabled(model.myMeadow.isAdding(track))
         .accessibilityLabel(added ? "In \(MyMeadowPlaylist.name)" : "Add to \(MyMeadowPlaylist.name)")
+    }
+}
+
+/// Puts the song after whatever the Music app is playing. Shown only to
+/// Apple Music subscribers, for songs Apple Music has.
+struct AppleMusicQueueChip: View {
+    var track: MusicTrack
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            Task { await model.addToAppleMusicQueue(track) }
+        } label: {
+            PlayerChip(icon: Image(systemName: "text.line.last.and.arrowtriangle.forward"))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.appleMusicQueue.isQueueing(track))
+        .accessibilityLabel("Add to Apple Music queue")
     }
 }

@@ -24,7 +24,12 @@ struct SearchField: View {
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-                .onSubmit(onSubmit)
+                // Return means "show me": the keyboard goes so the results it
+                // would cover can be seen.
+                .onSubmit {
+                    isFocused.wrappedValue = false
+                    onSubmit()
+                }
 
             if !text.isEmpty {
                 Button {

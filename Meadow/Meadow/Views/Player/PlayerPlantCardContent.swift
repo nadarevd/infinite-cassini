@@ -27,7 +27,7 @@ struct PlayerPlantCardContent: View, Equatable {
                 .padding(.top, 7)
 
             Button(action: plant) {
-                Label(isPlantable ? "Plant Seed" : "Only store songs can be planted",
+                Label(isPlantable ? "Plant This Song" : "Only store songs can be planted",
                       systemImage: "leaf.fill")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)

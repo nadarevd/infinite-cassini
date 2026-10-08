@@ -26,6 +26,9 @@ struct PlayerRepeatChipRow: View {
                 if model.offersMyMeadow {
                     MyMeadowChip(track: song.track)
                 }
+                if model.offersAppleMusicQueue(for: song.track) {
+                    AppleMusicQueueChip(track: song.track)
+                }
             }
             .fixedSize()
             .layoutPriority(1)

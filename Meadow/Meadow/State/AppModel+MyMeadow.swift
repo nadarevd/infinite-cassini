@@ -64,3 +64,30 @@ extension AppModel {
         }
     }
 }
+
+// MARK: - Apple Music queue
+
+extension AppModel {
+    /// Whether "Add to Apple Music queue" is shown for `track`. False on the
+    /// preview catalog, without a subscription, once permission was refused,
+    /// or for a song with no Apple Music catalog entry.
+    func offersAppleMusicQueue(for track: MusicTrack) -> Bool {
+        appleMusicQueue.isOffered(track, provider: settings.provider)
+    }
+
+    /// Puts `track` after whatever the Music app is playing, or plays it if
+    /// the Music app has nothing loaded.
+    func addToAppleMusicQueue(_ track: MusicTrack) async {
+        guard offersAppleMusicQueue(for: track) else { return }
+        let outcome = await appleMusicQueue.enqueue(track)
+        // The Music app starting means Meadow's own preview should not talk
+        // over it.
+        if outcome == .done(.playing) { player.stop() }
+        guard let message = outcome.message(for: track) else { return }
+        if message.isError {
+            toasts.error(message.text)
+        } else {
+            toasts.show(message.text, symbol: "text.line.last.and.arrowtriangle.forward")
+        }
+    }
+}

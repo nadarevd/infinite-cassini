@@ -9,6 +9,10 @@ struct PlayerPillContent: View {
     var repeatSong: RepeatSong? = nil
     /// Nothing is planted behind this track — it was auditioned from search.
     var isPreviewOnly: Bool
+    /// Set for a Music app song you have not planted: a leaf on the pill
+    /// itself, so planting what you are listening to is one tap and visible
+    /// without first knowing the pill opens into a card.
+    var plant: (() -> Void)? = nil
 
     @Environment(AppModel.self) private var model
 
@@ -38,6 +42,20 @@ struct PlayerPillContent: View {
             .blendMode(.plusLighter)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+
+            if let plant {
+                Button(action: plant) {
+                    Image(systemName: "leaf.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Theme.meadowGreen, in: .circle)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Plant this song")
+            }
 
             if let track, model.canPlay(track) {
                 PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong)
