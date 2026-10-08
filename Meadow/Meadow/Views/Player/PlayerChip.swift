@@ -167,7 +167,7 @@ struct PlayerLoveChip: View {
 /// The buttons keep their natural width and the stats give way. Laid out as
 /// one run, a long distance ("1.2 km") on a busy seed squeezed the heart
 /// until its count clipped.
-struct PlayerChipRow: View {
+struct PlayerChipRow: View, Equatable {
     var seed: Seed
     var layout: PlayerChipLayout = .hugging
     var toggleLike: () -> Void
@@ -183,6 +183,12 @@ struct PlayerChipRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.playerStaging) private var staging
     @State private var showsInfo = false
+
+    /// What it draws, not its actions, which act on `seed`.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.seed == rhs.seed && lhs.moderation == rhs.moderation
+            && lhs.appleMusicURL == rhs.appleMusicURL
+    }
 
     var body: some View {
         HStack(spacing: 8) {

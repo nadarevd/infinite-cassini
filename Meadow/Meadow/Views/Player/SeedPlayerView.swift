@@ -162,16 +162,9 @@ struct SeedPlayerView: View {
         return screenWidth - 2 * (player.detent == .expanded ? 0 : Self.sideMargin)
     }
 
-    /// The panel's width at `g`: the screen's, less the tab bar's margins
-    /// until it has expanded.
-    private func panelWidth(_ g: Geometry) -> CGFloat {
-        max(screenWidth - 2 * g.sideInset, 1)
-    }
-
-    /// The one size the wash is drawn at. See `surface`.
-    private var washSize: CGSize {
-        CGSize(width: max(screenWidth, 1), height: max(screenHeight, 1))
-    }
+    /// The one size the wash is drawn at, a little over the largest phone's
+    /// screen so it is only ever scaled down. See `surface`.
+    private nonisolated static let washSize = CGSize(width: 440, height: 960)
 
     private func restingReach(full: CGFloat, expanded: CGFloat) -> CGFloat {
         switch player.detent {
@@ -326,28 +319,43 @@ struct SeedPlayerView: View {
         // clip used to follow that, painting the whole card (or full panel)
         // the moment it faded in while the glass edge was still following the
         // finger.
-        content(g)
+        //
+        // An overlay on the panel's own rectangle rather than a frame around
+        // the content, so the content can never size the panel. While the
+        // full content is held at its resting width (`contentWidth`) it can
+        // be wider than the panel mid-drag; as the frame's child it widened
+        // the surface past the glass, which pushed the wash and the clip off
+        // to one side of it.
+        Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: g.height, alignment: .top)
+            .frame(height: g.height)
+            .overlay(alignment: .top) { content(g) }
             .background {
                 // Held still while a finger is on the panel. The wash steps at
                 // 30 fps and the panel follows the finger at the display's
                 // rate; both at once reads as judder, and nobody watches the
                 // colours drift mid-drag. It resumes from where it stopped.
                 //
-                // Drawn at one fixed size, the screen's, and scaled to the
+                // Drawn at one fixed size (`washSize`) and scaled to the
                 // panel's. A mesh gradient is laid out in unit space, so this
                 // is the same picture; but resized, it was re-rasterised on
                 // every frame the panel changed size, and at the expanded
                 // sizes that was what dropped frames mid-drag. Scaled, the
                 // drag moves a transform instead.
-                LavaLampBackground(palette: palette,
-                                   isAnimating: player.detent != .hidden && scenePhase == .active
-                                       && drag == 0)
-                    .frame(width: washSize.width, height: washSize.height)
-                    .scaleEffect(x: panelWidth(g) / washSize.width, y: g.height / washSize.height,
-                                 anchor: .topLeading)
-                    .frame(width: panelWidth(g), height: g.height, alignment: .topLeading)
+                Color.clear
+                    .overlay(alignment: .topLeading) {
+                        LavaLampBackground(palette: palette,
+                                           isAnimating: player.detent != .hidden && scenePhase == .active
+                                               && drag == 0)
+                            .frame(width: Self.washSize.width, height: Self.washSize.height)
+                    }
+                    // Scaled by the size it was actually given, so it fills
+                    // the panel exactly whatever the panel's arithmetic.
+                    .visualEffect { content, proxy in
+                        content.scaleEffect(x: proxy.size.width / Self.washSize.width,
+                                            y: proxy.size.height / Self.washSize.height,
+                                            anchor: .topLeading)
+                    }
                     .opacity(NowPlayingWash.opacity)
                 Color.black.opacity(NowPlayingWash.dimming)
             }
