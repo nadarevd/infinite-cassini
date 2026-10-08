@@ -37,10 +37,19 @@ build branch. **Build numbers belong to Xcode Cloud**; never edit
 Two workflows. The owner configures them in App Store Connect → Xcode Cloud →
 Meadow → Workflows; agents never change them.
 
-| Workflow | Starts on | Action | Then |
+| Workflow | Starts on | Action (distribution preparation) | Post-actions |
 |---|---|---|---|
-| Internal | push to `build/*`, files in `Meadow/` | Archive – iOS | TestFlight Internal → group **Team** |
-| Release | push to `main`, files in `Meadow/` | Archive – iOS | TestFlight Internal → **Team**, External → **Public beta** |
+| Internal | push to `build/*`, files in `Meadow/` | Archive – iOS (**TestFlight (Internal Testing Only)**) | TestFlight Internal → group **Team** |
+| Release | push to `main`, files in `Meadow/` | Archive – iOS (**App Store Connect**) | TestFlight Internal → **Team**, External → **Public beta** |
+
+- Only "App Store Connect" preparation can reach external testers. It does
+  not submit to App Review by itself; that needs a separate post-action,
+  which Meadow does not use.
+- Xcode Cloud owns the build number (one counter for all workflows) and
+  writes it into each archive. If it ever needs changing: Xcode → Report
+  navigator → Cloud → right-click Meadow → Manage Workflows → product
+  settings → Build Number. (The same page on the App Store Connect website
+  has opened blank for the owner.)
 
 - External builds may wait for Beta App Review, usually under a day.
 - Every push to a `build/*` branch costs Xcode Cloud compute time (the free
