@@ -38,6 +38,11 @@ final class AppModel {
     let seedPlayer = SeedPlayer()
     /// What the Music app is playing. Idle unless `settings.showsAppleMusic`.
     let systemMusic = SystemMusicNowPlaying()
+    /// Plants what the Music app is playing. See `AppModel+AutoPlant`.
+    let autoPlanter = AutoPlanter()
+    /// Notification actions (auto-plant's Undo and Turn Off). Held here so it
+    /// exists from launch, including a background launch for an action.
+    let notificationResponder = NotificationResponder()
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -91,10 +96,20 @@ final class AppModel {
         /// `Analytics` for exactly what is and is not recorded, and Settings
         /// for how this is explained to the person choosing.
         var analyticsEnabled = true
-        /// Show what the Music app is playing in the pill. Off until asked
-        /// for: it needs Media Library permission, and reading someone's
-        /// listening is not something to start doing by default.
-        var showsAppleMusic = false
+        /// How the Music app's song reaches the player. Off until asked for:
+        /// it needs Media Library permission, and reading someone's listening
+        /// is not something to start doing by default. Turned on, it picks
+        /// `AppleMusicInPlayer.defaultOn` unless the person chooses.
+        var appleMusicInPlayer: AppleMusicInPlayer = .off
+        /// Whether the Music app is read at all. The old switch, kept as a view
+        /// of the mode so its callers did not each learn the new option.
+        var showsAppleMusic: Bool {
+            get { appleMusicInPlayer != .off }
+            set {
+                guard newValue != showsAppleMusic else { return }
+                appleMusicInPlayer = newValue ? .defaultOn : .off
+            }
+        }
         /// Put each collected song in the "My Meadow" playlist as it is
         /// collected. Only consulted while the playlist is offered at all.
         var autoAddToMyMeadow = true
@@ -104,6 +119,12 @@ final class AppModel {
         /// The Explore map's tilt, heading and zoom, saved when the camera
         /// settles. Nil until the person first moves the map.
         var mapCamera: SavedMapCamera?
+        /// Plant the Music app's song where you hear it. Off until asked for,
+        /// and only acted on with `showsAppleMusic` on. See `AutoPlantRule`.
+        var autoPlant = false
+        /// Where auto-plant never plants. Nil until set; Meadow has no other
+        /// idea of where home is (`homePlace` is a feed room, not a spot).
+        var autoPlantHome: AutoPlantRule.HomeZone?
 
         init() {}
 
@@ -112,7 +133,8 @@ final class AppModel {
         /// renaming a field would silently wipe everyone's settings back to
         /// defaults on upgrade. Every key is optional here instead.
         /// The pre-rename spelling of `usesMeadowServer`.
-        private enum LegacyKeys: String, CodingKey { case usesSupabase }
+        /// `showsAppleMusic` is the switch `appleMusicInPlayer` replaced.
+        private enum LegacyKeys: String, CodingKey { case usesSupabase, showsAppleMusic }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -128,17 +150,20 @@ final class AppModel {
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])
             analyticsEnabled     = value(.analyticsEnabled, true)
-            showsAppleMusic      = value(.showsAppleMusic, false)
+            let legacy = try? decoder.container(keyedBy: LegacyKeys.self)
+            appleMusicInPlayer   = value(.appleMusicInPlayer, nil)
+                ?? AppleMusicInPlayer(legacyShowsAppleMusic:
+                    (legacy.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .showsAppleMusic) }) ?? false)
             autoAddToMyMeadow    = value(.autoAddToMyMeadow, true)
             lastBufferExportAt   = value(.lastBufferExportAt, nil)
             mapCamera            = value(.mapCamera, nil)
+            autoPlant            = value(.autoPlant, false)
+            autoPlantHome        = value(.autoPlantHome, nil)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
             usesMeadowServer     = value(.usesMeadowServer, nil)
-                ?? ((try? decoder.container(keyedBy: LegacyKeys.self))
-                        .flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .usesSupabase) }
-                        .flatMap { $0 } ?? true)
+                ?? (legacy.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .usesSupabase) } ?? true)
         }
     }
 
@@ -147,7 +172,8 @@ final class AppModel {
             persistSettings()
             analytics.isEnabled = settings.analyticsEnabled
             collectSession.autoCollectEnabled = settings.autoCollectEnabled
-            if settings.showsAppleMusic != oldValue.showsAppleMusic { syncAppleMusic() }
+            if settings.showsAppleMusic != oldValue.showsAppleMusic
+                || settings.autoPlant != oldValue.autoPlant { syncAppleMusic() }
             // Here rather than in `setProvider`, because onboarding and the
             // pending signup draft set the provider directly, and a new Apple
             // Music listener kept searching the preview catalog until relaunch.
@@ -229,18 +255,31 @@ final class AppModel {
     /// the way on, and reverts when it is refused, because a switch that reads
     /// "on" and shows nothing is worse than one that stays off and says why.
     func setShowsAppleMusic(_ enabled: Bool) async {
-        guard enabled else { settings.showsAppleMusic = false; return }
+        guard enabled else { await setAppleMusicInPlayer(.off); return }
+        await setAppleMusicInPlayer(settings.showsAppleMusic ? settings.appleMusicInPlayer : .defaultOn)
+    }
+
+    /// The Settings picker. Any option but Off asks for permission first.
+    func setAppleMusicInPlayer(_ mode: AppleMusicInPlayer) async {
+        guard mode != .off else { settings.appleMusicInPlayer = .off; return }
         guard await SystemMusicNowPlaying.requestAuthorization() else {
-            settings.showsAppleMusic = false
+            settings.appleMusicInPlayer = .off
             toasts.error("Meadow can't see Apple Music. Allow Media & Apple Music for Meadow in iOS Settings.")
             return
         }
-        settings.showsAppleMusic = true
+        settings.appleMusicInPlayer = mode
+    }
+
+    /// The option Settings shows as chosen: Off while iOS refuses access,
+    /// whatever is saved, because a checked option that does nothing is worse
+    /// than Off with a way to fix it.
+    var appleMusicInPlayerShown: AppleMusicInPlayer {
+        SystemMusicNowPlaying.isAuthorized ? settings.appleMusicInPlayer : .off
     }
 
     /// The pill was swiped away while it showed the Music app. The song keeps
-    /// playing; the pill returns on the next song, or when the Music app
-    /// starts playing again.
+    /// playing; the pill returns when the Music app starts playing again, and
+    /// on the next song too with `followEverySong`.
     func releaseAppleMusicPill() { appleMusicOwnsPill = false }
 
     #if DEBUG
@@ -260,15 +299,17 @@ final class AppModel {
             systemMusic.stop()
             player.onWillPlay = nil
             appleMusicOwnsPill = false
+            autoPlanter.stopTicking()
             return
         }
         wireAppleMusic()
         systemMusic.start()
+        syncAutoPlantTimer()
     }
 
     private func wireAppleMusic() {
-        systemMusic.onStartedPlaying = { [weak self] in
-            guard let self else { return }
+        systemMusic.onStartedPlaying = { [weak self] start in
+            guard let self, settings.appleMusicInPlayer.showsPill(on: start) else { return }
             player.stop()
             appleMusicOwnsPill = true
             seedPlayer.showPill()
@@ -277,6 +318,9 @@ final class AppModel {
             guard let self, appleMusicOwnsPill else { return }
             appleMusicOwnsPill = false
             if seedPlayer.seed == nil, player.nowPlaying == nil { seedPlayer.dismiss() }
+        }
+        systemMusic.onChanged = { [weak self] in
+            Task { await self?.evaluateAutoPlant(.musicOrTimer) }
         }
         player.onWillPlay = { [weak self] in
             guard let self else { return }
@@ -494,6 +538,7 @@ final class AppModel {
         Task { await myMeadow.refreshAccess() }
         Task { await appleMusicQueue.refreshAccess() }
         observeReactions()
+        wireAutoPlantNotifications()
     }
 
     /// Likes landing from the feed or a profile lane, folded back into the seed
@@ -568,6 +613,11 @@ final class AppModel {
         }
 
         syncAppleMusic()
+        #if DEBUG
+        simulateAutoPlantIfAsked()
+        showDebugToastsIfAsked()
+        if let screen = Self.debugScreen { selectedTab = screen == "garden" ? .garden : .profile }
+        #endif
 
         analytics.startSession()
         analytics.log(.appOpened)
@@ -663,6 +713,7 @@ final class AppModel {
         if settings.autoCollectEnabled, let precise = location.actionableCoordinate {
             await autoCollectNearby(around: precise)
         }
+        await evaluateAutoPlant(.locationFix)
     }
 
     // MARK: - Seeds
@@ -752,7 +803,9 @@ final class AppModel {
         case failed(String)
     }
 
-    func plantSeed(track: MusicTrack, message: String?) async -> PlantOutcome {
+    /// `announce: false` skips the planted toast, for a caller with its own
+    /// (auto-plant's, which carries Undo).
+    func plantSeed(track: MusicTrack, message: String?, announce: Bool = true) async -> PlantOutcome {
         guard let coordinate = location.actionableCoordinate else {
             if location.currentCoordinate != nil && !location.isPrecise {
                 return .failed("Turn on Precise Location for Meadow in Settings to plant right where you are.")
@@ -774,12 +827,20 @@ final class AppModel {
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
             allowance.used += 1
-            toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill")
+            if announce { toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill") }
             refreshQuests()
             return .planted
         } catch {
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// Takes an undone seed off the map and the garden, and gives its
+    /// planting back. Only after the server removed it.
+    func forgetPlantedSeed(_ id: UUID) {
+        nearbySeeds.removeAll { $0.id == id }
+        plantedSeeds.removeAll { $0.id == id }
+        allowance.used = max(0, allowance.used - 1)
     }
 
     /// Why `seed` can or cannot be collected from where the phone thinks it is.

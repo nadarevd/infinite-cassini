@@ -324,6 +324,26 @@ final class MockBackend: MeadowBackend {
         return decorated(seed)
     }
 
+    /// 027's rules, so the demo world refuses what the server would.
+    func unplantSeed(id: UUID) async throws {
+        guard let index = db.seeds.firstIndex(where: { $0.id == id && $0.planterID == db.me.id }) else {
+            throw BackendError.constraint(code: "MW008", message: "That seed is not yours to undo.")
+        }
+        let seed = db.seeds[index]
+        guard Date.now.timeIntervalSince(seed.createdAt) < GameRules.undoPlantWindow else {
+            throw BackendError.constraint(code: "MW009", message: "It is too late to undo this seed.")
+        }
+        guard seed.pickUpCount == 0 else {
+            throw BackendError.constraint(code: "MW010", message: "Someone has already collected this seed.")
+        }
+        db.seeds.remove(at: index)
+        db.comments.removeAll { $0.seedID == id }
+        db.myLikes.remove(id)
+        db.notifications.removeAll { $0.subject.seedID == id }
+        if db.pinnedPosts[db.me.id] == id { db.pinnedPosts[db.me.id] = nil }
+        save()
+    }
+
     func collect(seedID: UUID, at coordinate: CLLocationCoordinate2D) async throws -> CollectResult {
         guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
             throw BackendError.notFound

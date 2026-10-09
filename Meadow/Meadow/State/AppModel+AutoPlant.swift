@@ -1,0 +1,178 @@
+import Foundation
+import UIKit
+#if DEBUG
+import os
+#endif
+
+/// Auto-plant: the Music app's song is planted where you hear it. The rules
+/// are `AutoPlantRule`; this is only where they meet the app.
+extension AppModel {
+
+    /// Whether this account may use auto-plant. The server's word on the
+    /// account, not `isPremium`, which is hard false for the whole free beta.
+    /// Every account made before 2026-11-04 is premium on the server (026).
+    var canAutoPlant: Bool {
+        #if DEBUG
+        if settings.devPremiumOverride { return true }
+        #endif
+        return me?.isPremium == true
+    }
+
+    /// The settings switch. Turning it on turns the Music app integration on
+    /// too, asking for permission, because auto-plant has nothing to read
+    /// without it. Stays off if that is refused.
+    func setAutoPlant(_ enabled: Bool) async {
+        guard enabled else { settings.autoPlant = false; return }
+        guard canAutoPlant else { return }
+        if !settings.showsAppleMusic { await setShowsAppleMusic(true) }
+        settings.autoPlant = settings.showsAppleMusic
+        // Every plant sends a receipt; outside the app that is a notification.
+        if settings.autoPlant { _ = await NotificationService.requestPermission() }
+    }
+
+    /// The foreground timer runs while the setting is on and the Music app is
+    /// being watched. Premium and foreground are checked on each tick, since
+    /// the profile loads after this first runs.
+    func syncAutoPlantTimer() {
+        guard settings.autoPlant else { autoPlanter.stopTicking(); return }
+        autoPlanter.startTicking { [weak self] in
+            Task { await self?.evaluateAutoPlant(.musicOrTimer) }
+        }
+    }
+
+    func evaluateAutoPlant(_ trigger: AutoPlantRule.Trigger) async {
+        let foreground = UIApplication.shared.applicationState == .active
+        var listening = systemMusic.listening()
+        var conditions = AutoPlantRule.Conditions(enabled: settings.autoPlant && settings.showsAppleMusic,
+                                                  showsAppleMusic: systemMusic.isRunning,
+                                                  isPremium: canAutoPlant, isForeground: foreground,
+                                                  isCollecting: collectSession.isRunning)
+        #if DEBUG
+        if let simulated = autoPlanter.simulatedListening {
+            listening = simulated()
+            conditions.enabled = true
+            conditions.showsAppleMusic = true
+        }
+        #endif
+        guard conditions.allow(trigger) else { return }
+        let surroundings = AutoPlantRule.Surroundings(location: location.actionableCoordinate,
+                                                      plantings: plantedSeeds, home: settings.autoPlantHome)
+        let decision = await autoPlanter.evaluate(listening, in: surroundings) { [weak self] song in
+            await self?.autoPlant(song, inBackground: !foreground)
+        }
+        #if DEBUG
+        if let decision {
+            Logger(subsystem: "com.dnadarevic.Meadow", category: "autoplant")
+                .notice("auto-plant: \(String(describing: decision), privacy: .public)")
+        }
+        #endif
+    }
+
+    /// Through `plantSeed`, the manual plant's own path, so the same location
+    /// and allowance checks apply. Quiet when that refused or failed.
+    private func autoPlant(_ song: AutoPlantRule.Listening, inBackground: Bool) async {
+        guard let storeID = song.storeID else { return }
+        let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
+        // Quiet: the receipt below replaces the generic planted toast.
+        guard await plantSeed(track: track, message: nil, announce: false) == .planted else { return }
+        let seed = plantedSeeds.first { $0.track.providerTrackID == storeID }
+        announceAutoPlant(AutoPlanter.Planted(seedID: seed?.id, title: song.title, artist: song.artist,
+                                              inBackground: inBackground))
+    }
+
+    /// Undo for one auto-plant. True when the seed is gone; otherwise a toast
+    /// says why and the seed stays planted.
+    @discardableResult
+    func undoAutoPlant(_ planted: AutoPlanter.Planted) async -> Bool {
+        guard let seedID = planted.seedID else {
+            toasts.error(AutoPlantUndo.failureMessage(for: BackendError.notFound))
+            return false
+        }
+        do {
+            try await backend.unplantSeed(id: seedID)
+            forgetPlantedSeed(seedID)
+            return true
+        } catch {
+            toasts.error(AutoPlantUndo.failureMessage(for: error))
+            return false
+        }
+    }
+
+    #if DEBUG
+    /// `MEADOW_SCREEN=settings|settings-bottom|zone` opens Settings (and the
+    /// no-plant zone) from Profile, `garden` opens the Garden, and `MEADOW_TOAST=autoplant|cover|first|denied` raises
+    /// that toast every 7 s, for screenshots. Debug builds only.
+    static let debugScreen = ProcessInfo.processInfo.environment["MEADOW_SCREEN"]
+
+    func showDebugToastsIfAsked() {
+        guard let kind = ProcessInfo.processInfo.environment["MEADOW_TOAST"], !kind.isEmpty else { return }
+        if kind == "undo" { pressUndoOnNextPlant(); return }
+        Task {
+            while true {
+                try? await Task.sleep(for: .seconds(3))
+                switch kind {
+                case "autoplant":
+                    announceAutoPlant(.init(seedID: nil, title: "Instant Crush (feat. Julian Casablancas)",
+                                            artist: "Daft Punk", inBackground: false))
+                case "cover":
+                    toasts.show("Cover saved to Photos.\nIn Music: \(MyMeadowPlaylist.name) › Edit › choose it.",
+                                action: .init(title: "Open Music") {})
+                case "first":
+                    toasts.show("Made \(MyMeadowPlaylist.name) in Apple Music", action: .init(title: "Add cover") {})
+                default:
+                    toasts.show("Meadow can't save to Photos", symbol: nil, action: .init(title: "Open Settings") {})
+                }
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
+    }
+
+    /// `MEADOW_TOAST=undo` presses Undo two seconds after the next
+    /// "Planted …" toast appears, as a tap would. Pair with MEADOW_AUTOPLANT.
+    private func pressUndoOnNextPlant() {
+        Task {
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let toast = toasts.toasts.first(where: { $0.text.hasPrefix("Planted") }) else { continue }
+                try? await Task.sleep(for: .seconds(2))
+                toast.action?.perform()
+                return
+            }
+        }
+    }
+
+    /// `MEADOW_AUTOPLANT=<store id>` pretends the Music app started that song
+    /// at launch and turns auto-plant on for this run only, without touching
+    /// the saved settings. The simulator has no Music app playback.
+    func simulateAutoPlantIfAsked() {
+        guard let storeID = ProcessInfo.processInfo.environment["MEADOW_AUTOPLANT"], !storeID.isEmpty else { return }
+        let startedAt = Date.now
+        autoPlanter.simulatedListening = {
+            AutoPlantRule.Listening(storeID: storeID, title: "Simulated song", artist: "Auto-plant test",
+                                    isPlaying: true, elapsed: Date.now.timeIntervalSince(startedAt), duration: 214)
+        }
+        autoPlanter.startTicking { [weak self] in
+            Task { await self?.evaluateAutoPlant(.musicOrTimer) }
+        }
+    }
+    #endif
+}
+
+/// What a failed Undo tells the person.
+enum AutoPlantUndo {
+    static func failureMessage(for error: Error) -> String {
+        switch error {
+        // The server's own sentences: not yours, too late, already collected.
+        case BackendError.constraint(let code, let message) where ["MW008", "MW009", "MW010"].contains(code):
+            return message
+        // PGRST202: a server without 027. Only until it is deployed, which
+        // must come before this build reaches testers.
+        case BackendError.constraint(let code, _) where code == "PGRST202":
+            return "Undo isn't available yet. The seed stays planted."
+        case BackendError.notFound:
+            return "That seed can't be undone."
+        default:
+            return "Couldn't undo that. The seed is still planted."
+        }
+    }
+}

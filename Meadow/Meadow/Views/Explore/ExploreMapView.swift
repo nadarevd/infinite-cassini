@@ -237,36 +237,41 @@ struct ExploreMapView: View {
 
     private var topBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    // Through to your own profile. It was decoration before,
-                    // which is a 32pt circle of your own face that does nothing
-                    // when tapped.
-                    Button { model.selectedTab = .profile } label: {
-                        AvatarView(profile: model.me, size: 32).padding(4)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular, in: .circle)
-                    .accessibilityLabel("Your profile")
-
-                    Spacer(minLength: 0)
-
-                    inboxButton
-
-                    CollectSessionButton()
-
-                    toolsMenu
-
-                    if BetaMode.showsPaidFeatures {
-                        mapButton("music.note.list", label: "Import to Apple Music") {
-                            showAppleMusic = true
+            // The toast slot rides under the buttons in the same stack, so a
+            // toast pushes the cards below it down instead of covering them.
+            VStack(spacing: 0) {
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        // Through to your own profile. It was decoration before,
+                        // which is a 32pt circle of your own face that does nothing
+                        // when tapped.
+                        Button { model.selectedTab = .profile } label: {
+                            AvatarView(profile: model.me, size: 32).padding(4)
                         }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular, in: .circle)
+                        .accessibilityLabel("Your profile")
+
+                        Spacer(minLength: 0)
+
+                        inboxButton
+
+                        CollectSessionButton()
+
+                        toolsMenu
+
+                        if BetaMode.showsPaidFeatures {
+                            mapButton("music.note.list", label: "Import to Apple Music") {
+                                showAppleMusic = true
+                            }
+                        }
+
+                        questsButton
+
+                        locateButton
                     }
-
-                    questsButton
-
-                    locateButton
                 }
+                ToastSlot(top: 8)
             }
 
             // Was bottom-leading, where the seed player kept covering it.
@@ -278,7 +283,7 @@ struct ExploreMapView: View {
                 NearestSeedHintView(hint: model.nearestSeed, mapHeading: cameraHeading)
             }
 
-            if appleMusicPrompt.isShown(featureOn: model.settings.showsAppleMusic) {
+            if appleMusicPrompt.isShown(featureOn: model.appleMusicInPlayerShown != .off) {
                 appleMusicExplainer
             }
         }

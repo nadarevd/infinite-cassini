@@ -23,6 +23,10 @@ struct MyProfileView: View {
             ScrollView {
                 if let me = model.me {
                     VStack(spacing: 0) {
+                        // In the content, not over it: the banner runs under
+                        // the bars, so a slot along the edge sat on the photo,
+                        // avatar and name. Here it pushes them down.
+                        ToastSlot(top: topInset + 4, bottom: 8).padding(.horizontal, 16)
                         ProfileHeaderView(
                             profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
@@ -59,6 +63,10 @@ struct MyProfileView: View {
                                isCollapsed: isCollapsed, height: topInset) {
                 isSearching = true
             }
+            #if DEBUG
+            .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("settings") == true
+                                                     || AppModel.debugScreen == "zone")) { SettingsView() }
+            #endif
             .navigationDestination(item: $followList) { route in
                 FollowListView(direction: route.direction, userID: route.userID)
             }

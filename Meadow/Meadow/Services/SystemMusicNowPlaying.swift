@@ -31,11 +31,13 @@ final class SystemMusicNowPlaying {
             storeID != previous?.storeID || title != previous?.title
         }
 
-        /// Whether this is the Music app starting: paused to playing, or a new
-        /// song while playing. The new song is what brings the pill back after
-        /// it was swiped away, rather than only after a pause and a play.
-        func startsPlaying(after previous: SystemTrack?) -> Bool {
-            isPlaying && (previous?.isPlaying != true || isNewSong(after: previous))
+        /// How the Music app started, if it did: paused to playing, or a new
+        /// song while playing. Which of the two brings the pill back is the
+        /// person's choice (`AppleMusicInPlayer`).
+        func start(after previous: SystemTrack?) -> AppleMusicInPlayer.Start? {
+            guard isPlaying else { return nil }
+            if previous?.isPlaying != true { return .fromStopped }
+            return isNewSong(after: previous) ? .newSong : nil
         }
     }
 
@@ -49,9 +51,11 @@ final class SystemMusicNowPlaying {
 
     /// Called when the Music app starts playing or moves to a new song while
     /// playing, which is what "whatever started last wins" keys on.
-    var onStartedPlaying: (() -> Void)?
+    var onStartedPlaying: ((AppleMusicInPlayer.Start) -> Void)?
     /// Called when the Music app has nothing loaded any more.
     var onCleared: (() -> Void)?
+    /// Called after every re-read, whatever changed. Auto-plant looks then.
+    var onChanged: (() -> Void)?
 
     private let system = MPMusicPlayerController.systemMusicPlayer
     private let catalog = ITunesCatalog()
@@ -131,9 +135,7 @@ final class SystemMusicNowPlaying {
             return
         }
 
-        // An empty string is what the system player reports for a library-only
-        // song, not a missing value.
-        let storeID = item.playbackStoreID.isEmpty ? nil : item.playbackStoreID
+        let storeID = Self.storeID(of: item)
         let next = SystemTrack(storeID: storeID,
                                title: item.title ?? "Unknown song",
                                artist: item.artist ?? "Unknown artist",
@@ -143,7 +145,45 @@ final class SystemMusicNowPlaying {
         current = next
         refreshElapsed()
         if next.isNewSong(after: previous) { resolve(next, persistentID: item.persistentID) }
-        if next.startsPlaying(after: previous) { onStartedPlaying?() }
+        if let start = next.start(after: previous) { onStartedPlaying?(start) }
+        onChanged?()
+    }
+
+    /// An empty string is what the system player reports for a library-only
+    /// song, not a missing value.
+    private static func storeID(of item: MPMediaItem) -> String? {
+        item.playbackStoreID.isEmpty ? nil : item.playbackStoreID
+    }
+
+    /// What is playing right now, read straight from the system player rather
+    /// than from `current`. In the background iOS posts none of the
+    /// notifications `current` follows, but the player still answers.
+    func listening() -> AutoPlantRule.Listening? {
+        guard isRunning, let item = system.nowPlayingItem else { return nil }
+        let time = system.currentPlaybackTime
+        return AutoPlantRule.Listening(storeID: Self.storeID(of: item),
+                                       title: item.title ?? "Unknown song",
+                                       artist: item.artist ?? "Unknown artist",
+                                       isPlaying: system.playbackState == .playing,
+                                       elapsed: time.isFinite ? max(0, time) : 0,
+                                       duration: item.playbackDuration)
+    }
+
+    /// The Meadow track to plant for `storeID`: the copy already resolved for
+    /// the pill if it is this song, else a catalogue lookup, else the same
+    /// stand-in the pill plants before its lookup returns.
+    func plantableTrack(storeID: String, for song: AutoPlantRule.Listening) async -> MusicTrack {
+        if let track, track.providerTrackID == storeID { return track }
+        if let found = try? await catalog.lookup(id: storeID) { return found }
+        return Self.standIn(storeID: storeID, title: song.title, artist: song.artist, duration: song.duration)
+    }
+
+    private static func standIn(storeID: String, title: String, artist: String,
+                                duration: TimeInterval) -> MusicTrack {
+        MusicTrack(provider: .previewCatalog, providerTrackID: storeID,
+                   title: title, artistName: artist,
+                   durationMillis: Int(duration * 1000),
+                   externalURL: MusicTrack.storeURL(provider: nil, trackID: storeID))
     }
 
     /// Gives the pill something to show straight away, then swaps in the
@@ -161,10 +201,7 @@ final class SystemMusicNowPlaying {
                                durationMillis: Int(song.duration * 1000))
             return
         }
-        track = MusicTrack(provider: .previewCatalog, providerTrackID: storeID,
-                           title: song.title, artistName: song.artist,
-                           durationMillis: Int(song.duration * 1000),
-                           externalURL: MusicTrack.storeURL(provider: nil, trackID: storeID))
+        track = Self.standIn(storeID: storeID, title: song.title, artist: song.artist, duration: song.duration)
         lookupTask = Task { [weak self, catalog] in
             guard let found = try? await catalog.lookup(id: storeID) else { return }
             guard let self, !Task.isCancelled, self.current?.storeID == storeID else { return }

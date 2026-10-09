@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 // MARK: - My Meadow
 
@@ -24,7 +25,9 @@ extension AppModel {
     /// "Add to My Meadow" from the player or a Garden row.
     func addToMyMeadow(_ track: MusicTrack) async {
         guard offersMyMeadow else { return }
-        report(await myMeadow.add(track))
+        let hadPlaylist = myMeadow.playlistID != nil
+        let outcome = await myMeadow.add(track)
+        if !offerCoverIfFirst(hadPlaylist: hadPlaylist) { report(outcome) }
     }
 
     /// Called after a collect lands. Quiet on success, since the collect has
@@ -33,8 +36,9 @@ extension AppModel {
     func autoAddToMyMeadow(_ track: MusicTrack) {
         guard offersMyMeadow, settings.autoAddToMyMeadow else { return }
         Task {
+            let hadPlaylist = myMeadow.playlistID != nil
             let outcome = await myMeadow.autoAdd(track)
-            if case .failed = outcome { report(outcome) }
+            if case .failed = outcome { report(outcome) } else { offerCoverIfFirst(hadPlaylist: hadPlaylist) }
         }
     }
 
@@ -47,12 +51,53 @@ extension AppModel {
         // Captured before the await, so a seed collected mid-append is still
         // pending afterwards rather than skipped by the moved marker.
         let marker = finds.compactMap(\.collectedAt).max() ?? .now
+        let hadPlaylist = myMeadow.playlistID != nil
         let outcome = await myMeadow.append(finds.map(\.track))
         switch outcome {
         case .added, .alreadyThere, .notMatched: settings.lastBufferExportAt = marker
         case .failed, .unavailable, .busy: break
         }
-        report(outcome)
+        if !offerCoverIfFirst(hadPlaylist: hadPlaylist) { report(outcome) }
+    }
+
+    // MARK: Cover
+
+    private static let coverOfferedKey = "meadow.myMeadow.coverOffered"
+
+    /// The first time an add creates the playlist, says so and offers the
+    /// cover, once per install. True when it did, in place of the usual toast.
+    @discardableResult
+    private func offerCoverIfFirst(hadPlaylist: Bool) -> Bool {
+        let defaults = UserDefaults.standard
+        guard !hadPlaylist, myMeadow.playlistID != nil,
+              !defaults.bool(forKey: Self.coverOfferedKey) else { return false }
+        defaults.set(true, forKey: Self.coverOfferedKey)
+        toasts.show("Made \(MyMeadowPlaylist.name) in Apple Music", symbol: "leaf.fill",
+                    action: .init(title: "Add cover") { [weak self] in
+                        Task { await self?.saveMyMeadowCover() }
+                    })
+        return true
+    }
+
+    /// Settings' "Save to Photos" and the first-add toast's "Add cover".
+    /// iOS lets no app set playlist art, so the picture goes to Photos and
+    /// the toast says how to set it in Music.
+    func saveMyMeadowCover() async {
+        switch await MyMeadowCoverSaver.save() {
+        case .saved:
+            toasts.show("Cover saved to Photos.\nIn Music: \(MyMeadowPlaylist.name) › Edit › choose it.",
+                        symbol: "leaf.fill", action: .init(title: "Open Music") { Self.open("music://") })
+        case .denied:
+            toasts.show("Meadow can't save to Photos", symbol: nil,
+                        action: .init(title: "Open Settings") { Self.open(UIApplication.openSettingsURLString) })
+        case .failed:
+            toasts.error("The cover didn't save. Try again.")
+        }
+    }
+
+    private static func open(_ address: String) {
+        guard let url = URL(string: address) else { return }
+        UIApplication.shared.open(url)
     }
 
     private func report(_ outcome: MyMeadowPlaylist.Outcome) {
