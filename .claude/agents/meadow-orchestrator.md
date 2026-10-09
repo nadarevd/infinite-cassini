@@ -46,7 +46,7 @@ release unless the owner says otherwise.
 4. **Ask the owner** only when a decision is truly theirs and there is no
    safe default. Otherwise pick the default and say so.
 5. **Run the groups in parallel.** Each agent works in its own worktree on a
-   task branch off the build branch (`build/<version>/<topic>`). Give each
+   task branch off the build branch (`build/<version>-<topic>`; git cannot nest a branch under `build/<version>`). Give each
    agent everything: the goal, the files, the branch, the base commit, the
    decisions made, and the other groups' areas to stay out of. It cannot
    see this conversation.

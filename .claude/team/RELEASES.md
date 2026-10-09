@@ -21,7 +21,7 @@ process; every agent obeys its rules.
 |---|---|---|
 | Build branch | `build/<version>` | `build/0.2.0` |
 | Fix-only release | `build/<major>.<minor>.<patch+1>` | `build/0.2.1` |
-| Task branch (one agent's work) | `<build-branch>/<topic>` | `build/0.2.0/player-perf` |
+| Task branch (one agent's work) | `<build-branch>-<topic>` (git cannot nest under the build branch) | `build/0.2.0-player-perf` |
 | Server branch for the same release | same name, in sheepjet | `build/0.2.0` |
 | Tag on `main` after shipping | `v<version>` | `v0.2.0` |
 | Release log | `docs/releases/<version>.md` | `docs/releases/0.2.0.md` |
