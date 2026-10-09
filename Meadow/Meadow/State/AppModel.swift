@@ -144,6 +144,10 @@ final class AppModel {
             persistSettings()
             analytics.isEnabled = settings.analyticsEnabled
             if settings.showsAppleMusic != oldValue.showsAppleMusic { syncAppleMusic() }
+            // Here rather than in `setProvider`, because onboarding and the
+            // pending signup draft set the provider directly, and a new Apple
+            // Music listener kept searching the preview catalog until relaunch.
+            if settings.provider != oldValue.provider { catalog = MusicCatalogFactory.catalog(for: settings.provider) }
         }
     }
 
@@ -1124,7 +1128,6 @@ final class AppModel {
             return
         }
         settings.provider = kind
-        catalog = MusicCatalogFactory.catalog(for: kind)
         Task { await myMeadow.refreshAccess() }
         Task { await appleMusicQueue.refreshAccess() }
         toasts.show("Music provider: \(kind.displayName)", symbol: kind.symbolName)
