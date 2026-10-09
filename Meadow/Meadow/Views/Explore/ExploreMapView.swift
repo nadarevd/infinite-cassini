@@ -6,6 +6,7 @@ import MapKit
 /// collected inside 50m.
 struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var cameraDistance: Double = 900
@@ -48,6 +49,10 @@ struct ExploreMapView: View {
 
     var body: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate, .pitch]) {
+            if model.settings.mapLook == .custom {
+                MapWash(tint: model.settings.mapTint, scheme: colorScheme)
+            }
+
             if let user = model.location.currentCoordinate {
                 MapCircle(center: user, radius: GameRules.discoveryRadius)
                     .foregroundStyle(Color.accentColor.opacity(0.06))
@@ -330,6 +335,17 @@ struct ExploreMapView: View {
             }
             .pickerStyle(.menu)
 
+            if model.settings.mapLook == .custom {
+                Picker("Map colour", selection: mapTintSelection) {
+                    ForEach(MapTint.allCases) { tint in
+                        Label(tint.name(in: colorScheme), systemImage: "circle.fill")
+                            .tint(tint.color(in: colorScheme))
+                            .tag(tint)
+                    }
+                }
+                .pickerStyle(.palette)
+            }
+
             Button {
                 setPitch(is3D ? 0 : Self.tiltedPitch)
             } label: {
@@ -395,6 +411,10 @@ struct ExploreMapView: View {
     /// `Picker` wants a plain binding; `settings` is a struct behind a `didSet`.
     private var mapLookSelection: Binding<MapLook> {
         Binding { model.settings.mapLook } set: { model.settings.mapLook = $0 }
+    }
+
+    private var mapTintSelection: Binding<MapTint> {
+        Binding { model.settings.mapTint } set: { model.settings.mapTint = $0 }
     }
 
     /// What happened to your seeds and posts, without leaving the map.
