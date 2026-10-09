@@ -72,6 +72,8 @@ final class AppModel {
         var hasOnboarded = false
         var provider: MusicProviderKind = .previewCatalog
         var mapLook: MapLook = .meadow
+        /// The wash colour of the `custom` map look.
+        var mapTint: MapTint = .sage
         var autoCollectEnabled = true
         var notificationsEnabled = false
         /// Debug-only entitlement override, so premium paths can be exercised
@@ -121,6 +123,7 @@ final class AppModel {
             provider             = value(.provider, .previewCatalog)
             autoCollectEnabled   = value(.autoCollectEnabled, true)
             mapLook              = value(.mapLook, .meadow)
+            mapTint              = value(.mapTint, .sage)
             notificationsEnabled = value(.notificationsEnabled, false)
             devPremiumOverride   = value(.devPremiumOverride, false)
             genrePriorities      = value(.genrePriorities, [])
