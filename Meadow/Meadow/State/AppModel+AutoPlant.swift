@@ -74,11 +74,29 @@ extension AppModel {
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
         guard await plantSeed(track: track, message: nil) == .planted else { return nil }
         if inBackground, settings.notificationsEnabled {
-            // shortcut: no Undo action, because there is no unplant path on
-            // the server yet. Tapping it opens the app.
+            // shortcut: no Undo action on the notification yet (the toast
+            // comes first, from the designer). Tapping it opens the app.
             NotificationService.notify(title: "Planted “\(song.title)” here", body: song.artist)
         }
         return plantedSeeds.first { $0.track.providerTrackID == storeID }
+    }
+
+    /// Undo for one auto-plant. True when the seed is gone; otherwise a toast
+    /// says why and the seed stays planted.
+    @discardableResult
+    func undoAutoPlant(_ planted: AutoPlanter.Planted) async -> Bool {
+        guard let seedID = planted.seedID else {
+            toasts.show(AutoPlantUndo.failureMessage(for: BackendError.notFound), symbol: "exclamationmark.circle.fill")
+            return false
+        }
+        do {
+            try await backend.unplantSeed(id: seedID)
+            forgetPlantedSeed(seedID)
+            return true
+        } catch {
+            toasts.show(AutoPlantUndo.failureMessage(for: error), symbol: "exclamationmark.circle.fill")
+            return false
+        }
     }
 
     #if DEBUG
@@ -97,4 +115,23 @@ extension AppModel {
         }
     }
     #endif
+}
+
+/// What a failed Undo tells the person.
+enum AutoPlantUndo {
+    static func failureMessage(for error: Error) -> String {
+        switch error {
+        // The server's own sentences: not yours, too late, already collected.
+        case BackendError.constraint(let code, let message) where ["MW008", "MW009", "MW010"].contains(code):
+            return message
+        // PGRST202: a server without 027. Only until it is deployed, which
+        // must come before this build reaches testers.
+        case BackendError.constraint(let code, _) where code == "PGRST202":
+            return "Undo isn't available yet. The seed stays planted."
+        case BackendError.notFound:
+            return "That seed can't be undone."
+        default:
+            return "Couldn't undo that. The seed is still planted."
+        }
+    }
 }

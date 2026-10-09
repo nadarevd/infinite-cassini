@@ -790,6 +790,14 @@ final class AppModel {
         }
     }
 
+    /// Takes an undone seed off the map and the garden, and gives its
+    /// planting back. Only after the server removed it.
+    func forgetPlantedSeed(_ id: UUID) {
+        nearbySeeds.removeAll { $0.id == id }
+        plantedSeeds.removeAll { $0.id == id }
+        allowance.used = max(0, allowance.used - 1)
+    }
+
     /// Why `seed` can or cannot be collected from where the phone thinks it is.
     /// One question, one answer — see `SeedReach`.
     func reach(to seed: Seed) -> SeedReach {
