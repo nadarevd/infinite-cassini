@@ -143,6 +143,7 @@ final class AppModel {
         didSet {
             persistSettings()
             analytics.isEnabled = settings.analyticsEnabled
+            collectSession.autoCollectEnabled = settings.autoCollectEnabled
             if settings.showsAppleMusic != oldValue.showsAppleMusic { syncAppleMusic() }
         }
     }
@@ -458,7 +459,8 @@ final class AppModel {
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
         location.distanceLog = distance
-        collectSession = CollectSession(location: location, toasts: toasts)
+        collectSession = CollectSession(location: location, toasts: toasts,
+                                        autoCollectEnabled: loadedSettings.autoCollectEnabled)
         // Charts need history to be worth looking at; only the mock world is
         // allowed to invent it — and the moment we are on a real server, any
         // invented history it left behind is thrown away rather than shown.
