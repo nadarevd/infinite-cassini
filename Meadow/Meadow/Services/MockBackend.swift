@@ -878,8 +878,25 @@ final class MockBackend: MeadowBackend {
 
     func updateProfile(_ profile: UserProfile) async throws {
         guard profile.id == db.me.id else { return }
+        // The song as `PostgRESTBackend` would send it, then the server's guard
+        // on it, so a song production would drop or refuse does the same here.
+        var profile = profile
+        profile.favoriteTrack = ProfilePatch(profile).favoriteTrack
+        try Self.guardFavoriteTrack(profile.favoriteTrack)
         db.me = profile
         save()
+    }
+
+    /// The server's favourite-song rule (014's `meadow_guard_urls`, MW006):
+    /// links only on Apple's https hosts. A numeric store id is checked too,
+    /// because only a catalogue id lets a seed match the song.
+    static func guardFavoriteTrack(_ track: MusicTrack?) throws {
+        guard let track else { return }
+        let links = [track.artworkURL, track.previewURL, track.externalURL].compactMap { $0 }
+        guard MusicTrack.isStoreID(track.providerTrackID),
+              links.allSatisfy({ MusicTrack.appleMediaURL($0) != nil }) else {
+            throw BackendError.constraint(code: "MW006", message: "That song link is not from Apple Music.")
+        }
     }
 
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile] {

@@ -23,6 +23,10 @@ enum Autopilot {
         case inbox
         /// Opens the Feed's full Activity sheet.
         case activity
+        /// Starts first-run onboarding on the demo world, whatever the saved
+        /// settings say, so the whole funnel, account creation included, can
+        /// be walked without creating an account on the real server.
+        case onboarding
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)
