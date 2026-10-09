@@ -62,6 +62,9 @@ This is a **corporate laptop**.
     -derivedDataPath <scratch>/dd build -quiet
   ```
 - The simulator is iPhone 17 Pro `203A39E8-D71D-4743-BA2A-5404BE3A23F5`.
+  It is the owner's. When agents run in parallel, each agent creates its own
+  (`xcrun simctl create meadow-<topic> "iPhone 17 Pro"`), uses it, and deletes
+  it when done. Never reboot or reconfigure a simulator another agent uses.
   Build with `-destination "id=<sim>"`, then `xcrun simctl install`.
 - **Demo world** (no account needed): write the settings, then launch.
   ```
