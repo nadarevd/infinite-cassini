@@ -20,11 +20,11 @@ struct PlayerPinnedNote: View {
                     Text(planter.map { "Pinned · \($0.displayName)" } ?? "Pinned")
                         .lineLimit(1)
                 }
-                .font(.system(size: 11))
+                .scaledFont(11)
                 .foregroundStyle(.white.opacity(0.5))
 
                 Text(UserTextLinks.attributed(message))
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .tracking(-0.23)
                     .foregroundStyle(.white)
                     .lineLimit(isExpanded ? nil : 2)

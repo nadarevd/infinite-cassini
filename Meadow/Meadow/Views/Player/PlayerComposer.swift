@@ -54,7 +54,7 @@ struct PlayerComposer: View, Equatable {
                 .foregroundStyle(Self.glyphSecondary)
                 .accessibilityHidden(true)
         }
-        .font(.system(size: 13, weight: .medium))
+        .scaledFont(13, weight: .medium)
         .padding(.leading, 11)
         .padding(.trailing, 10)
         .padding(.vertical, 8)

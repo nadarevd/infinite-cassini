@@ -60,6 +60,11 @@ disagree, the code wins and you fix this file.
   no keyboard toolbar, swipe down dismisses (`.scrollDismissesKeyboard`).
 - Placeholders with addresses or URLs use `Text(verbatim:)`; a string key is
   Markdown and renders links blue.
+- A Figma point size that is not a text style uses `.scaledFont(size,
+  weight:, relativeTo:)` (`Design/ScaledFont.swift`), never
+  `.font(.system(size:))`, so it follows Dynamic Type. Fixed-height
+  containers cap it with `.dynamicTypeSize(...)`: the player at AX2, the
+  tab bar accessory's pill at xxLarge.
 - Scroll-driven UI publishes only the state that changes what is drawn (a
   collapsed boolean), never the raw offset every frame.
 - Content in `tabViewBottomAccessory` is rebuilt by the system when it is

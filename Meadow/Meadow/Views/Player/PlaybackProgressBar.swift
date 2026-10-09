@@ -44,7 +44,8 @@ struct PlaybackProgressBar: View {
                 Spacer(minLength: 8)
                 Text("- \(Self.clock(max(0, totalSeconds - elapsedSeconds)))")
             }
-            .font(.system(size: 12, weight: .medium).monospacedDigit())
+            .scaledFont(12, weight: .medium, relativeTo: .caption)
+            .monospacedDigit()
             .foregroundStyle(.white.opacity(0.4))
         }
         .accessibilityElement(children: .ignore)

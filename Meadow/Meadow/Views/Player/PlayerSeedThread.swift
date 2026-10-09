@@ -53,7 +53,7 @@ struct PlayerSeedThread: View, Equatable {
                         AvatarView(profile: planter, size: 31)
                     }
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 15, weight: .bold))
+                        .scaledFont(15, weight: .bold)
                         .foregroundStyle(.white)
                         .frame(width: 14, height: 20)
                 }
@@ -74,7 +74,7 @@ struct PlayerSeedThread: View, Equatable {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 10) {
                     Text(verbatim: name)
-                        .font(.system(size: 15))
+                        .scaledFont(15)
                         .foregroundStyle(.white)
                         .layoutPriority(1)
                     // Meadow's own seed says so beside the name, so the
@@ -82,16 +82,16 @@ struct PlayerSeedThread: View, Equatable {
                     if let badges, !badges.isEmpty { badges }
                     if let handle {
                         Text(verbatim: handle)
-                            .font(.system(size: 13))
+                            .scaledFont(13)
                             .foregroundStyle(.white.opacity(0.5))
                     }
                 }
                 .tracking(0.2)
-                .frame(height: 18)
+                .frame(minHeight: 18)
                 Text("Planted \(seed.createdAt, format: .relative(presentation: .named))")
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Self.planted)
-                    .frame(height: 16)
+                    .frame(minHeight: 16)
             }
             .lineLimit(1)
             .padding(.leading, 4)
@@ -110,14 +110,14 @@ struct PlayerSeedThread: View, Equatable {
             VStack(alignment: .leading, spacing: 9) {
                 planterRow
                 Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, weight: .semibold)
                     .tracking(-0.43)
                     .foregroundStyle(.white)
-                    .frame(height: 22)
+                    .frame(minHeight: 22)
 
                 if note == nil && comments.isEmpty {
                     Text("No comments yet — say something nice.")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(.white.opacity(0.5))
                 } else {
                     VStack(spacing: 10) {
