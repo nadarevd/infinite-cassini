@@ -199,6 +199,7 @@ struct GardenView: View {
             }
             #endif
             }
+            .toastSlotUnderBar()
             .navigationTitle("Garden")
             .toolbar {
                 // The free, rolling counterpart to export: one playlist that

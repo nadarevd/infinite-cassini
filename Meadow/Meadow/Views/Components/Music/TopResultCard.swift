@@ -7,6 +7,7 @@ struct TopResultCard: View {
     var onSelect: () -> Void
 
     @Environment(\.listInset) private var inset
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 14) {
@@ -29,7 +30,9 @@ struct TopResultCard: View {
                                 .padding(.top, 6)
                         }
                     }
-                    .lineLimit(1)
+                    // One line truncates every title to the same first word at
+                    // accessibility sizes, so rows could not be told apart.
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)

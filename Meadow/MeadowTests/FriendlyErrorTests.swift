@@ -56,6 +56,8 @@ final class FriendlyErrorTests: XCTestCase {
         XCTAssertEqual(copy(AuthError.emailBlocked, .signUp), AuthError.emailBlockedMessage)
         XCTAssertEqual(copy(BackendError.constraint(code: "23505", message: "duplicate key"), .signUp),
                        FriendlyError.handleTaken)
+        let badSong = BackendError.constraint(code: "MW006", message: "That song link is not from Apple Music.")
+        XCTAssertEqual(copy(badSong, .signUp), FriendlyError.songRejected)
     }
 
     func testRawDetailNeverShown() {
@@ -73,7 +75,8 @@ final class FriendlyErrorTests: XCTestCase {
     func testCopyVoice() {
         let all = [FriendlyError.offline, FriendlyError.timedOut, FriendlyError.serverTrouble, FriendlyError.wrongCredentials, FriendlyError.alreadyRegistered,
                    FriendlyError.needsVerification, FriendlyError.tooManyTries, FriendlyError.appleFailed,
-                   FriendlyError.handleTaken, FriendlyError.notAvailable, FriendlyError.generic]
+                   FriendlyError.handleTaken, FriendlyError.notAvailable, FriendlyError.songRejected,
+                   FriendlyError.generic]
         for line in all {
             XCTAssertFalse(line.contains("—"), line)
             XCTAssertFalse(line.contains(":"), line)

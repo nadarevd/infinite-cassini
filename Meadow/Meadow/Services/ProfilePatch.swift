@@ -24,7 +24,7 @@ struct ProfilePatch: Encodable {
         website = profile.website?.absoluteString
         location = profile.location.flatMap(ProfileLinks.location)
         markerSkin = profile.markerSkin.rawValue
-        favoriteTrack = profile.favoriteTrack
+        favoriteTrack = profile.favoriteTrack?.storable
     }
 
     /// Only remote URLs are written: a file URL is a photo still in this

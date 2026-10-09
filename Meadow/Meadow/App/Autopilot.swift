@@ -23,6 +23,17 @@ enum Autopilot {
         case inbox
         /// Opens the Feed's full Activity sheet.
         case activity
+        /// Starts first-run onboarding on the demo world, whatever the saved
+        /// settings say, so the whole funnel, account creation included, can
+        /// be walked without creating an account on the real server.
+        case onboarding
+        /// A nearby seed's song "playing" in the Music app, with the seed held
+        /// behind the pill, for the Now Playing accessory. `MEADOW_PILL_ARTWORK`
+        /// replaces the cover with a URL, for cover checks; `MEADOW_PILL_TITLE`
+        /// overrides the title, for truncation checks; `MEADOW_PILL_DETENT`
+        /// (`card`, `page`) opens it a second later; `MEADOW_PILL_UNPLANTED`
+        /// leaves the seed out, so the pill offers to plant the song.
+        case pill
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)

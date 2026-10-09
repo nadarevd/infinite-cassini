@@ -6,6 +6,8 @@ import MapKit
 /// collected inside 50m.
 struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var cameraDistance: Double = 900
@@ -29,7 +31,7 @@ struct ExploreMapView: View {
     @State private var pendingSeed: Seed?
     @State private var showQuests = false
     @State private var showAppleMusic = false
-    @State private var showMapLook = false
+    @State private var showMapColours = false
     @State private var showInbox = false
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
@@ -48,10 +50,16 @@ struct ExploreMapView: View {
 
     var body: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate, .pitch]) {
+            if model.settings.mapLook == .custom {
+                MapWash(tint: model.settings.mapTint, scheme: colorScheme)
+            }
+
             if let user = model.location.currentCoordinate {
                 MapCircle(center: user, radius: GameRules.discoveryRadius)
                     .foregroundStyle(Color.accentColor.opacity(0.06))
                     .stroke(Color.accentColor.opacity(0.35), lineWidth: 1.5)
+                    // Above the custom look's wash, which tinted it at the same level.
+                    .mapOverlayLevel(level: .aboveLabels)
 
                 Annotation("", coordinate: user, anchor: .center) {
                     UserDotView()
@@ -200,10 +208,6 @@ struct ExploreMapView: View {
         .sheet(isPresented: $showAppleMusic) {
             AppleMusicImportSheet()
         }
-        .sheet(isPresented: $showMapLook) {
-            @Bindable var model = model
-            MapLookSheet(selection: $model.settings.mapLook)
-        }
         // The latest few, over the map rather than instead of it: a glance,
         // with "See all" for the rest. No background of its own, so the
         // partial detent gets the system's Liquid Glass, as Quests does.
@@ -233,36 +237,41 @@ struct ExploreMapView: View {
 
     private var topBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    // Through to your own profile. It was decoration before,
-                    // which is a 32pt circle of your own face that does nothing
-                    // when tapped.
-                    Button { model.selectedTab = .profile } label: {
-                        AvatarView(profile: model.me, size: 32).padding(4)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular, in: .circle)
-                    .accessibilityLabel("Your profile")
-
-                    Spacer(minLength: 0)
-
-                    inboxButton
-
-                    CollectSessionButton()
-
-                    toolsMenu
-
-                    if BetaMode.showsPaidFeatures {
-                        mapButton("music.note.list", label: "Import to Apple Music") {
-                            showAppleMusic = true
+            // The toast slot rides under the buttons in the same stack, so a
+            // toast pushes the cards below it down instead of covering them.
+            VStack(spacing: 0) {
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        // Through to your own profile. It was decoration before,
+                        // which is a 32pt circle of your own face that does nothing
+                        // when tapped.
+                        Button { model.selectedTab = .profile } label: {
+                            AvatarView(profile: model.me, size: 32).padding(4)
                         }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular, in: .circle)
+                        .accessibilityLabel("Your profile")
+
+                        Spacer(minLength: 0)
+
+                        inboxButton
+
+                        CollectSessionButton()
+
+                        toolsMenu
+
+                        if BetaMode.showsPaidFeatures {
+                            mapButton("music.note.list", label: "Import to Apple Music") {
+                                showAppleMusic = true
+                            }
+                        }
+
+                        questsButton
+
+                        locateButton
                     }
-
-                    questsButton
-
-                    locateButton
                 }
+                ToastSlot(top: 8)
             }
 
             // Was bottom-leading, where the seed player kept covering it.
@@ -274,7 +283,7 @@ struct ExploreMapView: View {
                 NearestSeedHintView(hint: model.nearestSeed, mapHeading: cameraHeading)
             }
 
-            if appleMusicPrompt.isShown(featureOn: model.settings.showsAppleMusic) {
+            if appleMusicPrompt.isShown(featureOn: model.appleMusicInPlayerShown != .off) {
                 appleMusicExplainer
             }
         }
@@ -310,6 +319,9 @@ struct ExploreMapView: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+                // The glyph is 13pt; the target is padded to the 44pt minimum
+                // without moving it. Taps on the drawn X kept missing.
+                .contentShape(.rect.inset(by: -16))
         }
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
@@ -329,6 +341,24 @@ struct ExploreMapView: View {
                 }
             }
             .pickerStyle(.menu)
+
+            if model.settings.mapLook == .custom {
+                // At accessibility sizes the palette shows three of five chips;
+                // see `MapColourSheet`. Capping the Picker's `dynamicTypeSize`
+                // does not reach the UIKit menu that draws it.
+                if dynamicTypeSize.isAccessibilitySize {
+                    Button("Map colour", systemImage: "paintpalette") { showMapColours = true }
+                } else {
+                    Picker("Map colour", selection: mapTintSelection) {
+                        ForEach(MapTint.allCases) { tint in
+                            Label(tint.name(in: colorScheme), systemImage: "circle.fill")
+                                .tint(tint.chip(in: colorScheme))
+                                .tag(tint)
+                        }
+                    }
+                    .pickerStyle(.palette)
+                }
+            }
 
             Button {
                 setPitch(is3D ? 0 : Self.tiltedPitch)
@@ -390,11 +420,19 @@ struct ExploreMapView: View {
                      ? .regular
                      : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
         .accessibilityLabel("Map tools")
+        .sheet(isPresented: $showMapColours) {
+            MapColourSheet(selection: mapTintSelection)
+                .presentationDetents([.large])
+        }
     }
 
     /// `Picker` wants a plain binding; `settings` is a struct behind a `didSet`.
     private var mapLookSelection: Binding<MapLook> {
         Binding { model.settings.mapLook } set: { model.settings.mapLook = $0 }
+    }
+
+    private var mapTintSelection: Binding<MapTint> {
+        Binding { model.settings.mapTint } set: { model.settings.mapTint = $0 }
     }
 
     /// What happened to your seeds and posts, without leaving the map.

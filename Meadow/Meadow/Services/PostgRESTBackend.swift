@@ -1052,6 +1052,10 @@ final class PostgRESTBackend: MeadowBackend {
         ])
     }
 
+    func unplantSeed(id: UUID) async throws {
+        let _: UUID = try await rpc("unplant_seed", body: ["seed_id": id])
+    }
+
     func setPinnedPost(_ activityID: UUID?) async throws {
         // A dictionary rather than a struct, so an unpin sends
         // `"target": null`: a struct's synthesised encoding drops a nil key,

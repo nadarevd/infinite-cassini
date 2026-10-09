@@ -115,3 +115,33 @@ enum ProfileMediaFiles {
         return jpeg
     }
 }
+
+/// Uploads profile photos to the server so they resolve on every device.
+/// Swap `AppModel.media` to this once `APIConfig` is filled in.
+struct RemoteProfileMediaStore: ProfileMediaStore {
+    /// Not Sendable-captured: the client is main-actor bound, so it's fetched
+    /// through a main-actor accessor at call time.
+    let upload: @Sendable @MainActor (Data, ProfileMediaKind) async throws -> URL
+    let uploadVideo: @Sendable @MainActor (Data) async throws -> URL
+
+    func store(_ imageData: Data, kind: ProfileMediaKind, for userID: UUID) async throws -> URL {
+        let maxDimension = kind.maxDimension
+        let jpeg = try await Task.detached(priority: .userInitiated) {
+            try ProfileMediaFiles.downscaledJPEG(imageData, maxDimension: maxDimension)
+        }.value
+        return try await upload(jpeg, kind)
+    }
+
+    func storeVideo(_ data: Data, for userID: UUID) async throws -> URL {
+        // Straight up, unmodified. The client already exported H.264/mp4 at a
+        // sane size; re-encoding here would cost a second pass and quality
+        // for nothing.
+        try await uploadVideo(data)
+    }
+
+    func remove(_ url: URL) async {
+        // Server-side deletion is a later phase; local files still get swept.
+        guard url.isFileURL else { return }
+        await LocalProfileMediaStore().remove(url)
+    }
+}

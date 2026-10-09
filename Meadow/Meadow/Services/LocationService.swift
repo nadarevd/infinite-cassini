@@ -1,6 +1,9 @@
 import Foundation
 import CoreLocation
 import Observation
+import OSLog
+import UIKit
+import ActivityKit
 
 /// Single source of truth for "where is the player right now".
 /// Wraps CoreLocation, tracks a session odometer for quests/stats, and offers
@@ -12,9 +15,52 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
 
+    /// Diagnostics for the location arrow that stays after leaving Meadow.
+    /// Filter: subsystem com.dnadarevic.Meadow, category location.
+    nonisolated static let log = Logger(subsystem: "com.dnadarevic.Meadow", category: "location")
+
+    static var appState: String {
+        switch UIApplication.shared.applicationState {
+        case .active: "active"
+        case .inactive: "inactive"
+        case .background: "background"
+        @unknown default: "unknown"
+        }
+    }
+
+    /// Logs one public line with the app state appended.
+    static func note(_ message: String) {
+        log.notice("\(message, privacy: .public) state=\(appState, privacy: .public)")
+    }
+
+    /// Believed state of `startUpdatingLocation`, for the logs only.
+    private var updatesRunning = false
+    private var lastFixLog = Date.distantPast
+
+    private func start(_ reason: String, caller: String = #function) {
+        Self.note("startUpdatingLocation caller=\(caller) reason=\(reason)")
+        updatesRunning = true
+        manager.startUpdatingLocation()
+    }
+
+    private func stop(_ reason: String, caller: String = #function) {
+        Self.note("stopUpdatingLocation caller=\(caller) reason=\(reason)")
+        updatesRunning = false
+        manager.stopUpdatingLocation()
+    }
+
     /// Real GPS fix (nil until the first update).
     private(set) var gpsCoordinate: CLLocationCoordinate2D?
+    /// `.notDetermined` until the first delegate report, which iOS sends
+    /// right after the delegate is set. Read it through `knownAuthorization`
+    /// where the placeholder must not count as an answer.
     private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    private(set) var isAuthorizationKnown = false
+
+    /// The authorization, or nil before iOS has reported it.
+    var knownAuthorization: CLAuthorizationStatus? {
+        isAuthorizationKnown ? authorizationStatus : nil
+    }
 
     /// Meters walked while the app is open (persists across launches).
     private(set) var odometerMeters: Double
@@ -43,7 +89,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// False when Precise Location is off for Meadow. Then every fix is
     /// kilometres wide, and planting or collecting from it would put a seed
     /// in the wrong neighbourhood or hand one over that nobody walked to.
-    var isPrecise: Bool { manager.accuracyAuthorization == .fullAccuracy }
+    /// Cached from the delegate: the manager's getter asks locationd
+    /// synchronously, and this is read on every fix.
+    private(set) var isPrecise = false
 
     /// `currentCoordinate`, but only when it is good enough to plant or
     /// collect from. The map can follow a rough fix; these two cannot.
@@ -63,7 +111,32 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         // seed you pass, not a trace of every step.
         manager.activityType = .fitness
         manager.pausesLocationUpdatesAutomatically = true
-        authorizationStatus = manager.authorizationStatus
+        // Background delivery only ever runs with "Always", where iOS lets the
+        // app hide the blue pill. Location use still shows in Control Center.
+        manager.showsBackgroundLocationIndicator = false
+        Self.note("init showsBackgroundLocationIndicator=false"
+                  + " allowsBackgroundLocationUpdates=\(manager.allowsBackgroundLocationUpdates)")
+        // No `manager.authorizationStatus` here: it waits on a synchronous
+        // reply from locationd, and a slow one kept launch on a white screen
+        // for minutes. The delegate reports it moments after this returns.
+        Self.endSessionsFromOlderBuilds()
+        isForeground = UIApplication.shared.applicationState != .background
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(enteredBackground),
+                           name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(enteringForeground),
+                           name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    /// Builds up to 0.1.0 held a `CLBackgroundActivitySession` and iterated
+    /// `CLLocationUpdate.liveUpdates`, which CoreLocation keeps across exits
+    /// and relaunches the app for. Resuming the session and invalidating it at
+    /// once ends it for good (CLBackgroundActivitySession.h, `invalidate`).
+    /// Live updates need nothing: never asking again stops them
+    /// (CLLocationUpdater.h, "CoreLocation will automatically stop the flow").
+    private static func endSessionsFromOlderBuilds() {
+        note("stale CLBackgroundActivitySession: created and invalidated")
+        CLBackgroundActivitySession().invalidate()
     }
 
     /// Whether this build may keep receiving locations in the background.
@@ -76,14 +149,16 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         return modes?.contains("location") ?? false
     }()
 
-    func requestPermission() {
+    func requestPermission(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("requestWhenInUseAuthorization from \(file):\(line) \(caller)")
         manager.requestWhenInUseAuthorization()
     }
 
     /// The upgrade to "Always", which is what lets seeds be collected while
     /// Meadow is closed. iOS only offers it once when-in-use is already
     /// granted, so this is a second, later ask rather than part of the first.
-    func requestAlwaysPermission() {
+    func requestAlwaysPermission(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("requestAlwaysAuthorization from \(file):\(line) \(caller)")
         manager.requestAlwaysAuthorization()
     }
 
@@ -96,98 +171,121 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// and no world until you went and looked at the map.
     var onFix: ((CLLocationCoordinate2D) -> Void)?
 
-    func startTracking() {
-        manager.startUpdatingLocation()
+    /// Foreground updates only, unless an auto-collect session runs.
+    nonisolated static func mayTrack(isForeground: Bool, inBackgroundSession: Bool) -> Bool {
+        isForeground || inBackgroundSession
+    }
+
+    /// Someone asked for tracking; it runs whenever `mayTrack` allows.
+    private var wantsTracking = false
+    /// Not `.background`: a normal launch is still `.inactive` when the first
+    /// authorization report arrives.
+    private var isForeground = true
+
+    @objc private func enteredBackground() {
+        Self.note("didEnterBackground")
+        isForeground = false
+        applyTracking()
+        let activities = ActivityKit.Activity<CollectActivityAttributes>.activities.count
+        Self.note("background summary isInBackgroundSession=\(isInBackgroundSession)"
+                  + " allowsBackgroundLocationUpdates=\(manager.allowsBackgroundLocationUpdates)"
+                  + " updatesRunning=\(updatesRunning) wantsTracking=\(wantsTracking)"
+                  + " auth=\(authorizationStatus.rawValue) liveActivities=\(activities)")
+    }
+
+    @objc private func enteringForeground() {
+        Self.note("willEnterForeground")
+        isForeground = true
+        applyTracking()
+    }
+
+    private func applyTracking() {
+        if wantsTracking, Self.mayTrack(isForeground: isForeground, inBackgroundSession: isInBackgroundSession) {
+            start("applyTracking: wanted and allowed")
+        } else if !isInBackgroundSession {
+            stop("applyTracking: not wanted or not allowed")
+        }
+    }
+
+    func startTracking(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("startTracking from \(file):\(line) \(caller) isForeground=\(isForeground)")
+        wantsTracking = true
+        guard Self.mayTrack(isForeground: isForeground, inBackgroundSession: isInBackgroundSession) else { return }
+        start("startTracking")
         // A fix already in hand still counts as an arrival for whoever just
         // subscribed; `startUpdatingLocation` will not re-deliver it.
         if let coordinate = currentCoordinate { onFix?(coordinate) }
     }
 
-    func stopTracking() {
-        manager.stopUpdatingLocation()
+    func stopTracking(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("stopTracking from \(file):\(line) \(caller)")
+        wantsTracking = false
+        applyTracking()
     }
 
     // MARK: - Background session
 
-    /// Holds background delivery open while an auto-collect session runs, and
-    /// is what shows the system's location indicator while it does.
-    private var backgroundActivity: CLBackgroundActivitySession?
-    private var liveUpdates: Task<Void, Never>?
-    /// When the stream last said the phone stopped moving. Cleared on the
-    /// next moving fix.
-    private var stationarySince: Date?
+    /// True while an auto-collect session wants fixes with the app closed.
+    private var isInBackgroundSession = false
 
-    /// Whether a background session is open.
-    var isInBackgroundSession: Bool { backgroundActivity != nil }
+    /// When the phone last really moved. The session owner ends a session
+    /// that has been still too long.
+    private(set) var stillness = StillnessClock(now: .now)
 
-    /// How long the phone may sit still before the session gives up. iOS
-    /// pauses the stream on its own when you stop; this is the point where a
-    /// pause becomes "the walk is over".
-    static let stationaryLimit: TimeInterval = 30 * 60
-
-    /// Called once when a background session has been still for
-    /// `stationaryLimit`. The session owner ends things from there.
-    var onBackgroundStall: (() -> Void)?
-
-    /// Starts background location for an auto-collect session.
+    /// Keeps the manager delivering in the background for an auto-collect
+    /// session.
     ///
-    /// `CLLocationUpdate.liveUpdates(.otherNavigation)` rather than the
-    /// manager's `startUpdatingLocation`: it pauses itself when you stand
-    /// still and resumes when you move, so an hour on a bench costs almost
-    /// nothing. Fixes go through `ingest`, the same path as every other fix,
-    /// so collecting needs nothing new.
-    func beginBackgroundSession() {
-        guard backgroundActivity == nil else { return }
-        backgroundActivity = CLBackgroundActivitySession()
-        stationarySince = nil
+    /// Deliberately not `CLBackgroundActivitySession` or
+    /// `CLLocationUpdate.liveUpdates`: the first shows the blue location pill
+    /// for as long as it is held, and both let CoreLocation relaunch Meadow in
+    /// the background after it was closed, which kept the pill up for a day.
+    /// Standard updates with "Always" hide the pill and die with the process.
+    func beginBackgroundSession(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("beginBackgroundSession from \(file):\(line) \(caller) already=\(isInBackgroundSession)")
+        guard !isInBackgroundSession else { return }
+        isInBackgroundSession = true
+        stillness = StillnessClock(now: .now)
         applyBackgroundAllowance()
-        liveUpdates = Task { [weak self] in
-            do {
-                for try await update in CLLocationUpdate.liveUpdates(.otherNavigation) {
-                    guard let self, !Task.isCancelled else { return }
-                    if update.stationary {
-                        let since = self.stationarySince ?? .now
-                        self.stationarySince = since
-                        if Date.now.timeIntervalSince(since) >= Self.stationaryLimit {
-                            self.onBackgroundStall?()
-                            return
-                        }
-                    } else {
-                        self.stationarySince = nil
-                    }
-                    if let location = update.location { self.ingest(location) }
-                }
-            } catch {
-                // The stream ends on its own when authorization goes away; the
-                // session carries on in the foreground regardless.
-            }
-        }
+        start("beginBackgroundSession")
     }
 
     /// Stops background location. Foreground tracking carries on as before.
-    func endBackgroundSession() {
-        liveUpdates?.cancel()
-        liveUpdates = nil
-        backgroundActivity?.invalidate()
-        backgroundActivity = nil
-        stationarySince = nil
+    func endBackgroundSession(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("endBackgroundSession from \(file):\(line) \(caller) was=\(isInBackgroundSession)")
+        isInBackgroundSession = false
         applyBackgroundAllowance()
+        applyTracking()
     }
 
     /// The manager keeps delivering in the background only during a session,
     /// with "Always", and when the bundle declares the mode.
     private func applyBackgroundAllowance() {
-        manager.allowsBackgroundLocationUpdates = isInBackgroundSession
+        let background = isInBackgroundSession
             && authorizationStatus == .authorizedAlways
             && Self.declaresBackgroundLocation
+        manager.allowsBackgroundLocationUpdates = background
+        // A paused manager never resumes in the background, so a session keeps
+        // it running and ends itself on `StillnessClock` instead.
+        manager.pausesLocationUpdatesAutomatically = !background
+        Self.note("allowsBackgroundLocationUpdates=\(background) pausesAutomatically=\(!background)"
+                  + " showsBackgroundLocationIndicator=\(manager.showsBackgroundLocationIndicator)"
+                  + " session=\(isInBackgroundSession) auth=\(authorizationStatus.rawValue)")
     }
+
+    /// Called on the main actor whenever authorization changes, including
+    /// the report every launch starts with.
+    var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
 
     // MARK: - CLLocationManagerDelegate
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
+        let precise = manager.accuracyAuthorization == .fullAccuracy
         Task { @MainActor in
+            Self.note("didChangeAuthorization status=\(status.rawValue) precise=\(precise)")
             self.authorizationStatus = status
+            self.isAuthorizationKnown = true
+            self.isPrecise = precise
             // Background delivery needs both "Always" *and* the background mode
             // declared in the bundle. CoreLocation raises rather than returns
             // when the mode is missing, and since authorization is re-reported
@@ -197,6 +295,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             // Only while an auto-collect session runs, though. Outside one,
             // Meadow stops hearing about you the moment it leaves the screen.
             self.applyBackgroundAllowance()
+            self.onAuthorizationChange?(status)
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 self.startTracking()
             }
@@ -208,10 +307,14 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in self.ingest(location) }
     }
 
-    /// One real fix, from whichever source delivered it: the manager in the
-    /// foreground, or the live-updates stream during a background session.
-    /// Both can report the same fix; the odometer's jitter floor absorbs that.
+    /// One real fix from the manager, in the foreground or during a
+    /// background session.
     private func ingest(_ location: CLLocation) {
+        if location.timestamp.timeIntervalSince(lastFixLog) >= 10 {
+            lastFixLog = location.timestamp
+            Self.note("fix acc=\(location.horizontalAccuracy) session=\(isInBackgroundSession)")
+        }
+        stillness.record(location)
         gpsCoordinate = location.coordinate
         gpsAccuracy = location.horizontalAccuracy
         guard !isSimulating else { return }
@@ -291,5 +394,24 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         simulationTarget = MockFixtures.offset(current,
                                                east: cos(bearing) * distance,
                                                north: sin(bearing) * distance)
+    }
+}
+
+/// When the phone last moved for real.
+///
+/// GPS wanders by tens of metres on a phone lying on a table, so only leaving
+/// a circle around where it settled counts as moving.
+struct StillnessClock {
+    static let radius: CLLocationDistance = 100
+
+    private var anchor: CLLocation?
+    private(set) var movedAt: Date
+
+    init(now: Date) { movedAt = now }
+
+    mutating func record(_ location: CLLocation) {
+        if let anchor, location.distance(from: anchor) < Self.radius { return }
+        anchor = location
+        movedAt = max(movedAt, location.timestamp)
     }
 }

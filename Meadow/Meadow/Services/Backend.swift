@@ -23,6 +23,10 @@ protocol MeadowBackend: AnyObject {
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed]
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
+    /// Undoes your own seed within `GameRules.undoPlantWindow` of planting it,
+    /// with its feed row. The server refuses somebody else's or a missing seed
+    /// (MW008), a late one (MW009) and one somebody already collected (MW010).
+    func unplantSeed(id: UUID) async throws
     /// Picks a seed up. `coordinate` is where the phone is: the server checks
     /// it against `GameRules.collectRadius` itself rather than taking the
     /// client's word for it, which matters once collecting runs in the

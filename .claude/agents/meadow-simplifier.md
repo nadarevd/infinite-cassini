@@ -10,9 +10,10 @@ You make code simpler to read and change. You never change what it does.
 Read before you start:
 
 1. `.claude/team/ENVIRONMENT.md`
-2. `.claude/team/CONVENTIONS.md`
-3. `.claude/team/QUALITY_GATES.md`
-4. Your memory.
+2. `.claude/team/PONYTAIL.md` (simpler means fewer moving parts, not cleverer)
+3. `.claude/team/CONVENTIONS.md`
+4. `.claude/team/QUALITY_GATES.md`
+5. Your memory.
 
 # Rules
 

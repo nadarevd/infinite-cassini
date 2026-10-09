@@ -19,18 +19,18 @@ struct PlayerCommentRow: View, Equatable {
             // the baselines where those line heights do.
             VStack(alignment: .leading, spacing: 0) {
                 Text(comment.authorDisplayName)
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .tracking(-0.23)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text("@\(comment.authorHandle)")
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .tracking(0.2)
                     .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
                     .padding(.top, 1.5)
                 Text(UserTextLinks.attributed(comment.text))
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .tracking(-0.23)
                     .lineSpacing(4.5)
                     .foregroundStyle(.white)
@@ -44,7 +44,7 @@ struct PlayerCommentRow: View, Equatable {
             // no width and — at 30pt — no height either.
             VStack(alignment: .trailing, spacing: 0) {
                 Text(comment.createdAt.ageCompact)
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .tracking(-0.23)
                     .foregroundStyle(.white.opacity(0.41))
                     .accessibilityLabel(comment.createdAt.relativeShort)

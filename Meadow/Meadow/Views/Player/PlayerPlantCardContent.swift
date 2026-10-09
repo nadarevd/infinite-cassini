@@ -29,7 +29,7 @@ struct PlayerPlantCardContent: View, Equatable {
             Button(action: plant) {
                 Label(isPlantable ? "Plant This Song" : "Only store songs can be planted",
                       systemImage: "leaf.fill")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(15, weight: .semibold)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 36)

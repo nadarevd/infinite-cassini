@@ -37,7 +37,7 @@ final class SongSearchModel {
         self.catalog = catalog
         self.ranking = ranking
         self.debounce = debounce
-        self.catalogName = catalog.kind.catalogName
+        self.catalogName = catalog.answeringKind.catalogName
     }
 
     /// The query as it will be sent, or nil while it is too short to send.

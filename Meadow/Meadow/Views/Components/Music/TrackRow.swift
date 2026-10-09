@@ -11,6 +11,7 @@ struct TrackRow: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.listInset) private var inset
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static let coverSize: CGFloat = 52
     /// Where a divider under this row should start: past the cover.
@@ -31,7 +32,9 @@ struct TrackRow: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    .lineLimit(1)
+                    // One line truncates every title to the same first word at
+                    // accessibility sizes, so rows could not be told apart.
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)

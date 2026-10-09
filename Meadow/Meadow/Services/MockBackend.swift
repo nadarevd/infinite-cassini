@@ -324,6 +324,26 @@ final class MockBackend: MeadowBackend {
         return decorated(seed)
     }
 
+    /// 027's rules, so the demo world refuses what the server would.
+    func unplantSeed(id: UUID) async throws {
+        guard let index = db.seeds.firstIndex(where: { $0.id == id && $0.planterID == db.me.id }) else {
+            throw BackendError.constraint(code: "MW008", message: "That seed is not yours to undo.")
+        }
+        let seed = db.seeds[index]
+        guard Date.now.timeIntervalSince(seed.createdAt) < GameRules.undoPlantWindow else {
+            throw BackendError.constraint(code: "MW009", message: "It is too late to undo this seed.")
+        }
+        guard seed.pickUpCount == 0 else {
+            throw BackendError.constraint(code: "MW010", message: "Someone has already collected this seed.")
+        }
+        db.seeds.remove(at: index)
+        db.comments.removeAll { $0.seedID == id }
+        db.myLikes.remove(id)
+        db.notifications.removeAll { $0.subject.seedID == id }
+        if db.pinnedPosts[db.me.id] == id { db.pinnedPosts[db.me.id] = nil }
+        save()
+    }
+
     func collect(seedID: UUID, at coordinate: CLLocationCoordinate2D) async throws -> CollectResult {
         guard let index = db.seeds.firstIndex(where: { $0.id == seedID }) else {
             throw BackendError.notFound
@@ -878,8 +898,25 @@ final class MockBackend: MeadowBackend {
 
     func updateProfile(_ profile: UserProfile) async throws {
         guard profile.id == db.me.id else { return }
+        // The song as `PostgRESTBackend` would send it, then the server's guard
+        // on it, so a song production would drop or refuse does the same here.
+        var profile = profile
+        profile.favoriteTrack = ProfilePatch(profile).favoriteTrack
+        try Self.guardFavoriteTrack(profile.favoriteTrack)
         db.me = profile
         save()
+    }
+
+    /// The server's favourite-song rule (014's `meadow_guard_urls`, MW006):
+    /// links only on Apple's https hosts. A numeric store id is checked too,
+    /// because only a catalogue id lets a seed match the song.
+    static func guardFavoriteTrack(_ track: MusicTrack?) throws {
+        guard let track else { return }
+        let links = [track.artworkURL, track.previewURL, track.externalURL].compactMap { $0 }
+        guard MusicTrack.isStoreID(track.providerTrackID),
+              links.allSatisfy({ MusicTrack.appleMediaURL($0) != nil }) else {
+            throw BackendError.constraint(code: "MW006", message: "That song link is not from Apple Music.")
+        }
     }
 
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile] {

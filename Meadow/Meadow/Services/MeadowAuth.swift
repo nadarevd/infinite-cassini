@@ -53,6 +53,10 @@ protocol MeadowAuth: AnyObject {
     func postgrestToken() async throws -> String
     /// Uploads profile media and returns the URL other devices can resolve.
     func uploadMedia(_ data: Data, kind: ProfileMediaKind, mimeType: String) async throws -> URL
+    /// Songs from the Apple Music catalogue, searched by the server with its
+    /// own key, so nobody is asked for MusicKit permission. Throws when signed
+    /// out or when the server cannot answer; callers fall back to iTunes.
+    func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack]
 }
 
 /// What happened after a sign-up.
@@ -434,6 +438,27 @@ final class BetterAuthClient: MeadowAuth {
         return url
     }
 
+    // MARK: - Catalogue search
+
+    func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack] {
+        guard let session else { throw AuthError.notSignedIn }
+        var components = URLComponents(url: authURL.appending(path: "music/search"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "term", value: term),
+                                  URLQueryItem(name: "storefront", value: storefront)]
+        guard let url = components?.url else { throw MusicCatalogError.badResponse }
+        // No timeout of its own: an idle timeout lets a trickling server run
+        // long. The caller's total deadline cancels it (ITunesCatalog.serverFirst).
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await Self.network.data(for: request)
+        try Self.check(response, data)
+        return try JSONDecoder().decode(CatalogSearchResponse.self, from: data).tracks
+    }
+
+    private struct CatalogSearchResponse: Decodable {
+        let tracks: [MusicTrack]
+    }
+
     private static func check(_ response: URLResponse, _ data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {
@@ -459,35 +484,5 @@ final class BetterAuthClient: MeadowAuth {
                                  code: json?["code"] as? String,
                                  detail: "\(detail) (HTTP \(http.statusCode) from \(host)\(via))")
         }
-    }
-}
-
-/// Uploads profile photos to the server so they resolve on every device.
-/// Swap `AppModel.media` to this once `APIConfig` is filled in.
-struct RemoteProfileMediaStore: ProfileMediaStore {
-    /// Not Sendable-captured: the client is main-actor bound, so it's fetched
-    /// through a main-actor accessor at call time.
-    let upload: @Sendable @MainActor (Data, ProfileMediaKind) async throws -> URL
-    let uploadVideo: @Sendable @MainActor (Data) async throws -> URL
-
-    func store(_ imageData: Data, kind: ProfileMediaKind, for userID: UUID) async throws -> URL {
-        let maxDimension = kind.maxDimension
-        let jpeg = try await Task.detached(priority: .userInitiated) {
-            try ProfileMediaFiles.downscaledJPEG(imageData, maxDimension: maxDimension)
-        }.value
-        return try await upload(jpeg, kind)
-    }
-
-    func storeVideo(_ data: Data, for userID: UUID) async throws -> URL {
-        // Straight up, unmodified. The client already exported H.264/mp4 at a
-        // sane size; re-encoding here would cost a second pass and quality
-        // for nothing.
-        try await uploadVideo(data)
-    }
-
-    func remove(_ url: URL) async {
-        // Server-side deletion is a later phase; local files still get swept.
-        guard url.isFileURL else { return }
-        await LocalProfileMediaStore().remove(url)
     }
 }

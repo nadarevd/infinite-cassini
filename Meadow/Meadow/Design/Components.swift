@@ -282,33 +282,6 @@ struct TrackPlayButton: View {
     }
 }
 
-// MARK: - Toasts
-
-struct ToastOverlay: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(model.toasts.toasts) { toast in
-                HStack(spacing: 8) {
-                    Image(systemName: toast.symbolName)
-                        .foregroundStyle(toast.tint)
-                    Text(toast.text)
-                        .font(.footnote.weight(.medium))
-                        .lineLimit(2)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .glassEffect(.regular, in: .capsule)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
-        .animation(.bouncy, value: model.toasts.toasts)
-    }
-}
-
 // MARK: - Empty state
 
 struct EmptyStateView: View {

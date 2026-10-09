@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -18,52 +19,84 @@ final class SeedPlayer {
     enum Detent: Int, Comparable, CaseIterable {
         /// Not on screen at all.
         case hidden
-        /// A track is playing and nothing has been asked about it.
+        /// A track is playing and nothing has been asked about it. Drawn by the
+        /// tab bar's accessory (`NowPlayingAccessory`), not by the overlay.
         case pill
         /// A seed is open: art, title, and the four numbers that decide whether
         /// it is worth walking to.
         case card
-        /// Everything else — the note, who planted it, and the conversation.
-        case full
-        /// The same panel grown to the whole screen, over the tab bar: more of
-        /// the conversation, and room to write in it.
-        case expanded
+        /// The whole screen: the note, who planted it, and the conversation.
+        case page
 
         static func < (lhs: Detent, rhs: Detent) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
 
-        /// Resting height, before the drag offset. `full` and `expanded` are
-        /// resolved against the screen by the view, the only thing that knows it.
-        var height: CGFloat? {
-            switch self {
-            case .hidden: return 0
-            case .pill:   return 50
-            case .card:   return 186
-            case .full, .expanded: return nil
-            }
+    /// One size the player can rest at, and its height there.
+    struct Stop: Equatable {
+        var detent: Detent
+        var height: CGFloat
+    }
+
+    /// Where a released drag lands. `stops` are the sizes there is something
+    /// to show at, lowest first; `height` is the panel's live height and
+    /// `velocity` the release speed, down positive.
+    ///
+    /// A flick goes one size in its direction; a slow release goes to the
+    /// nearest size. Below the lowest stop is the way out: a flick down from
+    /// it, or a drag 40pt past it, hides the player. Anything less springs
+    /// back, so brushing the panel does not close it. Never past the pill:
+    /// the music is stopped only from the pill itself.
+    static func settle(from current: Detent, height: CGFloat, velocity: CGFloat,
+                       stops: [Stop]) -> Detent {
+        if let lowest = stops.first, lowest.detent > .pill, height < lowest.height - 40 { return .hidden }
+        if velocity < -60 {
+            return stops.first { $0.detent > current }?.detent ?? current
         }
+        if velocity > 60 {
+            return stops.last { $0.detent < current }?.detent ?? .hidden
+        }
+        return nearest(to: height, among: stops)
+    }
+
+    /// The stop whose height is closest to `height`; hidden when there are none.
+    static func nearest(to height: CGFloat, among stops: [Stop]) -> Detent {
+        stops.min { abs($0.height - height) < abs($1.height - height) }?.detent ?? .hidden
     }
 
     private(set) var detent: Detent = .hidden
 
-    /// Whether there is a third size to grow to. False while the pill shows a
+    /// The live drag, in points, up positive. Its own object so that only the
+    /// views that move with the finger read it: read in the player's body, it
+    /// re-rendered the whole player on every frame of a drag.
+    let drag = PlayerDrag()
+
+    /// Where the tab bar's accessory put the pill, in screen space, and
+    /// whether it is the narrow inline slot. The card grows out of it.
+    struct AccessorySlot: Equatable {
+        var frame: CGRect
+        var isInline: Bool
+    }
+    var accessory: AccessorySlot?
+
+    /// The card's measured height: Figma's 186 until larger text needs more.
+    var cardHeight: CGFloat = PlayerTravel.cardHeight
+
+    /// The colours of the cover on show. Here rather than in either view: the
+    /// system rebuilds the accessory's content when it is touched, and a copy
+    /// held there restarted from the fallback green every time.
+    var palette = ArtworkPalette.fallback
+
+    /// The Music app song being planted from the pill or the plant card.
+    /// Presented by the overlay: the accessory cannot present (see
+    /// `NowPlayingAccessory`).
+    var planting: MusicTrack?
+
+    /// Whether there is a page to grow to. False while the player shows a
     /// Music app song you have not planted: there is no seed, so no note,
     /// planter or conversation, and the card with its "Plant Seed" button is
     /// all there is. Planting it makes a seed, and this turns back on.
-    var allowsFull = true {
-        didSet { if !allowsFull, detent > .card { detent = .card } }
-    }
-
-    /// Room the player is currently occupying, for anything else pinned to the
-    /// bottom of the screen. Otherwise the map's own controls end up buried
-    /// under it — which looked like a rendering bug rather than a layering one.
-    var clearance: CGFloat {
-        switch detent {
-        case .hidden: return 0
-        case .pill:   return 50 + 12
-        case .card:   return 186 + 12
-        // The larger sizes cover them regardless; no point pushing further.
-        case .full, .expanded: return 186 + 12
-        }
+    var allowsPage = true {
+        didSet { if !allowsPage, detent > .card { detent = .card } }
     }
 
     /// The seed the player is describing. Nil while it is only playing music —
@@ -100,7 +133,7 @@ final class SeedPlayer {
     }
 
     func set(_ detent: Detent) {
-        self.detent = allowsFull ? detent : min(detent, .card)
+        self.detent = allowsPage ? detent : min(detent, .card)
         if detent == .hidden { seed = nil; repeatSong = nil }
     }
 
@@ -150,4 +183,11 @@ final class SeedPlayer {
         transform(&current)
         seed = current
     }
+}
+
+/// See `SeedPlayer.drag`.
+@MainActor
+@Observable
+final class PlayerDrag {
+    var offset: CGFloat = 0
 }

@@ -24,6 +24,7 @@ struct TourPlayerPanel: View {
     @State private var palette = ArtworkPalette.fallback
 
     /// The player's card size and margins, as `SeedPlayerView` lays them out.
+    /// The height is a minimum: larger text grows it.
     private let height: CGFloat = 186
     private let corner: CGFloat = 20
     private let sideMargin: CGFloat = 17.5
@@ -44,8 +45,12 @@ struct TourPlayerPanel: View {
                           toggleLike: toggleLike,
                           collect: collect)
             .padding(.top, 28.5)
+            .padding(.bottom, 14.5)
             .frame(maxWidth: .infinity)
-            .frame(height: height, alignment: .top)
+            // Grows with larger text, as the player's card does, rather than
+            // clipping the chip row and the Collect the tour waits on.
+            .frame(minHeight: height, alignment: .top)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .overlay(alignment: .top) { grabber }
             .background {
                 LavaLampBackground(palette: palette)
@@ -76,13 +81,13 @@ struct TourPlayerPanel: View {
             }
     }
 
-    /// The player's grabber. It promises a drag the panel does answer: the
-    /// tour's swipe moves on or back from here.
+    /// The player's 36pt grabber. It promises a drag the panel does answer:
+    /// the tour's swipe moves on or back from here.
     private var grabber: some View {
         Capsule()
-            .fill(.white)
-            .frame(width: 144, height: 5)
-            .padding(.top, 9.5)
+            .fill(.white.opacity(0.45))
+            .frame(width: 36, height: 5)
+            .padding(.top, 6.5)
             .accessibilityHidden(true)
     }
 

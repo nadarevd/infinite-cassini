@@ -229,6 +229,9 @@ enum GameRules {
     /// (and the server switch from 026, `meadow_planting_unlimited()`, to
     /// false) to bring the limit back exactly as it was.
     static let weeklyPlantingLimitEnabled = false
+    /// How long after planting a seed can still be undone. Mirrors
+    /// `unplant_seed` (027): an undo, not a way to delete seeds.
+    static let undoPlantWindow: TimeInterval = 15 * 60
     /// Seed lifetime.
     static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
     static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600
