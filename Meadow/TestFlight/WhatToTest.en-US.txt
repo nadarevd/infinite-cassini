@@ -1,0 +1,23 @@
+Meadow 0.2.0
+
+New
+- Auto-plant: Meadow can plant the song you are playing in Apple Music, after 30 seconds or half the song. Turn it on in Settings and set your Home first. It never plants near Home or near a seed you already planted. Every plant shows Undo for 15 minutes.
+- Now Playing is simpler. It sits above the tab bar, slides between the buttons when the bar shrinks, and opens into a card and a full page.
+- Choose how Now Playing follows Apple Music in Settings: Off, Show when Music starts, or Follow every new song.
+- Bigger song search. Signed in, you now search the full Apple Music catalog, even without an Apple Music subscription.
+- Map styles: Meadow is now called Simplified, and Custom lets you tint the map with one of five colours.
+- Save a My Meadow cover to Photos, then set it on the playlist in the Music app.
+
+Fixed
+- The blue location arrow no longer stays in the Dynamic Island. If it is still there after updating, restart your iPhone once.
+- Auto-collect now shows only Meadow's own Live Activity and ends cleanly.
+- Picking a favourite song in onboarding no longer fails.
+- Searches like Despacito find the original song.
+- Messages no longer cover content at the top of the screen.
+
+Please try
+- Auto-plant on a short walk with Apple Music playing.
+- Dragging Now Playing between its sizes. Does it feel smooth?
+- Custom map colours in light and dark mode.
+
+Needs iOS 26.2 or later.
