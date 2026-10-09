@@ -18,7 +18,7 @@ struct SongSearchContent<Header: View>: View {
         case .searching:
             SongSearchSkeletonList(catalogName: search.catalogName)
         case .results(let results):
-            SongSearchResultsList(results: results, catalogName: search.catalogName, onSelect: onSelect)
+            SongSearchResultsList(results: results, onSelect: onSelect)
         case .noResults(let query):
             SongSearchMessage {
                 IconMessageView(
@@ -78,7 +78,6 @@ private struct SongSearchShelves<Header: View>: View {
 
 private struct SongSearchResultsList: View {
     var results: SongSearchResults
-    var catalogName: String
     var onSelect: (MusicTrack) -> Void
 
     @Environment(\.listInset) private var inset
@@ -86,7 +85,9 @@ private struct SongSearchResultsList: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                SectionHeader(title: "Top result", detail: catalogName)
+                // The catalog that answered, which is not the chosen one when
+                // an Apple Music search fell back to the preview catalog.
+                SectionHeader(title: "Top result", detail: results.top.provider.catalogName)
                 TopResultCard(track: results.top) { onSelect(results.top) }
 
                 if !results.others.isEmpty {
