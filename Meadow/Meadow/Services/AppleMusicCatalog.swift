@@ -15,6 +15,22 @@ struct AppleMusicCatalog: MusicCatalog {
     /// Where a search goes when MusicKit cannot answer.
     var fallback = ITunesCatalog()
 
+    /// Without permission every search is the fallback's, so the sheet must
+    /// not say "Search Apple Music". Not yet asked still means Apple Music:
+    /// the first search asks.
+    var answeringKind: MusicProviderKind {
+        Self.answeringKind(for: MusicAuthorization.currentStatus, fallback: fallback.kind)
+    }
+
+    static func answeringKind(for status: MusicAuthorization.Status,
+                              fallback: MusicProviderKind) -> MusicProviderKind {
+        switch status {
+        case .authorized, .notDetermined: return .appleMusic
+        case .denied, .restricted: return fallback
+        @unknown default: return fallback
+        }
+    }
+
     /// The listener's library first, then the Apple Music catalogue, then
     /// the free preview catalogue when neither answers: no permission, or a
     /// build without the MusicKit service, should still find songs.

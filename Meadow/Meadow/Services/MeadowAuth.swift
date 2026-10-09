@@ -446,9 +446,9 @@ final class BetterAuthClient: MeadowAuth {
         components?.queryItems = [URLQueryItem(name: "term", value: term),
                                   URLQueryItem(name: "storefront", value: storefront)]
         guard let url = components?.url else { throw MusicCatalogError.badResponse }
-        // Short: the iTunes search still has to run after a failure here,
-        // inside the time somebody waits for results while typing.
-        var request = URLRequest(url: url, timeoutInterval: 8)
+        // No timeout of its own: an idle timeout lets a trickling server run
+        // long. The caller's total deadline cancels it (ITunesCatalog.serverFirst).
+        var request = URLRequest(url: url)
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await Self.network.data(for: request)
         try Self.check(response, data)

@@ -25,7 +25,7 @@ struct ITunesCatalog: MusicCatalog {
     func search(_ query: String, limit: Int = 20) async throws -> [MusicTrack] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
-        let server = serverSearch.map { search in { try await search(trimmed, Self.storefront) } }
+        let server = serverSearch.map { search in { @Sendable in try await search(trimmed, Self.storefront) } }
         return try await Self.serverFirst(server, limit: limit) {
             try await searchITunes(trimmed, limit: limit)
         }
@@ -37,12 +37,40 @@ struct ITunesCatalog: MusicCatalog {
     /// 503 until the server has a MusicKit key, 401 for a refused session, and
     /// Apple rate-limits. An empty answer falls back too, because iTunes also
     /// tries the US store, so it can find what the local storefront lacks.
-    static func serverFirst(_ server: (() async throws -> [MusicTrack])?, limit: Int,
+    ///
+    /// The server gets `deadline` in total, not an idle timeout, so a hanging
+    /// or trickling server costs a search seconds rather than minutes; a
+    /// timeout or a 5xx then skips it for a while (`ServerSearchPause`).
+    static func serverFirst(_ server: (@Sendable () async throws -> [MusicTrack])?, limit: Int,
+                            deadline: Duration = serverDeadline, pause: ServerSearchPause = .shared,
                             fallback: () async throws -> [MusicTrack]) async throws -> [MusicTrack] {
-        if let server, let found = try? await server(), !found.isEmpty {
-            return Array(found.prefix(limit))
+        if let server, await pause.allows() {
+            do {
+                let found = try await within(deadline, server)
+                if !found.isEmpty { return Array(found.prefix(limit)) }
+            } catch {
+                await pause.record(error)
+            }
         }
         return try await fallback()
+    }
+
+    static let serverDeadline: Duration = .milliseconds(2500)
+
+    /// `work`'s answer, or `ServerSearchPause.TimedOut` once `limit` passes.
+    /// The loser is cancelled, which cancels its URLSession request too.
+    private static func within<T: Sendable>(_ limit: Duration,
+                                            _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await work() }
+            group.addTask {
+                try await Task.sleep(for: limit)
+                throw ServerSearchPause.TimedOut()
+            }
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else { throw ServerSearchPause.TimedOut() }
+            return first
+        }
     }
 
     private func searchITunes(_ trimmed: String, limit: Int) async throws -> [MusicTrack] {
