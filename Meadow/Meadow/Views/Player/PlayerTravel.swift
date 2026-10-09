@@ -9,6 +9,8 @@ import CoreGraphics
 /// rather than appearing on top of either. Plain values in and out, so the
 /// resting frames are tested without a view.
 struct PlayerTravel {
+    /// The card's height at default text sizes. At accessibility sizes the
+    /// card grows to fit its content (see `SeedPlayer.cardHeight`).
     static let cardHeight: CGFloat = 186
     /// Figma's 367 of 402: the tab bar's own margins.
     static let sideMargin: CGFloat = 17.5
@@ -31,7 +33,9 @@ struct PlayerTravel {
     ///   - accessory: where the pill is. Nil when nothing plays, and the card
     ///     opens with no pill to grow from.
     ///   - tabBarInset: the tab bar's room at the bottom, for that case.
-    init(screen: CGSize, accessory: SeedPlayer.AccessorySlot?, tabBarInset: CGFloat) {
+    ///   - cardHeight: the card's height, taller at accessibility sizes.
+    init(screen: CGSize, accessory: SeedPlayer.AccessorySlot?, tabBarInset: CGFloat,
+         cardHeight: CGFloat = PlayerTravel.cardHeight) {
         let cardBottom: CGFloat
         switch accessory {
         case .some(let slot) where slot.isInline:
@@ -43,8 +47,8 @@ struct PlayerTravel {
         case nil:
             cardBottom = screen.height - tabBarInset - Self.gap
         }
-        card = CGRect(x: Self.sideMargin, y: cardBottom - Self.cardHeight,
-                      width: screen.width - 2 * Self.sideMargin, height: Self.cardHeight)
+        card = CGRect(x: Self.sideMargin, y: cardBottom - cardHeight,
+                      width: screen.width - 2 * Self.sideMargin, height: cardHeight)
         pill = accessory?.frame ?? CGRect(x: card.minX, y: cardBottom - 50, width: card.width, height: 50)
         page = CGRect(origin: .zero, size: screen)
     }

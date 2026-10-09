@@ -78,6 +78,9 @@ final class SeedPlayer {
     }
     var accessory: AccessorySlot?
 
+    /// The card's measured height: Figma's 186 until larger text needs more.
+    var cardHeight: CGFloat = PlayerTravel.cardHeight
+
     /// The colours of the cover on show. Here rather than in either view: the
     /// system rebuilds the accessory's content when it is touched, and a copy
     /// held there restarted from the fallback green every time.

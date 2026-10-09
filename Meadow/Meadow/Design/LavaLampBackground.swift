@@ -6,9 +6,9 @@ enum NowPlayingWash {
     /// How strongly the cover's colours show, 0…1. Figma drew 0.6; raised
     /// because 0.6 under the dimming layer read as grey on real covers.
     static let opacity: Double = 0.75
-    /// Black laid over the wash to keep white type legible, 0…1. Lower is more
-    /// vivid; much under 0.25 and pale covers start to fight the text.
-    static let dimming: Double = 0.05
+    /// Black laid over the wash to keep white type legible, 0…1. Figma's 42%
+    /// (`290:206`): enough that white type holds on a pale cover.
+    static let dimming: Double = 0.42
     /// Drift speed multiplier. 1 is the original 11–19 s periods; 2 is twice
     /// as fast.
     static let speed: Double = 2.4

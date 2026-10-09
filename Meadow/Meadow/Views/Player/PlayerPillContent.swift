@@ -1,63 +1,58 @@
 import SwiftUI
 
-/// The collapsed player: round cover, title and artist, play.
+/// The pill's content (Figma `282:24`): cover, title and artist, play.
 ///
-/// Inline, in the minimized tab bar, the slot is about 30pt tall and two
-/// thirds of the width: a smaller cover, the title alone and a smaller play,
-/// and no plant leaf. Planting waits for the expanded pill or the card.
+/// It sits in the system's accessory glass and follows the app's appearance,
+/// as the tab bar does: primary and secondary labels, a bare play glyph (a
+/// glass disc inside the glass bar would be glass on glass). The cover is a
+/// rounded square, the same cover that grows into the card's.
+///
+/// Inline, in the minimized tab bar, the slot is shorter and narrower: a
+/// smaller cover, the title alone, play, and no plant leaf.
+///
+/// The accessory has a fixed height, so its text stops growing at xxLarge;
+/// past that, a long press shows the title in the Large Content Viewer.
 struct PlayerPillContent: View {
     var track: MusicTrack?
     /// The seed behind the music, if there is one, so play can keep it.
     var seed: Seed?
     /// The profile song behind the music, if that is where it came from.
-    var repeatSong: RepeatSong? = nil
+    var repeatSong: RepeatSong?
     /// Nothing is planted behind this track — it was auditioned from search.
     var isPreviewOnly: Bool
     /// Set for a Music app song you have not planted: a leaf on the pill
-    /// itself, so planting what you are listening to is one tap and visible
-    /// without first knowing the pill opens into a card.
-    var plant: (() -> Void)? = nil
+    /// itself, so planting what you are listening to is one tap.
+    var plant: (() -> Void)?
     var isInline = false
 
     @Environment(AppModel.self) private var model
 
-    /// Figma's artist grey. Both lines are drawn `plusLighter`, so the grey
-    /// adds to the wash underneath and takes on a little of the cover's colour
-    /// instead of sitting on it as a flat label.
-    private static let artistGrey = Color(red: 0x6E / 255, green: 0x6E / 255, blue: 0x6E / 255)
-
     var body: some View {
-        HStack(spacing: isInline ? 8 : 14) {
-            ArtworkView(url: track?.artworkURL, size: cover, cornerRadius: cover / 2)
+        HStack(spacing: isInline ? 10 : 12) {
+            ArtworkView(url: track?.artworkURL, size: isInline ? 30 : 36, cornerRadius: isInline ? 6 : 7)
                 .accessibilityHidden(true)
 
-            // 1pt apart, not Figma's 5: Figma sets both lines on a 12pt line
-            // height, tighter than the fonts' own, and 1pt is what puts the
-            // two baselines the same distance apart once SwiftUI uses the
-            // natural height.
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(track?.title ?? "Nothing playing")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white)
+                    .scaledFont(15, weight: .semibold, relativeTo: .subheadline)
+                    .tracking(-0.2)
+                    .foregroundStyle(.primary)
                 if !isInline {
                     Text(subtitle)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Self.artistGrey)
+                        .scaledFont(13, relativeTo: .footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             .lineLimit(1)
-            .blendMode(.plusLighter)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
             if let plant, !isInline {
                 Button(action: plant) {
                     Image(systemName: "leaf.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(Theme.meadowGreen, in: .circle)
-                        .frame(width: 44, height: 44)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.meadowGreen)
+                        .frame(width: 40, height: 40)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -65,13 +60,15 @@ struct PlayerPillContent: View {
             }
 
             if let track, model.canPlay(track) {
-                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: isInline ? 30 : 40)
+                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: 40, style: .bare)
             }
         }
-        .padding(.horizontal, isInline ? 6 : 10)
+        .padding(.leading, isInline ? 3 : 0)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityShowsLargeContentViewer {
+            Label(track?.title ?? "Nothing playing", systemImage: "music.note")
+        }
     }
-
-    private var cover: CGFloat { isInline ? 26 : 38 }
 
     private var subtitle: String {
         guard let track else { return "" }

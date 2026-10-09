@@ -263,6 +263,8 @@ struct MainTabView: View {
         else { return }
         if let title = env["MEADOW_PILL_TITLE"] { seed.track.title = title }
         model.mockAppleMusic(seed.track)
+        // Unplanted: the Music app's song with no seed behind it, for the leaf.
+        guard (env["MEADOW_PILL_UNPLANTED"] ?? "").isEmpty else { return }
         model.seedPlayer.open(seed)
         model.seedPlayer.collapseToPill()
         try? await Task.sleep(for: .seconds(1))

@@ -66,7 +66,8 @@ struct SeedPlayerView: View {
     }
 
     private func travel(in size: CGSize) -> PlayerTravel {
-        PlayerTravel(screen: size, accessory: player.accessory, tabBarInset: model.tabBarInset)
+        PlayerTravel(screen: size, accessory: player.accessory, tabBarInset: model.tabBarInset,
+                     cardHeight: player.cardHeight)
     }
 
     /// The sizes there is something to show at, lowest first.
@@ -175,8 +176,19 @@ struct SeedPlayerView: View {
     /// too, so a drag up from the pill reveals it rather than builds it.
     /// Figma centres 143pt of content in the 186pt card under 14pt of grabber,
     /// which lands the track row 28.5pt down.
-    @ViewBuilder
     private func cardLayer(_ handle: some Gesture) -> some View {
+        cardContent(handle)
+            // Figma's 14.5pt under the stats, and measured at its natural
+            // height so the card grows when larger text needs it.
+            .padding(.bottom, 14.5)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                player.cardHeight = max(PlayerTravel.cardHeight, height)
+            }
+    }
+
+    @ViewBuilder
+    private func cardContent(_ handle: some Gesture) -> some View {
         if let seed = model.openableSeed {
             PlayerCardContent(seed: seed,
                               toggleLike: { toggleLike(seed) },

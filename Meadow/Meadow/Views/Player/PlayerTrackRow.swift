@@ -1,156 +1,119 @@
 import SwiftUI
 
-/// Cover, title, artist and play: the card's row.
+/// Cover, title, artist and play: the card's row, or the page's hero.
 ///
-/// On the page it is the hero (Figma `80:8726`): a large cover, the title and
-/// artist centred under it, and a larger play button below. Both are placed
-/// from one description blended by `t`, 0 for the row and 1 for the hero. The
-/// card and the page are separate layers that crossfade, each laid out once
-/// at its own size, so nothing is placed in between any more.
+/// Row (Figma `290:203`): a 59pt cover, title 18 semibold and artist beside
+/// it, play on the right. Hero (Figma `290:399`): a 220pt cover, title 22
+/// semibold and artist centred under it, a 58pt play below. Separate layouts:
+/// the card and the page are separate layers that crossfade, each laid out
+/// once at its own size. Titles truncate at the tail and take one more line
+/// at accessibility sizes.
 struct PlayerTrackRow: View {
     var track: MusicTrack
     var seed: Seed?
     /// The profile song behind the track, so play keeps it, as `seed` does.
     var repeatSong: RepeatSong?
-    /// Where the play button sits against the 59pt cover. Figma centres it in
-    /// the card and pins it to the top on the page.
-    var buttonAlignment: VerticalAlignment = .center
     var isHero = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.playerStaging) private var staging
-    /// Natural widths of the two lines, so they can travel from left-aligned
-    /// to centred without switching alignment.
-    @State private var titleWidth: CGFloat = 0
-    @State private var artistWidth: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private enum Metric {
-        static let rowCover: CGFloat = 59
-        static let heroCover: CGFloat = 171
-        static let coverToText: CGFloat = 16
-        static let titleHeight: CGFloat = 22
-        static let artistHeight: CGFloat = 18
-        static let lineGap: CGFloat = 4
-        static let textToPlay: CGFloat = 9
-        static let rowPlay: CGFloat = 40
-        static let heroPlay: CGFloat = 58
-        static let rowPlayGap: CGFloat = 8
-        static var textHeight: CGFloat { titleHeight + lineGap + artistHeight }
-    }
+    /// A staged panel has no audio but keeps the button: its absence is the
+    /// first thing anyone who has seen the real one would notice.
+    private var playable: Bool { staging != nil || model.canPlay(track) }
 
-    private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
+    private static let artistWhite = Color.white.opacity(0.55)
 
     var body: some View {
-        let t: CGFloat = isHero ? 1 : 0
-        // A staged panel has no audio but keeps the button: its absence is the
-        // first thing anyone who has seen the real one would notice.
-        let playable = staging != nil || model.canPlay(track)
-        let heroHeight = Metric.heroCover + Metric.coverToText + Metric.textHeight
-            + (playable ? Metric.textToPlay + Metric.heroPlay : 0)
-
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: lerp(Metric.rowCover, heroHeight, t))
-            .overlay(alignment: .topLeading) {
-                GeometryReader { geo in
-                    pieces(width: geo.size.width, t: t, playable: playable)
-                }
-            }
-            .accessibilityElement(children: .contain)
+        Group {
+            if isHero { hero } else { row }
+        }
+        .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
-    private func pieces(width w: CGFloat, t: CGFloat, playable: Bool) -> some View {
-        let cover = lerp(Metric.rowCover, Metric.heroCover, t)
-
-        // Row: text beside the cover, centred on it. Hero: under the cover.
-        let rowTextX = Metric.rowCover + Metric.coverToText
-        let rowTextRoom = max(w - rowTextX - (playable ? Metric.rowPlayGap + Metric.rowPlay : 0), 0)
-        let rowTextY = (Metric.rowCover - Metric.textHeight) / 2
-        let heroTextY = Metric.heroCover + Metric.coverToText
-
-        let titleW = lerp(min(titleWidth, rowTextRoom), min(titleWidth, w), t)
-        let artistW = lerp(min(artistWidth, rowTextRoom), min(artistWidth, w), t)
-        let textY = lerp(rowTextY, heroTextY, t)
-
-        let play = lerp(Metric.rowPlay, Metric.heroPlay, t)
-        let rowPlayY = buttonAlignment == .top ? 0 : (Metric.rowCover - Metric.rowPlay) / 2
-        let heroPlayY = heroTextY + Metric.textHeight + Metric.textToPlay
-
-        ZStack(alignment: .topLeading) {
-            // Drawn once at the hero size and scaled down, so the cover is
-            // decoded once rather than at every size a drag passes through;
-            // the radius is counter-scaled so it stays 8pt on screen.
-            ArtworkView(url: track.artworkURL, size: Metric.heroCover, cornerRadius: 0)
-                .clipShape(RoundedRectangle(cornerRadius: 8 * Metric.heroCover / cover,
-                                            style: .continuous))
-                .scaleEffect(cover / Metric.heroCover, anchor: .topLeading)
-                .frame(width: cover, height: cover, alignment: .topLeading)
-                // Two shadows, as drawn: a tight one for the edge and a
-                // softer, lower one for the lift off the panel.
-                .shadow(color: .black.opacity(0.45), radius: 4.5, y: 2)
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 4)
-                .offset(x: lerp(0, (w - Metric.heroCover) / 2, t))
-                .accessibilityHidden(true)
-
-            line(track.title, size: 18, weight: .semibold, opacity: 1, width: $titleWidth)
-                .frame(width: titleW, height: Metric.titleHeight, alignment: .leading)
-                .offset(x: lerp(rowTextX, (w - titleW) / 2, t), y: textY)
-
-            line(track.artistName, size: 15, weight: .regular, opacity: 0.4, width: $artistWidth)
-                .frame(width: artistW, height: Metric.artistHeight, alignment: .leading)
-                .offset(x: lerp(rowTextX, (w - artistW) / 2, t),
-                        y: textY + Metric.titleHeight + Metric.lineGap)
-
-            if playable {
-                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: play)
-                    // Drawn, not live: a tap would hand a fixture with no
-                    // preview to the real audio player.
-                    .allowsHitTesting(staging == nil)
-                    .offset(x: lerp(w - Metric.rowPlay, (w - Metric.heroPlay) / 2, t),
-                            y: lerp(rowPlayY, heroPlayY, t))
+    private var row: some View {
+        HStack(spacing: 16) {
+            cover(59)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.title)
+                    .scaledFont(18, weight: .semibold, relativeTo: .headline)
+                    .tracking(-0.165)
+                    .foregroundStyle(.white)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(track.artistName)
+                    .scaledFont(15, relativeTo: .subheadline)
+                    .foregroundStyle(Self.artistWhite)
+                    .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if playable { play(40) }
         }
     }
 
-    /// One line of text, truncated to whatever width it is given, reporting
-    /// the width it would like so the layout can centre it.
-    private func line(_ text: String, size: CGFloat, weight: Font.Weight,
-                      opacity: Double, width: Binding<CGFloat>) -> some View {
-        Text(text)
-            .font(.system(size: size, weight: weight))
-            .tracking(-0.165)
-            .foregroundStyle(.white.opacity(opacity))
-            .lineLimit(1)
-            .background {
-                Text(text)
-                    .font(.system(size: size, weight: weight))
-                    .tracking(-0.165)
-                    .fixedSize()
-                    .hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width.wrappedValue = $0 }
+    private var hero: some View {
+        VStack(spacing: 18) {
+            // Smaller at accessibility sizes, where three lines of title and
+            // larger counts otherwise leave the thread no room above the
+            // composer. Not in the frames; the frames stop at the card.
+            cover(typeSize.isAccessibilitySize ? 140 : 220)
+            VStack(spacing: 4) {
+                Text(track.title)
+                    .scaledFont(22, weight: .semibold, relativeTo: .title2)
+                    .tracking(-0.26)
+                    .foregroundStyle(.white)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(track.artistName)
+                    .scaledFont(17, relativeTo: .body)
+                    .foregroundStyle(Self.artistWhite)
+                    .lineLimit(1)
             }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            if playable { play(58) }
+        }
+    }
+
+    /// Two shadows, as drawn: a tight one for the edge and a softer, lower one
+    /// for the lift off the panel.
+    private func cover(_ size: CGFloat) -> some View {
+        ArtworkView(url: track.artworkURL, size: size, cornerRadius: 8)
+            .shadow(color: .black.opacity(0.45), radius: 4.5, y: 2)
+            .shadow(color: .black.opacity(0.25), radius: 5, y: 4)
+            .accessibilityHidden(true)
+    }
+
+    private func play(_ size: CGFloat) -> some View {
+        PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: size, style: .veil)
+            // Drawn, not live: a tap would hand a fixture with no preview to
+            // the real audio player.
+            .allowsHitTesting(staging == nil)
     }
 }
 
-/// The glass play button: 40pt in the rows, 58pt in the page's hero.
+/// The player's play button.
 ///
-/// Not `TrackPlayButton`: that one is an accent-green symbol for rows on the
-/// page. This sits on the player's own dark wash, where the design wants a
-/// glass disc with a white glyph. Same transport calls, same three states.
+/// Never a glass disc: the player is glass already, and glass inside glass
+/// reads as two layers. On the card and the page it sits on the chips' veil;
+/// in the pill, inside the system's own glass, it is a bare glyph.
 ///
 /// For the Music app's own song it is a remote instead: it plays and pauses
 /// the Music app rather than a preview of the same song.
 struct PlayerPlayButton: View {
+    enum Style { case bare, veil }
+
     var track: MusicTrack
     var seed: Seed?
     /// The profile song behind the track, so play keeps it, as `seed` does.
     var repeatSong: RepeatSong?
     var size: CGFloat = 40
+    var style: Style = .veil
 
     @Environment(AppModel.self) private var model
 
-    /// Glyphs grow with the disc, from Figma's 22pt play at 40.
+    /// Glyphs grow with the button, from Figma's 22pt play at 40.
     private var scale: CGFloat { size / 40 }
 
     private var isAppleMusic: Bool { model.appleMusicTrack?.id == track.id }
@@ -172,7 +135,6 @@ struct PlayerPlayButton: View {
                 if isLoading {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(.white)
                 } else if isPlayingThis {
                     Image(systemName: "pause.fill")
                         .font(.system(size: 18 * scale, weight: .semibold))
@@ -185,12 +147,17 @@ struct PlayerPlayButton: View {
                         .offset(x: scale)
                 }
             }
-            .foregroundStyle(.white)
             .frame(width: size, height: size)
+            .background {
+                if style == .veil {
+                    Circle().fill(PlayerChip.fill)
+                        .overlay(Circle().strokeBorder(PlayerChip.edge, lineWidth: 0.5))
+                }
+            }
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular, in: .circle)
+        .foregroundStyle(style == .veil ? Color.white : Color.primary)
         .disabled(isLoading)
         .accessibilityLabel(isLoading ? "Loading" : isPlayingThis ? "Pause" : "Play")
     }

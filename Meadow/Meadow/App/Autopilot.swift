@@ -26,7 +26,8 @@ enum Autopilot {
         /// A nearby seed's song "playing" in the Music app, with the seed held
         /// behind the pill, for the Now Playing accessory. `MEADOW_PILL_TITLE`
         /// overrides the title, for truncation checks; `MEADOW_PILL_DETENT`
-        /// (`card`, `page`) opens it a second later.
+        /// (`card`, `page`) opens it a second later; `MEADOW_PILL_UNPLANTED`
+        /// leaves the seed out, so the pill offers to plant the song.
         case pill
     }
 

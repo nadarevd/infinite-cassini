@@ -42,7 +42,7 @@ struct PlayerPageContent<Handle: Gesture>: View, Equatable {
             // between them so the stats read as the song's and the planter as
             // the start of the conversation.
             VStack(alignment: .leading, spacing: 9) {
-                PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top, isHero: true)
+                PlayerTrackRow(track: seed.track, seed: seed, isHero: true)
                 LivePlaybackProgressBar(track: seed.track)
                     .padding(.horizontal, 4)
                     .padding(.top, 7)

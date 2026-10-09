@@ -21,7 +21,6 @@ struct NowPlayingAccessory: View {
 
     var body: some View {
         NowPlayingPill(isInline: isInline)
-            .background { NowPlayingPillWash(palette: player.palette) }
             // Above the bar the card covers the slot while it is open, and the
             // pill under it showed through the glass. Inline the card sits
             // above the bar instead, and an emptied slot read as broken.
@@ -74,7 +73,8 @@ struct NowPlayingAccessory: View {
 }
 
 /// The pill's content for what is playing now: in the accessory, and in the
-/// overlay's first frames as it grows out of the accessory.
+/// overlay's first frames as it grows out of the accessory. It follows the
+/// app's appearance; the overlay draws it in its own dark scheme.
 struct NowPlayingPill: View {
     var isInline: Bool
     @Environment(AppModel.self) private var model
@@ -85,34 +85,5 @@ struct NowPlayingPill: View {
                               && model.openableRepeat == nil,
                           plant: model.plantableAppleTrack.map { track in { model.seedPlayer.planting = track } },
                           isInline: isInline)
-            .environment(\.colorScheme, .dark)
-    }
-}
-
-/// The player's surface behind the accessory's pill, so the pill is the same
-/// object as the card it opens into.
-///
-/// The system's accessory glass follows the app's appearance and is pale in
-/// light mode, so a dark base stands in for the player's dark glass. Bled past
-/// the content to the capsule's edge where the slot allows it: above the bar
-/// the glass is a few points taller than the content; inline the system clips
-/// to the content, which leaves a rim of its own glass.
-struct NowPlayingPillWash: View {
-    var palette: ArtworkPalette
-    @Environment(\.scenePhase) private var scenePhase
-
-    private static let base = 0.55
-    private static let bleed: CGFloat = 6
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(Self.base)
-            LavaLampBackground(palette: palette, isAnimating: scenePhase == .active)
-                .opacity(NowPlayingWash.opacity)
-            Color.black.opacity(NowPlayingWash.dimming)
-        }
-        .padding(-Self.bleed)
-        .clipShape(.capsule)
-        .allowsHitTesting(false)
     }
 }

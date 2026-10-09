@@ -73,6 +73,13 @@ final class SeedPlayerTravelTests: XCTestCase {
         XCTAssertEqual(travel.card.maxY, 874 - 88 - PlayerTravel.gap)
     }
 
+    func testTallerCardKeepsItsBottomEdge() {
+        let slot = SeedPlayer.AccessorySlot(frame: CGRect(x: 21, y: 739, width: 360, height: 40), isInline: false)
+        let travel = PlayerTravel(screen: screen, accessory: slot, tabBarInset: 88, cardHeight: 260)
+        XCTAssertEqual(travel.card.height, 260, "accessibility text sizes grow the card")
+        XCTAssertEqual(travel.card.maxY, 779 + PlayerTravel.expandedBleed, "upwards, over the same pill")
+    }
+
     func testShapeBlendsCornersAndProgress() {
         let travel = PlayerTravel(screen: screen, accessory: nil, tabBarInset: 88)
         let card = travel.shape(height: 186)

@@ -13,8 +13,11 @@ struct PlayerRepeatChipRow: View {
 
     @Environment(AppModel.self) private var model
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        let layout = PlayerChipRowLayout.make(typeSize)
+        layout {
             HStack(spacing: 3) {
                 if let url = song.track.externalURL {
                     Link(destination: url) {
@@ -46,6 +49,6 @@ struct PlayerRepeatChipRow: View {
             .lineLimit(1)
             .fixedSize()
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

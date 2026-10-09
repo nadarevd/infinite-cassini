@@ -37,6 +37,8 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
 
     /// The one size the wash is drawn at, a little over the largest phone's
     /// screen so it is only ever scaled down.
+    private static var base: Color { Color(red: 0x0F / 255, green: 0x0F / 255, blue: 0x12 / 255) }
+
     private nonisolated static var washSize: CGSize { CGSize(width: 440, height: 960) }
 
     var body: some View {
@@ -88,7 +90,9 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
     private func surface(_ shape: PlayerTravel.Shape) -> some View {
         Color.clear
             .frame(width: shape.frame.width, height: shape.frame.height)
-            .overlay(alignment: .top) { layers(shape) }
+            // Player text follows Dynamic Type up to AX2; past that the page
+            // has no room left for the thread.
+            .overlay(alignment: .top) { layers(shape).dynamicTypeSize(...DynamicTypeSize.accessibility2) }
             .background { wash }
             .clipShape(Self.outline(shape))
     }
@@ -115,7 +119,8 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
                 .opacity(pageOpacity)
                 .allowsHitTesting(detent == .page)
             grabber
-                .offset(y: topInset * shape.toPage)
+                // Figma `290:414`: 5pt under the status bar on the page.
+                .offset(y: (topInset - 1.5) * shape.toPage)
                 .opacity(max(cardOpacity, pageOpacity))
         }
     }
@@ -126,6 +131,9 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
     /// the mesh was re-rasterised on every frame the panel changed size.
     private var wash: some View {
         ZStack {
+            // Figma's near-black base under the cover's colours (`290:204`),
+            // so the panel stays dark however pale the cover.
+            Self.base
             Color.clear
                 .overlay(alignment: .topLeading) {
                     LavaLampBackground(palette: palette,
@@ -142,12 +150,13 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
         }
     }
 
-    /// 144×5, centred in Figma's 20pt home-indicator slot 2pt from the top.
+    /// A sheet grabber (Figma `290:207`), 36×5, 6.5pt from the top. It used
+    /// to be a 144pt bar, which read as the home indicator.
     private var grabber: some View {
         Capsule()
-            .fill(.white)
-            .frame(width: 144, height: 5)
-            .padding(.top, 9.5)
+            .fill(.white.opacity(0.45))
+            .frame(width: 36, height: 5)
+            .padding(.top, 6.5)
             .accessibilityHidden(true)
     }
 

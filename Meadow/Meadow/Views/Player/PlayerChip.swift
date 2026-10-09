@@ -52,6 +52,8 @@ struct PlayerChip: View {
     /// over every cover; `edge` gives it a rim for the darkest ones.
     static let fill = Color.white.opacity(0.16)
     static let edge = Color.white.opacity(0.12)
+    /// Apple Music's red, dark enough for the white logo (Figma `290:248`).
+    static let appleMusicFill = Color(red: 0x2C / 255, green: 0x13 / 255, blue: 0x1B / 255)
 
     var body: some View {
         PlayerChipLabel(icon: icon, text: text, iconTint: iconTint,
@@ -102,12 +104,12 @@ private struct PlayerChipLabel: View {
             }
             if let text {
                 Text(text)
-                    .font(.system(size: 15))
+                    .scaledFont(15)
                     .tracking(-0.23)
                     .foregroundStyle(textColor)
                     .lineLimit(1)
                     .contentTransition(.numericText())
-                    .frame(height: 20)
+                    .frame(minHeight: 20)
             }
         }
     }
@@ -160,6 +162,16 @@ struct PlayerLoveChip: View {
     }
 }
 
+/// One row of chips, or at accessibility sizes the counts on a row of their
+/// own under the buttons (Figma `293:775`, AX2 card): side by side they
+/// clipped.
+enum PlayerChipRowLayout {
+    static func make(_ size: DynamicTypeSize) -> AnyLayout {
+        size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+    }
+}
+
 /// The row under the track: what you can press on the left (the heart, Apple
 /// Music, Info), what you can only read on the right (pickups or Collect,
 /// comments, distance).
@@ -190,15 +202,18 @@ struct PlayerChipRow: View, Equatable {
             && lhs.appleMusicURL == rhs.appleMusicURL
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        let layout = PlayerChipRowLayout.make(typeSize)
+        layout {
             buttons
                 .fixedSize()
                 .layoutPriority(1)
             Spacer(minLength: 0)
             stats
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var buttons: some View {
@@ -213,11 +228,11 @@ struct PlayerChipRow: View, Equatable {
                            action: toggleLike)
 
             if staging?.showsAppleMusic == true {
-                PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1)
+                PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1, fill: PlayerChip.appleMusicFill)
                     .accessibilityHidden(true)
             } else if staging == nil, let appleMusicURL {
                 Link(destination: appleMusicURL) {
-                    PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1)
+                    PlayerChip(icon: Image(systemName: "apple.logo"), iconInset: 1, fill: PlayerChip.appleMusicFill)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Play on Apple Music")
