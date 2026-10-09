@@ -12,6 +12,9 @@ import MusicKit
 struct AppleMusicCatalog: MusicCatalog {
     var kind: MusicProviderKind { .appleMusic }
 
+    /// Where a search goes when MusicKit cannot answer.
+    var fallback = ITunesCatalog()
+
     /// The listener's library first, then the Apple Music catalogue, then
     /// the free preview catalogue when neither answers: no permission, or a
     /// build without the MusicKit service, should still find songs.
@@ -24,7 +27,7 @@ struct AppleMusicCatalog: MusicCatalog {
                 return merged
             }
         }
-        return try await ITunesCatalog().search(query, limit: limit)
+        return try await fallback.search(query, limit: limit)
     }
 
     private func catalogSongs(matching query: String, limit: Int) async throws -> [MusicTrack] {

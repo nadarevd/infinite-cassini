@@ -5,7 +5,15 @@ import Foundation
 /// enrolling in the Apple Developer Program. Artwork and previews are the
 /// same assets Apple Music uses.
 struct ITunesCatalog: MusicCatalog {
+    /// A search of the Apple Music catalogue through Meadow's server: the term
+    /// and the storefront in, songs out. See `BetterAuthClient.searchCatalog`.
+    typealias ServerSearch = @Sendable (_ term: String, _ storefront: String) async throws -> [MusicTrack]
+
     var kind: MusicProviderKind { .previewCatalog }
+
+    /// Asked before iTunes when set. Nil when signed out of the server or in
+    /// the demo world, which have nobody to search as.
+    var serverSearch: ServerSearch?
 
     /// Songs matching the query, in the device's storefront.
     ///
@@ -17,7 +25,27 @@ struct ITunesCatalog: MusicCatalog {
     func search(_ query: String, limit: Int = 20) async throws -> [MusicTrack] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
+        let server = serverSearch.map { search in { try await search(trimmed, Self.storefront) } }
+        return try await Self.serverFirst(server, limit: limit) {
+            try await searchITunes(trimmed, limit: limit)
+        }
+    }
 
+    /// The server's Apple Music answer when it has one, else `fallback`.
+    ///
+    /// Any failure falls back, not only a missing key: the endpoint answers
+    /// 503 until the server has a MusicKit key, 401 for a refused session, and
+    /// Apple rate-limits. An empty answer falls back too, because iTunes also
+    /// tries the US store, so it can find what the local storefront lacks.
+    static func serverFirst(_ server: (() async throws -> [MusicTrack])?, limit: Int,
+                            fallback: () async throws -> [MusicTrack]) async throws -> [MusicTrack] {
+        if let server, let found = try? await server(), !found.isEmpty {
+            return Array(found.prefix(limit))
+        }
+        return try await fallback()
+    }
+
+    private func searchITunes(_ trimmed: String, limit: Int) async throws -> [MusicTrack] {
         let local = Self.storefront
         do {
             let found = try await search(trimmed, limit: limit, in: local)

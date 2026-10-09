@@ -53,6 +53,10 @@ protocol MeadowAuth: AnyObject {
     func postgrestToken() async throws -> String
     /// Uploads profile media and returns the URL other devices can resolve.
     func uploadMedia(_ data: Data, kind: ProfileMediaKind, mimeType: String) async throws -> URL
+    /// Songs from the Apple Music catalogue, searched by the server with its
+    /// own key, so nobody is asked for MusicKit permission. Throws when signed
+    /// out or when the server cannot answer; callers fall back to iTunes.
+    func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack]
 }
 
 /// What happened after a sign-up.
@@ -432,6 +436,27 @@ final class BetterAuthClient: MeadowAuth {
             throw AuthError.server("Upload succeeded but returned no URL.")
         }
         return url
+    }
+
+    // MARK: - Catalogue search
+
+    func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack] {
+        guard let session else { throw AuthError.notSignedIn }
+        var components = URLComponents(url: authURL.appending(path: "music/search"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "term", value: term),
+                                  URLQueryItem(name: "storefront", value: storefront)]
+        guard let url = components?.url else { throw MusicCatalogError.badResponse }
+        // Short: the iTunes search still has to run after a failure here,
+        // inside the time somebody waits for results while typing.
+        var request = URLRequest(url: url, timeoutInterval: 8)
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await Self.network.data(for: request)
+        try Self.check(response, data)
+        return try JSONDecoder().decode(CatalogSearchResponse.self, from: data).tracks
+    }
+
+    private struct CatalogSearchResponse: Decodable {
+        let tracks: [MusicTrack]
     }
 
     private static func check(_ response: URLResponse, _ data: Data) throws {
