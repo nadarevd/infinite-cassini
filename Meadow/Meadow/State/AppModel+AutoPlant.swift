@@ -11,7 +11,12 @@ extension AppModel {
     /// Whether this account may use auto-plant. The server's word on the
     /// account, not `isPremium`, which is hard false for the whole free beta.
     /// Every account made before 2026-11-04 is premium on the server (026).
-    var canAutoPlant: Bool { me?.isPremium == true }
+    var canAutoPlant: Bool {
+        #if DEBUG
+        if settings.devPremiumOverride { return true }
+        #endif
+        return me?.isPremium == true
+    }
 
     /// The settings switch. Turning it on turns the Music app integration on
     /// too, asking for permission, because auto-plant has nothing to read
