@@ -28,6 +28,7 @@ enum FriendlyError {
     static let tooManyTries = "Too many tries. Wait a minute and try again."
     static let appleFailed = "Sign in with Apple didn't go through. Try again."
     static let handleTaken = "That handle was just taken. Go back and pick another."
+    static let songRejected = "That song can't be used. Try another one."
     static let notAvailable = "Signing in isn't available in this version of Meadow."
     static let generic = "Something went wrong. Try again in a moment."
 
@@ -73,6 +74,9 @@ enum FriendlyError {
             switch backend {
             case .constraint(let code, _) where code == "23505":
                 return handleTaken
+            // MW006 also guards photos and links; only the song refusal names a song.
+            case .constraint(let code, let message) where code == "MW006" && message.contains("song"):
+                return songRejected
             case .notConfigured:
                 return notAvailable
             default:

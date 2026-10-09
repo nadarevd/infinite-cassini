@@ -65,7 +65,9 @@ extension Song {
             title: title,
             artistName: artistName,
             albumName: albumTitle,
-            artworkURL: artwork?.url(width: 300, height: 300),
+            // Library songs carry `musicKit://` artwork, which only MusicKit
+            // can draw and the server refuses; nil keeps them plantable.
+            artworkURL: MusicTrack.appleMediaURL(artwork?.url(width: 300, height: 300)),
             previewURL: previewAssets?.first?.url,
             genre: genreNames.first,
             durationMillis: duration.map { Int($0 * 1000) },

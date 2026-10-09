@@ -71,6 +71,30 @@ extension MusicTrack {
               !trackID.isEmpty, trackID.allSatisfy(\.isNumber) else { return nil }
         return URL(string: "https://music.apple.com/song/\(trackID)")
     }
+
+    /// `url` if the server accepts it as a song link, else nil.
+    ///
+    /// The same pattern as `meadow_music_url` in the server's 014 migration:
+    /// https on Apple's artwork, preview and store hosts. MusicKit hands out
+    /// `musicKit://` artwork for library songs, and the server refused the
+    /// whole profile over it (MW006), which failed onboarding.
+    static func appleMediaURL(_ url: URL?) -> URL? {
+        guard let url,
+              url.absoluteString.prefixMatch(of: #/^https://([a-z0-9-]+\.)*(mzstatic\.com|apple\.com)(/|$)/#) != nil
+        else { return nil }
+        return url
+    }
+
+    /// This song as the server will store it, or nil when it is not a
+    /// catalogue song (library songs have `i.` ids that no seed can match).
+    var storable: MusicTrack? {
+        guard !providerTrackID.isEmpty, providerTrackID.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        var track = self
+        track.artworkURL = Self.appleMediaURL(artworkURL)
+        track.previewURL = Self.appleMediaURL(previewURL)
+        track.externalURL = Self.appleMediaURL(externalURL)
+        return track
+    }
 }
 
 /// Provider-agnostic track payload. This is the *only* track shape the app
