@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import Observation
+import UIKit
 
 /// Single source of truth for "where is the player right now".
 /// Wraps CoreLocation, tracks a session odometer for quests/stats, and offers
@@ -80,6 +81,23 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         // No `manager.authorizationStatus` here: it waits on a synchronous
         // reply from locationd, and a slow one kept launch on a white screen
         // for minutes. The delegate reports it moments after this returns.
+        Self.endSessionsFromOlderBuilds()
+        isForeground = UIApplication.shared.applicationState != .background
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(enteredBackground),
+                           name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(enteringForeground),
+                           name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    /// Builds up to 0.1.0 held a `CLBackgroundActivitySession` and iterated
+    /// `CLLocationUpdate.liveUpdates`, which CoreLocation keeps across exits
+    /// and relaunches the app for. Resuming the session and invalidating it at
+    /// once ends it for good (CLBackgroundActivitySession.h, `invalidate`).
+    /// Live updates need nothing: never asking again stops them
+    /// (CLLocationUpdater.h, "CoreLocation will automatically stop the flow").
+    private static func endSessionsFromOlderBuilds() {
+        CLBackgroundActivitySession().invalidate()
     }
 
     /// Whether this build may keep receiving locations in the background.
@@ -112,7 +130,38 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// and no world until you went and looked at the map.
     var onFix: ((CLLocationCoordinate2D) -> Void)?
 
+    /// Foreground updates only, unless an auto-collect session runs.
+    nonisolated static func mayTrack(isForeground: Bool, inBackgroundSession: Bool) -> Bool {
+        isForeground || inBackgroundSession
+    }
+
+    /// Someone asked for tracking; it runs whenever `mayTrack` allows.
+    private var wantsTracking = false
+    /// Not `.background`: a normal launch is still `.inactive` when the first
+    /// authorization report arrives.
+    private var isForeground = true
+
+    @objc private func enteredBackground() {
+        isForeground = false
+        applyTracking()
+    }
+
+    @objc private func enteringForeground() {
+        isForeground = true
+        applyTracking()
+    }
+
+    private func applyTracking() {
+        if wantsTracking, Self.mayTrack(isForeground: isForeground, inBackgroundSession: isInBackgroundSession) {
+            manager.startUpdatingLocation()
+        } else if !isInBackgroundSession {
+            manager.stopUpdatingLocation()
+        }
+    }
+
     func startTracking() {
+        wantsTracking = true
+        guard Self.mayTrack(isForeground: isForeground, inBackgroundSession: isInBackgroundSession) else { return }
         manager.startUpdatingLocation()
         // A fix already in hand still counts as an arrival for whoever just
         // subscribed; `startUpdatingLocation` will not re-deliver it.
@@ -120,7 +169,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func stopTracking() {
-        manager.stopUpdatingLocation()
+        wantsTracking = false
+        applyTracking()
     }
 
     // MARK: - Background session
@@ -152,6 +202,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     func endBackgroundSession() {
         isInBackgroundSession = false
         applyBackgroundAllowance()
+        applyTracking()
     }
 
     /// The manager keeps delivering in the background only during a session,
