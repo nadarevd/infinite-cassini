@@ -24,6 +24,30 @@ final class CatalogServerFallbackTests: XCTestCase {
         check(found == Array(server.prefix(20)), "the server's answer is used, cut to the limit")
     }
 
+    /// The real search, with a stub server: the term arrives trimmed with a
+    /// lowercase storefront, a blank query never reaches the server, and an
+    /// answer means no iTunes request at all (so this test needs no network).
+    func testSearchSendsTheTrimmedTermToTheServer() async throws {
+        let asked = Asked()
+        let catalog = ITunesCatalog(serverSearch: { term, storefront in
+            await asked.record(term, storefront)
+            return (1...5).map { MusicTrack(provider: .previewCatalog, providerTrackID: "\($0)",
+                                            title: "Song \($0)", artistName: "Artist") }
+        })
+        let blank = try await catalog.search("   ")
+        let found = try await catalog.search("  clair de lune \n", limit: 3)
+        let calls = await asked.calls
+        check(blank.isEmpty, "a blank query finds nothing")
+        check(found.map(\.providerTrackID) == ["1", "2", "3"], "the server's answer, cut to the limit")
+        check(calls.map(\.term) == ["clair de lune"], "only the real query reaches the server, trimmed")
+        check(calls.first.map { $0.storefront == $0.storefront.lowercased() } == true, "a lowercase storefront")
+    }
+
+    private actor Asked {
+        var calls: [(term: String, storefront: String)] = []
+        func record(_ term: String, _ storefront: String) { calls.append((term, storefront)) }
+    }
+
     func testDemoWorldCatalogHasNoServerSearch() {
         let catalog = MusicCatalogFactory.catalog(for: .previewCatalog) as? ITunesCatalog
         check(catalog != nil && catalog?.serverSearch == nil, "without auth the catalogue is plain iTunes")
