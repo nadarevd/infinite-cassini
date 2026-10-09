@@ -382,13 +382,20 @@ final class AppModel {
     // MARK: - Init
 
     init() {
-        let loadedSettings: Settings
+        var loadedSettings: Settings
         if let data = UserDefaults.standard.data(forKey: "meadow.settings"),
            let loaded = try? JSONDecoder().decode(Settings.self, from: data) {
             loadedSettings = loaded
         } else {
             loadedSettings = Settings()
         }
+        #if DEBUG
+        // Testers walk signup here; on the server its last step creates a real account.
+        if Autopilot.scene == .onboarding {
+            loadedSettings.hasOnboarded = false
+            loadedSettings.usesMeadowServer = false
+        }
+        #endif
         settings = loadedSettings
 
         // Release always talks to the real server. The demo world stays

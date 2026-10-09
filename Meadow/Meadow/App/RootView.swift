@@ -206,7 +206,7 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore, .inbox: break
+        case .explore, .inbox, .onboarding: break
         case .collect:
             model.location.startSimulation()
             model.collectSession.start(.oneHour)
