@@ -339,7 +339,7 @@ final class CollectSession {
 /// Kept out of the class body so the session itself reads as its lifecycle.
 extension CollectSession {
 
-    enum Duration: String, Codable, CaseIterable, Identifiable {
+    enum Duration: String, CaseIterable, Identifiable {
         case oneHour, threeHours, untilStopped
 
         var id: String { rawValue }

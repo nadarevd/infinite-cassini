@@ -113,7 +113,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     // MARK: - Background session
 
     /// True while an auto-collect session wants fixes with the app closed.
-    private(set) var isInBackgroundSession = false
+    private var isInBackgroundSession = false
 
     /// When the phone last really moved. The session owner ends a session
     /// that has been still too long.
