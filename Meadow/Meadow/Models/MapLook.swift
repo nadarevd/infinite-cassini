@@ -36,16 +36,6 @@ enum MapLook: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    var detail: String {
-        switch self {
-        case .meadow:    return "Quietened streets, so the seeds are the only colour."
-        case .custom:    return "Quietened streets under a colour you choose."
-        case .standard:  return "Apple Maps as it comes."
-        case .hybrid:    return "Photography with street names over it."
-        case .satellite: return "Photography alone."
-        }
-    }
-
     var symbol: String {
         switch self {
         case .meadow:    return "leaf.fill"
@@ -72,12 +62,6 @@ enum MapLook: String, CaseIterable, Identifiable, Codable, Sendable {
         case .satellite:
             return .imagery(elevation: elevation)
         }
-    }
-
-    /// Imagery is dark whatever the system is set to, so anything drawn over
-    /// the map has to follow the map rather than the device.
-    var prefersLightContent: Bool {
-        self == .hybrid || self == .satellite
     }
 }
 
@@ -108,9 +92,13 @@ enum MapTint: Int, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// The swatch in the picker. The dark tints vanish on a dark menu, so
-    /// their chips are drawn a step lighter than the wash they choose.
+    /// their chips keep the tint's hue at a fixed, lighter brightness. Mixing
+    /// toward white instead greyed Umber, Plum and Rosewood into one brown.
     func chip(in scheme: ColorScheme) -> Color {
-        scheme == .dark ? color(in: .dark).mix(with: .white, by: 0.3) : color(in: .light)
+        guard scheme == .dark else { return color(in: .light) }
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color(in: .dark)).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        return Color(hue: hue, saturation: min(saturation * 1.3, 1), brightness: 0.65)
     }
 
     /// How strongly the wash covers the map: enough to colour it, light
