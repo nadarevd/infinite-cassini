@@ -85,7 +85,7 @@ extension AppModel {
     @discardableResult
     func undoAutoPlant(_ planted: AutoPlanter.Planted) async -> Bool {
         guard let seedID = planted.seedID else {
-            toasts.show(AutoPlantUndo.failureMessage(for: BackendError.notFound), symbol: "exclamationmark.circle.fill")
+            toasts.error(AutoPlantUndo.failureMessage(for: BackendError.notFound))
             return false
         }
         do {
@@ -93,7 +93,7 @@ extension AppModel {
             forgetPlantedSeed(seedID)
             return true
         } catch {
-            toasts.show(AutoPlantUndo.failureMessage(for: error), symbol: "exclamationmark.circle.fill")
+            toasts.error(AutoPlantUndo.failureMessage(for: error))
             return false
         }
     }
@@ -106,6 +106,7 @@ extension AppModel {
 
     func showDebugToastsIfAsked() {
         guard let kind = ProcessInfo.processInfo.environment["MEADOW_TOAST"], !kind.isEmpty else { return }
+        if kind == "undo" { pressUndoOnNextPlant(); return }
         Task {
             while true {
                 try? await Task.sleep(for: .seconds(3))
@@ -122,6 +123,20 @@ extension AppModel {
                     toasts.show("Meadow can't save to Photos", symbol: nil, action: .init(title: "Open Settings") {})
                 }
                 try? await Task.sleep(for: .seconds(4))
+            }
+        }
+    }
+
+    /// `MEADOW_TOAST=undo` presses Undo two seconds after the next
+    /// "Planted …" toast appears, as a tap would. Pair with MEADOW_AUTOPLANT.
+    private func pressUndoOnNextPlant() {
+        Task {
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let toast = toasts.toasts.first(where: { $0.text.hasPrefix("Planted") }) else { continue }
+                try? await Task.sleep(for: .seconds(2))
+                toast.action?.perform()
+                return
             }
         }
     }

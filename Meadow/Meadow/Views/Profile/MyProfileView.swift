@@ -23,6 +23,10 @@ struct MyProfileView: View {
             ScrollView {
                 if let me = model.me {
                     VStack(spacing: 0) {
+                        // In the content, not over it: the banner runs under
+                        // the bars, so a slot along the edge sat on the photo,
+                        // avatar and name. Here it pushes them down.
+                        ToastSlot(top: topInset + 4, bottom: 8).padding(.horizontal, 16)
                         ProfileHeaderView(
                             profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
@@ -50,7 +54,6 @@ struct MyProfileView: View {
                 topInset = ProfileScroll.pinnedTop(scrollViewMinY: minY)
             }
             .ignoresSafeArea(edges: .top)
-            .toastSlotUnderBar()
             // Without this the toolbar dims the top of the banner photo.
             .scrollEdgeEffectHidden(true, for: .top)
             // A new account's profile is shorter than the screen, and a scroll

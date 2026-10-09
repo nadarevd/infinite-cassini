@@ -40,7 +40,15 @@ final class ToastCenter {
     private(set) var slotCount = 0
 
     func show(_ text: String, symbol: String? = "leaf.fill", tint: Color = .accentColor, action: Action? = nil) {
-        let toast = Toast(text: text, symbolName: symbol, tint: tint, action: action)
+        var toast = Toast(text: text, symbolName: symbol, tint: tint)
+        // An action is spent once used: the toast leaves first, so Undo can
+        // never be offered twice for the same seed.
+        toast.action = action.map { action in
+            Action(title: action.title) { [weak self, id = toast.id] in
+                self?.dismiss(id)
+                action.perform()
+            }
+        }
         withAnimation(.bouncy) {
             toasts.append(toast)
             if toasts.count > Self.maxShown { toasts.removeFirst() }
