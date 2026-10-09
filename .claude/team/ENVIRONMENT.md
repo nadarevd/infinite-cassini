@@ -75,6 +75,13 @@ This is a **corporate laptop**.
   expanded, plant, garden, feed, profile, search, collect).
 - **Signed-out start**: write `{"hasOnboarded":false,"usesMeadowServer":true}`.
   An uninstall does not clear these settings.
+  Once the app has saved its own settings, `simctl spawn … defaults write`
+  no longer reaches it. Terminate the app, wait 3 seconds (a closing app
+  saves over your write), then write into its container instead:
+  `defaults write "$(xcrun simctl get_app_container <sim> com.dnadarevic.Meadow data)/Library/Preferences/com.dnadarevic.Meadow" meadow.settings -data $HEX`.
+- Keep scripts, harness copies and screenshots in a folder named after your
+  task (e.g. `/private/tmp/claude-502/meadow-<topic>/`), never in a shared
+  scratchpad another agent may use.
 - **UI tests**: an XCUITest harness drives the installed app. It lives in
   the session scratchpad (`uit/SignupUIChecks.xcodeproj`); copy it into the
   repo's `Meadow/Tests` when a permanent home is agreed.
