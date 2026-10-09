@@ -88,8 +88,13 @@ final class CollectSession {
         case .needsAlways:
             pendingStart = (duration, .now)
             location.requestAlwaysPermission()
-            toasts.show("Auto-collect needs location set to Always, so it works with Meadow closed.",
-                        symbol: "location")
+            // iOS shows the upgrade prompt only once, and never when denied,
+            // so the toast carries the way out.
+            toasts.show("Auto-collect needs location set to Always", symbol: "location",
+                        action: .init(title: "Open Settings") {
+                            guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                            UIApplication.shared.open(url)
+                        })
             return
         case nil:
             break
@@ -109,7 +114,7 @@ final class CollectSession {
             return
         }
         begin()
-        toasts.show("Auto-collecting \(duration == .untilStopped ? "until you stop" : "for \(duration.label)").",
+        toasts.show("Auto-collecting \(duration == .untilStopped ? "until you stop" : "for \(duration.label)")",
                     symbol: "leaf.arrow.triangle.circlepath")
     }
 
