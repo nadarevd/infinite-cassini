@@ -20,7 +20,10 @@ import UIKit
 @Observable
 final class CollectSession {
 
-    private(set) var isRunning = false
+    /// A session is its Live Activity: with the blue pill hidden, the
+    /// activity is the only sign location is in use, so one never exists
+    /// without the other.
+    var isRunning: Bool { activity != nil }
     private(set) var startedAt: Date?
     /// Nil while running "until I stop".
     private(set) var endsAt: Date?
@@ -100,9 +103,12 @@ final class CollectSession {
         markedFinalMinutes = false
         resetPickupAlerts()
         CollectArtwork.removeAll()
-        isRunning = true
+        // The activity first: no location work starts without it on screen.
+        guard startActivity() else {
+            toasts.show("Couldn't start the Live Activity, so auto-collect is off.", symbol: "leaf")
+            return
+        }
         begin()
-        startActivity()
         toasts.show("Auto-collecting \(duration == .untilStopped ? "until you stop" : "for \(duration.label)").",
                     symbol: "leaf.arrow.triangle.circlepath")
     }
@@ -110,7 +116,8 @@ final class CollectSession {
     /// Ends the session, whoever asked.
     func end(_ reason: EndReason) {
         guard isRunning else { return }
-        isRunning = false
+        // Cleared before anything else, so nothing below can re-enter.
+        activity = nil
         location.endBackgroundSession()
         expiryTimer?.invalidate()
         expiryTimer = nil
@@ -233,14 +240,17 @@ final class CollectSession {
               pickedUp: endedAt == nil ? shownPickups : 0)
     }
 
-    private func startActivity() {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, let startedAt else { return }
+    /// Requests the activity, which is what makes the session run. False
+    /// when iOS refuses it.
+    private func startActivity() -> Bool {
+        guard let startedAt else { return false }
         endStrayActivities()
         let attributes = CollectActivityAttributes(startedAt: startedAt, endsAt: endsAt)
+        // A failure needs no detail: the caller says auto-collect is off.
         activity = try? ActivityKit.Activity.request(
             attributes: attributes,
             content: .init(state: contentState(), staleDate: endsAt))
-        guard let activity else { return }
+        guard let activity else { return false }
         // Swiped away, or ended by iOS at its time limit: with the activity
         // gone nothing shows that location is in use, so the session goes too.
         activityWatch = Task { [weak self] in
@@ -249,6 +259,7 @@ final class CollectSession {
                 return
             }
         }
+        return true
     }
 
     private func updateActivity(alert: AlertConfiguration? = nil) {
@@ -301,7 +312,6 @@ final class CollectSession {
         resetPickupAlerts()
         let content = ActivityContent(state: contentState(endedAt: .now), staleDate: nil)
         let ending = ActivityKit.Activity<CollectActivityAttributes>.activities
-        activity = nil
         guard !ending.isEmpty else { return }
         let seeds = collectedCount == 1 ? "1 seed" : "\(collectedCount) seeds"
         let alert = AlertConfiguration(
