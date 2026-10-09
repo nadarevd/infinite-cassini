@@ -72,7 +72,22 @@ This is a **corporate laptop**.
   xcrun simctl spawn <sim> defaults write com.dnadarevic.Meadow meadow.settings -data $HEX
   ```
   `SIMCTL_CHILD_MEADOW_AUTOPILOT=<scene>` opens a scene (explore, seed,
-  expanded, plant, garden, feed, profile, search, collect).
+  expanded, plant, garden, feed, profile, search, collect, onboarding).
+- **Demo onboarding** (no settings to write, no real account): walk the
+  whole signup funnel against the demo world.
+  ```
+  SIMCTL_CHILD_MEADOW_AUTOPILOT=onboarding xcrun simctl launch <sim> com.dnadarevic.Meadow
+  ```
+  Debug builds only. It starts the funnel on every launch, whatever the
+  saved settings say. "Create account" and "Start wandering" then go to
+  `MockBackend`, never the server. Type any address and an 8-character
+  password; the email check does not run. Use the preview catalog: the
+  simulator has no Apple Music, so that catalog shows no shelves.
+  The mock keeps the favourite song the way the server does (MW006).
+  Afterwards the saved settings point at the demo world (`usesMeadowServer`
+  false). A launch without the scene opens the demo map. Write the signed-out
+  settings again to go back to the server. The demo profile is the mock's
+  one identity, so it already has the demo world's posts.
 - **Signed-out start**: write `{"hasOnboarded":false,"usesMeadowServer":true}`.
   An uninstall does not clear these settings.
   Once the app has saved its own settings, `simctl spawn … defaults write`
