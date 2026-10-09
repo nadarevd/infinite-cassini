@@ -45,4 +45,22 @@ final class MapTintTests: XCTestCase {
         check(MapTint.world.first?.longitude == -180 && MapTint.world.contains { $0.longitude == 180 },
               "the wash spans the whole world")
     }
+
+    func testCustomLook() {
+        check(MapLook.custom.title == "Custom" && MapLook.custom.symbol == "paintpalette.fill",
+              "custom has its own name and symbol")
+        _ = MapLook.custom.style(elevation: .realistic) // MapStyle is not Equatable; runs the muted branch
+    }
+
+    /// Umber, Plum and Rosewood once greyed into one brown on the dark menu.
+    func testDarkChipsAreEasyToTellApart() {
+        let chips = MapTint.allCases.map { $0.chip(in: .dark).resolve(in: EnvironmentValues()) }
+        for (index, first) in chips.enumerated() {
+            for second in chips[(index + 1)...] {
+                let distance = hypot(hypot(first.red - second.red, first.green - second.green),
+                                     first.blue - second.blue)
+                check(distance > 0.05, "every pair of dark chips is easy to tell apart")
+            }
+        }
+    }
 }

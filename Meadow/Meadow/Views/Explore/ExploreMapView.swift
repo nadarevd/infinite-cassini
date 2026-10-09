@@ -7,6 +7,7 @@ import MapKit
 struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var cameraDistance: Double = 900
@@ -30,7 +31,7 @@ struct ExploreMapView: View {
     @State private var pendingSeed: Seed?
     @State private var showQuests = false
     @State private var showAppleMusic = false
-    @State private var showMapLook = false
+    @State private var showMapColours = false
     @State private var showInbox = false
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
@@ -207,10 +208,6 @@ struct ExploreMapView: View {
         .sheet(isPresented: $showAppleMusic) {
             AppleMusicImportSheet()
         }
-        .sheet(isPresented: $showMapLook) {
-            @Bindable var model = model
-            MapLookSheet(selection: $model.settings.mapLook)
-        }
         // The latest few, over the map rather than instead of it: a glance,
         // with "See all" for the rest. No background of its own, so the
         // partial detent gets the system's Liquid Glass, as Quests does.
@@ -317,6 +314,9 @@ struct ExploreMapView: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+                // The glyph is 13pt; the target is padded to the 44pt minimum
+                // without moving it. Taps on the drawn X kept missing.
+                .contentShape(.rect.inset(by: -16))
         }
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
@@ -338,14 +338,21 @@ struct ExploreMapView: View {
             .pickerStyle(.menu)
 
             if model.settings.mapLook == .custom {
-                Picker("Map colour", selection: mapTintSelection) {
-                    ForEach(MapTint.allCases) { tint in
-                        Label(tint.name(in: colorScheme), systemImage: "circle.fill")
-                            .tint(tint.chip(in: colorScheme))
-                            .tag(tint)
+                // At accessibility sizes the palette shows three of five chips;
+                // see `MapColourSheet`. Capping the Picker's `dynamicTypeSize`
+                // does not reach the UIKit menu that draws it.
+                if dynamicTypeSize.isAccessibilitySize {
+                    Button("Map colour", systemImage: "paintpalette") { showMapColours = true }
+                } else {
+                    Picker("Map colour", selection: mapTintSelection) {
+                        ForEach(MapTint.allCases) { tint in
+                            Label(tint.name(in: colorScheme), systemImage: "circle.fill")
+                                .tint(tint.chip(in: colorScheme))
+                                .tag(tint)
+                        }
                     }
+                    .pickerStyle(.palette)
                 }
-                .pickerStyle(.palette)
             }
 
             Button {
@@ -408,6 +415,10 @@ struct ExploreMapView: View {
                      ? .regular
                      : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
         .accessibilityLabel("Map tools")
+        .sheet(isPresented: $showMapColours) {
+            MapColourSheet(selection: mapTintSelection)
+                .presentationDetents([.large])
+        }
     }
 
     /// `Picker` wants a plain binding; `settings` is a struct behind a `didSet`.
