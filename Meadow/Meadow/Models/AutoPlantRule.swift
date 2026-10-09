@@ -54,6 +54,9 @@ enum AutoPlantRule {
         case tooShort
         case notYet
         case noLocation
+        /// Home is not set yet. Seeds are public, so nothing is planted until
+        /// there is a zone that keeps them away from where you live.
+        case noHome
         case atHome
         case plantedNearby
     }
@@ -103,7 +106,8 @@ enum AutoPlantRule {
         guard listening.duration > minimumListen else { return .skip(.tooShort) }
         guard listening.elapsed >= min(minimumListen, listening.duration / 2) else { return .skip(.notYet) }
         guard let location = surroundings.location else { return .skip(.noLocation) }
-        if surroundings.home?.contains(location) == true { return .skip(.atHome) }
+        guard let home = surroundings.home else { return .skip(.noHome) }
+        if home.contains(location) { return .skip(.atHome) }
         if let near = Seed.nearestPlanting(of: storeID, in: surroundings.plantings, from: location, now: now),
            near.distance(from: location) <= GameRules.discoveryRadius {
             return .skip(.plantedNearby)

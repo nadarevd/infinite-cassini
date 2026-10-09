@@ -19,16 +19,6 @@ struct SettingsView: View {
         "K-Pop", "Afrobeats", "Country", "Jazz", "Classical", "Latin", "Metal", "Folk",
     ]
 
-    /// Turning it on goes through `setShowsAppleMusic`, which asks for
-    /// permission and leaves the switch off when it is refused.
-    private var appleMusicBinding: Binding<Bool> {
-        Binding {
-            model.settings.showsAppleMusic
-        } set: { enabled in
-            Task { await model.setShowsAppleMusic(enabled) }
-        }
-    }
-
     var body: some View {
         @Bindable var model = model
 
@@ -56,21 +46,19 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                 }
-
-                // Works whichever provider is picked: it reads the Music app,
-                // not the catalogue Meadow searches.
-                Toggle("Show what I'm playing in Apple Music", isOn: appleMusicBinding)
             } header: {
                 Text("Music provider")
             } footer: {
-                Text("Switching never changes your seeds or your garden. The free Preview Catalog works for everyone; Apple Music needs your own subscription and lets you save songs to your playlists and queue.\n\nShowing what you're playing puts the Music app's song in Meadow's player, where its play button controls it. If you've planted that song, it opens your nearest seed; if not, you can plant it.")
+                Text("Switching never changes your seeds or your garden. Apple Music needs your own subscription.")
             }
 
+            // Works whichever provider is picked: it reads the Music app,
+            // not the catalogue Meadow searches.
+            NowPlayingSettingsSection()
+            AutoPlantSettingsSection()
+
             if model.offersMyMeadow {
-                Section {
-                    Toggle("Add collected songs to \(MyMeadowPlaylist.name)",
-                           isOn: $model.settings.autoAddToMyMeadow)
-                }
+                MyMeadowSettingsSection()
             }
 
             Section {
@@ -282,6 +270,7 @@ struct SettingsView: View {
                 Text("About")
             }
         }
+        .toastSlotUnderBar()
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
             OnboardingTourView(onFinish: { showTour = false }, onSignIn: {}, finishTitle: "Done")

@@ -31,11 +31,13 @@ final class SystemMusicNowPlaying {
             storeID != previous?.storeID || title != previous?.title
         }
 
-        /// Whether this is the Music app starting: paused to playing, or a new
-        /// song while playing. The new song is what brings the pill back after
-        /// it was swiped away, rather than only after a pause and a play.
-        func startsPlaying(after previous: SystemTrack?) -> Bool {
-            isPlaying && (previous?.isPlaying != true || isNewSong(after: previous))
+        /// How the Music app started, if it did: paused to playing, or a new
+        /// song while playing. Which of the two brings the pill back is the
+        /// person's choice (`AppleMusicInPlayer`).
+        func start(after previous: SystemTrack?) -> AppleMusicInPlayer.Start? {
+            guard isPlaying else { return nil }
+            if previous?.isPlaying != true { return .fromStopped }
+            return isNewSong(after: previous) ? .newSong : nil
         }
     }
 
@@ -49,7 +51,7 @@ final class SystemMusicNowPlaying {
 
     /// Called when the Music app starts playing or moves to a new song while
     /// playing, which is what "whatever started last wins" keys on.
-    var onStartedPlaying: (() -> Void)?
+    var onStartedPlaying: ((AppleMusicInPlayer.Start) -> Void)?
     /// Called when the Music app has nothing loaded any more.
     var onCleared: (() -> Void)?
     /// Called after every re-read, whatever changed. Auto-plant looks then.
@@ -143,7 +145,7 @@ final class SystemMusicNowPlaying {
         current = next
         refreshElapsed()
         if next.isNewSong(after: previous) { resolve(next, persistentID: item.persistentID) }
-        if next.startsPlaying(after: previous) { onStartedPlaying?() }
+        if let start = next.start(after: previous) { onStartedPlaying?(start) }
         onChanged?()
     }
 

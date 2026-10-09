@@ -18,9 +18,10 @@ final class AutoPlantRuleTests: XCTestCase {
     }
 
     private func decide(_ listening: Rule.Listening, location: CLLocationCoordinate2D?? = nil,
-                        plantings: [Seed] = [], home: Rule.HomeZone? = nil,
+                        plantings: [Seed] = [], home: Rule.HomeZone?? = nil,
                         handled: Rule.Play? = nil) -> Rule.Decision {
-        let surroundings = Rule.Surroundings(location: location ?? here, plantings: plantings, home: home)
+        let surroundings = Rule.Surroundings(location: location ?? here, plantings: plantings,
+                                             home: home ?? self.home(northOf: 5_000))
         return Rule.decide(listening, in: surroundings, lastHandled: handled, now: now)
     }
 
@@ -61,6 +62,9 @@ final class AutoPlantRuleTests: XCTestCase {
         check(decide(song(), home: home(northOf: 250)) == .plant(storeID: "42"), "outside the zone plants")
         check(decide(song(), home: home(northOf: 250, radius: 300)) == .skip(.atHome), "a wider zone is honoured")
         check(Rule.HomeZone(latitude: 0, longitude: 0).radius == 200, "the default radius is 200 m")
+        check(decide(song(), home: .some(nil)) == .skip(.noHome), "nothing is planted before Home is set")
+        check(decide(song(), location: .some(nil), home: .some(nil)) == .skip(.noLocation),
+              "no fix is reported before no Home")
         let ownNearby = PlantingMatchTests.seed(trackID: "42", metresAway: 10)
         check(decide(song(), plantings: [ownNearby], home: home(northOf: 0)) == .skip(.atHome),
               "home is checked before anything else about position")
@@ -145,7 +149,8 @@ final class AutoPlanterTests: XCTestCase {
     private let song = AutoPlantRule.Listening(storeID: "42", title: "Song", artist: "Artist",
                                                isPlaying: true, elapsed: 45, duration: 214)
     private var surroundings: AutoPlantRule.Surroundings {
-        AutoPlantRule.Surroundings(location: here, plantings: [], home: nil)
+        AutoPlantRule.Surroundings(location: here, plantings: [],
+                                   home: .init(latitude: here.latitude + 0.05, longitude: here.longitude))
     }
 
     func testPlantsOncePerPlayAndAnnouncesIt() async {
@@ -201,6 +206,23 @@ final class AutoPlanterTests: XCTestCase {
         planter.startTicking(every: 0.05) { XCTFail("a second start must not add a second timer") }
         await fulfillment(of: [ticked], timeout: 2)
         planter.stopTicking()
+    }
+
+    func testWalkCollectsBackgroundPlants() {
+        let planter = AutoPlanter()
+        let walkA = Date(timeIntervalSince1970: 1_000)
+        func plant(_ title: String) -> AutoPlanter.Planted {
+            .init(seedID: UUID(), title: title, artist: "A", inBackground: true)
+        }
+        let first = plant("One")
+        _ = planter.recordBackgroundPlant(first, walk: walkA)
+        let walk = planter.recordBackgroundPlant(plant("Two"), walk: walkA)
+        check(walk.map(\.title) == ["Two", "One"], "newest first, on the same walk")
+        let nextWalk = planter.recordBackgroundPlant(plant("Three"), walk: walkA.addingTimeInterval(60))
+        check(nextWalk.map(\.title) == ["Three"],
+              "another walk starts over")
+        planter.forgetWalkPlant(seedID: first.seedID ?? UUID())
+        check(planter.walkPlants.count == 1, "forgetting a plant from an old walk changes nothing here")
     }
 
     func testBackgroundPlantIsMarked() async {

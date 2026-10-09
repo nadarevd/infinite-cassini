@@ -26,6 +26,8 @@ extension AppModel {
         guard canAutoPlant else { return }
         if !settings.showsAppleMusic { await setShowsAppleMusic(true) }
         settings.autoPlant = settings.showsAppleMusic
+        // Every plant sends a receipt; outside the app that is a notification.
+        if settings.autoPlant { _ = await NotificationService.requestPermission() }
     }
 
     /// The foreground timer runs while the setting is on and the Music app is
@@ -72,13 +74,12 @@ extension AppModel {
     private func autoPlant(_ song: AutoPlantRule.Listening, inBackground: Bool) async -> Seed? {
         guard let storeID = song.storeID else { return nil }
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
-        guard await plantSeed(track: track, message: nil) == .planted else { return nil }
-        if inBackground, settings.notificationsEnabled {
-            // shortcut: no Undo action on the notification yet (the toast
-            // comes first, from the designer). Tapping it opens the app.
-            NotificationService.notify(title: "Planted “\(song.title)” here", body: song.artist)
-        }
-        return plantedSeeds.first { $0.track.providerTrackID == storeID }
+        // Quiet: the receipt below replaces the generic planted toast.
+        guard await plantSeed(track: track, message: nil, announce: false) == .planted else { return nil }
+        let seed = plantedSeeds.first { $0.track.providerTrackID == storeID }
+        announceAutoPlant(AutoPlanter.Planted(seedID: seed?.id, title: song.title, artist: song.artist,
+                                              inBackground: inBackground))
+        return seed
     }
 
     /// Undo for one auto-plant. True when the seed is gone; otherwise a toast

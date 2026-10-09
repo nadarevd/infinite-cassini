@@ -23,6 +23,11 @@ final class AutoPlanter {
     /// The latest auto-plant. Observe this for the Undo toast.
     private(set) var lastPlanted: Planted?
 
+    /// Background plants on the current walk, newest first, so the third
+    /// one folds the notifications into one.
+    private(set) var walkPlants: [Planted] = []
+    private var walk: Date?
+
     private var handled: AutoPlantRule.Play?
     private var isPlanting = false
     private var timer: Timer?
@@ -55,6 +60,22 @@ final class AutoPlanter {
                                   artist: listening.artist, inBackground: inBackground)
         }
         return decision
+    }
+
+    /// Adds a background plant to its walk and returns the walk so far. A
+    /// different walk (another collect session) starts over.
+    func recordBackgroundPlant(_ planted: Planted, walk: Date?) -> [Planted] {
+        if walk != self.walk {
+            walkPlants = []
+            self.walk = walk
+        }
+        walkPlants.insert(planted, at: 0)
+        return walkPlants
+    }
+
+    /// An undone plant leaves its walk.
+    func forgetWalkPlant(seedID: UUID) {
+        walkPlants.removeAll { $0.seedID == seedID }
     }
 
     /// The light foreground timer. The system player posts nothing as time
