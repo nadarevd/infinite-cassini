@@ -12,23 +12,41 @@ import MusicKit
 struct AppleMusicCatalog: MusicCatalog {
     var kind: MusicProviderKind { .appleMusic }
 
+    /// The listener's library first, then the Apple Music catalogue, then
+    /// the free preview catalogue when neither answers: no permission, or a
+    /// build without the MusicKit service, should still find songs.
     func search(_ query: String, limit: Int = 20) async throws -> [MusicTrack] {
-        let status = await MusicAuthorization.request()
-        guard status == .authorized else {
-            throw MusicCatalogError.notAuthorized(
-                "Apple Music access was not granted. Check Settings → Privacy → Media & Apple Music.")
+        if await MusicAuthorization.request() == .authorized {
+            async let library = try? librarySongs(matching: query, limit: limit)
+            async let catalog = try? catalogSongs(matching: query, limit: limit)
+            if let merged = AppleMusicSearchOrder.merge(library: await library ?? [],
+                                                        catalog: await catalog ?? [], limit: limit) {
+                return merged
+            }
         }
+        return try await ITunesCatalog().search(query, limit: limit)
+    }
 
+    private func catalogSongs(matching query: String, limit: Int) async throws -> [MusicTrack] {
         var request = MusicCatalogSearchRequest(term: query, types: [Song.self])
         request.limit = limit
+        return try await request.response().songs.map { $0.asTrack() }
+    }
 
-        do {
-            let response = try await request.response()
-            return response.songs.map { $0.asTrack() }
-        } catch {
-            throw MusicCatalogError.unavailable(
-                "Apple Music request failed — MusicKit needs a paid developer membership with the MusicKit service enabled for this bundle ID. (\(error.localizedDescription))")
-        }
+    /// Library matches as their catalogue songs, in library order. A library
+    /// song's own `i.` id cannot be planted and its artwork is `musicKit://`,
+    /// so one batched catalogue request swaps in the https artwork and the
+    /// preview. Songs with no catalogue entry (imported files) are left out.
+    private func librarySongs(matching query: String, limit: Int) async throws -> [MusicTrack] {
+        var request = MusicLibrarySearchRequest(term: query, types: [Song.self])
+        request.limit = limit
+        let ids = try await request.response().songs
+            .compactMap { $0.playParameters.flatMap(AppleMusicPlaylistExporter.catalogID(of:)) }
+            .map { MusicItemID($0) }
+        guard !ids.isEmpty else { return [] }
+        let found = try await MusicCatalogResourceRequest<Song>(matching: \.id, memberOf: ids).response().items
+        let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0]?.asTrack() }
     }
 
     /// The songs most recently played on this account.
