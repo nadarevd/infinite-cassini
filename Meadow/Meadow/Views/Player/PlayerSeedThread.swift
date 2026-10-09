@@ -1,13 +1,16 @@
 import SwiftUI
 
-/// The page's lower half: who planted the seed, then the conversation,
-/// with the planter's note pinned at its head.
+/// The page's scroll: the song (`header`), who planted the seed, then the
+/// conversation, with the planter's note pinned at its head.
 ///
-/// Its own view, Equatable on what it draws, so the frames of a drag that
-/// re-evaluate the panel above it leave the thread alone. The actions act on `seed`, which is
-/// compared, or on the player's live state.
-struct PlayerSeedThread: View, Equatable {
+/// The song scrolls with the thread rather than sitting above it: fixed, the
+/// hero and its counts filled a 667pt screen at large text and left no thread
+/// to reach. Equatable on what it draws; the header is drawn from `seed` and
+/// `planter`, which are compared, and the actions act on `seed` or on the
+/// player's live state.
+struct PlayerSeedThread<Header: View>: View, Equatable {
     var seed: Seed
+    var header: Header
     /// Loaded alongside the comments; nil until then, and the row waits.
     var planter: UserProfile?
     var comments: [SeedComment]
@@ -107,35 +110,39 @@ struct PlayerSeedThread: View, Equatable {
 
     private var commentList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 9) {
-                planterRow
-                Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
-                    .scaledFont(17, weight: .semibold)
-                    .tracking(-0.43)
-                    .foregroundStyle(.white)
-                    .frame(minHeight: 22)
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.bottom, 24)
+                VStack(alignment: .leading, spacing: 9) {
+                    planterRow
+                    Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
+                        .scaledFont(17, weight: .semibold)
+                        .tracking(-0.43)
+                        .foregroundStyle(.white)
+                        .frame(minHeight: 22)
 
-                if note == nil && comments.isEmpty {
-                    Text("No comments yet — say something nice.")
-                        .scaledFont(13)
-                        .foregroundStyle(.white.opacity(0.5))
-                } else {
-                    VStack(spacing: 10) {
-                        // The note leads the thread rather than sitting under
-                        // the planter's name, but it is not a comment, so the
-                        // count above leaves it out.
-                        if let note {
-                            PlayerPinnedNote(message: note, planter: planter)
+                    if note == nil && comments.isEmpty {
+                        Text("No comments yet — say something nice.")
+                            .scaledFont(13)
+                            .foregroundStyle(.white.opacity(0.5))
+                    } else {
+                        VStack(spacing: 10) {
+                            // The note leads the thread rather than sitting under
+                            // the planter's name, but it is not a comment, so the
+                            // count above leaves it out.
+                            if let note {
+                                PlayerPinnedNote(message: note, planter: planter)
+                            }
+                            ForEach(comments) { comment in
+                                PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
+                                    .equatable()
+                            }
                         }
-                        ForEach(comments) { comment in
-                            PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
-                                .equatable()
-                        }
+                        .padding(.vertical, 10)
                     }
-                    .padding(.vertical, 10)
                 }
+                .padding(.horizontal, 20)
             }
-            .padding(.horizontal, 20)
         }
         .contentMargins(.bottom, Self.composerClearance, for: .scrollContent)
         // Always bounces, so a short thread can still be pulled down to

@@ -36,7 +36,9 @@ struct PlayerRepeatChipRow: View {
             .fixedSize()
             .layoutPriority(1)
 
-            Spacer(minLength: 0)
+            // Stacked, a spacer would stretch the row to fill the panel.
+
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
 
             HStack(spacing: 0) {
                 PlayerStat(icon: Image(systemName: "repeat"), text: "On repeat",

@@ -118,9 +118,10 @@ struct MainTabView: View {
         .overlay(alignment: .bottom) {
             // Spans the whole screen: the card rests over the accessory, or
             // 8pt above the bar when there is none, and the page is the screen.
+            // Not the keyboard's: with it, the page ends at the keyboard and
+            // its composer stays above it.
             SeedPlayerView()
-                .ignoresSafeArea()
-                .ignoresSafeArea(.keyboard)
+                .ignoresSafeArea(.container)
         }
         .onChange(of: model.player.nowPlaying?.id) { _, id in
             // Only ever *opens* the pill. Never closes on nil: `play()` calls

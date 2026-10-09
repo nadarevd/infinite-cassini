@@ -99,7 +99,7 @@ struct SeedPlayerView: View {
                 // Mounted, invisibly, while the card rests, so the first
                 // frames of a drag up reveal the page rather than build it.
                 if player.detent >= .card {
-                    pageLayer(handle).padding(.top, insets.top).padding(.bottom, insets.bottom)
+                    pageLayer().padding(.top, insets.top).padding(.bottom, insets.bottom)
                 }
             }
             .onChange(of: geo.size, initial: true) { _, size in screen = size }
@@ -214,12 +214,11 @@ struct SeedPlayerView: View {
     /// The page, laid out once at the screen's size and clear of the status
     /// bar and home indicator, which it runs under.
     @ViewBuilder
-    private func pageLayer<Handle: Gesture>(_ handle: Handle) -> some View {
+    private func pageLayer() -> some View {
         if let seed = player.seed {
             PlayerPageContent(seed: seed,
                               planter: planterProfile?.id == seed.planterID ? planterProfile : nil,
                               comments: comments,
-                              handle: handle,
                               openPlanter: { seed.planterID.map { openProfile = ProfileRoute(id: $0) } },
                               toggleLike: { toggleLike(seed) },
                               collect: { await collect(seed) },
@@ -231,8 +230,7 @@ struct SeedPlayerView: View {
         } else if let song = player.repeatSong {
             PlayerRepeatPageContent(song: song,
                                     thread: repeatThread,
-                                    handle: handle,
-                                    openOwner: { openProfile = ProfileRoute(id: song.owner.id) },
+                                          openOwner: { openProfile = ProfileRoute(id: song.owner.id) },
                                     send: { await send($0, on: song) },
                                     hideAuthor: { author in hideRepeatAuthor(author) },
                                     onScrollOffset: scrolled)

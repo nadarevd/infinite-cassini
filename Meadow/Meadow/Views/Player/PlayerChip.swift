@@ -210,7 +210,8 @@ struct PlayerChipRow: View, Equatable {
             buttons
                 .fixedSize()
                 .layoutPriority(1)
-            Spacer(minLength: 0)
+            // Stacked, a spacer would stretch the row to fill the panel.
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             stats
         }
         .frame(maxWidth: .infinity, alignment: .leading)

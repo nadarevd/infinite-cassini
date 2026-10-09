@@ -75,6 +75,9 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
         }
         .opacity(shown ? max(0.3, 1 - sink / 120) : 0)
         .allowsHitTesting(detent > .pill)
+        // Invisible at the pill, where the accessory is the player: left in
+        // the tree it gave VoiceOver a second set of the same controls.
+        .accessibilityHidden(!shown)
     }
 
     private static func outline(_ shape: PlayerTravel.Shape) -> some Shape {
@@ -109,15 +112,18 @@ struct PlayerPanel<Pill: View, Card: View, Page: View>: View {
                     .frame(width: travel.pill.width, height: travel.pill.height)
                     .opacity(pillOpacity)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             card
                 .frame(width: travel.card.width, height: travel.card.height, alignment: .top)
                 .opacity(cardOpacity)
                 .allowsHitTesting(detent == .card)
+                .accessibilityHidden(detent != .card)
             page
                 .frame(width: travel.page.width, height: travel.page.height, alignment: .top)
                 .opacity(pageOpacity)
                 .allowsHitTesting(detent == .page)
+                .accessibilityHidden(detent != .page)
             grabber
                 // Figma `290:414`: 5pt under the status bar on the page.
                 .offset(y: (topInset - 1.5) * shape.toPage)
