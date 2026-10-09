@@ -34,7 +34,7 @@ struct NowPlayingAccessory: View {
             .onChange(of: isInline) { _, inline in player.accessory?.isInline = inline }
             .accessibilityIdentifier("now-playing-pill")
             .accessibilityAction(named: "Open") { open() }
-            .accessibilityAction(named: "Close") { close() }
+            .accessibilityAction(named: "Close") { model.stopNowPlaying() }
     }
 
     private var spring: Animation? { reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.86) }
@@ -59,16 +59,9 @@ struct NowPlayingAccessory: View {
                 let dismisses = !isInline && (value.translation.height > 40 || velocity > 60)
                 withAnimation(spring) {
                     player.drag.offset = 0
-                    if opens { model.openFromPill() } else if dismisses { close() }
+                    if opens { model.openFromPill() } else if dismisses { model.stopNowPlaying() }
                 }
             }
-    }
-
-    /// What the old ✕ did, for VoiceOver and Voice Control.
-    private func close() {
-        model.player.stop()
-        model.releaseAppleMusicPill()
-        player.dismiss()
     }
 }
 

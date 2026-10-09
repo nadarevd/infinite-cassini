@@ -98,7 +98,9 @@ struct SeedPlayerView: View {
             } page: {
                 // Mounted, invisibly, while the card rests, so the first
                 // frames of a drag up reveal the page rather than build it.
-                if player.detent >= .card { pageLayer(handle, insets: insets) }
+                if player.detent >= .card {
+                    pageLayer(handle).padding(.top, insets.top).padding(.bottom, insets.bottom)
+                }
             }
             .onChange(of: geo.size, initial: true) { _, size in screen = size }
         }
@@ -177,7 +179,10 @@ struct SeedPlayerView: View {
     /// Figma centres 143pt of content in the 186pt card under 14pt of grabber,
     /// which lands the track row 28.5pt down.
     private func cardLayer(_ handle: some Gesture) -> some View {
-        cardContent(handle)
+        cardContent
+            .padding(.top, 28.5)
+            .contentShape(.rect)
+            .gesture(handle)
             // Figma's 14.5pt under the stats, and measured at its natural
             // height so the card grows when larger text needs it.
             .padding(.bottom, 14.5)
@@ -188,37 +193,28 @@ struct SeedPlayerView: View {
     }
 
     @ViewBuilder
-    private func cardContent(_ handle: some Gesture) -> some View {
+    private var cardContent: some View {
         if let seed = model.openableSeed {
             PlayerCardContent(seed: seed,
                               toggleLike: { toggleLike(seed) },
                               collect: { await collect(seed) })
                 .equatable()
-                .padding(.top, 28.5)
-                .contentShape(.rect)
-                .gesture(handle)
         } else if let song = model.openableRepeat {
             PlayerRepeatCardContent(song: song,
                                     commentCount: player.repeatSong?.id == song.id
                                         ? repeatThread.comments?.count : nil)
                 .equatable()
-                .padding(.top, 28.5)
-                .contentShape(.rect)
-                .gesture(handle)
         } else if model.isUnplantedNowPlaying, let appleTrack {
             PlayerPlantCardContent(track: appleTrack,
                                    plant: { player.planting = appleTrack })
                 .equatable()
-                .padding(.top, 28.5)
-                .contentShape(.rect)
-                .gesture(handle)
         }
     }
 
     /// The page, laid out once at the screen's size and clear of the status
     /// bar and home indicator, which it runs under.
     @ViewBuilder
-    private func pageLayer<Handle: Gesture>(_ handle: Handle, insets: UIEdgeInsets) -> some View {
+    private func pageLayer<Handle: Gesture>(_ handle: Handle) -> some View {
         if let seed = player.seed {
             PlayerPageContent(seed: seed,
                               planter: planterProfile?.id == seed.planterID ? planterProfile : nil,
@@ -232,8 +228,6 @@ struct SeedPlayerView: View {
                               hideSeed: { player.dismiss() },
                               onScrollOffset: scrolled)
                 .equatable()
-                .padding(.top, insets.top)
-                .padding(.bottom, insets.bottom)
         } else if let song = player.repeatSong {
             PlayerRepeatPageContent(song: song,
                                     thread: repeatThread,
@@ -243,8 +237,6 @@ struct SeedPlayerView: View {
                                     hideAuthor: { author in hideRepeatAuthor(author) },
                                     onScrollOffset: scrolled)
                 .equatable()
-                .padding(.top, insets.top)
-                .padding(.bottom, insets.bottom)
         }
     }
 
@@ -256,9 +248,7 @@ struct SeedPlayerView: View {
         if player.isDescribing, player.detent > .pill {
             player.closeSeed(isPlaying: model.player.isPlaying || appleTrack != nil)
         } else {
-            model.player.stop()
-            model.releaseAppleMusicPill()
-            player.dismiss()
+            model.stopNowPlaying()
         }
     }
 
@@ -334,9 +324,7 @@ struct SeedPlayerView: View {
             }
         }
         if target == .hidden {
-            model.player.stop()
-            model.releaseAppleMusicPill()
-            player.dismiss()
+            model.stopNowPlaying()
         } else {
             player.set(target)
         }

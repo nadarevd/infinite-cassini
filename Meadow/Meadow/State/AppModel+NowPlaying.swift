@@ -43,6 +43,13 @@ extension AppModel {
     /// Whether the pill has anything bigger to become.
     var pillOpensCard: Bool { openableSeed != nil || openableRepeat != nil || isUnplantedNowPlaying }
 
+    /// Stops the music and lets the pill go: a swipe away, or "Close" on the pill.
+    func stopNowPlaying() {
+        player.stop()
+        releaseAppleMusicPill()
+        seedPlayer.dismiss()
+    }
+
     /// Tapping (or dragging up) the pill. Opens what is playing: its seed, its
     /// profile song, or the card that offers to plant it.
     func openFromPill() {
