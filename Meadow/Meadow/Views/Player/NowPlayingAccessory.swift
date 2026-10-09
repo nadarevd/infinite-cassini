@@ -22,9 +22,10 @@ struct NowPlayingAccessory: View {
     var body: some View {
         NowPlayingPill(isInline: isInline)
             .background { NowPlayingPillWash(palette: player.palette) }
-            // The card covers the slot while it is open; the pill under it
-            // showed through the glass.
-            .opacity(player.detent > .pill ? 0 : 1)
+            // Above the bar the card covers the slot while it is open, and the
+            // pill under it showed through the glass. Inline the card sits
+            // above the bar instead, and an emptied slot read as broken.
+            .opacity(player.detent > .pill && !isInline ? 0 : 1)
             .contentShape(.rect)
             .onTapGesture { open() }
             .gesture(drag)
