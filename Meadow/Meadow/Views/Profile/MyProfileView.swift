@@ -50,6 +50,7 @@ struct MyProfileView: View {
                 topInset = ProfileScroll.pinnedTop(scrollViewMinY: minY)
             }
             .ignoresSafeArea(edges: .top)
+            .toastSlotUnderBar()
             // Without this the toolbar dims the top of the banner photo.
             .scrollEdgeEffectHidden(true, for: .top)
             // A new account's profile is shorter than the screen, and a scroll

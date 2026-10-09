@@ -145,6 +145,7 @@ struct FeedView: View {
 
             scopeTabs(feed)
             Divider()
+            ToastSlot(top: 8, bottom: 8)
         }
         .background(.bar)
     }
