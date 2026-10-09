@@ -38,6 +38,8 @@ final class AppModel {
     let seedPlayer = SeedPlayer()
     /// What the Music app is playing. Idle unless `settings.showsAppleMusic`.
     let systemMusic = SystemMusicNowPlaying()
+    /// Plants what the Music app is playing. See `AppModel+AutoPlant`.
+    let autoPlanter = AutoPlanter()
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -102,6 +104,12 @@ final class AppModel {
         /// The Explore map's tilt, heading and zoom, saved when the camera
         /// settles. Nil until the person first moves the map.
         var mapCamera: SavedMapCamera?
+        /// Plant the Music app's song where you hear it. Off until asked for,
+        /// and only acted on with `showsAppleMusic` on. See `AutoPlantRule`.
+        var autoPlant = false
+        /// Where auto-plant never plants. Nil until set; Meadow has no other
+        /// idea of where home is (`homePlace` is a feed room, not a spot).
+        var autoPlantHome: AutoPlantRule.HomeZone?
 
         init() {}
 
@@ -129,6 +137,8 @@ final class AppModel {
             autoAddToMyMeadow    = value(.autoAddToMyMeadow, true)
             lastBufferExportAt   = value(.lastBufferExportAt, nil)
             mapCamera            = value(.mapCamera, nil)
+            autoPlant            = value(.autoPlant, false)
+            autoPlantHome        = value(.autoPlantHome, nil)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
@@ -144,7 +154,8 @@ final class AppModel {
             persistSettings()
             analytics.isEnabled = settings.analyticsEnabled
             collectSession.autoCollectEnabled = settings.autoCollectEnabled
-            if settings.showsAppleMusic != oldValue.showsAppleMusic { syncAppleMusic() }
+            if settings.showsAppleMusic != oldValue.showsAppleMusic
+                || settings.autoPlant != oldValue.autoPlant { syncAppleMusic() }
             // Here rather than in `setProvider`, because onboarding and the
             // pending signup draft set the provider directly, and a new Apple
             // Music listener kept searching the preview catalog until relaunch.
@@ -255,10 +266,12 @@ final class AppModel {
             systemMusic.stop()
             player.onWillPlay = nil
             appleMusicOwnsPill = false
+            autoPlanter.stopTicking()
             return
         }
         wireAppleMusic()
         systemMusic.start()
+        syncAutoPlantTimer()
     }
 
     private func wireAppleMusic() {
@@ -272,6 +285,9 @@ final class AppModel {
             guard let self, appleMusicOwnsPill else { return }
             appleMusicOwnsPill = false
             if seedPlayer.seed == nil, player.nowPlaying == nil { seedPlayer.dismiss() }
+        }
+        systemMusic.onChanged = { [weak self] in
+            Task { await self?.evaluateAutoPlant(.musicOrTimer) }
         }
         player.onWillPlay = { [weak self] in
             guard let self else { return }
@@ -556,6 +572,9 @@ final class AppModel {
         }
 
         syncAppleMusic()
+        #if DEBUG
+        simulateAutoPlantIfAsked()
+        #endif
 
         analytics.startSession()
         analytics.log(.appOpened)
@@ -651,6 +670,7 @@ final class AppModel {
         if settings.autoCollectEnabled, let precise = location.actionableCoordinate {
             await autoCollectNearby(around: precise)
         }
+        await evaluateAutoPlant(.locationFix)
     }
 
     // MARK: - Seeds

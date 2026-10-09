@@ -52,6 +52,8 @@ final class SystemMusicNowPlaying {
     var onStartedPlaying: (() -> Void)?
     /// Called when the Music app has nothing loaded any more.
     var onCleared: (() -> Void)?
+    /// Called after every re-read, whatever changed. Auto-plant looks then.
+    var onChanged: (() -> Void)?
 
     private let system = MPMusicPlayerController.systemMusicPlayer
     private let catalog = ITunesCatalog()
@@ -131,9 +133,7 @@ final class SystemMusicNowPlaying {
             return
         }
 
-        // An empty string is what the system player reports for a library-only
-        // song, not a missing value.
-        let storeID = item.playbackStoreID.isEmpty ? nil : item.playbackStoreID
+        let storeID = Self.storeID(of: item)
         let next = SystemTrack(storeID: storeID,
                                title: item.title ?? "Unknown song",
                                artist: item.artist ?? "Unknown artist",
@@ -144,6 +144,44 @@ final class SystemMusicNowPlaying {
         refreshElapsed()
         if next.isNewSong(after: previous) { resolve(next, persistentID: item.persistentID) }
         if next.startsPlaying(after: previous) { onStartedPlaying?() }
+        onChanged?()
+    }
+
+    /// An empty string is what the system player reports for a library-only
+    /// song, not a missing value.
+    private static func storeID(of item: MPMediaItem) -> String? {
+        item.playbackStoreID.isEmpty ? nil : item.playbackStoreID
+    }
+
+    /// What is playing right now, read straight from the system player rather
+    /// than from `current`. In the background iOS posts none of the
+    /// notifications `current` follows, but the player still answers.
+    func listening() -> AutoPlantRule.Listening? {
+        guard isRunning, let item = system.nowPlayingItem else { return nil }
+        let time = system.currentPlaybackTime
+        return AutoPlantRule.Listening(storeID: Self.storeID(of: item),
+                                       title: item.title ?? "Unknown song",
+                                       artist: item.artist ?? "Unknown artist",
+                                       isPlaying: system.playbackState == .playing,
+                                       elapsed: time.isFinite ? max(0, time) : 0,
+                                       duration: item.playbackDuration)
+    }
+
+    /// The Meadow track to plant for `storeID`: the copy already resolved for
+    /// the pill if it is this song, else a catalogue lookup, else the same
+    /// stand-in the pill plants before its lookup returns.
+    func plantableTrack(storeID: String, for song: AutoPlantRule.Listening) async -> MusicTrack {
+        if let track, track.providerTrackID == storeID { return track }
+        if let found = try? await catalog.lookup(id: storeID) { return found }
+        return Self.standIn(storeID: storeID, title: song.title, artist: song.artist, duration: song.duration)
+    }
+
+    private static func standIn(storeID: String, title: String, artist: String,
+                                duration: TimeInterval) -> MusicTrack {
+        MusicTrack(provider: .previewCatalog, providerTrackID: storeID,
+                   title: title, artistName: artist,
+                   durationMillis: Int(duration * 1000),
+                   externalURL: MusicTrack.storeURL(provider: nil, trackID: storeID))
     }
 
     /// Gives the pill something to show straight away, then swaps in the
@@ -161,10 +199,7 @@ final class SystemMusicNowPlaying {
                                durationMillis: Int(song.duration * 1000))
             return
         }
-        track = MusicTrack(provider: .previewCatalog, providerTrackID: storeID,
-                           title: song.title, artistName: song.artist,
-                           durationMillis: Int(song.duration * 1000),
-                           externalURL: MusicTrack.storeURL(provider: nil, trackID: storeID))
+        track = Self.standIn(storeID: storeID, title: song.title, artist: song.artist, duration: song.duration)
         lookupTask = Task { [weak self, catalog] in
             guard let found = try? await catalog.lookup(id: storeID) else { return }
             guard let self, !Task.isCancelled, self.current?.storeID == storeID else { return }
