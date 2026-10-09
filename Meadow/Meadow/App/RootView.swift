@@ -231,17 +231,21 @@ struct MainTabView: View {
         }
     }
 
-    /// The `seed` and `expanded` scenes: the busiest nearby seed, opened.
-    private func openSeedScene(page: Bool) async {
+    /// The busiest nearby seed with a note, so the player has something to say.
+    private func busiestNearbySeed() async -> Seed? {
         // The map's seeds arrive after the first location fix, which on a
         // cold simulator can take longer than the delay above.
         for _ in 0..<40 where model.nearbySeeds.isEmpty {
             try? await Task.sleep(for: .milliseconds(250))
         }
-        // The busiest seed with a note, so the sheet has something to say.
-        let seed = model.nearbySeeds
+        return model.nearbySeeds
             .filter { $0.message != nil }
             .max { $0.likeCount < $1.likeCount }
+    }
+
+    /// The `seed` and `expanded` scenes: the busiest nearby seed, opened.
+    private func openSeedScene(page: Bool) async {
+        let seed = await busiestNearbySeed()
         // A demo world scattered somewhere else has nothing nearby; a
         // collected seed still shows the player.
         if seed == nil, model.collectedSeeds.isEmpty { await model.loadGarden() }
@@ -255,12 +259,8 @@ struct MainTabView: View {
     /// The `pill` scene: a nearby seed's song "playing" in the Music app, the
     /// seed held behind the pill, optionally opened to a larger size.
     private func openPillScene() async {
-        for _ in 0..<40 where model.nearbySeeds.isEmpty {
-            try? await Task.sleep(for: .milliseconds(250))
-        }
         let env = ProcessInfo.processInfo.environment
-        guard var seed = model.nearbySeeds.filter({ $0.message != nil }).max(by: { $0.likeCount < $1.likeCount })
-        else { return }
+        guard var seed = await busiestNearbySeed() else { return }
         if let title = env["MEADOW_PILL_TITLE"] { seed.track.title = title }
         model.mockAppleMusic(seed.track)
         // Unplanted: the Music app's song with no seed behind it, for the leaf.
