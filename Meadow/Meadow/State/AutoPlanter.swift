@@ -1,27 +1,20 @@
 import Foundation
 import CoreLocation
-import Observation
 
 /// Runs `AutoPlantRule` against what the Music app is playing and remembers
 /// which play it already handled. The plant itself is passed in, so tests can
 /// succeed or fail it without a backend.
 @MainActor
-@Observable
 final class AutoPlanter {
 
-    /// One auto-plant that went through. The UI shows an Undo toast for it
-    /// when it happened in the foreground; a background one was already told
-    /// by a local notification.
-    struct Planted: Identifiable, Equatable {
-        let id = UUID()
+    /// One auto-plant that went through: a toast with Undo in the
+    /// foreground, a local notification in the background.
+    struct Planted: Equatable {
         let seedID: UUID?
         let title: String
         let artist: String
         let inBackground: Bool
     }
-
-    /// The latest auto-plant. Observe this for the Undo toast.
-    private(set) var lastPlanted: Planted?
 
     /// Background plants on the current walk, newest first, so the third
     /// one folds the notifications into one.
@@ -42,8 +35,7 @@ final class AutoPlanter {
     /// nil when nothing is playing or a plant is already in flight.
     @discardableResult
     func evaluate(_ listening: AutoPlantRule.Listening?, in surroundings: AutoPlantRule.Surroundings,
-                  inBackground: Bool,
-                  plant: (AutoPlantRule.Listening) async -> Seed?) async -> AutoPlantRule.Decision? {
+                  plant: (AutoPlantRule.Listening) async -> Void) async -> AutoPlantRule.Decision? {
         guard !isPlanting else { return nil }
         guard let listening else {
             handled = AutoPlantRule.remember(nil, decision: nil, previous: handled)
@@ -55,10 +47,7 @@ final class AutoPlanter {
         guard case .plant = decision else { return decision }
         isPlanting = true
         defer { isPlanting = false }
-        if let seed = await plant(listening) {
-            lastPlanted = Planted(seedID: seed.id, title: listening.title,
-                                  artist: listening.artist, inBackground: inBackground)
-        }
+        await plant(listening)
         return decision
     }
 

@@ -57,8 +57,7 @@ extension AppModel {
         guard conditions.allow(trigger) else { return }
         let surroundings = AutoPlantRule.Surroundings(location: location.actionableCoordinate,
                                                       plantings: plantedSeeds, home: settings.autoPlantHome)
-        let decision = await autoPlanter.evaluate(listening, in: surroundings,
-                                                  inBackground: !foreground) { [weak self] song in
+        let decision = await autoPlanter.evaluate(listening, in: surroundings) { [weak self] song in
             await self?.autoPlant(song, inBackground: !foreground)
         }
         #if DEBUG
@@ -70,16 +69,15 @@ extension AppModel {
     }
 
     /// Through `plantSeed`, the manual plant's own path, so the same location
-    /// and allowance checks apply. Nil when that refused or failed.
-    private func autoPlant(_ song: AutoPlantRule.Listening, inBackground: Bool) async -> Seed? {
-        guard let storeID = song.storeID else { return nil }
+    /// and allowance checks apply. Quiet when that refused or failed.
+    private func autoPlant(_ song: AutoPlantRule.Listening, inBackground: Bool) async {
+        guard let storeID = song.storeID else { return }
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
         // Quiet: the receipt below replaces the generic planted toast.
-        guard await plantSeed(track: track, message: nil, announce: false) == .planted else { return nil }
+        guard await plantSeed(track: track, message: nil, announce: false) == .planted else { return }
         let seed = plantedSeeds.first { $0.track.providerTrackID == storeID }
         announceAutoPlant(AutoPlanter.Planted(seedID: seed?.id, title: song.title, artist: song.artist,
                                               inBackground: inBackground))
-        return seed
     }
 
     /// Undo for one auto-plant. True when the seed is gone; otherwise a toast

@@ -141,7 +141,7 @@ final class AutoPlantRuleTests: XCTestCase {
     }
 }
 
-/// The runner: one attempt per play, and the event the Undo toast reads.
+/// The runner: one attempt per play, whether or not the plant then succeeds.
 @MainActor
 final class AutoPlanterTests: XCTestCase {
 
@@ -153,32 +153,16 @@ final class AutoPlanterTests: XCTestCase {
                                    home: .init(latitude: here.latitude + 0.05, longitude: here.longitude))
     }
 
-    func testPlantsOncePerPlayAndAnnouncesIt() async {
+    func testPlantsOncePerPlay() async {
         let planter = AutoPlanter()
-        let seed = PlantingMatchTests.seed(trackID: "42", metresAway: 0)
         var calls = 0
-        let first = await planter.evaluate(song, in: surroundings, inBackground: false) { _ in calls += 1; return seed }
+        let first = await planter.evaluate(song, in: surroundings) { _ in calls += 1 }
         check(first == .plant(storeID: "42"), "the first look plants")
-        check(planter.lastPlanted?.seedID == seed.id, "the event carries the new seed")
-        check(planter.lastPlanted?.title == "Song" && planter.lastPlanted?.inBackground == false,
-              "and what the toast needs")
         var later = song
         later.elapsed = 60
-        let second = await planter.evaluate(later, in: surroundings, inBackground: false) { _ in
-            calls += 1
-            return seed
-        }
+        let second = await planter.evaluate(later, in: surroundings) { _ in calls += 1 }
         check(second == .skip(.alreadyHandled), "the next look skips the same play")
         check(calls == 1, "one plant per play")
-    }
-
-    func testAFailedPlantIsNotRetriedThisPlay() async {
-        let planter = AutoPlanter()
-        var calls = 0
-        await planter.evaluate(song, in: surroundings, inBackground: true) { _ in calls += 1; return nil }
-        check(planter.lastPlanted == nil, "no event when the plant failed")
-        await planter.evaluate(song, in: surroundings, inBackground: true) { _ in calls += 1; return nil }
-        check(calls == 1, "a failure is not retried every tick")
     }
 
     func testSkipsNeverPlant() async {
@@ -186,14 +170,12 @@ final class AutoPlanterTests: XCTestCase {
         var early = song
         early.elapsed = 5
         var called = false
-        let decision = await planter.evaluate(early, in: surroundings, inBackground: false) { _ in
+        let decision = await planter.evaluate(early, in: surroundings) { _ in
             called = true
-            return nil
         }
         check(decision == .skip(.notYet) && !called, "a skip does not call the plant")
-        let nothing = await planter.evaluate(nil, in: surroundings, inBackground: false) { _ in
+        let nothing = await planter.evaluate(nil, in: surroundings) { _ in
             called = true
-            return nil
         }
         check(nothing == nil && !called, "nothing playing decides nothing")
     }
@@ -223,12 +205,5 @@ final class AutoPlanterTests: XCTestCase {
               "another walk starts over")
         planter.forgetWalkPlant(seedID: first.seedID ?? UUID())
         check(planter.walkPlants.count == 1, "forgetting a plant from an old walk changes nothing here")
-    }
-
-    func testBackgroundPlantIsMarked() async {
-        let planter = AutoPlanter()
-        let seed = PlantingMatchTests.seed(trackID: "42", metresAway: 0)
-        await planter.evaluate(song, in: surroundings, inBackground: true) { _ in seed }
-        check(planter.lastPlanted?.inBackground == true, "the UI can tell a background plant from a foreground one")
     }
 }
