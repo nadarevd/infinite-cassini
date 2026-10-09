@@ -19,10 +19,21 @@ struct SettingsView: View {
         "K-Pop", "Afrobeats", "Country", "Jazz", "Classical", "Latin", "Metal", "Folk",
     ]
 
+    /// Debug screenshots of the lower sections: no scroll is reachable from
+    /// a launch flag, so the first two sections step aside.
+    private var debugStartsLower: Bool {
+        #if DEBUG
+        AppModel.debugScreen == "settings-bottom"
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         @Bindable var model = model
 
         Form {
+            if !debugStartsLower {
             Section {
                 // Only providers that work. A "Soon" row is a placeholder
                 // feature, which App Review rejects under Guideline 2.1.
@@ -55,6 +66,7 @@ struct SettingsView: View {
             // Works whichever provider is picked: it reads the Music app,
             // not the catalogue Meadow searches.
             NowPlayingSettingsSection()
+            }
             AutoPlantSettingsSection()
 
             if model.offersMyMeadow {
@@ -271,6 +283,9 @@ struct SettingsView: View {
             }
         }
         .toastSlotUnderBar()
+        #if DEBUG
+        .navigationDestination(isPresented: .constant(AppModel.debugScreen == "zone")) { NoPlantZoneView() }
+        #endif
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
             OnboardingTourView(onFinish: { showTour = false }, onSignIn: {}, finishTitle: "Done")

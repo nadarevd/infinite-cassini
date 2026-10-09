@@ -101,6 +101,33 @@ extension AppModel {
     }
 
     #if DEBUG
+    /// `MEADOW_SCREEN=settings|settings-bottom|zone` opens Settings (and the
+    /// no-plant zone) from Profile, `garden` opens the Garden, and `MEADOW_TOAST=autoplant|cover|first|denied` raises
+    /// that toast every 7 s, for screenshots. Debug builds only.
+    static let debugScreen = ProcessInfo.processInfo.environment["MEADOW_SCREEN"]
+
+    func showDebugToastsIfAsked() {
+        guard let kind = ProcessInfo.processInfo.environment["MEADOW_TOAST"], !kind.isEmpty else { return }
+        Task {
+            while true {
+                try? await Task.sleep(for: .seconds(3))
+                switch kind {
+                case "autoplant":
+                    announceAutoPlant(.init(seedID: nil, title: "Instant Crush (feat. Julian Casablancas)",
+                                            artist: "Daft Punk", inBackground: false))
+                case "cover":
+                    toasts.show("Cover saved to Photos.\nIn Music: \(MyMeadowPlaylist.name) › Edit › choose it.",
+                                action: .init(title: "Open Music") {})
+                case "first":
+                    toasts.show("Made \(MyMeadowPlaylist.name) in Apple Music", action: .init(title: "Add cover") {})
+                default:
+                    toasts.show("Meadow can't save to Photos", symbol: nil, action: .init(title: "Open Settings") {})
+                }
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
+    }
+
     /// `MEADOW_AUTOPLANT=<store id>` pretends the Music app started that song
     /// at launch and turns auto-plant on for this run only, without touching
     /// the saved settings. The simulator has no Music app playback.

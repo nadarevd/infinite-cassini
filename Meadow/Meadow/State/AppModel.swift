@@ -603,6 +603,8 @@ final class AppModel {
         syncAppleMusic()
         #if DEBUG
         simulateAutoPlantIfAsked()
+        showDebugToastsIfAsked()
+        if let screen = Self.debugScreen { selectedTab = screen == "garden" ? .garden : .profile }
         #endif
 
         analytics.startSession()

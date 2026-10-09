@@ -45,7 +45,6 @@ struct ToastView: View {
         .padding(.trailing, Meadow.Space.l)
         .padding(.vertical, 11)
         .glassEffect(.regular, in: .rect(cornerRadius: Self.cornerRadius))
-        .padding(.horizontal, Meadow.Space.l)
         // One element for VoiceOver, with the action as its custom action
         // rather than a second stop the person has to find.
         .accessibilityElement(children: .ignore)
@@ -62,7 +61,6 @@ struct ToastView: View {
             Image(systemName: symbol)
                 .font(.footnote)
                 .foregroundStyle(toast.tint)
-                .frame(width: 16)
         }
     }
 
@@ -108,7 +106,7 @@ extension View {
     /// the navigation bar: content scrolls in below the toasts.
     func toastSlotUnderBar() -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
-            ToastSlot(top: 4, bottom: Meadow.Space.s)
+            ToastSlot(top: 4, bottom: Meadow.Space.s).padding(.horizontal, Meadow.Space.l)
         }
     }
 }
@@ -119,7 +117,7 @@ struct ToastOverlay: View {
 
     var body: some View {
         if model.toasts.slotCount == 0 {
-            ToastStack().padding(.top, Meadow.Space.s)
+            ToastStack().padding(.top, Meadow.Space.s).padding(.horizontal, Meadow.Space.l)
         }
     }
 }

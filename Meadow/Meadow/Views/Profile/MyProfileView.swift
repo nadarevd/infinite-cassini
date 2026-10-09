@@ -60,6 +60,10 @@ struct MyProfileView: View {
                                isCollapsed: isCollapsed, height: topInset) {
                 isSearching = true
             }
+            #if DEBUG
+            .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("settings") == true
+                                                     || AppModel.debugScreen == "zone")) { SettingsView() }
+            #endif
             .navigationDestination(item: $followList) { route in
                 FollowListView(direction: route.direction, userID: route.userID)
             }
