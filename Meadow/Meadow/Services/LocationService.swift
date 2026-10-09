@@ -14,7 +14,16 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     /// Real GPS fix (nil until the first update).
     private(set) var gpsCoordinate: CLLocationCoordinate2D?
+    /// `.notDetermined` until the first delegate report, which iOS sends
+    /// right after the delegate is set. Read it through `knownAuthorization`
+    /// where the placeholder must not count as an answer.
     private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    private(set) var isAuthorizationKnown = false
+
+    /// The authorization, or nil before iOS has reported it.
+    var knownAuthorization: CLAuthorizationStatus? {
+        isAuthorizationKnown ? authorizationStatus : nil
+    }
 
     /// Meters walked while the app is open (persists across launches).
     private(set) var odometerMeters: Double
@@ -43,7 +52,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// False when Precise Location is off for Meadow. Then every fix is
     /// kilometres wide, and planting or collecting from it would put a seed
     /// in the wrong neighbourhood or hand one over that nobody walked to.
-    var isPrecise: Bool { manager.accuracyAuthorization == .fullAccuracy }
+    /// Cached from the delegate: the manager's getter asks locationd
+    /// synchronously, and this is read on every fix.
+    private(set) var isPrecise = false
 
     /// `currentCoordinate`, but only when it is good enough to plant or
     /// collect from. The map can follow a rough fix; these two cannot.
@@ -66,7 +77,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         // Background delivery only ever runs with "Always", where iOS lets the
         // app hide the blue pill. Location use still shows in Control Center.
         manager.showsBackgroundLocationIndicator = false
-        authorizationStatus = manager.authorizationStatus
+        // No `manager.authorizationStatus` here: it waits on a synchronous
+        // reply from locationd, and a slow one kept launch on a white screen
+        // for minutes. The delegate reports it moments after this returns.
     }
 
     /// Whether this build may keep receiving locations in the background.
@@ -161,8 +174,11 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
+        let precise = manager.accuracyAuthorization == .fullAccuracy
         Task { @MainActor in
             self.authorizationStatus = status
+            self.isAuthorizationKnown = true
+            self.isPrecise = precise
             // Background delivery needs both "Always" *and* the background mode
             // declared in the bundle. CoreLocation raises rather than returns
             // when the mode is missing, and since authorization is re-reported
