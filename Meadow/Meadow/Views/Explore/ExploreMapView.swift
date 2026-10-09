@@ -57,6 +57,8 @@ struct ExploreMapView: View {
                 MapCircle(center: user, radius: GameRules.discoveryRadius)
                     .foregroundStyle(Color.accentColor.opacity(0.06))
                     .stroke(Color.accentColor.opacity(0.35), lineWidth: 1.5)
+                    // Above the custom look's wash, which tinted it at the same level.
+                    .mapOverlayLevel(level: .aboveLabels)
 
                 Annotation("", coordinate: user, anchor: .center) {
                     UserDotView()
@@ -339,7 +341,7 @@ struct ExploreMapView: View {
                 Picker("Map colour", selection: mapTintSelection) {
                     ForEach(MapTint.allCases) { tint in
                         Label(tint.name(in: colorScheme), systemImage: "circle.fill")
-                            .tint(tint.color(in: colorScheme))
+                            .tint(tint.chip(in: colorScheme))
                             .tag(tint)
                     }
                 }

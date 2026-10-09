@@ -34,6 +34,14 @@ final class MapTintTests: XCTestCase {
               "one index names a light and a dark swatch")
         check(MapTint.washOpacity(in: .dark) > MapTint.washOpacity(in: .light),
               "the dark wash is stronger, or it vanishes on a dark map")
+        let env = EnvironmentValues()
+        for tint in MapTint.allCases {
+            let dark = tint.color(in: .dark).resolve(in: env), chip = tint.chip(in: .dark).resolve(in: env)
+            check(chip.red + chip.green + chip.blue > dark.red + dark.green + dark.blue,
+                  "\(tint.name(in: .dark)) chip is lighter than its wash, so it shows on a dark menu")
+            check(tint.chip(in: .light).resolve(in: env) == tint.color(in: .light).resolve(in: env),
+                  "\(tint.name(in: .light)) chip is the wash colour itself")
+        }
         check(MapTint.world.first?.longitude == -180 && MapTint.world.contains { $0.longitude == 180 },
               "the wash spans the whole world")
     }

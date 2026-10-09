@@ -107,10 +107,16 @@ enum MapTint: Int, CaseIterable, Identifiable, Codable, Sendable {
         scheme == .dark ? swatch.dark.color : swatch.light.color
     }
 
+    /// The swatch in the picker. The dark tints vanish on a dark menu, so
+    /// their chips are drawn a step lighter than the wash they choose.
+    func chip(in scheme: ColorScheme) -> Color {
+        scheme == .dark ? color(in: .dark).mix(with: .white, by: 0.3) : color(in: .light)
+    }
+
     /// How strongly the wash covers the map: enough to colour it, light
     /// enough that street names stay readable through it.
     static func washOpacity(in scheme: ColorScheme) -> Double {
-        scheme == .dark ? 0.4 : 0.25
+        scheme == .dark ? 0.5 : 0.35
     }
 
     /// The whole Web Mercator world, the edge of the map MapKit can draw.
