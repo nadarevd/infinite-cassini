@@ -40,7 +40,7 @@ struct ITunesCatalog: MusicCatalog {
         // Best effort: the artist's songs only ever add to the plain search.
         async let artistSongs = try? artistSongs(named: term, limit: limit, in: storefront)
         let found = try await songs.results.compactMap { $0.asTrack() }
-        return ITunesSearchMerge.merge(artistSongs: await artistSongs ?? [],
+        return ITunesSearchMerge.merge(query: term, artistSongs: await artistSongs ?? [],
                                        searchResults: found, limit: limit)
     }
 
