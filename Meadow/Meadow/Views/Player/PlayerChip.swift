@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How the stat row sits in its panel. The card and the full panel used to
+/// How the stat row sits in its panel. The card and the page used to
 /// disagree here; Figma now gives both the same left-aligned row, so there is
 /// one case left, kept so the call sites stay put.
 enum PlayerChipLayout {

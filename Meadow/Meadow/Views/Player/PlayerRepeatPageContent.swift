@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// Equatable on what it draws, as `PlayerFullContent` is, and for the same
 /// reason.
-struct PlayerRepeatFullContent<Handle: Gesture>: View, Equatable {
+struct PlayerRepeatPageContent<Handle: Gesture>: View, Equatable {
     var song: RepeatSong
     var thread: RepeatSongThread
     /// On everything above the comments, as in `PlayerFullContent`.
@@ -16,10 +16,9 @@ struct PlayerRepeatFullContent<Handle: Gesture>: View, Equatable {
     var send: (String) async -> Bool
     var hideAuthor: (UUID) -> Void
     var onScrollOffset: (CGFloat) -> Void = { _ in }
-    var expansion: CGFloat = 0
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.song == rhs.song && lhs.thread == rhs.thread && lhs.expansion == rhs.expansion
+        lhs.song == rhs.song && lhs.thread == rhs.thread
     }
 
     private static var secondary: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
@@ -28,8 +27,7 @@ struct PlayerRepeatFullContent<Handle: Gesture>: View, Equatable {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 9) {
-                PlayerTrackRow(track: song.track, repeatSong: song, buttonAlignment: .top,
-                               expansion: expansion)
+                PlayerTrackRow(track: song.track, repeatSong: song, buttonAlignment: .top, isHero: true)
                 LivePlaybackProgressBar(track: song.track)
                     .padding(.horizontal, 4)
                     .padding(.top, 7)

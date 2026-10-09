@@ -64,6 +64,8 @@ struct MainTabView: View {
 
     private var selection: AppTab { model.selectedTab }
 
+    private var showsAccessory: Bool { model.seedPlayer.detent != .hidden && model.hasMusicForPill }
+
     @State private var showPlant = false
     @State private var showCompose = false
 
@@ -99,13 +101,23 @@ struct MainTabView: View {
         // Any screen can start planting (the garden's empty state does) and
         // gets the same allowance check as the create button.
         .environment(\.startPlanting, StartPlantingAction { startPlanting() })
-        // Not `tabViewBottomAccessory`: that gives a fixed-height bar and no
-        // way to drag it open. The player has to grow to three sizes over a map
-        // that stays visible and interactive, so it is an overlay we own.
+        // The pill is the system's accessory, so it sits where iOS puts Now
+        // Playing: above the bar, or inline once the bar minimizes. Disabled
+        // rather than emptied: an empty accessory still leaves its glass.
+        .tabViewBottomAccessory(isEnabled: showsAccessory) {
+            NowPlayingAccessory()
+        }
+        // A disabled accessory reports nothing, and a card opened without
+        // music must not grow out of where the pill used to be.
+        .onChange(of: showsAccessory) { _, shows in
+            if !shows { model.seedPlayer.accessory = nil }
+        }
+        // The card and the page are an overlay we own: the accessory has one
+        // fixed height and cannot be dragged open. The card grows out of the
+        // accessory's frame, so the two read as one object.
         .overlay(alignment: .bottom) {
-            // Spans the whole screen: the player keeps itself 8pt above the
-            // measured tab bar (`model.tabBarInset`), and lets go of that gap
-            // when it grows over the bar to its expanded size.
+            // Spans the whole screen: the card rests over the accessory, or
+            // 8pt above the bar when there is none, and the page is the screen.
             SeedPlayerView()
                 .ignoresSafeArea()
                 .ignoresSafeArea(.keyboard)
@@ -177,7 +189,7 @@ struct MainTabView: View {
                 Autopilot.mark("seed")
                 model.open(hero)
                 try? await Task.sleep(for: .seconds(0.45))
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { model.seedPlayer.set(.full) }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { model.seedPlayer.set(.page) }
                 try? await Task.sleep(for: .seconds(1.1))
                 if !hero.isLikedByMe { await model.toggleLike(hero) }
                 Autopilot.mark("like")
@@ -214,24 +226,50 @@ struct MainTabView: View {
         case .feed, .activity: model.selectedTab = .feed
         case .profile, .editProfile: model.selectedTab = .profile
         case .plant, .search: showPlant = true
-        case .seed, .expanded:
-            // The map's seeds arrive after the first location fix, which on a
-            // cold simulator can take longer than the delay above.
-            for _ in 0..<40 where model.nearbySeeds.isEmpty {
-                try? await Task.sleep(for: .milliseconds(250))
-            }
-            // The busiest seed with a note, so the sheet has something to say.
-            let seed = model.nearbySeeds
-                .filter { $0.message != nil }
-                .max { $0.likeCount < $1.likeCount }
-            // A demo world scattered somewhere else has nothing nearby; a
-            // collected seed still shows the player.
-            if seed == nil, model.collectedSeeds.isEmpty { await model.loadGarden() }
-            if let seed = seed ?? model.collectedSeeds.first {
-                model.open(seed)
-                try? await Task.sleep(for: .seconds(0.7))
-                model.seedPlayer.set(scene == .expanded ? .expanded : .full)
-            }
+        case .pill: await openPillScene()
+        case .seed, .expanded: await openSeedScene(page: scene == .expanded)
+        }
+    }
+
+    /// The `seed` and `expanded` scenes: the busiest nearby seed, opened.
+    private func openSeedScene(page: Bool) async {
+        // The map's seeds arrive after the first location fix, which on a
+        // cold simulator can take longer than the delay above.
+        for _ in 0..<40 where model.nearbySeeds.isEmpty {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        // The busiest seed with a note, so the sheet has something to say.
+        let seed = model.nearbySeeds
+            .filter { $0.message != nil }
+            .max { $0.likeCount < $1.likeCount }
+        // A demo world scattered somewhere else has nothing nearby; a
+        // collected seed still shows the player.
+        if seed == nil, model.collectedSeeds.isEmpty { await model.loadGarden() }
+        if let seed = seed ?? model.collectedSeeds.first {
+            model.open(seed)
+            try? await Task.sleep(for: .seconds(0.7))
+            model.seedPlayer.set(page ? .page : .card)
+        }
+    }
+
+    /// The `pill` scene: a nearby seed's song "playing" in the Music app, the
+    /// seed held behind the pill, optionally opened to a larger size.
+    private func openPillScene() async {
+        for _ in 0..<40 where model.nearbySeeds.isEmpty {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        let env = ProcessInfo.processInfo.environment
+        guard var seed = model.nearbySeeds.filter({ $0.message != nil }).max(by: { $0.likeCount < $1.likeCount })
+        else { return }
+        if let title = env["MEADOW_PILL_TITLE"] { seed.track.title = title }
+        model.mockAppleMusic(seed.track)
+        model.seedPlayer.open(seed)
+        model.seedPlayer.collapseToPill()
+        try? await Task.sleep(for: .seconds(1))
+        switch env["MEADOW_PILL_DETENT"] {
+        case "card": model.seedPlayer.set(.card)
+        case "page": model.seedPlayer.set(.page)
+        default: break
         }
     }
     #endif

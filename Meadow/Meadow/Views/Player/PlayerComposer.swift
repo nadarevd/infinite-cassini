@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The comment field floating at the bottom of the full panel, and its send
+/// The comment field floating at the bottom of the page, and its send
 /// button.
 ///
 /// It floats over the comments rather than sitting under them. Replying is

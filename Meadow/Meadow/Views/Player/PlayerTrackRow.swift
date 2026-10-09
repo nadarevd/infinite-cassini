@@ -1,22 +1,21 @@
 import SwiftUI
 
-/// Cover, title, artist and play — the row the card and the full panel share.
+/// Cover, title, artist and play: the card's row.
 ///
-/// At full screen it becomes the hero (Figma `80:8726`): a large cover, the
-/// title and artist centred under it, and a larger play button below. There
-/// is no switch between the two. Every piece is placed from `expansion`, so
-/// mid-drag the cover is part-grown and the titles part-way to the centre,
-/// and the layout follows the finger the way the panel's size does.
+/// On the page it is the hero (Figma `80:8726`): a large cover, the title and
+/// artist centred under it, and a larger play button below. Both are placed
+/// from one description blended by `t`, 0 for the row and 1 for the hero. The
+/// card and the page are separate layers that crossfade, each laid out once
+/// at its own size, so nothing is placed in between any more.
 struct PlayerTrackRow: View {
     var track: MusicTrack
     var seed: Seed?
     /// The profile song behind the track, so play keeps it, as `seed` does.
     var repeatSong: RepeatSong?
     /// Where the play button sits against the 59pt cover. Figma centres it in
-    /// the card and pins it to the top in the full panel.
+    /// the card and pins it to the top on the page.
     var buttonAlignment: VerticalAlignment = .center
-    /// 0 is the row, 1 the hero. Only the expanded panel goes past 0.
-    var expansion: CGFloat = 0
+    var isHero = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.playerStaging) private var staging
@@ -42,7 +41,7 @@ struct PlayerTrackRow: View {
     private func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
 
     var body: some View {
-        let t = min(max(expansion, 0), 1)
+        let t: CGFloat = isHero ? 1 : 0
         // A staged panel has no audio but keeps the button: its absence is the
         // first thing anyone who has seen the real one would notice.
         let playable = staging != nil || model.canPlay(track)
@@ -134,7 +133,7 @@ struct PlayerTrackRow: View {
     }
 }
 
-/// The glass play button: 40pt in the rows, 58pt in the expanded hero.
+/// The glass play button: 40pt in the rows, 58pt in the page's hero.
 ///
 /// Not `TrackPlayButton`: that one is an accent-green symbol for rows on the
 /// page. This sits on the player's own dark wash, where the design wants a

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Everything about the seed: the track and its row, then who planted it and
-/// the conversation, with the planter's note pinned at its head.
+/// The page: everything about the seed. The track as the hero, then who
+/// planted it and the conversation, with the planter's note pinned at its head.
 ///
 /// Generic over the drag handle so the panel can hand its own gesture to the
 /// part that should carry it — see `handle`.
@@ -11,7 +11,7 @@ import SwiftUI
 /// in it, though only the panel's frame had changed. The actions act on
 /// values that are compared here (`seed`, `planter`), or read the player's
 /// live state, so the copies kept from an earlier frame are never stale.
-struct PlayerFullContent<Handle: Gesture>: View, Equatable {
+struct PlayerPageContent<Handle: Gesture>: View, Equatable {
     var seed: Seed
     /// Loaded alongside the comments; nil until then, and the row waits.
     var planter: UserProfile?
@@ -29,15 +29,11 @@ struct PlayerFullContent<Handle: Gesture>: View, Equatable {
     /// The seed itself was reported or its planter blocked.
     var hideSeed: () -> Void
     /// How far the thread is scrolled, 0 at rest and negative when pulled
-    /// down past the top. The panel expands and collapses on it.
+    /// down past the top. Pulling down at the top returns to the card.
     var onScrollOffset: (CGFloat) -> Void = { _ in }
-    /// 0 at the full panel, 1 at full screen. The track row follows it into
-    /// the hero layout, which only the expanded size has.
-    var expansion: CGFloat = 0
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.seed == rhs.seed && lhs.planter == rhs.planter
-            && lhs.comments == rhs.comments && lhs.expansion == rhs.expansion
+        lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
     }
 
     var body: some View {
@@ -46,8 +42,7 @@ struct PlayerFullContent<Handle: Gesture>: View, Equatable {
             // between them so the stats read as the song's and the planter as
             // the start of the conversation.
             VStack(alignment: .leading, spacing: 9) {
-                PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top,
-                               expansion: expansion)
+                PlayerTrackRow(track: seed.track, seed: seed, buttonAlignment: .top, isHero: true)
                 LivePlaybackProgressBar(track: seed.track)
                     .padding(.horizontal, 4)
                     .padding(.top, 7)

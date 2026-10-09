@@ -23,6 +23,11 @@ enum Autopilot {
         case inbox
         /// Opens the Feed's full Activity sheet.
         case activity
+        /// A nearby seed's song "playing" in the Music app, with the seed held
+        /// behind the pill, for the Now Playing accessory. `MEADOW_PILL_TITLE`
+        /// overrides the title, for truncation checks; `MEADOW_PILL_DETENT`
+        /// (`card`, `page`) opens it a second later.
+        case pill
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)

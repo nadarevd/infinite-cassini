@@ -1,6 +1,10 @@
 import SwiftUI
 
 /// The collapsed player: round cover, title and artist, play.
+///
+/// Inline, in the minimized tab bar, the slot is about 30pt tall and two
+/// thirds of the width: a smaller cover, the title alone and a smaller play,
+/// and no plant leaf. Planting waits for the expanded pill or the card.
 struct PlayerPillContent: View {
     var track: MusicTrack?
     /// The seed behind the music, if there is one, so play can keep it.
@@ -13,6 +17,7 @@ struct PlayerPillContent: View {
     /// itself, so planting what you are listening to is one tap and visible
     /// without first knowing the pill opens into a card.
     var plant: (() -> Void)? = nil
+    var isInline = false
 
     @Environment(AppModel.self) private var model
 
@@ -22,8 +27,8 @@ struct PlayerPillContent: View {
     private static let artistGrey = Color(red: 0x6E / 255, green: 0x6E / 255, blue: 0x6E / 255)
 
     var body: some View {
-        HStack(spacing: 14) {
-            ArtworkView(url: track?.artworkURL, size: 38, cornerRadius: 19)
+        HStack(spacing: isInline ? 8 : 14) {
+            ArtworkView(url: track?.artworkURL, size: cover, cornerRadius: cover / 2)
                 .accessibilityHidden(true)
 
             // 1pt apart, not Figma's 5: Figma sets both lines on a 12pt line
@@ -34,16 +39,18 @@ struct PlayerPillContent: View {
                 Text(track?.title ?? "Nothing playing")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.white)
-                Text(subtitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Self.artistGrey)
+                if !isInline {
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Self.artistGrey)
+                }
             }
             .lineLimit(1)
             .blendMode(.plusLighter)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            if let plant {
+            if let plant, !isInline {
                 Button(action: plant) {
                     Image(systemName: "leaf.fill")
                         .font(.system(size: 15, weight: .semibold))
@@ -58,11 +65,13 @@ struct PlayerPillContent: View {
             }
 
             if let track, model.canPlay(track) {
-                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong)
+                PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: isInline ? 30 : 40)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, isInline ? 6 : 10)
     }
+
+    private var cover: CGFloat { isInline ? 26 : 38 }
 
     private var subtitle: String {
         guard let track else { return "" }

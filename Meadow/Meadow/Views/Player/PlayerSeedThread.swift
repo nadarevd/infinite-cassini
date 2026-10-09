@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// The full panel's lower half: who planted the seed, then the conversation,
+/// The page's lower half: who planted the seed, then the conversation,
 /// with the planter's note pinned at its head.
 ///
 /// Its own view, Equatable on what it draws, so the frames of a drag that
-/// re-evaluate the panel above it (the track row follows the drag into its
-/// hero layout) leave the thread alone. The actions act on `seed`, which is
+/// re-evaluate the panel above it leave the thread alone. The actions act on `seed`, which is
 /// compared, or on the player's live state.
 struct PlayerSeedThread: View, Equatable {
     var seed: Seed
@@ -16,7 +15,7 @@ struct PlayerSeedThread: View, Equatable {
     /// Someone was muted or blocked from a comment; drop what they wrote.
     var hideAuthor: (UUID) -> Void
     /// How far the thread is scrolled, 0 at rest and negative when pulled
-    /// down past the top. The panel expands and collapses on it.
+    /// down past the top. Pulling down at the top returns to the card.
     var onScrollOffset: (CGFloat) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -139,8 +138,8 @@ struct PlayerSeedThread: View, Equatable {
             .padding(.horizontal, 20)
         }
         .contentMargins(.bottom, Self.composerClearance, for: .scrollContent)
-        // Always bounces, so a short thread can still be pulled on to expand
-        // or collapse the panel.
+        // Always bounces, so a short thread can still be pulled down to
+        // return to the card.
         .scrollBounceBehavior(.always)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top
