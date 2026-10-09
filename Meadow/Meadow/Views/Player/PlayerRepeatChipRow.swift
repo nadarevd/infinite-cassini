@@ -13,8 +13,11 @@ struct PlayerRepeatChipRow: View {
 
     @Environment(AppModel.self) private var model
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        let layout = PlayerChipRowLayout.make(typeSize)
+        layout {
             HStack(spacing: 3) {
                 if let url = song.track.externalURL {
                     Link(destination: url) {
@@ -33,7 +36,9 @@ struct PlayerRepeatChipRow: View {
             .fixedSize()
             .layoutPriority(1)
 
-            Spacer(minLength: 0)
+            // Stacked, a spacer would stretch the row to fill the panel.
+
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
 
             HStack(spacing: 0) {
                 PlayerStat(icon: Image(systemName: "repeat"), text: "On repeat",
@@ -46,6 +51,6 @@ struct PlayerRepeatChipRow: View {
             .lineLimit(1)
             .fixedSize()
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

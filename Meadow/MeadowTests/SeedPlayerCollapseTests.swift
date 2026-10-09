@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class SeedPlayerCollapseTests: XCTestCase {
     func testCollapsesLargerDetentsToPill() {
-        for detent in [SeedPlayer.Detent.card, .full, .expanded] {
+        for detent in [SeedPlayer.Detent.card, .page] {
             let player = SeedPlayer()
             player.set(detent)
             player.collapseToPill()

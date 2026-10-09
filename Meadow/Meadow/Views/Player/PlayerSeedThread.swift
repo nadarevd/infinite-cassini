@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// The full panel's lower half: who planted the seed, then the conversation,
-/// with the planter's note pinned at its head.
+/// The page's scroll: the song (`header`), who planted the seed, then the
+/// conversation, with the planter's note pinned at its head.
 ///
-/// Its own view, Equatable on what it draws, so the frames of a drag that
-/// re-evaluate the panel above it (the track row follows the drag into its
-/// hero layout) leave the thread alone. The actions act on `seed`, which is
-/// compared, or on the player's live state.
-struct PlayerSeedThread: View, Equatable {
+/// The song scrolls with the thread rather than sitting above it: fixed, the
+/// hero and its counts filled a 667pt screen at large text and left no thread
+/// to reach. Equatable on what it draws; the header is drawn from `seed` and
+/// `planter`, which are compared, and the actions act on `seed` or on the
+/// player's live state.
+struct PlayerSeedThread<Header: View>: View, Equatable {
     var seed: Seed
+    var header: Header
     /// Loaded alongside the comments; nil until then, and the row waits.
     var planter: UserProfile?
     var comments: [SeedComment]
@@ -16,7 +18,7 @@ struct PlayerSeedThread: View, Equatable {
     /// Someone was muted or blocked from a comment; drop what they wrote.
     var hideAuthor: (UUID) -> Void
     /// How far the thread is scrolled, 0 at rest and negative when pulled
-    /// down past the top. The panel expands and collapses on it.
+    /// down past the top. Pulling down at the top returns to the card.
     var onScrollOffset: (CGFloat) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -54,7 +56,7 @@ struct PlayerSeedThread: View, Equatable {
                         AvatarView(profile: planter, size: 31)
                     }
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 15, weight: .bold))
+                        .scaledFont(15, weight: .bold)
                         .foregroundStyle(.white)
                         .frame(width: 14, height: 20)
                 }
@@ -75,7 +77,7 @@ struct PlayerSeedThread: View, Equatable {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 10) {
                     Text(verbatim: name)
-                        .font(.system(size: 15))
+                        .scaledFont(15)
                         .foregroundStyle(.white)
                         .layoutPriority(1)
                     // Meadow's own seed says so beside the name, so the
@@ -83,16 +85,16 @@ struct PlayerSeedThread: View, Equatable {
                     if let badges, !badges.isEmpty { badges }
                     if let handle {
                         Text(verbatim: handle)
-                            .font(.system(size: 13))
+                            .scaledFont(13)
                             .foregroundStyle(.white.opacity(0.5))
                     }
                 }
                 .tracking(0.2)
-                .frame(height: 18)
+                .frame(minHeight: 18)
                 Text("Planted \(seed.createdAt, format: .relative(presentation: .named))")
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Self.planted)
-                    .frame(height: 16)
+                    .frame(minHeight: 16)
             }
             .lineLimit(1)
             .padding(.leading, 4)
@@ -108,39 +110,43 @@ struct PlayerSeedThread: View, Equatable {
 
     private var commentList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 9) {
-                planterRow
-                Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
-                    .font(.system(size: 17, weight: .semibold))
-                    .tracking(-0.43)
-                    .foregroundStyle(.white)
-                    .frame(height: 22)
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.bottom, 24)
+                VStack(alignment: .leading, spacing: 9) {
+                    planterRow
+                    Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
+                        .scaledFont(17, weight: .semibold)
+                        .tracking(-0.43)
+                        .foregroundStyle(.white)
+                        .frame(minHeight: 22)
 
-                if note == nil && comments.isEmpty {
-                    Text("No comments yet — say something nice.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.5))
-                } else {
-                    VStack(spacing: 10) {
-                        // The note leads the thread rather than sitting under
-                        // the planter's name, but it is not a comment, so the
-                        // count above leaves it out.
-                        if let note {
-                            PlayerPinnedNote(message: note, planter: planter)
+                    if note == nil && comments.isEmpty {
+                        Text("No comments yet — say something nice.")
+                            .scaledFont(13)
+                            .foregroundStyle(.white.opacity(0.5))
+                    } else {
+                        VStack(spacing: 10) {
+                            // The note leads the thread rather than sitting under
+                            // the planter's name, but it is not a comment, so the
+                            // count above leaves it out.
+                            if let note {
+                                PlayerPinnedNote(message: note, planter: planter)
+                            }
+                            ForEach(comments) { comment in
+                                PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
+                                    .equatable()
+                            }
                         }
-                        ForEach(comments) { comment in
-                            PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
-                                .equatable()
-                        }
+                        .padding(.vertical, 10)
                     }
-                    .padding(.vertical, 10)
                 }
+                .padding(.horizontal, 20)
             }
-            .padding(.horizontal, 20)
         }
         .contentMargins(.bottom, Self.composerClearance, for: .scrollContent)
-        // Always bounces, so a short thread can still be pulled on to expand
-        // or collapse the panel.
+        // Always bounces, so a short thread can still be pulled down to
+        // return to the card.
         .scrollBounceBehavior(.always)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The comment field floating at the bottom of the full panel, and its send
+/// The comment field floating at the bottom of the page, and its send
 /// button.
 ///
 /// It floats over the comments rather than sitting under them. Replying is
@@ -54,7 +54,7 @@ struct PlayerComposer: View, Equatable {
                 .foregroundStyle(Self.glyphSecondary)
                 .accessibilityHidden(true)
         }
-        .font(.system(size: 13, weight: .medium))
+        .scaledFont(13, weight: .medium)
         .padding(.leading, 11)
         .padding(.trailing, 10)
         .padding(.vertical, 8)
