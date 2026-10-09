@@ -262,6 +262,7 @@ struct MainTabView: View {
     private func openPillScene() async {
         let env = ProcessInfo.processInfo.environment
         guard var seed = await busiestNearbySeed() else { return }
+        if let artwork = env["MEADOW_PILL_ARTWORK"].flatMap(URL.init(string:)) { seed.track.artworkURL = artwork }
         if let title = env["MEADOW_PILL_TITLE"] { seed.track.title = title }
         model.mockAppleMusic(seed.track)
         // Unplanted: the Music app's song with no seed behind it, for the leaf.
