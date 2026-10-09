@@ -4,6 +4,9 @@ import Foundation
 /// `MusicTrack`, keeping the rest of the app provider-agnostic.
 protocol MusicCatalog: Sendable {
     var kind: MusicProviderKind { get }
+    /// The catalog a search will actually answer from, for the words around
+    /// the results before there are any. Results name their own provider.
+    var answeringKind: MusicProviderKind { get }
     func search(_ query: String, limit: Int) async throws -> [MusicTrack]
 
     /// What this person has been listening to lately, if the catalog knows.
@@ -24,6 +27,7 @@ protocol MusicCatalog: Sendable {
 }
 
 extension MusicCatalog {
+    var answeringKind: MusicProviderKind { kind }
     func recentlyPlayed(limit: Int) async throws -> [MusicTrack] { [] }
     func popularSongs(limit: Int) async throws -> [MusicTrack] { [] }
 }

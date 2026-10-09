@@ -151,7 +151,9 @@ final class AppModel {
             // Here rather than in `setProvider`, because onboarding and the
             // pending signup draft set the provider directly, and a new Apple
             // Music listener kept searching the preview catalog until relaunch.
-            if settings.provider != oldValue.provider { catalog = MusicCatalogFactory.catalog(for: settings.provider) }
+            if settings.provider != oldValue.provider {
+                catalog = MusicCatalogFactory.catalog(for: settings.provider, auth: auth)
+            }
         }
     }
 
@@ -470,7 +472,7 @@ final class AppModel {
         appleMusicQueue = AppleMusicQueue(player: resolvedBackend is MockBackend
                                           ? DemoMusicQueue() as any MusicQueueing
                                           : SystemMusicQueue())
-        catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider)
+        catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider, auth: resolvedAuth)
 
         completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
         location.distanceLog = distance

@@ -5,7 +5,15 @@ import Foundation
 /// enrolling in the Apple Developer Program. Artwork and previews are the
 /// same assets Apple Music uses.
 struct ITunesCatalog: MusicCatalog {
+    /// A search of the Apple Music catalogue through Meadow's server: the term
+    /// and the storefront in, songs out. See `BetterAuthClient.searchCatalog`.
+    typealias ServerSearch = @Sendable (_ term: String, _ storefront: String) async throws -> [MusicTrack]
+
     var kind: MusicProviderKind { .previewCatalog }
+
+    /// Asked before iTunes when set. Nil when signed out of the server or in
+    /// the demo world, which have nobody to search as.
+    var serverSearch: ServerSearch?
 
     /// Songs matching the query, in the device's storefront.
     ///
@@ -17,7 +25,55 @@ struct ITunesCatalog: MusicCatalog {
     func search(_ query: String, limit: Int = 20) async throws -> [MusicTrack] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
+        let server = serverSearch.map { search in { @Sendable in try await search(trimmed, Self.storefront) } }
+        return try await Self.serverFirst(server, limit: limit) {
+            try await searchITunes(trimmed, limit: limit)
+        }
+    }
 
+    /// The server's Apple Music answer when it has one, else `fallback`.
+    ///
+    /// Any failure falls back, not only a missing key: the endpoint answers
+    /// 503 until the server has a MusicKit key, 401 for a refused session, and
+    /// Apple rate-limits. An empty answer falls back too, because iTunes also
+    /// tries the US store, so it can find what the local storefront lacks.
+    ///
+    /// The server gets `deadline` in total, not an idle timeout, so a hanging
+    /// or trickling server costs a search seconds rather than minutes; a
+    /// timeout or a 5xx then skips it for a while (`ServerSearchPause`).
+    static func serverFirst(_ server: (@Sendable () async throws -> [MusicTrack])?, limit: Int,
+                            deadline: Duration = serverDeadline, pause: ServerSearchPause = .shared,
+                            fallback: () async throws -> [MusicTrack]) async throws -> [MusicTrack] {
+        if let server, await pause.allows() {
+            do {
+                let found = try await within(deadline, server)
+                if !found.isEmpty { return Array(found.prefix(limit)) }
+            } catch {
+                await pause.record(error)
+            }
+        }
+        return try await fallback()
+    }
+
+    static let serverDeadline: Duration = .milliseconds(2500)
+
+    /// `work`'s answer, or `ServerSearchPause.TimedOut` once `limit` passes.
+    /// The loser is cancelled, which cancels its URLSession request too.
+    private static func within<T: Sendable>(_ limit: Duration,
+                                            _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await work() }
+            group.addTask {
+                try await Task.sleep(for: limit)
+                throw ServerSearchPause.TimedOut()
+            }
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else { throw ServerSearchPause.TimedOut() }
+            return first
+        }
+    }
+
+    private func searchITunes(_ trimmed: String, limit: Int) async throws -> [MusicTrack] {
         let local = Self.storefront
         do {
             let found = try await search(trimmed, limit: limit, in: local)
