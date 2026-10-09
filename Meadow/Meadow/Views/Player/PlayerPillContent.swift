@@ -63,7 +63,12 @@ struct PlayerPillContent: View {
                 PlayerPlayButton(track: track, seed: seed, repeatSong: repeatSong, size: 40, style: .bare)
             }
         }
-        .padding(.leading, isInline ? 3 : 0)
+        // The accessory gives the content no inset from its capsule's ends, and
+        // a cover flush with the curve had its corners cut off. Inset by what
+        // the glass leaves above and below it (48pt around 36, 46 around 30),
+        // so the cover sits as far from every edge, as Apple Music's does.
+        .padding(.leading, isInline ? 8 : 6)
+        .padding(.trailing, isInline ? 2 : 0)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityShowsLargeContentViewer {
             Label(track?.title ?? "Nothing playing", systemImage: "music.note")
