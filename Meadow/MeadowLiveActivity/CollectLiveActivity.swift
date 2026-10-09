@@ -138,10 +138,11 @@ private struct SeedSummary: View {
             Text(eyebrow)
                 .font(.system(size: 13))
                 .foregroundStyle(Card.secondary)
-            Text(state.lastSeedTitle ?? (state.isEnded ? "No seeds this time" : "No seeds yet"))
+            Text(state.lastSeedTitle ?? (state.isEnded ? "No seeds" : "No seeds yet"))
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Card.primary)
-            Text(state.lastSeedArtist ?? (state.isEnded ? "Try a longer walk" : "Keep walking"))
+            // Fits beside "Done", and reads as true after a one-minute Stop.
+            Text(state.lastSeedArtist ?? (state.isEnded ? "None on your way" : "Keep walking"))
                 .font(.system(size: 15))
                 .foregroundStyle(Card.secondary)
         }

@@ -290,16 +290,26 @@ struct ToastOverlay: View {
     var body: some View {
         VStack(spacing: 8) {
             ForEach(model.toasts.toasts) { toast in
-                HStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: toast.symbolName)
                         .foregroundStyle(toast.tint)
-                    Text(toast.text)
-                        .font(.footnote.weight(.medium))
-                        .lineLimit(2)
+                    VStack(alignment: .leading, spacing: 6) {
+                        // Wraps rather than truncates: at the largest text
+                        // sizes two lines cut sentences in half.
+                        Text(toast.text)
+                            .font(.footnote.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let action = toast.action {
+                            Button(action.title) { action.perform() }
+                                .font(.footnote.weight(.semibold))
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .glassEffect(.regular, in: .capsule)
+                // A capsule at one line; a wrapped toast keeps its corners
+                // instead of clipping text into a pill's round ends.
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
