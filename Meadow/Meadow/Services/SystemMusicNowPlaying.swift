@@ -26,6 +26,17 @@ final class SystemMusicNowPlaying {
         var artist: String
         var isPlaying: Bool
         var duration: TimeInterval
+
+        func isNewSong(after previous: SystemTrack?) -> Bool {
+            storeID != previous?.storeID || title != previous?.title
+        }
+
+        /// Whether this is the Music app starting: paused to playing, or a new
+        /// song while playing. The new song is what brings the pill back after
+        /// it was swiped away, rather than only after a pause and a play.
+        func startsPlaying(after previous: SystemTrack?) -> Bool {
+            isPlaying && (previous?.isPlaying != true || isNewSong(after: previous))
+        }
     }
 
     private(set) var current: SystemTrack?
@@ -36,8 +47,8 @@ final class SystemMusicNowPlaying {
     /// because the system player posts no notification as time passes.
     private(set) var elapsed: TimeInterval = 0
 
-    /// Called when the Music app goes from not playing to playing, which is
-    /// what "whatever started last wins" keys on.
+    /// Called when the Music app starts playing or moves to a new song while
+    /// playing, which is what "whatever started last wins" keys on.
     var onStartedPlaying: (() -> Void)?
     /// Called when the Music app has nothing loaded any more.
     var onCleared: (() -> Void)?
@@ -120,7 +131,6 @@ final class SystemMusicNowPlaying {
             return
         }
 
-        let wasPlaying = current?.isPlaying ?? false
         // An empty string is what the system player reports for a library-only
         // song, not a missing value.
         let storeID = item.playbackStoreID.isEmpty ? nil : item.playbackStoreID
@@ -129,11 +139,11 @@ final class SystemMusicNowPlaying {
                                artist: item.artist ?? "Unknown artist",
                                isPlaying: system.playbackState == .playing,
                                duration: item.playbackDuration)
-        let isNewSong = next.storeID != current?.storeID || next.title != current?.title
+        let previous = current
         current = next
         refreshElapsed()
-        if isNewSong { resolve(next, persistentID: item.persistentID) }
-        if next.isPlaying && !wasPlaying { onStartedPlaying?() }
+        if next.isNewSong(after: previous) { resolve(next, persistentID: item.persistentID) }
+        if next.startsPlaying(after: previous) { onStartedPlaying?() }
     }
 
     /// Gives the pill something to show straight away, then swaps in the

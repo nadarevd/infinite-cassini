@@ -145,6 +145,10 @@ final class AppModel {
             analytics.isEnabled = settings.analyticsEnabled
             collectSession.autoCollectEnabled = settings.autoCollectEnabled
             if settings.showsAppleMusic != oldValue.showsAppleMusic { syncAppleMusic() }
+            // Here rather than in `setProvider`, because onboarding and the
+            // pending signup draft set the provider directly, and a new Apple
+            // Music listener kept searching the preview catalog until relaunch.
+            if settings.provider != oldValue.provider { catalog = MusicCatalogFactory.catalog(for: settings.provider) }
         }
     }
 
@@ -230,7 +234,8 @@ final class AppModel {
     }
 
     /// The pill was swiped away while it showed the Music app. The song keeps
-    /// playing; the pill returns the next time the Music app starts.
+    /// playing; the pill returns on the next song, or when the Music app
+    /// starts playing again.
     func releaseAppleMusicPill() { appleMusicOwnsPill = false }
 
     #if DEBUG
@@ -1126,7 +1131,6 @@ final class AppModel {
             return
         }
         settings.provider = kind
-        catalog = MusicCatalogFactory.catalog(for: kind)
         Task { await myMeadow.refreshAccess() }
         Task { await appleMusicQueue.refreshAccess() }
         toasts.show("Music provider: \(kind.displayName)", symbol: kind.symbolName)

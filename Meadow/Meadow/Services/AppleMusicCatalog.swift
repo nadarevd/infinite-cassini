@@ -12,23 +12,52 @@ import MusicKit
 struct AppleMusicCatalog: MusicCatalog {
     var kind: MusicProviderKind { .appleMusic }
 
+    /// The listener's library first, then the Apple Music catalogue, then
+    /// the free preview catalogue when neither answers: no permission, or a
+    /// build without the MusicKit service, should still find songs.
     func search(_ query: String, limit: Int = 20) async throws -> [MusicTrack] {
-        let status = await MusicAuthorization.request()
-        guard status == .authorized else {
-            throw MusicCatalogError.notAuthorized(
-                "Apple Music access was not granted. Check Settings → Privacy → Media & Apple Music.")
+        if await MusicAuthorization.request() == .authorized {
+            async let library = try? librarySongs(matching: query, limit: limit)
+            async let catalog = try? catalogSongs(matching: query, limit: limit)
+            if let merged = AppleMusicSearchOrder.merge(library: await library ?? [],
+                                                        catalog: await catalog ?? [], limit: limit) {
+                return merged
+            }
         }
+        return try await ITunesCatalog().search(query, limit: limit)
+    }
 
+    private func catalogSongs(matching query: String, limit: Int) async throws -> [MusicTrack] {
         var request = MusicCatalogSearchRequest(term: query, types: [Song.self])
         request.limit = limit
+        return try await request.response().songs.map { $0.asTrack() }
+    }
 
-        do {
-            let response = try await request.response()
-            return response.songs.map { $0.asTrack() }
-        } catch {
-            throw MusicCatalogError.unavailable(
-                "Apple Music request failed — MusicKit needs a paid developer membership with the MusicKit service enabled for this bundle ID. (\(error.localizedDescription))")
-        }
+    /// Library matches as their catalogue songs, in library order.
+    private func librarySongs(matching query: String, limit: Int) async throws -> [MusicTrack] {
+        var request = MusicLibrarySearchRequest(term: query, types: [Song.self])
+        request.limit = limit
+        return try await Self.catalogTracks(for: request.response().songs)
+    }
+
+    /// `songs` as catalogue songs, in the same order. A library song's own `i.`
+    /// id cannot be planted or saved as a favourite, and its artwork is
+    /// `musicKit://`, so one batched catalogue request swaps in the store id,
+    /// the https artwork and the preview. Songs with no catalogue entry
+    /// (imported files) are left out.
+    private static func catalogTracks(for songs: some Sequence<Song>) async throws -> [MusicTrack] {
+        let ids = songs.compactMap(catalogID(of:))
+        guard !ids.isEmpty else { return [] }
+        let found = try await MusicCatalogResourceRequest<Song>(matching: \.id, memberOf: ids).response().items
+        let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0]?.asTrack() }
+    }
+
+    /// A catalogue song is its own id; a library song names its catalogue
+    /// entry in its play parameters, if it has one.
+    private static func catalogID(of song: Song) -> MusicItemID? {
+        if MusicTrack.isStoreID(song.id.rawValue) { return song.id }
+        return song.playParameters.flatMap(AppleMusicPlaylistExporter.catalogID(of:)).map { MusicItemID($0) }
     }
 
     /// The songs most recently played on this account.
@@ -40,8 +69,8 @@ struct AppleMusicCatalog: MusicCatalog {
         guard MusicAuthorization.currentStatus == .authorized else { return [] }
         var request = MusicRecentlyPlayedRequest<Song>()
         request.limit = limit
-        let response = try await request.response()
-        return response.items.map { $0.asTrack() }
+        // Library-only plays would offer songs that cannot be saved.
+        return try await Self.catalogTracks(for: request.response().items)
     }
 
     /// The storefront's top songs chart.
@@ -65,7 +94,9 @@ extension Song {
             title: title,
             artistName: artistName,
             albumName: albumTitle,
-            artworkURL: artwork?.url(width: 300, height: 300),
+            // Library songs carry `musicKit://` artwork, which only MusicKit
+            // can draw and the server refuses; nil keeps them plantable.
+            artworkURL: MusicTrack.appleMediaURL(artwork?.url(width: 300, height: 300)),
             previewURL: previewAssets?.first?.url,
             genre: genreNames.first,
             durationMillis: duration.map { Int($0 * 1000) },
