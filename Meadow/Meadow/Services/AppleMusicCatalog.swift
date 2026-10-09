@@ -33,20 +33,31 @@ struct AppleMusicCatalog: MusicCatalog {
         return try await request.response().songs.map { $0.asTrack() }
     }
 
-    /// Library matches as their catalogue songs, in library order. A library
-    /// song's own `i.` id cannot be planted and its artwork is `musicKit://`,
-    /// so one batched catalogue request swaps in the https artwork and the
-    /// preview. Songs with no catalogue entry (imported files) are left out.
+    /// Library matches as their catalogue songs, in library order.
     private func librarySongs(matching query: String, limit: Int) async throws -> [MusicTrack] {
         var request = MusicLibrarySearchRequest(term: query, types: [Song.self])
         request.limit = limit
-        let ids = try await request.response().songs
-            .compactMap { $0.playParameters.flatMap(AppleMusicPlaylistExporter.catalogID(of:)) }
-            .map { MusicItemID($0) }
+        return try await Self.catalogTracks(for: request.response().songs)
+    }
+
+    /// `songs` as catalogue songs, in the same order. A library song's own `i.`
+    /// id cannot be planted or saved as a favourite, and its artwork is
+    /// `musicKit://`, so one batched catalogue request swaps in the store id,
+    /// the https artwork and the preview. Songs with no catalogue entry
+    /// (imported files) are left out.
+    private static func catalogTracks(for songs: some Sequence<Song>) async throws -> [MusicTrack] {
+        let ids = songs.compactMap(catalogID(of:))
         guard !ids.isEmpty else { return [] }
         let found = try await MusicCatalogResourceRequest<Song>(matching: \.id, memberOf: ids).response().items
         let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ids.compactMap { byID[$0]?.asTrack() }
+    }
+
+    /// A catalogue song is its own id; a library song names its catalogue
+    /// entry in its play parameters, if it has one.
+    private static func catalogID(of song: Song) -> MusicItemID? {
+        if MusicTrack.isStoreID(song.id.rawValue) { return song.id }
+        return song.playParameters.flatMap(AppleMusicPlaylistExporter.catalogID(of:)).map { MusicItemID($0) }
     }
 
     /// The songs most recently played on this account.
@@ -58,8 +69,8 @@ struct AppleMusicCatalog: MusicCatalog {
         guard MusicAuthorization.currentStatus == .authorized else { return [] }
         var request = MusicRecentlyPlayedRequest<Song>()
         request.limit = limit
-        let response = try await request.response()
-        return response.items.map { $0.asTrack() }
+        // Library-only plays would offer songs that cannot be saved.
+        return try await Self.catalogTracks(for: request.response().items)
     }
 
     /// The storefront's top songs chart.

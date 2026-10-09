@@ -75,6 +75,7 @@ enum FriendlyError {
             case .constraint(let code, _) where code == "23505":
                 return handleTaken
             // MW006 also guards photos and links; only the song refusal names a song.
+            // shortcut: matches the server's wording, upgrade when the song guard gets its own error code.
             case .constraint(let code, let message) where code == "MW006" && message.contains("song"):
                 return songRejected
             case .notConfigured:

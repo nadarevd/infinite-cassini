@@ -85,10 +85,16 @@ extension MusicTrack {
         return url
     }
 
+    /// Whether `id` is an Apple store id (all digits), which is what seeds
+    /// match on, rather than a library id such as `i.ABC123`.
+    static func isStoreID(_ id: String) -> Bool {
+        !id.isEmpty && id.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
     /// This song as the server will store it, or nil when it is not a
     /// catalogue song (library songs have `i.` ids that no seed can match).
     var storable: MusicTrack? {
-        guard !providerTrackID.isEmpty, providerTrackID.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        guard Self.isStoreID(providerTrackID) else { return nil }
         var track = self
         track.artworkURL = Self.appleMediaURL(artworkURL)
         track.previewURL = Self.appleMediaURL(previewURL)

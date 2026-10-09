@@ -233,7 +233,8 @@ final class AppModel {
     }
 
     /// The pill was swiped away while it showed the Music app. The song keeps
-    /// playing; the pill returns the next time the Music app starts.
+    /// playing; the pill returns on the next song, or when the Music app
+    /// starts playing again.
     func releaseAppleMusicPill() { appleMusicOwnsPill = false }
 
     #if DEBUG
