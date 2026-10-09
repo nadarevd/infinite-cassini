@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 final class CollectSessionRulesTests: XCTestCase {
-    private func blocker(_ authorization: CLAuthorizationStatus, lowPower: Bool = false,
+    private func blocker(_ authorization: CLAuthorizationStatus?, lowPower: Bool = false,
                          autoCollect: Bool = true, activities: Bool = true) -> CollectSession.Blocker? {
         CollectSession.blocker(authorization: authorization, isLowPower: lowPower,
                                autoCollectEnabled: autoCollect, activitiesEnabled: activities)
@@ -20,7 +20,14 @@ final class CollectSessionRulesTests: XCTestCase {
               "no Live Activity means nothing would show it is on")
     }
 
-    func testLosingAlwaysEndsForThatReason() {
+    func testUnreportedAuthorizationWaitsAndNeverEnds() {
+        check(blocker(nil) == .locationUnknown, "before iOS reports, nothing is decided")
+        check(!CollectSession.Blocker.locationUnknown.endsSession, "the placeholder never ends a session")
+        check(CollectSession.Blocker.needsAlways.endsSession, "a real answer does")
+        check(blocker(nil, autoCollect: false) == .autoCollectOff, "known blockers still come first")
+    }
+
+        func testLosingAlwaysEndsForThatReason() {
         check(CollectSession.Blocker.needsAlways.endReason == .lostAlways, "revoked access says so")
         check(CollectSession.Blocker.lowPower.endReason == .lowPower, "low power says so")
     }

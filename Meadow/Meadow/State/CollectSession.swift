@@ -52,10 +52,11 @@ final class CollectSession {
     private var activityWatch: Task<Void, Never>?
     private var expiryTimer: Timer?
     private var powerObserver: NSObjectProtocol?
-    /// A start waiting on the answer to the "Always" prompt, and when it was
-    /// asked. "Keep Only While Using" may report nothing, so an answer that
-    /// comes much later (from Settings) starts nothing on its own.
-    private var pendingStart: (duration: Duration, askedAt: Date)?
+    /// A start waiting on the answer to the "Always" prompt, or on iOS's
+    /// first authorization report, and when it was asked. "Keep Only While
+    /// Using" may report nothing, so an answer that comes much later (from
+    /// Settings) starts nothing on its own.
+    private var pendingStart: PendingStart?
 
     init(location: LocationService, toasts: ToastCenter, autoCollectEnabled: Bool) {
         self.location = location
@@ -85,8 +86,12 @@ final class CollectSession {
         case .lowPower:
             toasts.show("Auto-collect needs Low Power Mode off.", symbol: "battery.25percent")
             return
+        case .locationUnknown:
+            // Tapped in the instant before iOS reported; decided on the report.
+            pendingStart = PendingStart(duration: duration, askedAt: .now, awaitsFirstReport: true)
+            return
         case .needsAlways:
-            pendingStart = (duration, .now)
+            pendingStart = PendingStart(duration: duration, askedAt: .now, awaitsFirstReport: false)
             location.requestAlwaysPermission()
             // iOS shows the upgrade prompt only once, and never when denied,
             // so the toast carries the way out.
@@ -198,29 +203,6 @@ final class CollectSession {
     }
 
     // MARK: - Internals
-
-    private var currentBlocker: Blocker? {
-        Self.blocker(authorization: location.authorizationStatus,
-                     isLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                     autoCollectEnabled: autoCollectEnabled,
-                     activitiesEnabled: ActivityAuthorizationInfo().areActivitiesEnabled)
-    }
-
-    /// Ends a running session whose conditions no longer hold.
-    private func revalidate() {
-        guard isRunning, let blocker = currentBlocker else { return }
-        end(blocker.endReason)
-    }
-
-    private func authorizationChanged(to status: CLAuthorizationStatus) {
-        let pending = pendingStart
-        pendingStart = nil
-        if let pending, status == .authorizedAlways, pending.askedAt.timeIntervalSinceNow > -120 {
-            start(pending.duration)
-        } else {
-            revalidate()
-        }
-    }
 
     private func begin() {
         location.beginBackgroundSession()
@@ -383,11 +365,15 @@ extension CollectSession {
 
     /// What keeps a session from running.
     enum Blocker: Equatable {
-        case autoCollectOff, liveActivitiesOff, lowPower, needsAlways
+        case autoCollectOff, liveActivitiesOff, lowPower, locationUnknown, needsAlways
+
+        /// Only real conditions end a running session; the moment before
+        /// iOS reports authorization is not one.
+        var endsSession: Bool { self != .locationUnknown }
 
         var endReason: EndReason {
             switch self {
-            case .autoCollectOff, .liveActivitiesOff: .stopped
+            case .autoCollectOff, .liveActivitiesOff, .locationUnknown: .stopped
             case .lowPower: .lowPower
             case .needsAlways: .lostAlways
             }
@@ -401,11 +387,12 @@ extension CollectSession {
     /// "Always" is required because it is the only authorization that lets
     /// iOS hide the blue location pill in the background. With "While Using",
     /// seeds are still collected whenever Meadow is open.
-    static func blocker(authorization: CLAuthorizationStatus, isLowPower: Bool,
+    static func blocker(authorization: CLAuthorizationStatus?, isLowPower: Bool,
                         autoCollectEnabled: Bool, activitiesEnabled: Bool) -> Blocker? {
         if !autoCollectEnabled { return .autoCollectOff }
         if !activitiesEnabled { return .liveActivitiesOff }
         if isLowPower { return .lowPower }
+        guard let authorization else { return .locationUnknown }
         if authorization != .authorizedAlways { return .needsAlways }
         return nil
     }
@@ -417,5 +404,40 @@ extension CollectSession {
     struct LastSeed: Equatable {
         var title: String
         var artist: String
+    }
+}
+
+// MARK: - Gate
+
+/// Applying `blocker` to the live inputs, and acting when they change.
+extension CollectSession {
+    struct PendingStart {
+        var duration: Duration
+        var askedAt: Date
+        var awaitsFirstReport: Bool
+    }
+
+    private var currentBlocker: Blocker? {
+        Self.blocker(authorization: location.knownAuthorization,
+                     isLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                     autoCollectEnabled: autoCollectEnabled,
+                     activitiesEnabled: ActivityAuthorizationInfo().areActivitiesEnabled)
+    }
+
+    /// Ends a running session whose conditions no longer hold.
+    private func revalidate() {
+        guard isRunning, let blocker = currentBlocker, blocker.endsSession else { return }
+        end(blocker.endReason)
+    }
+
+    private func authorizationChanged(to status: CLAuthorizationStatus) {
+        let pending = pendingStart
+        pendingStart = nil
+        if let pending, pending.askedAt.timeIntervalSinceNow > -120,
+           pending.awaitsFirstReport || status == .authorizedAlways {
+            start(pending.duration)
+        } else {
+            revalidate()
+        }
     }
 }
