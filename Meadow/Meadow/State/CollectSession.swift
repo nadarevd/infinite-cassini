@@ -2,6 +2,7 @@ import ActivityKit
 import CoreLocation
 import Foundation
 import Observation
+import OSLog
 import UIKit
 
 /// A timed stretch of auto-collecting, the one time Meadow keeps listening
@@ -118,6 +119,7 @@ final class CollectSession {
             toasts.show("Couldn't start the Live Activity, so auto-collect is off.", symbol: "leaf")
             return
         }
+        LocationService.note("CollectSession start duration=\(duration.label)")
         begin()
         toasts.show("Auto-collecting \(duration == .untilStopped ? "until you stop" : "for \(duration.label)")",
                     symbol: "leaf.arrow.triangle.circlepath")
@@ -125,6 +127,7 @@ final class CollectSession {
 
     /// Ends the session, whoever asked.
     func end(_ reason: EndReason) {
+        LocationService.note("CollectSession end reason=\(String(describing: reason)) running=\(isRunning)")
         guard isRunning else { return }
         // Cleared before anything else, so nothing below can re-enter.
         activity = nil
