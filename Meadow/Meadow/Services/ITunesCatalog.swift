@@ -85,22 +85,29 @@ struct ITunesCatalog: MusicCatalog {
     func lookup(id: String) async throws -> MusicTrack? {
         if let hit = await Self.lookups.value(for: id) { return hit }
 
-        var components = URLComponents(string: "https://itunes.apple.com/lookup")!
-        components.queryItems = [
+        // The local storefront first, like `search`: without `country` the
+        // API answers from the US store, which has no cover or preview for
+        // songs released only elsewhere. The US store still backs it up.
+        let local = Self.storefront
+        var found: MusicTrack?
+        do {
+            found = try await lookup(id, in: local)
+        } catch where local != Self.fallbackStorefront {}
+        if found == nil, local != Self.fallbackStorefront {
+            found = try await lookup(id, in: Self.fallbackStorefront)
+        }
+        guard let found else { return nil }
+        await Self.lookups.store(found, for: id)
+        return found
+    }
+
+    private func lookup(_ id: String, in storefront: String) async throws -> MusicTrack? {
+        let decoded = try await Self.get("lookup", [
             URLQueryItem(name: "id", value: id),
             URLQueryItem(name: "entity", value: "song"),
-        ]
-
-        let (data, response) = try await URLSession.shared.data(from: components.url!)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw MusicCatalogError.badResponse
-        }
-
-        let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
-        guard let track = decoded.results.lazy.compactMap({ $0.asTrack() })
-            .first(where: { $0.providerTrackID == id }) else { return nil }
-        await Self.lookups.store(track, for: id)
-        return track
+            URLQueryItem(name: "country", value: storefront),
+        ])
+        return decoded.results.lazy.compactMap { $0.asTrack() }.first { $0.providerTrackID == id }
     }
 
     /// The storefront's most-played songs, in chart order.
