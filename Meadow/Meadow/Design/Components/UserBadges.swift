@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Every badge a name can carry, always in the same order: official, then
-/// curator, then member. One view, so the profile header, the seed player and
+/// curator, then member, then the quest rank badge. One view, so the profile header, the seed player and
 /// every feed row agree on what a badge looks like and where it goes.
 struct UserBadges: View {
     var isOfficial: Bool
@@ -10,28 +10,31 @@ struct UserBadges: View {
     var size: CGFloat = 18
     /// For the always-dark player, where the curator disc turns white.
     var onDark: Bool = false
+    /// Last slot. The art carries its own rim, so it needs no dark variant.
+    var rank: RankTier?
 
     init(isOfficial: Bool, isCurator: Bool, isPremium: Bool = false,
-         size: CGFloat = 18, onDark: Bool = false) {
+         size: CGFloat = 18, onDark: Bool = false, rank: RankTier? = nil) {
         self.isOfficial = isOfficial
         self.isCurator = isCurator
         self.isPremium = isPremium
         self.size = size
         self.onDark = onDark
+        self.rank = rank
     }
 
     init(_ actor: ActivityActor, size: CGFloat = 15) {
         self.init(isOfficial: actor.isOfficial, isCurator: actor.isCurator,
-                  isPremium: actor.isPremium, size: size)
+                  isPremium: actor.isPremium, size: size, rank: actor.badgeTier)
     }
 
     init(_ profile: UserProfile, size: CGFloat = 18, onDark: Bool = false) {
         self.init(isOfficial: profile.isOfficial, isCurator: profile.isCurator,
-                  isPremium: profile.isPremium, size: size, onDark: onDark)
+                  isPremium: profile.isPremium, size: size, onDark: onDark, rank: profile.questBadge)
     }
 
     /// Whether anything would be drawn, so a caller can skip the spacing.
-    var isEmpty: Bool { !isOfficial && !isCurator && !showsMember }
+    var isEmpty: Bool { !isOfficial && !isCurator && !showsMember && rank == nil }
 
     private var showsMember: Bool { isPremium && BetaMode.showsPaidFeatures }
 
@@ -44,6 +47,7 @@ struct UserBadges: View {
                              glyph: onDark ? .black : Color(.systemBackground))
             }
             if showsMember { MemberBadge(size: size) }
+            if let rank { QuestRankBadge(tier: rank, size: size) }
         }
         // Never squeezed: a name gives way before its badges do.
         .fixedSize()

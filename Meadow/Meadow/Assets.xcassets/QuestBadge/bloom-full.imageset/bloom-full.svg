@@ -1,0 +1,73 @@
+<svg width="112" height="112" viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest/Rank Badge">
+<g id="Rank=Bloom, Size=Full">
+<path id="Badge Frame" d="M48.03 14.6C53.3433 11.5334 58.6566 11.5334 63.97 14.6L87.87 28.4C93.1833 31.4667 95.84 36.0667 95.84 42.2V69.8C95.84 75.9334 93.1833 80.5334 87.87 83.6001L63.97 97.4C58.6566 100.467 53.3433 100.467 48.03 97.4L24.13 83.6001C18.8166 80.5334 16.16 75.9334 16.16 69.8V42.2C16.16 36.0667 18.8166 31.4667 24.13 28.4L48.03 14.6Z" fill="url(#paint0_linear_280_14)"/>
+<path id="Inner Surface" d="M49.25 20.9C53.75 18.3 58.25 18.3 62.75 20.9L83.02 32.6C87.52 35.2 89.77 39.1 89.77 44.3V67.7C89.77 72.9 87.52 76.8 83.02 79.4L62.75 91.1C58.25 93.7 53.75 93.7 49.25 91.1L28.98 79.4C24.48 76.8 22.23 72.9 22.23 67.7V44.3C22.23 39.1 24.48 35.2 28.98 32.6L49.25 20.9Z" fill="url(#paint1_linear_280_14)"/>
+<path id="Frame Inlay" d="M48.64 17.75C53.5467 14.9167 58.4533 14.9167 63.36 17.75L85.44 30.5C90.3533 33.3333 92.81 37.5833 92.81 43.25V68.75C92.81 74.4167 90.3533 78.6667 85.44 81.5L63.36 94.25C58.4533 97.0833 53.5467 97.0833 48.64 94.25L26.56 81.5C21.6467 78.6667 19.19 74.4167 19.19 68.75V43.25C19.19 37.5833 21.6467 33.3333 26.56 30.5L48.64 17.75Z" stroke="#FFD27A" stroke-opacity="0.45" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Highlight Detail" d="M49.5005 21.3328C53.8455 18.8224 58.1545 18.8224 62.4995 21.3328H62.5005L82.77 33.033C87.1151 35.5435 89.2699 39.2783 89.27 44.2996V67.7C89.27 72.5647 87.2476 76.2219 83.1704 78.7283L82.77 78.9666L62.5005 90.6667H62.4995C58.1544 93.1772 53.8456 93.1772 49.5005 90.6667H49.4995L29.23 78.9666C24.8849 76.456 22.73 72.7214 22.73 67.7V44.2996L22.7358 43.8328C22.8622 39.2004 24.8842 35.6977 28.8296 33.2722L29.23 33.033L49.4995 21.3328H49.5005Z" stroke="url(#paint2_linear_280_14)" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="Botanical Symbol">
+<path id="Leaf 1" d="M56 84C53.06 69.65 41.86 63.25 28 68C30.94 82.35 42.14 88.75 56 84Z" fill="url(#paint3_linear_280_14)"/>
+<path id="Leaf 2" d="M56 84C69.86 88.75 81.06 82.35 84 68C70.14 63.25 58.94 69.65 56 84Z" fill="url(#paint4_linear_280_14)"/>
+<path id="Stem" d="M56 90V56" stroke="#3DB257" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Back Petal 1" d="M55.9999 48C67.3499 47.68 71.7799 39.89 67.6399 31.98C58.8399 30.48 52.7899 37.1 55.9999 48Z" fill="#E6799F"/>
+<path id="Back Petal 2" d="M56 47.9999C59.81 58.6999 68.59 60.4999 74.83 54.1199C73.54 45.2899 65.37 41.5799 56 47.9999Z" fill="#E6799F"/>
+<path id="Back Petal 3" d="M55.9999 48C46.9999 54.93 47.9999 63.84 55.9999 67.8C63.9999 63.84 64.9999 54.93 55.9999 48Z" fill="#E6799F"/>
+<path id="Back Petal 4" d="M55.9999 47.9999C46.6299 41.5799 38.4599 45.2899 37.1699 54.1199C43.4099 60.4999 52.1899 58.6999 55.9999 47.9999Z" fill="#E6799F"/>
+<path id="Back Petal 5" d="M56 48C59.21 37.1 53.16 30.48 44.36 31.98C40.22 39.89 44.65 47.68 56 48Z" fill="#E6799F"/>
+<path id="Petal 1" d="M56 48C66 40.3 65 29.3 56 26C47 29.3 46 40.3 56 48Z" fill="url(#paint5_linear_280_14)"/>
+<path id="Petal 2" d="M56 48C66.41 55.13 76.57 50.78 76.92 41.2C71 33.66 60.23 36.11 56 48Z" fill="url(#paint6_linear_280_14)"/>
+<path id="Petal 3" d="M56.0001 48C52.4401 60.11 59.7101 68.42 68.9301 65.8C74.2701 57.84 68.6201 48.35 56.0001 48Z" fill="url(#paint7_linear_280_14)"/>
+<path id="Petal 4" d="M55.9999 48C43.3799 48.35 37.7299 57.84 43.0699 65.8C52.2899 68.42 59.5599 60.11 55.9999 48Z" fill="url(#paint8_linear_280_14)"/>
+<path id="Petal 5" d="M56.0001 48C51.7701 36.11 41.0001 33.66 35.0801 41.2C35.4301 50.78 45.5901 55.13 56.0001 48Z" fill="url(#paint9_linear_280_14)"/>
+<circle id="Centre" cx="56" cy="48" r="6" fill="#F7BE36"/>
+<circle id="Stamen 1" cx="56" cy="44.8" r="1.3" fill="#FFE79A"/>
+<circle id="Stamen 2" cx="59.0434" cy="47.0112" r="1.3" fill="#FFE79A"/>
+<circle id="Stamen 3" cx="57.8808" cy="50.5888" r="1.3" fill="#FFE79A"/>
+<circle id="Stamen 4" cx="54.1191" cy="50.5888" r="1.3" fill="#FFE79A"/>
+<circle id="Stamen 5" cx="52.9567" cy="47.0112" r="1.3" fill="#FFE79A"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_280_14" x1="56" y1="12.3" x2="56" y2="99.7001" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFC24E"/>
+<stop offset="1" stop-color="#EF5F3C"/>
+</linearGradient>
+<linearGradient id="paint1_linear_280_14" x1="56" y1="18.95" x2="56" y2="93.0499" gradientUnits="userSpaceOnUse">
+<stop stop-color="#2D2048"/>
+<stop offset="1" stop-color="#18132C"/>
+</linearGradient>
+<linearGradient id="paint2_linear_280_14" x1="56" y1="18.95" x2="56" y2="93.0499" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.135"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint3_linear_280_14" x1="42" y1="66.45" x2="42" y2="85.5501" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4CC765"/>
+<stop offset="1" stop-color="#258A43"/>
+</linearGradient>
+<linearGradient id="paint4_linear_280_14" x1="70" y1="66.45" x2="70" y2="85.5501" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4CC765"/>
+<stop offset="1" stop-color="#258A43"/>
+</linearGradient>
+<linearGradient id="paint5_linear_280_14" x1="56" y1="26" x2="56" y2="48" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDEAF1"/>
+<stop offset="1" stop-color="#F38DB4"/>
+</linearGradient>
+<linearGradient id="paint6_linear_280_14" x1="66.46" y1="36.9019" x2="66.46" y2="51.5372" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDEAF1"/>
+<stop offset="1" stop-color="#F38DB4"/>
+</linearGradient>
+<linearGradient id="paint7_linear_280_14" x1="63.0082" y1="48" x2="63.0082" y2="66.2841" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDEAF1"/>
+<stop offset="1" stop-color="#F38DB4"/>
+</linearGradient>
+<linearGradient id="paint8_linear_280_14" x1="48.9918" y1="48" x2="48.9918" y2="66.2841" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDEAF1"/>
+<stop offset="1" stop-color="#F38DB4"/>
+</linearGradient>
+<linearGradient id="paint9_linear_280_14" x1="45.5401" y1="36.9019" x2="45.5401" y2="51.5372" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDEAF1"/>
+<stop offset="1" stop-color="#F38DB4"/>
+</linearGradient>
+</defs>
+</svg>

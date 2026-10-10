@@ -1,0 +1,27 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest/Rank Badge">
+<g id="Rank=No Badge, Size=Compact">
+<path id="Badge Frame" d="M17.1535 5.21425C19.0512 4.11901 20.9488 4.11901 22.8464 5.21425L31.3821 10.1428C33.2797 11.2381 34.2285 12.8809 34.2285 15.0714V24.9285C34.2285 27.119 33.2797 28.7619 31.3821 29.8571L22.8464 34.7857C20.9488 35.8809 19.0512 35.8809 17.1535 34.7857L8.61783 29.8571C6.72021 28.7619 5.7714 27.119 5.7714 24.9285V15.0714C5.7714 12.8809 6.72021 11.2381 8.61783 10.1428L17.1535 5.21425Z" fill="url(#paint0_linear_280_14)"/>
+<path id="Inner Surface" d="M17.8357 8.75C19.2786 7.91667 20.7214 7.91667 22.1643 8.75L28.6607 12.5C30.1036 13.3333 30.825 14.5833 30.825 16.25V23.75C30.825 25.4167 30.1036 26.6667 28.6607 27.5L22.1643 31.25C20.7214 32.0833 19.2786 32.0833 17.8357 31.25L11.3393 27.5C9.89641 26.6667 9.17498 25.4167 9.17498 23.75V16.25C9.17498 14.5833 9.89641 13.3333 11.3393 12.5L17.8357 8.75Z" fill="url(#paint1_linear_280_14)"/>
+<path id="Highlight Detail" d="M17.9855 9.00977C19.3354 8.23011 20.6639 8.23022 22.0138 9.00977L28.5109 12.7598C29.8608 13.5395 30.5246 14.6905 30.5246 16.25V23.75C30.5246 25.3095 29.8608 26.4605 28.5109 27.2402L22.0138 30.9902C20.6639 31.7698 19.3354 31.7699 17.9855 30.9902L11.4894 27.2402C10.1394 26.4605 9.47478 25.3095 9.47478 23.75V16.25C9.47478 14.6905 10.1394 13.5395 11.4894 12.7598L17.9855 9.00977Z" stroke="url(#paint2_linear_280_14)" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="Botanical Symbol">
+<path id="Leaf" d="M15.5357 27.1429C23.8429 26.0572 27.7714 19.9858 25.3571 11.9644C17.05 13.0501 13.1214 19.1215 15.5357 27.1429Z" fill="#535C6D"/>
+<path id="Vein" d="M15.9822 26.2501C19.1072 21.7858 21.7858 17.3215 23.5715 14.1965" stroke="#242A34" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_280_14" x1="20" y1="4.39282" x2="20" y2="35.6071" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3D4554"/>
+<stop offset="1" stop-color="#2C323D"/>
+</linearGradient>
+<linearGradient id="paint1_linear_280_14" x1="20" y1="8.125" x2="20" y2="31.875" gradientUnits="userSpaceOnUse">
+<stop stop-color="#242A34"/>
+<stop offset="1" stop-color="#1B2028"/>
+</linearGradient>
+<linearGradient id="paint2_linear_280_14" x1="20" y1="8.125" x2="20" y2="31.875" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.045"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

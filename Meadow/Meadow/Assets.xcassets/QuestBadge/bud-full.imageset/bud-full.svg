@@ -1,0 +1,46 @@
+<svg width="112" height="112" viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest/Rank Badge">
+<g id="Rank=Bud, Size=Full">
+<path id="Badge Frame" d="M48.38 13.63C53.46 10.49 58.54 10.49 63.62 13.63L86.48 27.75C91.5667 30.89 94.11 35.6 94.11 41.88V70.12C94.11 76.4 91.5667 81.11 86.48 84.25L63.62 98.37C58.54 101.51 53.46 101.51 48.38 98.37L25.52 84.25C20.4333 81.11 17.89 76.4 17.89 70.12V41.88C17.89 35.6 20.4333 30.89 25.52 27.75L48.38 13.63Z" fill="url(#paint0_linear_280_14)"/>
+<path id="Inner Surface" d="M49.59 20.37C53.8633 17.73 58.1367 17.73 62.41 20.37L81.63 32.25C85.9033 34.8833 88.04 38.84 88.04 44.12V67.88C88.04 73.16 85.9033 77.1167 81.63 79.75L62.41 91.63C58.1367 94.27 53.8633 94.27 49.59 91.63L30.37 79.75C26.0967 77.1167 23.96 73.16 23.96 67.88V44.12C23.96 38.84 26.0967 34.8833 30.37 32.25L49.59 20.37Z" fill="url(#paint1_linear_280_14)"/>
+<path id="Highlight Detail" d="M56 18.89C58.0286 18.89 60.0758 19.5154 62.1475 20.7953L81.3672 32.6752V32.6761C85.4838 35.2129 87.5401 39.0031 87.5401 44.1205V67.8802C87.54 72.8377 85.6103 76.549 81.7471 79.0824L81.3672 79.3246L62.1475 91.2045C60.0758 92.4843 58.0286 93.1097 56 93.1097C53.9714 93.1097 51.9243 92.4844 49.8526 91.2045L30.6328 79.3246H30.6319C26.5155 76.7879 24.4601 72.9974 24.46 67.8802V44.1205C24.46 39.0033 26.5157 35.2129 30.6319 32.6761L30.6328 32.6752L49.8526 20.7953C51.9243 19.5154 53.9714 18.89 56 18.89Z" stroke="url(#paint2_linear_280_14)" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="Botanical Symbol">
+<path id="Leaf 1" d="M56.0001 86C54.0201 65.66 41.2201 54.46 24.0001 58C22.7801 75.54 35.5801 86.74 56.0001 86Z" fill="url(#paint3_linear_280_14)"/>
+<path id="Leaf 2" d="M56 86C76.42 86.74 89.22 75.54 88 58C70.78 54.46 57.98 65.66 56 86Z" fill="url(#paint4_linear_280_14)"/>
+<path id="Leaf 1_2" d="M56 84.0001C53.59 72.5501 46.59 67.6501 36 70.0001C37.41 80.7501 44.41 85.6501 56 84.0001Z" fill="#55CC56"/>
+<path id="Leaf 2_2" d="M56 84.0001C67.59 85.6501 74.59 80.7501 76 70.0001C65.41 67.6501 58.41 72.5501 56 84.0001Z" fill="#55CC56"/>
+<path id="Bud" d="M55.9999 80C70.9999 68.56 66.9999 42.56 55.9999 28C44.9999 42.56 40.9999 68.56 55.9999 80Z" fill="url(#paint5_linear_280_14)"/>
+<path id="Bud Fold" d="M56 36C53 50 53 64 56 76" stroke="#5EB33C" stroke-opacity="0.9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Bud Highlight" d="M50 66C53.28 59.1 54.48 49.5 53 42C49.72 48.9 48.52 58.5 50 66Z" fill="#F3FFC8" fill-opacity="0.75"/>
+<path id="Leaf 1_3" d="M56.0001 80C57.8201 71.47 53.4201 64.27 45.0001 62C43.1801 70.53 47.5801 77.73 56.0001 80Z" fill="#2E9E45"/>
+<path id="Leaf 2_3" d="M56.0001 80C64.4201 77.73 68.8201 70.53 67.0001 62C58.5801 64.27 54.1801 71.47 56.0001 80Z" fill="#2E9E45"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_280_14" x1="56" y1="11.275" x2="56" y2="100.725" gradientUnits="userSpaceOnUse">
+<stop stop-color="#8FEA5C"/>
+<stop offset="1" stop-color="#2C9A3C"/>
+</linearGradient>
+<linearGradient id="paint1_linear_280_14" x1="56" y1="18.39" x2="56" y2="93.61" gradientUnits="userSpaceOnUse">
+<stop stop-color="#124424"/>
+<stop offset="1" stop-color="#0A2716"/>
+</linearGradient>
+<linearGradient id="paint2_linear_280_14" x1="56" y1="18.39" x2="56" y2="93.61" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.1125"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint3_linear_280_14" x1="39.96" y1="57.3523" x2="39.96" y2="86.0345" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3DBA4E"/>
+<stop offset="1" stop-color="#1F7F37"/>
+</linearGradient>
+<linearGradient id="paint4_linear_280_14" x1="72.0401" y1="57.3523" x2="72.0401" y2="86.0345" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3DBA4E"/>
+<stop offset="1" stop-color="#1F7F37"/>
+</linearGradient>
+<linearGradient id="paint5_linear_280_14" x1="55.9999" y1="28" x2="55.9999" y2="80" gradientUnits="userSpaceOnUse">
+<stop stop-color="#D9F784"/>
+<stop offset="1" stop-color="#78CC45"/>
+</linearGradient>
+</defs>
+</svg>
