@@ -1,61 +1,57 @@
 import SwiftUI
 
-/// Marker for several seeds sharing a spot: the newest artwork on top with the
-/// others peeking out behind it, plus a count.
+/// Several seeds sharing a spot. The Figma page has no cluster frame, so this
+/// is the newest seed's own marker with a count in badge slot A, and no other
+/// badges: the count is the one thing a cluster has to say.
 struct ClusterMarkerView: View {
     var cluster: SeedCluster
-    /// Which seeds in the cluster are still a mystery from here. Those show a
-    /// `MysterySeedDisc` rather than their artwork, card for card.
+    /// Which seeds in the cluster are still a mystery from here. A mystery
+    /// representative shows a `MysterySeedDisc` rather than its artwork.
     var isMystery: (Seed) -> Bool = { _ in false }
+    var isSelected = false
 
-    private var ringColor: Color {
-        cluster.containsCollected ? .green : .accentColor
-    }
+    private var seed: Seed { cluster.representative }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
-                ZStack {
-                    // Two hints of depth behind the top card.
-                    ForEach(Array(cluster.seeds.dropFirst().prefix(2).enumerated()), id: \.element.id) { index, seed in
-                        face(of: seed, size: 42)
-                            .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: 1.5))
-                            .offset(x: CGFloat(index + 1) * 5, y: CGFloat(index + 1) * -4)
-                            .opacity(0.85 - Double(index) * 0.25)
-                    }
-
-                    face(of: cluster.representative, size: 46)
-                        .overlay(Circle().stroke(ringColor, lineWidth: 3))
-                        .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
-                }
-
-                Text("\(cluster.seeds.count)")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(ringColor, in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.7), lineWidth: 1))
-                    .offset(x: 12, y: -4)
+        let side = MarkerGeometry.artworkRect(seed.planterMarkerShape).width
+        MarkerView(skin: seed.planterMarkerSkin.definition,
+                   shape: seed.planterMarkerShape,
+                   state: MarkerState(isCollected: cluster.seeds.allSatisfy(\.isCollectedByMe)),
+                   isSelected: isSelected,
+                   isCurated: seed.planterIsCurator) {
+            if isMystery(seed) {
+                MysterySeedDisc(size: side, tint: .accentColor)
+            } else {
+                ArtworkView(url: seed.track.artworkURL, size: side, cornerRadius: 0)
             }
-
-            // Stem
-            Rectangle()
-                .fill(ringColor)
-                .frame(width: 3, height: 8)
-            Circle()
-                .fill(ringColor.opacity(0.5))
-                .frame(width: 8, height: 4)
-                .scaleEffect(x: 1.4)
         }
+        .overlay(alignment: .topLeading) {
+            ClusterCount(count: cluster.seeds.count)
+                .position(MarkerGeometry.badgeSlots[0])
+                .scaleEffect(isSelected ? MarkerGeometry.selectedScale : 1, anchor: MarkerGeometry.anchorUnit)
+                .animation(isSelected ? MarkerMotion.select : MarkerMotion.deselect, value: isSelected)
+        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(cluster.seeds.count) seeds planted here")
+        .accessibilityAddTraits(.isButton)
     }
+}
 
-    @ViewBuilder private func face(of seed: Seed, size: CGFloat) -> some View {
-        if isMystery(seed) {
-            MysterySeedDisc(size: size, tint: ringColor)
-        } else {
-            ArtworkView(url: seed.track.artworkURL, size: size, cornerRadius: size / 2)
-        }
+/// The count, built like a badge: 16 pt tall, white cut-out, contact shadow.
+private struct ClusterCount: View {
+    var count: Int
+
+    var body: some View {
+        Text(verbatim: count > 99 ? "99+" : "\(count)")
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 14, minHeight: 14)
+            .background(Color.accentColor.gradient, in: Capsule())
+            .padding(1)
+            .background(.white, in: Capsule())
+            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+            .dynamicTypeSize(.large)
     }
 }

@@ -41,6 +41,8 @@ final class MockBackend: MeadowBackend {
         /// things that happen *to* you rather than with the number of events.
         var notifications: [MeadowNotification] = []
         var worldSeeded = false
+        /// Skins granted beyond the free ones (029's `user_marker_skins`).
+        var myMarkerSkins: Set<MarkerSkin> = []
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
             self.me = me
@@ -77,6 +79,7 @@ final class MockBackend: MeadowBackend {
             pinnedPosts   = value(.pinnedPosts, [:])
             notifications = value(.notifications, [])
             worldSeeded   = value(.worldSeeded, false)
+            myMarkerSkins = value(.myMarkerSkins, [])
         }
     }
 
@@ -145,7 +148,7 @@ final class MockBackend: MeadowBackend {
                     displayName: "Wanderer",
                     bio: "Just planted my first seed 🌱",
                     avatarURL: MockFixtures.demoPhoto("1534528741775-53994a69daeb", width: 320),
-                    markerSkin: .classic,
+                    markerSkin: .matte,
                     joinedAt: .now),
                 profiles: MockFixtures.personas,
                 seeds: [],
@@ -269,7 +272,8 @@ final class MockBackend: MeadowBackend {
         // Resolved from the planter, the way the server's join does it, so a
         // skin chosen now applies to seeds already planted.
         let planter = allProfiles.first { $0.id == seed.planterID }
-        seed.planterMarkerSkin = planter?.isPremium == true ? planter?.markerSkin ?? .classic : .classic
+        seed.planterMarkerSkin = planter?.markerSkin ?? .matte
+        seed.planterMarkerShape = planter?.markerShape ?? .circle
         seed.planterIsCurator = planter?.isCurator ?? false
         seed.planterIsOfficial = planter?.isOfficial ?? false
         return seed
@@ -896,6 +900,24 @@ final class MockBackend: MeadowBackend {
         save()
     }
 
+    // MARK: - Marker skins
+
+    /// Free skins, plus what was granted, plus what you already wear: the
+    /// demo world's answer to 029's migration of today's skins.
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
+        let free = MarkerSkinCatalog.bundled.skins.filter { $0.availability == .free }.map(\.id)
+        return Set(free).union(db.myMarkerSkins).union([db.me.markerSkin])
+    }
+
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
+        guard try await ownedMarkerSkins().contains(skin) else {
+            throw BackendError.constraint(code: "MWS01", message: "You don't own that marker skin yet.")
+        }
+        db.me.markerSkin = skin
+        db.me.markerShape = shape
+        save()
+    }
+
     func updateProfile(_ profile: UserProfile) async throws {
         guard profile.id == db.me.id else { return }
         // The song as `PostgRESTBackend` would send it, then the server's guard
@@ -903,6 +925,9 @@ final class MockBackend: MeadowBackend {
         var profile = profile
         profile.favoriteTrack = ProfilePatch(profile).favoriteTrack
         try Self.guardFavoriteTrack(profile.favoriteTrack)
+        // The skin is equipped through `equipMarkerSkin`, never the profile patch.
+        profile.markerSkin = db.me.markerSkin
+        profile.markerShape = db.me.markerShape
         db.me = profile
         save()
     }
@@ -1185,7 +1210,7 @@ final class MockBackend: MeadowBackend {
                 displayName: "Wanderer",
                 bio: "Just planted my first seed 🌱",
                 avatarURL: nil,
-                markerSkin: .classic,
+                markerSkin: .matte,
                 joinedAt: .now),
             profiles: MockFixtures.personas,
             seeds: [],

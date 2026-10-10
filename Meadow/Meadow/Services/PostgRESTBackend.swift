@@ -189,6 +189,8 @@ final class PostgRESTBackend: MeadowBackend {
         /// Only `nearby_seeds` returns this — the garden is a list, not
         /// markers — so it is optional rather than assumed.
         var planter_marker_skin: String?
+        /// 029; absent from older servers, which only had circles.
+        var planter_marker_shape: String?
         /// Also `nearby_seeds` only (021).
         var planter_is_curator: Bool?
         var planter_is_official: Bool?
@@ -225,7 +227,8 @@ final class PostgRESTBackend: MeadowBackend {
                 commentCount: comment_count ?? 0)
             seed.isCollectedByMe = collected_by_me ?? false
             seed.isLikedByMe = liked_by_me ?? false
-            seed.planterMarkerSkin = MarkerSkin(rawValue: planter_marker_skin ?? "") ?? .classic
+            seed.planterMarkerSkin = planter_marker_skin.map(MarkerSkin.init(rawValue:)) ?? .matte
+            seed.planterMarkerShape = planter_marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle
             seed.planterIsCurator = planter_is_curator ?? false
             seed.planterIsOfficial = planter_is_official ?? false
             return seed
@@ -242,6 +245,7 @@ final class PostgRESTBackend: MeadowBackend {
         var website: String?
         var location: String?
         var marker_skin: String?
+        var marker_shape: String?
         var favorite_track: MusicTrack?
         var is_premium: Bool?
         var is_curator: Bool?
@@ -263,7 +267,8 @@ final class PostgRESTBackend: MeadowBackend {
                 website: ProfileLinks.openableWebsite(website.flatMap(URL.init(string:))),
                 location: location.flatMap(ProfileLinks.location),
                 favoriteTrack: favorite_track,
-                markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
+                markerSkin: marker_skin.map(MarkerSkin.init(rawValue:)) ?? .matte,
+                markerShape: marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle,
                 joinedAt: created_at,
                 isPremium: is_premium ?? false,
                 isCurator: is_curator ?? false,
@@ -1149,6 +1154,22 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],
                               body: body)
+    }
+
+    // MARK: - Marker skins
+
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
+        struct Row: Decodable { var skin_id: String }
+        let data = try await request("user_marker_skins", query: [
+            URLQueryItem(name: "select", value: "skin_id"),
+            URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)")
+        ])
+        return Set(try decoder.decode([Row].self, from: data).map { MarkerSkin(rawValue: $0.skin_id) })
+    }
+
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
+        struct Body: Encodable { var skin: String; var shape: String }
+        let _: String = try await rpc("equip_marker_skin", body: Body(skin: skin.rawValue, shape: shape.rawValue))
     }
 
     // MARK: - Moderation

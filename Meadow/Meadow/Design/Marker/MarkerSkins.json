@@ -1,0 +1,1324 @@
+{
+ "skins": [
+  {
+   "id": "matte",
+   "name": "Matte",
+   "rarity": "common",
+   "availability": "free",
+   "howToGet": "Free for everyone",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#4FCC84",
+        "at": 0
+       },
+       {
+        "color": "#38AC69",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ],
+    "innerShadows": []
+   },
+   "edge": {
+    "hairline": 0.14,
+    "specularWidth": 0
+   }
+  },
+  {
+   "id": "glossy",
+   "name": "Glossy",
+   "rarity": "common",
+   "availability": "free",
+   "howToGet": "Free for everyone",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FFB45C",
+        "at": 0
+       },
+       {
+        "color": "#F2802B",
+        "at": 0.55
+       },
+       {
+        "color": "#D9621B",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     },
+     {
+      "kind": "radial",
+      "stops": [
+       {
+        "color": "#00000000",
+        "at": 0.55
+       },
+       {
+        "color": "#00000038",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 22
+      },
+      "radius": {
+       "x": 30,
+       "y": 34
+      }
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FFFFFF8C",
+        "at": 0
+       },
+       {
+        "color": "#FFFFFF1F",
+        "at": 0.55
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 1
+      },
+      "to": {
+       "x": 24,
+       "y": 22
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#00000038",
+      "x": 0,
+      "y": -1.5,
+      "blur": 2.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFBF",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF0D",
+       "at": 0.4
+      },
+      {
+       "color": "#FFFFFF00",
+       "at": 0.85
+      },
+      {
+       "color": "#FFFFFF24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 1
+   }
+  },
+  {
+   "id": "metallic-gold",
+   "name": "Metallic Gold",
+   "rarity": "epic",
+   "availability": "purchasable",
+   "howToGet": "Part of Meadow+",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#7C5A1E",
+        "at": 0
+       },
+       {
+        "color": "#E7C477",
+        "at": 0.16
+       },
+       {
+        "color": "#FFF2CC",
+        "at": 0.3
+       },
+       {
+        "color": "#B88A37",
+        "at": 0.42
+       },
+       {
+        "color": "#F1D58F",
+        "at": 0.56
+       },
+       {
+        "color": "#8E6625",
+        "at": 0.7
+       },
+       {
+        "color": "#D8B464",
+        "at": 0.86
+       },
+       {
+        "color": "#6C4C17",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 2,
+       "y": 2
+      },
+      "to": {
+       "x": 46,
+       "y": 64
+      }
+     },
+     {
+      "kind": "radial",
+      "stops": [
+       {
+        "color": "#00000000",
+        "at": 0.55
+       },
+       {
+        "color": "#0000002E",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 22
+      },
+      "radius": {
+       "x": 30,
+       "y": 34
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFF8E18C",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     },
+     {
+      "color": "#00000040",
+      "x": 0,
+      "y": -1,
+      "blur": 1.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFF7DDE6",
+       "at": 0
+      },
+      {
+       "color": "#C9A04F4C",
+       "at": 0.5
+      },
+      {
+       "color": "#4E370C24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75
+   }
+  },
+  {
+   "id": "brushed-silver",
+   "name": "Brushed Silver",
+   "rarity": "rare",
+   "availability": "purchasable",
+   "howToGet": "Part of Meadow+",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "angular",
+      "from": {
+       "x": 24,
+       "y": 24
+      },
+      "stops": [
+       {
+        "color": "#9AA1A9",
+        "at": 0
+       },
+       {
+        "color": "#EEF1F4",
+        "at": 0.125
+       },
+       {
+        "color": "#A3AAB2",
+        "at": 0.25
+       },
+       {
+        "color": "#F7F9FB",
+        "at": 0.375
+       },
+       {
+        "color": "#8F969E",
+        "at": 0.5
+       },
+       {
+        "color": "#E6EAEE",
+        "at": 0.625
+       },
+       {
+        "color": "#A7AEB6",
+        "at": 0.75
+       },
+       {
+        "color": "#F3F5F7",
+        "at": 0.875
+       },
+       {
+        "color": "#9AA1A9",
+        "at": 1
+       }
+      ]
+     },
+     {
+      "kind": "radial",
+      "stops": [
+       {
+        "color": "#00000000",
+        "at": 0.55
+       },
+       {
+        "color": "#00000029",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 22
+      },
+      "radius": {
+       "x": 30,
+       "y": 34
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFFFFF99",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ],
+    "grain": 0.07
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFD9",
+       "at": 0
+      },
+      {
+       "color": "#8A919940",
+       "at": 0.5
+      },
+      {
+       "color": "#3E444B24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75
+   }
+  },
+  {
+   "id": "polished-chrome",
+   "name": "Polished Chrome",
+   "rarity": "epic",
+   "availability": "purchasable",
+   "howToGet": "Part of Meadow+",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#F6F9FC",
+        "at": 0
+       },
+       {
+        "color": "#C7CFD8",
+        "at": 0.28
+       },
+       {
+        "color": "#6B7480",
+        "at": 0.44
+       },
+       {
+        "color": "#2D333A",
+        "at": 0.5
+       },
+       {
+        "color": "#8C96A1",
+        "at": 0.56
+       },
+       {
+        "color": "#DDE4EB",
+        "at": 0.74
+       },
+       {
+        "color": "#8E98A3",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#00000033",
+        "at": 0
+       },
+       {
+        "color": "#00000000",
+        "at": 0.25
+       },
+       {
+        "color": "#00000000",
+        "at": 0.75
+       },
+       {
+        "color": "#00000033",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 0,
+       "y": 24
+      },
+      "to": {
+       "x": 48,
+       "y": 24
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFFFFFB2",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFF2",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF1A",
+       "at": 0.5
+      },
+      {
+       "color": "#FFFFFF24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75
+   }
+  },
+  {
+   "id": "liquid-glass",
+   "name": "Liquid Glass",
+   "rarity": "rare",
+   "availability": "purchasable",
+   "howToGet": "Part of Meadow+",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "solid",
+      "stops": [
+       {
+        "color": "#FFFFFF33",
+        "at": 0
+       }
+      ]
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FFFFFF0B",
+        "at": 0
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 40
+      }
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000038",
+      "x": 0,
+      "y": 2,
+      "blur": 6
+     }
+    ],
+    "backdrop": "liquidGlass",
+    "innerShadows": []
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFD9",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF2E",
+       "at": 0.45
+      },
+      {
+       "color": "#FFFFFF24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 1,
+    "hairline": 0.28
+   }
+  },
+  {
+   "id": "frosted-glass",
+   "name": "Frosted Glass",
+   "rarity": "rare",
+   "availability": "earned",
+   "howToGet": "Earned from quests",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "solid",
+      "stops": [
+       {
+        "color": "#EBF2FF6B",
+        "at": 0
+       }
+      ]
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FFFFFF40",
+        "at": 0
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 40
+      }
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000033",
+      "x": 0,
+      "y": 2,
+      "blur": 6
+     }
+    ],
+    "backdrop": "frosted",
+    "innerShadows": []
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFBF",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF33",
+       "at": 0.5
+      },
+      {
+       "color": "#FFFFFF24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75,
+    "hairline": 0.25
+   }
+  },
+  {
+   "id": "iridescent",
+   "name": "Iridescent",
+   "rarity": "epic",
+   "availability": "earned",
+   "howToGet": "Earned from quests",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "angular",
+      "from": {
+       "x": 24,
+       "y": 26
+      },
+      "stops": [
+       {
+        "color": "#D8CCFA",
+        "at": 0
+       },
+       {
+        "color": "#BFE6F8",
+        "at": 0.2
+       },
+       {
+        "color": "#CDF2DD",
+        "at": 0.4
+       },
+       {
+        "color": "#F9EDC8",
+        "at": 0.6
+       },
+       {
+        "color": "#F7D2E2",
+        "at": 0.8
+       },
+       {
+        "color": "#D8CCFA",
+        "at": 1
+       }
+      ]
+     },
+     {
+      "kind": "radial",
+      "from": {
+       "x": 17,
+       "y": 9
+      },
+      "radius": {
+       "x": 20,
+       "y": 20
+      },
+      "stops": [
+       {
+        "color": "#FFFFFF8C",
+        "at": 0
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 1
+       }
+      ]
+     },
+     {
+      "kind": "radial",
+      "stops": [
+       {
+        "color": "#00000000",
+        "at": 0.55
+       },
+       {
+        "color": "#00000024",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 22
+      },
+      "radius": {
+       "x": 30,
+       "y": 34
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFFFFFB2",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFCC",
+       "at": 0
+      },
+      {
+       "color": "#7C6FA624",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75
+   }
+  },
+  {
+   "id": "premium-minimal",
+   "name": "Premium Minimal",
+   "rarity": "common",
+   "availability": "free",
+   "howToGet": "Free for everyone",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FBF9F6",
+        "at": 0
+       },
+       {
+        "color": "#E4DFD8",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#0000001A",
+      "x": 0,
+      "y": -1,
+      "blur": 1.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFF",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF00",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 30
+     }
+    },
+    "specularWidth": 0.5,
+    "hairline": 0.18
+   }
+  },
+  {
+   "id": "collab-playful",
+   "name": "Collab Playful",
+   "rarity": "epic",
+   "availability": "earned",
+   "howToGet": "Earned from quests",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FF7F92",
+        "at": 0
+       },
+       {
+        "color": "#FFA66E",
+        "at": 0.5
+       },
+       {
+        "color": "#FFCF5E",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 0,
+       "y": 0
+      },
+      "to": {
+       "x": 48,
+       "y": 66
+      }
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FFFFFF73",
+        "at": 0
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 1
+      },
+      "to": {
+       "x": 24,
+       "y": 20
+      }
+     },
+     {
+      "kind": "radial",
+      "stops": [
+       {
+        "color": "#00000000",
+        "at": 0.55
+       },
+       {
+        "color": "#00000029",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 22
+      },
+      "radius": {
+       "x": 30,
+       "y": 34
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#0000002E",
+      "x": 0,
+      "y": -1.5,
+      "blur": 2
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFB2",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF00",
+       "at": 0.5
+      },
+      {
+       "color": "#FFFFFF24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 1
+   },
+   "decoration": "DecoCollab"
+  },
+  {
+   "id": "cherry-blossom",
+   "name": "Cherry Blossom",
+   "rarity": "legendary",
+   "availability": "earned",
+   "howToGet": "Earned from quests",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FADCE3",
+        "at": 0
+       },
+       {
+        "color": "#F2A7B8",
+        "at": 0.6
+       },
+       {
+        "color": "#E38FA4",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     },
+     {
+      "kind": "radial",
+      "stops": [
+       {
+        "color": "#00000000",
+        "at": 0.55
+       },
+       {
+        "color": "#0000001F",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 22
+      },
+      "radius": {
+       "x": 30,
+       "y": 34
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFFFFF99",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFB2",
+       "at": 0
+      },
+      {
+       "color": "#A85A7224",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75
+   },
+   "decoration": "DecoCherry",
+   "animation": "petals"
+  },
+  {
+   "id": "vinyl-edition",
+   "name": "Vinyl",
+   "rarity": "edition",
+   "availability": "edition",
+   "howToGet": "Limited edition",
+   "chassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#F6F9FC",
+        "at": 0
+       },
+       {
+        "color": "#C7CFD8",
+        "at": 0.28
+       },
+       {
+        "color": "#6B7480",
+        "at": 0.44
+       },
+       {
+        "color": "#2D333A",
+        "at": 0.5
+       },
+       {
+        "color": "#8C96A1",
+        "at": 0.56
+       },
+       {
+        "color": "#DDE4EB",
+        "at": 0.74
+       },
+       {
+        "color": "#8E98A3",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 0
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#00000033",
+        "at": 0
+       },
+       {
+        "color": "#00000000",
+        "at": 0.25
+       },
+       {
+        "color": "#00000000",
+        "at": 0.75
+       },
+       {
+        "color": "#00000033",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 0,
+       "y": 24
+      },
+      "to": {
+       "x": 48,
+       "y": 24
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFFFFFB2",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "edge": {
+    "specular": {
+     "kind": "linear",
+     "stops": [
+      {
+       "color": "#FFFFFFF2",
+       "at": 0
+      },
+      {
+       "color": "#FFFFFF1A",
+       "at": 0.5
+      },
+      {
+       "color": "#FFFFFF24",
+       "at": 1
+      }
+     ],
+     "from": {
+      "x": 24,
+      "y": 0
+     },
+     "to": {
+      "x": 24,
+      "y": 66
+     }
+    },
+    "specularWidth": 0.75
+   },
+   "animation": "spin",
+   "editionMark": {
+    "text": "V",
+    "fill": "#1C1C1E"
+   }
+  }
+ ]
+}
