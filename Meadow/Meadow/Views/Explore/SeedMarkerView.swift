@@ -22,18 +22,12 @@ struct SeedMarkerView: View {
                    // never the secret, and a curated pick must not pass for a
                    // stranger's.
                    isCurated: seed.planterIsCurator) {
-            if visibility == .mystery {
-                MysterySeedDisc(size: side, tint: .accentColor)
-            } else {
-                ArtworkView(url: seed.track.artworkURL, size: side, cornerRadius: 0)
-            }
+            SeedMarkerFace(seed: seed, isMystery: visibility == .mystery)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
-
-    private var side: CGFloat { MarkerGeometry.artworkRect(seed.planterMarkerShape).width }
 
     private var accessibilityText: String {
         let what = visibility == .mystery ? "Something's planted here. Get closer to see what." : seed.track.title
@@ -41,6 +35,22 @@ struct SeedMarkerView: View {
         let curated = seed.planterIsCurator ? ["Curated by Meadow."] : []
         let collected = seed.isCollectedByMe ? ["Collected."] : []
         return ([what] + collected + badges + curated).joined(separator: " ")
+    }
+}
+
+/// What sits inside a seed's marker: its artwork, or the mystery disc when
+/// it is too far away to show, sized to the planter's shape.
+struct SeedMarkerFace: View {
+    var seed: Seed
+    var isMystery: Bool
+
+    var body: some View {
+        let side = MarkerGeometry.artworkRect(seed.planterMarkerShape).width
+        if isMystery {
+            MysterySeedDisc(size: side, tint: .accentColor)
+        } else {
+            ArtworkView(url: seed.track.artworkURL, size: side, cornerRadius: 0)
+        }
     }
 }
 

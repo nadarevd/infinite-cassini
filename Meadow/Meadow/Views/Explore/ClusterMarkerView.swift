@@ -13,17 +13,12 @@ struct ClusterMarkerView: View {
     private var seed: Seed { cluster.representative }
 
     var body: some View {
-        let side = MarkerGeometry.artworkRect(seed.planterMarkerShape).width
         MarkerView(skin: seed.planterMarkerSkin.definition,
                    shape: seed.planterMarkerShape,
                    state: MarkerState(isCollected: cluster.seeds.allSatisfy(\.isCollectedByMe)),
                    isSelected: isSelected,
                    isCurated: seed.planterIsCurator) {
-            if isMystery(seed) {
-                MysterySeedDisc(size: side, tint: .accentColor)
-            } else {
-                ArtworkView(url: seed.track.artworkURL, size: side, cornerRadius: 0)
-            }
+            SeedMarkerFace(seed: seed, isMystery: isMystery(seed))
         }
         .overlay(alignment: .topLeading) {
             ClusterCount(count: cluster.seeds.count)

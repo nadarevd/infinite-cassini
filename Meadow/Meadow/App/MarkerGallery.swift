@@ -49,7 +49,6 @@ struct MarkerGallery: View {
                             marker(skin, shape, art: index)
                         }
                     }
-                    .scaleEffect(1.0)
                 }
             }
         }

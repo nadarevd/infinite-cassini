@@ -67,8 +67,6 @@ enum MarkerGeometry {
                           handle: CGPoint(x: point.x + tangent.x * arc.handle, y: point.y + tangent.y * arc.handle))
     }
 
-    /// The silhouette as one closed contour: body arcs, two taper cubics, two
-    /// S-curves into the terminal, and the terminal arc. No booleans, no stem.
     private struct TaperArc {
         var centre: CGPoint
         var radius: CGFloat
@@ -76,6 +74,8 @@ enum MarkerGeometry {
         var handle: CGFloat
     }
 
+    /// The silhouette as one closed contour: body arcs, two taper cubics, two
+    /// S-curves into the terminal, and the terminal arc. No booleans, no stem.
     static func silhouette(_ shape: MarkerShape) -> Path {
         var path = Path()
         let left = taperStart(shape, right: false)

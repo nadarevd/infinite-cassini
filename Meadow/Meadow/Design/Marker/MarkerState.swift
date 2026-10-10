@@ -1,10 +1,8 @@
 import Foundation
 
 /// A state badge, in priority order: Expiring, then Owned, then Liked.
-enum MarkerBadge: Int, CaseIterable, Comparable, Sendable {
+enum MarkerBadge: Sendable {
     case expiring, owned, liked
-
-    static func < (lhs: MarkerBadge, rhs: MarkerBadge) -> Bool { lhs.rawValue < rhs.rawValue }
 
     /// The vector asset exported from Figma (`Marker Badge`, 384:20).
     var assetName: String {
