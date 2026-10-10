@@ -1,6 +1,8 @@
 import Foundation
 
 /// The columns `updateProfile` may write (009's and 022's column grants).
+/// The marker skin is not one of them: it is equipped through
+/// `equip_marker_skin` (029), which checks that you own it.
 /// Typed, so the body no longer goes through `JSONSerialization`. Every
 /// optional is written as an explicit null: leaving a key out would keep
 /// the old value, and clearing a website or a song must clear it.
@@ -12,7 +14,6 @@ struct ProfilePatch: Encodable {
     var bannerURL: String?
     var website: String?
     var location: String?
-    var markerSkin: String
     var favoriteTrack: MusicTrack?
 
     init(_ profile: UserProfile) {
@@ -23,7 +24,6 @@ struct ProfilePatch: Encodable {
         bannerURL = Self.remote(profile.bannerURL)
         website = profile.website?.absoluteString
         location = profile.location.flatMap(ProfileLinks.location)
-        markerSkin = profile.markerSkin.rawValue
         favoriteTrack = profile.favoriteTrack?.storable
     }
 
@@ -43,13 +43,12 @@ struct ProfilePatch: Encodable {
         try container.encode(bannerURL, forKey: .bannerURL)
         try container.encode(website, forKey: .website)
         try container.encode(location, forKey: .location)
-        try container.encode(markerSkin, forKey: .markerSkin)
         try container.encode(favoriteTrack, forKey: .favoriteTrack)
     }
 
     private enum CodingKeys: String, CodingKey {
         case handle, bio, website, location
         case displayName = "display_name", avatarURL = "avatar_url", bannerURL = "banner_url"
-        case markerSkin = "marker_skin", favoriteTrack = "favorite_track"
+        case favoriteTrack = "favorite_track"
     }
 }
