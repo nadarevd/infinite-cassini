@@ -132,15 +132,13 @@ extension PostgRESTBackend {
 
     func recordWalk(meters: Int) async throws {
         try await quests {
-            _ = try await request("rpc/record_walk", method: "POST",
-                                  body: try JSONEncoder().encode(WalkParams(meters: meters)))
+            _ = try await call("record_walk", WalkParams(meters: meters))
         }
     }
 
     func setQuestBadgeVisible(_ visible: Bool) async throws {
         try await quests {
-            _ = try await request("rpc/set_quest_badge_visible", method: "POST",
-                                  body: try JSONEncoder().encode(VisibleParams(visible: visible)))
+            _ = try await call("set_quest_badge_visible", VisibleParams(visible: visible))
         }
     }
 }

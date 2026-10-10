@@ -139,7 +139,7 @@ final class PostgRESTBackend: MeadowBackend {
 
     /// The typed spelling of `rpc(_:params:)`, for new calls: the body is
     /// `Encodable`, so nothing new goes through `JSONSerialization`.
-    func rpc<T: Decodable, Body: Encodable>(_ name: String, body: Body) async throws -> T {
+    private func rpc<T: Decodable, Body: Encodable>(_ name: String, body: Body) async throws -> T {
         let data = try await request("rpc/\(name)", method: "POST", body: try JSONEncoder().encode(body))
         return try decoder.decode(T.self, from: data)
     }
