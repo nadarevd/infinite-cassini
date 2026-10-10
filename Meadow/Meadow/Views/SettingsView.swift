@@ -91,6 +91,25 @@ struct SettingsView: View {
                 Text("Auto-collect grabs any seed you walk within \(Int(GameRules.collectRadius))m of. A session keeps collecting with Meadow closed, for as long as you choose, and uses more battery while on.")
             }
 
+            if model.quests.board?.grantsRewards == true {
+                Section {
+                    Toggle("Show my rank badge", isOn: Binding(
+                        get: { model.quests.board?.progress.showBadge ?? true },
+                        set: { visible in
+                            Task {
+                                if let message = await model.quests.setBadgeVisible(visible) {
+                                    model.toasts.error(message)
+                                }
+                            }
+                        }))
+                } header: {
+                    Text("Quests")
+                } footer: {
+                    Text("Your badge sits next to your name in the feed and on your profile. "
+                         + "Others see your level either way, never your progress.")
+                }
+            }
+
             // Stated plainly and switchable off, in the app rather than only
             // in a policy page. The footer names the two things people
             // actually worry about — where it goes, and whether it includes

@@ -162,6 +162,10 @@ struct ProfileHeaderView<Accessory: View>: View {
     /// offer, song, join date, counts, buttons — and made the offer look like
     /// part of the person's identity rather than a badge on it.
     var badge: AnyView?
+    /// Your own level row ("Level 23 ━━ Bloom ›"), under the handle. Others'
+    /// profiles have none: their level follows the handle instead, and
+    /// their progress is theirs.
+    var levelRow: AnyView?
     /// The line in the profile's scroll view the name row has to pass under
     /// before the screen collapses into its compact bar: the top inset.
     var collapseLine: CGFloat = 0
@@ -247,9 +251,11 @@ struct ProfileHeaderView<Accessory: View>: View {
                 .onGeometryChange(for: Bool.self) {
                     $0.frame(in: .named(ProfileScroll.space)).maxY < collapseLine
                 } action: { onCollapsedChange($0) }
-                Text(profile.handleFormatted)
+                Text(levelRow == nil ? profile.questLevel.map { "\(profile.handleFormatted) · Level \($0)" } ?? profile.handleFormatted
+                                     : profile.handleFormatted)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if let levelRow { levelRow.padding(.top, 6) }
                 if !profile.bio.isEmpty {
                     Text(profile.bio)
                         .font(.callout)

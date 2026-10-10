@@ -34,7 +34,22 @@ enum Autopilot {
         /// (`card`, `page`) opens it a second later; `MEADOW_PILL_UNPLANTED`
         /// leaves the seed out, so the pill offers to plant the song.
         case pill
+        /// Explore with the Quests sheet open on a fixed board, for the
+        /// Figma comparison. `MEADOW_QUESTS` picks the frame (`QuestsFrame`).
+        case quests
     }
+
+    /// Which Figma frame the quests scene reproduces.
+    enum QuestsFrame: String {
+        case filled, scrolled, newcomer, done, offline, levelUp, tierUp, explore, profile
+
+        /// Explore and Profile frames show the entry points, not the sheet.
+        var opensSheet: Bool { self != .explore && self != .profile }
+    }
+
+    static let questsFrame: QuestsFrame? = scene == .quests || scene == .profile
+        ? ProcessInfo.processInfo.environment["MEADOW_QUESTS"].flatMap(QuestsFrame.init) ?? (scene == .quests ? .filled : nil)
+        : nil
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)
 

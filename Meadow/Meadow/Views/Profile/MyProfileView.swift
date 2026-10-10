@@ -17,6 +17,7 @@ struct MyProfileView: View {
     @State private var isCollapsed = false
     @State private var postCount: Int?
     @State private var isSearching = false
+    @State private var showQuests = false
 
     var body: some View {
         NavigationStack {
@@ -28,10 +29,11 @@ struct MyProfileView: View {
                         // avatar and name. Here it pushes them down.
                         ToastSlot(top: topInset + 4, bottom: 8).padding(.horizontal, 16)
                         ProfileHeaderView(
-                            profile: me,
+                            profile: withQuestBadge(me),
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
                             onFollowing: { followList = .init(direction: .following, userID: me.id) },
                             badge: profileBadge,
+                            levelRow: levelRow,
                             collapseLine: topInset,
                             onCollapsedChange: { isCollapsed = $0 }) {
                             EmptyView()
@@ -95,6 +97,7 @@ struct MyProfileView: View {
                 await model.reloadProfile()
                 await loadPostCount()
                 await model.loadGarden(maxAge: 60)
+                if model.quests.board == nil { model.refreshQuests() }
             }
             // Your own posts change from anywhere (the tab bar's composer, a
             // post's menu), and the header's count follows without a reload.
@@ -106,10 +109,34 @@ struct MyProfileView: View {
             .sheet(isPresented: $showEdit) {
                 EditProfileSheet()
             }
+            .sheet(isPresented: $showQuests) {
+                QuestsView()
+                    .presentationDetents([.medium, .large])
+                    .presentationBackground(Meadow.Quest.sheet)
+                    .presentationDragIndicator(.visible)
+            }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
                     }
+    }
+
+    /// Your level, above the stats so it reads as identity. Only once the
+    /// server grants XP: an older server has no levels to show.
+    private var levelRow: AnyView? {
+        guard let board = model.quests.board, board.grantsRewards else { return nil }
+        return AnyView(ProfileLevelRow(progress: board.progress) { showQuests = true })
+    }
+
+    /// The board is fresher than the profile fetch: a tier earned a moment
+    /// ago shows beside your name straight away.
+    private func withQuestBadge(_ profile: UserProfile) -> UserProfile {
+        guard let board = model.quests.board, board.grantsRewards else { return profile }
+        let progress = board.progress
+        var profile = profile
+        profile.questLevel = progress.level.level
+        profile.questBadge = progress.showBadge ? progress.badge : nil
+        return profile
     }
 
     /// Nothing to offer during the beta, so the name stands on its own.
