@@ -212,6 +212,9 @@ final class QuestRulesTests: XCTestCase {
               "toasts collapse")
         check(QuestCenter.localBoard(activity: QuestActivity(), now: monday).readyCount == 0,
               "an old server's board claims nothing")
+        check(QuestText.xp(QuestProgress(xp: QuestLevels.totalXP(toReach: 23) + 480)) == "480 / 650 XP",
+              "XP within the level")
+        check(QuestText.xp(QuestProgress(xp: 40_000)) == "40000 XP", "the total at the top level")
     }
 }
 

@@ -43,7 +43,7 @@ struct QuestHeader: View {
     }
 
     @ViewBuilder private func xpLines(_ level: LevelProgress) -> some View {
-        Text(level.isMax ? "\(progress.xp) XP" : "\(level.xpIntoLevel) / \(level.xpForLevel) XP")
+        Text(QuestText.xp(progress))
             .font(.system(.headline, design: .rounded).weight(.bold))
             .contentTransition(.numericText(value: Double(progress.xp)))
         Spacer(minLength: 8)
@@ -196,7 +196,7 @@ struct CollapsedQuestHeader: View {
             QuestRankBadge(tier: progress.badge, size: 22)
             Text("Level \(level.level)").font(.subheadline.weight(.semibold))
             XPBar(fraction: level.fraction, height: 6).frame(maxWidth: 150)
-            Text(level.isMax ? "\(progress.xp) XP" : "\(level.xpIntoLevel) / \(level.xpForLevel) XP")
+            Text(QuestText.xp(progress))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .layoutPriority(1)

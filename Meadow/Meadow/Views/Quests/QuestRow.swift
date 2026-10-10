@@ -81,15 +81,15 @@ struct QuestRow: View {
     }
 
     private var words: some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(quest.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(quest.state == .claimed ? .secondary : .primary)
-                Text(QuestText.subtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards))
-                    .font(.footnote)
-                    .foregroundStyle(quest.state == .ready && grantsRewards ? Meadow.link : .secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(quest.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(quest.state == .claimed ? .secondary : .primary)
+            Text(QuestText.subtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards))
+                .font(.footnote)
+                .foregroundStyle(quest.state == .ready && grantsRewards ? Meadow.link : .secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var canClaim: Bool { grantsRewards && quest.state == .ready }

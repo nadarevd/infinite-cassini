@@ -68,6 +68,12 @@ enum QuestText {
         return minutes >= 60 ? "New in \(minutes / 60) h" : "New in \(minutes) min"
     }
 
+    /// "480 / 650 XP", or the total at the top level.
+    static func xp(_ progress: QuestProgress) -> String {
+        let level = progress.level
+        return level.isMax ? "\(progress.xp) XP" : "\(level.xpIntoLevel) / \(level.xpForLevel) XP"
+    }
+
     /// "Three new quests in 5 h 12 min."
     static func allDoneDetail(_ reset: Date, now: Date = .now) -> String {
         let minutes = max(1, Int(reset.timeIntervalSince(now) / 60))
@@ -78,8 +84,7 @@ enum QuestText {
     private static func isWalk(_ quest: Quest) -> Bool { quest.symbolName == "figure.walk" }
 
     private static func amount(_ value: Int, _ quest: Quest) -> String {
-        guard isWalk(quest) else { return "\(value)" }
-        guard quest.target >= 1000 else { return "\(value)" }
+        guard isWalk(quest), quest.target >= 1000 else { return "\(value)" }
         return (Double(value) / 1000).formatted(.number.precision(.fractionLength(0...1)))
     }
 
