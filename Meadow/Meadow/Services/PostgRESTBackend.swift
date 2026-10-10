@@ -59,7 +59,7 @@ final class PostgRESTBackend: MeadowBackend {
     /// `headers` overrides the defaults set below, which is how a caller asks
     /// for a different `Prefer` — `resolution=ignore-duplicates`, so blocking
     /// somebody twice succeeds instead of failing on the primary key.
-    private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
+    func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
                          body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
         try await send(path, method: method, query: query, body: body, headers: headers).data
     }
@@ -139,12 +139,12 @@ final class PostgRESTBackend: MeadowBackend {
 
     /// The typed spelling of `rpc(_:params:)`, for new calls: the body is
     /// `Encodable`, so nothing new goes through `JSONSerialization`.
-    private func rpc<T: Decodable, Body: Encodable>(_ name: String, body: Body) async throws -> T {
+    func rpc<T: Decodable, Body: Encodable>(_ name: String, body: Body) async throws -> T {
         let data = try await request("rpc/\(name)", method: "POST", body: try JSONEncoder().encode(body))
         return try decoder.decode(T.self, from: data)
     }
 
-    private struct NoParams: Encodable {}
+    struct NoParams: Encodable {}
 
     private struct Position: Encodable {
         var lat: Double
@@ -251,9 +251,12 @@ final class PostgRESTBackend: MeadowBackend {
         var following_count: Int?
         var seeds_planted: Int?
         var seeds_collected: Int?
+        // 028. Absent on an older server, so optional like the rest.
+        var quest_level: Int?
+        var quest_badge_tier: String?
 
         func asProfile() -> UserProfile {
-            UserProfile(
+            var profile = UserProfile(
                 id: id,
                 handle: handle,
                 displayName: display_name,
@@ -272,6 +275,9 @@ final class PostgRESTBackend: MeadowBackend {
                 followingCount: following_count ?? 0,
                 seedsPlanted: seeds_planted ?? 0,
                 seedsCollected: seeds_collected ?? 0)
+            profile.questLevel = quest_level
+            profile.questBadge = quest_badge_tier.flatMap(RankTier.init(rawValue:))
+            return profile
         }
     }
 
@@ -672,6 +678,7 @@ final class PostgRESTBackend: MeadowBackend {
         var actor_is_curator: Bool?
         var actor_is_official: Bool?
         var is_pinned: Bool?
+        var actor_badge_tier: String?
 
         struct MediaRow: Decodable {
             var id: UUID
@@ -708,7 +715,8 @@ final class PostgRESTBackend: MeadowBackend {
                                      avatarURL: actor_avatar_url.flatMap(URL.init(string:)),
                                      isPremium: actor_is_premium ?? false,
                                      isCurator: actor_is_curator ?? false,
-                                     isOfficial: actor_is_official ?? false),
+                                     isOfficial: actor_is_official ?? false,
+                                     badgeTier: actor_badge_tier.flatMap(RankTier.init(rawValue:))),
                 createdAt: created_at,
                 payload: payload,
                 counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),

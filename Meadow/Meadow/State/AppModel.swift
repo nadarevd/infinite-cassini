@@ -420,12 +420,12 @@ final class AppModel {
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
     private var nearestAskedAt: Date?
-    private(set) var quests: [Quest] = QuestFactory.weeklyQuests()
+    /// The quest board, claims and celebrations. See there.
+    private(set) var quests: QuestCenter
     private(set) var activity: [DailyActivity] = []
 
     private var lastFetchCoordinate: CLLocationCoordinate2D?
     private var bootstrapped = false
-    private var completedQuestIDs: Set<String> = []
     private var communityTimer: Timer?
 
     // MARK: - Init
@@ -508,6 +508,7 @@ final class AppModel {
 
         notifications = NotificationInbox(backend: resolvedBackend)
         posts = PostActions(backend: resolvedBackend, toasts: toasts)
+        quests = QuestCenter(backend: resolvedBackend)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
         myMeadow = MyMeadowPlaylist(library: resolvedBackend is MockBackend
@@ -518,7 +519,6 @@ final class AppModel {
                                           : SystemMusicQueue())
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider, auth: resolvedAuth)
 
-        completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
         location.distanceLog = distance
         collectSession = CollectSession(location: location, toasts: toasts,
                                         autoCollectEnabled: loadedSettings.autoCollectEnabled)
@@ -1137,14 +1137,12 @@ final class AppModel {
         // person was, never refetches and the map stays empty.
         lastFetchCoordinate = nil
         player.stop()
-        completedQuestIDs = []
-        UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
         myMeadow.forget()
         settings.lastBufferExportAt = nil
         allowance = .standard
         nearestSeed = .unknown
         nearestAskedAt = nil
-        quests = QuestFactory.weeklyQuests()
+        quests.clear()
         homePlace = nil
         UserDefaults.standard.removeObject(forKey: ActivityFeed.showsEveryoneKey)
         distance.clear()
@@ -1231,42 +1229,42 @@ final class AppModel {
 
     // MARK: - Quests
 
-    private var walkedThisWeekMeters: Double {
-        distance.total(in: DateInterval(start: QuestFactory.currentWeekStart, end: .now))
-    }
-
     private func refreshWeeklyCounters() async {
         allowance = (try? await backend.plantingAllowance()) ?? .standard
     }
 
+    /// Reloads the quest board. Counting happens on the server; the app only
+    /// reports today's walk, which it measures and the server cannot.
     func refreshQuests() {
-        let weekStart = QuestFactory.currentWeekStart
-        let collectedThisWeek = collectedSeeds.filter { ($0.collectedAt ?? .distantPast) >= weekStart }
-        let genresThisWeek = Set(collectedThisWeek.compactMap { $0.track.genre })
-
-        Task {
-            let likes = (try? await backend.likesGivenThisWeek()) ?? 0
-            var updated = QuestFactory.weeklyQuests()
-            for index in updated.indices {
-                switch updated[index].id {
-                case "collect-5":  updated[index].progress = collectedThisWeek.count
-                case "plant-3":    updated[index].progress = plantsThisWeek
-                case "walk-2000":  updated[index].progress = Int(walkedThisWeekMeters)
-                case "genres-3":   updated[index].progress = genresThisWeek.count
-                case "like-5":     updated[index].progress = likes
-                default: break
-                }
-            }
-            for quest in updated where quest.isComplete && !completedQuestIDs.contains(quest.id) {
-                completedQuestIDs.insert(quest.id)
-                UserDefaults.standard.set(Array(completedQuestIDs), forKey: "meadow.completedQuests")
-                toasts.show("Quest complete: \(quest.title) 🏆", symbol: "trophy.fill")
-                if settings.notificationsEnabled {
-                    NotificationService.notifyQuestComplete(quest)
-                }
-            }
-            quests = updated
+        #if DEBUG
+        if let frame = Autopilot.questsFrame {
+            quests.showFixture(QuestFixtures.board(frame), load: frame == .offline ? .failed : .loaded,
+                               keep: QuestFixtures.keptClaims, celebration: QuestFixtures.celebration(frame))
+            if frame == .scrolled { quests.scrollTarget = "genres-3" }
+            return
         }
+        #endif
+        Task {
+            let walkedToday = Int(distance.total(in: DateInterval(start: QuestFactory.dayStart(), end: .now)))
+            let before = quests.toast?.id
+            await quests.refresh(walkedToday: walkedToday, fallback: localQuestActivity)
+            if let toast = quests.toast, toast.id != before, settings.notificationsEnabled {
+                NotificationService.notify(title: toast.title, body: toast.subtitle)
+            }
+        }
+    }
+
+    /// What an older server without 028 gets: the counts this app has always
+    /// kept. Likes arrive as a weekly number, so they are dated Monday:
+    /// right for the weekly board, which is all that board shows.
+    private func localQuestActivity() async -> QuestActivity {
+        let likes = (try? await backend.likesGivenThisWeek()) ?? 0
+        let weekStart = QuestFactory.currentWeekStart
+        return QuestActivity(
+            collected: collectedSeeds.compactMap { seed in seed.collectedAt.map { .init(at: $0, genre: seed.track.genre) } },
+            planted: plantedSeeds.map { .init(at: $0.createdAt, placeIDs: $0.placeIDs) },
+            likes: Array(repeating: weekStart, count: likes),
+            walkedByDay: [weekStart: Int(distance.total(in: DateInterval(start: weekStart, end: .now)))])
     }
 
     // MARK: - Stats
@@ -1337,8 +1335,7 @@ final class AppModel {
         me = nil
         bootstrapped = false
         lastFetchCoordinate = nil
-        UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
-        completedQuestIDs = []
+        quests.clear()
         await start()
     }
 }

@@ -134,7 +134,8 @@ extension SeedComment {
 extension UserProfile {
     var actor: ActivityActor {
         ActivityActor(id: id, displayName: displayName, handle: handle, avatarURL: avatarURL,
-                      isPremium: isPremium, isCurator: isCurator, isOfficial: isOfficial)
+                      isPremium: isPremium, isCurator: isCurator, isOfficial: isOfficial,
+                      badgeTier: questBadge)
     }
 }
 

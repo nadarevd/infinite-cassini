@@ -40,6 +40,8 @@ final class MockBackend: MeadowBackend {
         /// Your inbox. Collapsed rows, so this grows with the number of
         /// things that happen *to* you rather than with the number of events.
         var notifications: [MeadowNotification] = []
+        /// Your quest XP, claims and skins (028's ledger, kept locally).
+        var questLedger = QuestLedger()
         var worldSeeded = false
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
@@ -76,6 +78,7 @@ final class MockBackend: MeadowBackend {
             repostCounts  = value(.repostCounts, [:])
             pinnedPosts   = value(.pinnedPosts, [:])
             notifications = value(.notifications, [])
+            questLedger   = value(.questLedger, QuestLedger())
             worldSeeded   = value(.worldSeeded, false)
         }
     }
@@ -537,9 +540,13 @@ final class MockBackend: MeadowBackend {
     private func activity(id: UUID, author: UserProfile, at date: Date,
                           payload: Activity.Payload, place: String? = nil,
                           likes: Int, comments: Int) -> Activity {
-        Activity(
+        var actor = author.actor
+        if author.id == db.me.id, db.questLedger.showBadge {
+            actor.badgeTier = RankTier.forLevel(QuestLevels.level(forXP: db.questLedger.xp))
+        }
+        return Activity(
             id: id,
-            actor: author.actor,
+            actor: actor,
             createdAt: date,
             payload: payload,
             counts: .init(likes: likes, comments: comments,
@@ -810,6 +817,9 @@ final class MockBackend: MeadowBackend {
         me.seedsCollected = db.myCollections.count
         me.followingCount = db.myFollows.count
         me.followerCount = db.myFollowers.count
+        let level = QuestLevels.level(forXP: db.questLedger.xp)
+        me.questLevel = level
+        me.questBadge = db.questLedger.showBadge ? RankTier.forLevel(level) : nil
         return me
     }
 
@@ -981,6 +991,39 @@ final class MockBackend: MeadowBackend {
             }.count
             return DailyActivity(date: day, planted: planted, collected: collected)
         }
+    }
+
+    // MARK: - Quests
+
+    /// What the quests count, from the demo world, as 028 counts it.
+    private var questActivity: QuestActivity {
+        let genres = Dictionary(db.seeds.map { ($0.id, $0.track.genre) }, uniquingKeysWith: { first, _ in first })
+        return QuestActivity(
+            collected: db.myCollections.map { .init(at: $0.value, genre: genres[$0.key] ?? nil) },
+            planted: db.seeds.filter { $0.planterID == db.me.id }.map { .init(at: $0.createdAt, placeIDs: $0.placeIDs) },
+            likes: db.likeEvents,
+            walkedByDay: db.questLedger.walkedByDay)
+    }
+
+    func questBoard() async throws -> QuestBoard {
+        QuestBoard(quests: db.questLedger.quests(activity: questActivity), progress: db.questLedger.progress(),
+                   grantsRewards: true, syncedAt: .now)
+    }
+
+    func claimQuest(_ id: String) async throws -> QuestClaim {
+        let claim = try db.questLedger.claim(id, activity: questActivity)
+        save()
+        return claim
+    }
+
+    func recordWalk(meters: Int) async throws {
+        db.questLedger.recordWalk(meters: meters)
+        save()
+    }
+
+    func setQuestBadgeVisible(_ visible: Bool) async throws {
+        db.questLedger.showBadge = visible
+        save()
     }
 
     // MARK: - Notifications

@@ -150,6 +150,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }()
 
     func requestPermission(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        #if DEBUG
+        // The quest frames are screenshots; the system prompt would cover them.
+        if Autopilot.questsFrame != nil { return }
+        #endif
         Self.note("requestWhenInUseAuthorization from \(file):\(line) \(caller)")
         manager.requestWhenInUseAuthorization()
     }
