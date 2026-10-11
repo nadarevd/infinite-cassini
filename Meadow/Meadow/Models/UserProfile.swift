@@ -24,6 +24,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
     /// round trip drops it. Decoding tolerates that — it simply comes back nil.
     var favoriteTrack: MusicTrack?
     var markerSkin: MarkerSkin
+    var markerShape: MarkerShape = .circle
     var joinedAt: Date
     var isPremium: Bool = false
     /// One of Meadow's own accounts. Read-only: only the owner sets it, on
@@ -32,6 +33,11 @@ struct UserProfile: Identifiable, Codable, Hashable {
     /// The account that speaks for Meadow itself (023). Read-only like
     /// `isCurator`; set with `curator.sh official grant <email>`.
     var isOfficial: Bool = false
+    /// Quest level (028). Public: everyone sees "Level N", never the bar.
+    /// Nil from a server without 028, which has no levels to show.
+    var questLevel: Int?
+    /// The rank badge, nil below level 5 or when its owner hides it.
+    var questBadge: RankTier?
 
     // Social counters.
     var followerCount: Int = 0
@@ -66,11 +72,14 @@ struct UserProfile: Identifiable, Codable, Hashable {
         website         = value(.website, nil)
         location        = value(.location, nil)
         favoriteTrack   = value(.favoriteTrack, nil)
-        markerSkin      = value(.markerSkin, .classic)
+        markerSkin      = value(.markerSkin, .matte)
+        markerShape     = value(.markerShape, .circle)
         joinedAt        = value(.joinedAt, .now)
         isPremium       = value(.isPremium, false)
         isCurator       = value(.isCurator, false)
         isOfficial      = value(.isOfficial, false)
+        questLevel      = value(.questLevel, nil)
+        questBadge      = value(.questBadge, nil)
         followerCount   = value(.followerCount, 0)
         followingCount  = value(.followingCount, 0)
         seedsPlanted    = value(.seedsPlanted, 0)
@@ -82,7 +91,8 @@ struct UserProfile: Identifiable, Codable, Hashable {
     init(id: UUID, handle: String, displayName: String, bio: String = "",
          avatarURL: URL? = nil, bannerURL: URL? = nil,
          website: URL? = nil, location: String? = nil, favoriteTrack: MusicTrack? = nil,
-         markerSkin: MarkerSkin = .classic, joinedAt: Date = .now, isPremium: Bool = false,
+         markerSkin: MarkerSkin = .matte, markerShape: MarkerShape = .circle,
+         joinedAt: Date = .now, isPremium: Bool = false,
          isCurator: Bool = false, isOfficial: Bool = false,
          followerCount: Int = 0, followingCount: Int = 0,
          seedsPlanted: Int = 0, seedsCollected: Int = 0,
@@ -97,6 +107,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
         self.location = location
         self.favoriteTrack = favoriteTrack
         self.markerSkin = markerSkin
+        self.markerShape = markerShape
         self.joinedAt = joinedAt
         self.isPremium = isPremium
         self.isCurator = isCurator
@@ -115,32 +126,5 @@ struct UserProfile: Identifiable, Codable, Hashable {
         let words = displayName.split(separator: " ").prefix(2)
         let letters = words.compactMap { $0.first }.map(String.init).joined()
         return letters.isEmpty ? "?" : letters.uppercased()
-    }
-}
-
-/// Cosmetic ring around your planted seeds on everyone's map.
-enum MarkerSkin: String, Codable, CaseIterable, Identifiable {
-    case classic, gold, neon, vinyl
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .classic: return "Classic"
-        case .gold:    return "Gold"
-        case .neon:    return "Neon"
-        case .vinyl:   return "Vinyl"
-        }
-    }
-
-    var requiresPremium: Bool { self != .classic }
-
-    var ringColor: Color {
-        switch self {
-        case .classic: return .accentColor
-        case .gold:    return Color(red: 0.95, green: 0.78, blue: 0.30)
-        case .neon:    return Color(red: 0.45, green: 0.95, blue: 0.85)
-        case .vinyl:   return Color(red: 0.75, green: 0.55, blue: 0.95)
-        }
     }
 }

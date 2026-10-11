@@ -148,6 +148,10 @@ protocol MeadowBackend: AnyObject {
     func currentProfile() async throws -> UserProfile
     func profile(_ id: UUID) async throws -> UserProfile
     func updateProfile(_ profile: UserProfile) async throws
+    /// The marker skins you own (029's `user_marker_skins`).
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin>
+    /// Equips a skin you own, in a shape. Refused with MWS01 otherwise (029).
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws
     /// Whether a handle is free. Advisory, never a guarantee — somebody can
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.
@@ -181,6 +185,17 @@ protocol MeadowBackend: AnyObject {
 
     // Stats
     func activity(days: Int) async throws -> [DailyActivity]
+
+    // Quests (028)
+    /// The board with server-evaluated progress, and your standing. Throws
+    /// `MeadowBackendError.unsupported` while the server has no 028, so the
+    /// app can fall back to the board it counts itself.
+    func questBoard() async throws -> QuestBoard
+    /// Claims a finished quest. Safe to repeat: a second claim grants nothing.
+    func claimQuest(_ id: String) async throws -> QuestClaim
+    /// Today's metres walked, measured on the device. Only ever grows.
+    func recordWalk(meters: Int) async throws
+    func setQuestBadgeVisible(_ visible: Bool) async throws
 }
 
 /// Which side of the follow graph a list is showing.

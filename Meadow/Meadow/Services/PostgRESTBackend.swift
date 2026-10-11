@@ -59,7 +59,7 @@ final class PostgRESTBackend: MeadowBackend {
     /// `headers` overrides the defaults set below, which is how a caller asks
     /// for a different `Prefer` — `resolution=ignore-duplicates`, so blocking
     /// somebody twice succeeds instead of failing on the primary key.
-    private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
+    func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
                          body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
         try await send(path, method: method, query: query, body: body, headers: headers).data
     }
@@ -144,7 +144,7 @@ final class PostgRESTBackend: MeadowBackend {
         return try decoder.decode(T.self, from: data)
     }
 
-    private struct NoParams: Encodable {}
+    struct NoParams: Encodable {}
 
     private struct Position: Encodable {
         var lat: Double
@@ -189,6 +189,8 @@ final class PostgRESTBackend: MeadowBackend {
         /// Only `nearby_seeds` returns this — the garden is a list, not
         /// markers — so it is optional rather than assumed.
         var planter_marker_skin: String?
+        /// 029; absent from older servers, which only had circles.
+        var planter_marker_shape: String?
         /// Also `nearby_seeds` only (021).
         var planter_is_curator: Bool?
         var planter_is_official: Bool?
@@ -225,7 +227,8 @@ final class PostgRESTBackend: MeadowBackend {
                 commentCount: comment_count ?? 0)
             seed.isCollectedByMe = collected_by_me ?? false
             seed.isLikedByMe = liked_by_me ?? false
-            seed.planterMarkerSkin = MarkerSkin(rawValue: planter_marker_skin ?? "") ?? .classic
+            seed.planterMarkerSkin = planter_marker_skin.map(MarkerSkin.init(rawValue:)) ?? .matte
+            seed.planterMarkerShape = planter_marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle
             seed.planterIsCurator = planter_is_curator ?? false
             seed.planterIsOfficial = planter_is_official ?? false
             return seed
@@ -242,6 +245,7 @@ final class PostgRESTBackend: MeadowBackend {
         var website: String?
         var location: String?
         var marker_skin: String?
+        var marker_shape: String?
         var favorite_track: MusicTrack?
         var is_premium: Bool?
         var is_curator: Bool?
@@ -251,9 +255,12 @@ final class PostgRESTBackend: MeadowBackend {
         var following_count: Int?
         var seeds_planted: Int?
         var seeds_collected: Int?
+        // 028. Absent on an older server, so optional like the rest.
+        var quest_level: Int?
+        var quest_badge_tier: String?
 
         func asProfile() -> UserProfile {
-            UserProfile(
+            var profile = UserProfile(
                 id: id,
                 handle: handle,
                 displayName: display_name,
@@ -263,7 +270,8 @@ final class PostgRESTBackend: MeadowBackend {
                 website: ProfileLinks.openableWebsite(website.flatMap(URL.init(string:))),
                 location: location.flatMap(ProfileLinks.location),
                 favoriteTrack: favorite_track,
-                markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
+                markerSkin: marker_skin.map(MarkerSkin.init(rawValue:)) ?? .matte,
+                markerShape: marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle,
                 joinedAt: created_at,
                 isPremium: is_premium ?? false,
                 isCurator: is_curator ?? false,
@@ -272,6 +280,9 @@ final class PostgRESTBackend: MeadowBackend {
                 followingCount: following_count ?? 0,
                 seedsPlanted: seeds_planted ?? 0,
                 seedsCollected: seeds_collected ?? 0)
+            profile.questLevel = quest_level
+            profile.questBadge = quest_badge_tier.flatMap(RankTier.init(rawValue:))
+            return profile
         }
     }
 
@@ -672,6 +683,7 @@ final class PostgRESTBackend: MeadowBackend {
         var actor_is_curator: Bool?
         var actor_is_official: Bool?
         var is_pinned: Bool?
+        var actor_badge_tier: String?
 
         struct MediaRow: Decodable {
             var id: UUID
@@ -708,7 +720,8 @@ final class PostgRESTBackend: MeadowBackend {
                                      avatarURL: actor_avatar_url.flatMap(URL.init(string:)),
                                      isPremium: actor_is_premium ?? false,
                                      isCurator: actor_is_curator ?? false,
-                                     isOfficial: actor_is_official ?? false),
+                                     isOfficial: actor_is_official ?? false,
+                                     badgeTier: actor_badge_tier.flatMap(RankTier.init(rawValue:))),
                 createdAt: created_at,
                 payload: payload,
                 counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),
@@ -1149,6 +1162,22 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("profiles", method: "PATCH",
                               query: [URLQueryItem(name: "id", value: "eq.\(profile.id.uuidString)")],
                               body: body)
+    }
+
+    // MARK: - Marker skins
+
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
+        struct Row: Decodable { var skin_id: String }
+        let data = try await request("user_marker_skins", query: [
+            URLQueryItem(name: "select", value: "skin_id"),
+            URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)")
+        ])
+        return Set(try decoder.decode([Row].self, from: data).map { MarkerSkin(rawValue: $0.skin_id) })
+    }
+
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
+        struct Body: Encodable { var skin: String; var shape: String }
+        let _: String = try await rpc("equip_marker_skin", body: Body(skin: skin.rawValue, shape: shape.rawValue))
     }
 
     // MARK: - Moderation

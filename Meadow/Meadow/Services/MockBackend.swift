@@ -40,7 +40,11 @@ final class MockBackend: MeadowBackend {
         /// Your inbox. Collapsed rows, so this grows with the number of
         /// things that happen *to* you rather than with the number of events.
         var notifications: [MeadowNotification] = []
+        /// Your quest XP, claims and skins (028's ledger, kept locally).
+        var questLedger = QuestLedger()
         var worldSeeded = false
+        /// Skins granted beyond the free ones (029's `user_marker_skins`).
+        var myMarkerSkins: Set<MarkerSkin> = []
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
             self.me = me
@@ -76,7 +80,9 @@ final class MockBackend: MeadowBackend {
             repostCounts  = value(.repostCounts, [:])
             pinnedPosts   = value(.pinnedPosts, [:])
             notifications = value(.notifications, [])
+            questLedger   = value(.questLedger, QuestLedger())
             worldSeeded   = value(.worldSeeded, false)
+            myMarkerSkins = value(.myMarkerSkins, [])
         }
     }
 
@@ -129,12 +135,13 @@ final class MockBackend: MeadowBackend {
     /// Everyone but you — for follow lists and suggestions.
     private var otherProfiles: [UserProfile] { db.profiles + MockFixtures.crowd }
 
-    init() {
+    /// `fileURL` is for tests, so they never write into the demo world on the device.
+    init(fileURL: URL? = nil) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        fileURL = support.appendingPathComponent("meadow-mock.json")
+        self.fileURL = fileURL ?? support.appendingPathComponent("meadow-mock.json")
 
-        if let data = try? Data(contentsOf: fileURL),
+        if let data = try? Data(contentsOf: self.fileURL),
            let loaded = try? JSONDecoder().decode(Database.self, from: data) {
             db = loaded
         } else {
@@ -145,7 +152,7 @@ final class MockBackend: MeadowBackend {
                     displayName: "Wanderer",
                     bio: "Just planted my first seed 🌱",
                     avatarURL: MockFixtures.demoPhoto("1534528741775-53994a69daeb", width: 320),
-                    markerSkin: .classic,
+                    markerSkin: .matte,
                     joinedAt: .now),
                 profiles: MockFixtures.personas,
                 seeds: [],
@@ -269,7 +276,8 @@ final class MockBackend: MeadowBackend {
         // Resolved from the planter, the way the server's join does it, so a
         // skin chosen now applies to seeds already planted.
         let planter = allProfiles.first { $0.id == seed.planterID }
-        seed.planterMarkerSkin = planter?.isPremium == true ? planter?.markerSkin ?? .classic : .classic
+        seed.planterMarkerSkin = planter?.markerSkin ?? .matte
+        seed.planterMarkerShape = planter?.markerShape ?? .circle
         seed.planterIsCurator = planter?.isCurator ?? false
         seed.planterIsOfficial = planter?.isOfficial ?? false
         return seed
@@ -537,9 +545,13 @@ final class MockBackend: MeadowBackend {
     private func activity(id: UUID, author: UserProfile, at date: Date,
                           payload: Activity.Payload, place: String? = nil,
                           likes: Int, comments: Int) -> Activity {
-        Activity(
+        var actor = author.actor
+        if author.id == db.me.id, db.questLedger.showBadge {
+            actor.badgeTier = RankTier.forLevel(QuestLevels.level(forXP: db.questLedger.xp))
+        }
+        return Activity(
             id: id,
-            actor: author.actor,
+            actor: actor,
             createdAt: date,
             payload: payload,
             counts: .init(likes: likes, comments: comments,
@@ -810,6 +822,9 @@ final class MockBackend: MeadowBackend {
         me.seedsCollected = db.myCollections.count
         me.followingCount = db.myFollows.count
         me.followerCount = db.myFollowers.count
+        let level = QuestLevels.level(forXP: db.questLedger.xp)
+        me.questLevel = level
+        me.questBadge = db.questLedger.showBadge ? RankTier.forLevel(level) : nil
         return me
     }
 
@@ -896,6 +911,27 @@ final class MockBackend: MeadowBackend {
         save()
     }
 
+    // MARK: - Marker skins
+
+    /// Free skins, plus what was granted, plus what you already wear: the
+    /// demo world's answer to 029's migration of today's skins. Quest rewards
+    /// are skins you own (030), read from the ledger so older saved ledgers
+    /// are backfilled too.
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
+        let free = MarkerSkinCatalog.bundled.skins.filter { $0.availability == .free }.map(\.id)
+        let earned = db.questLedger.skins.compactMap { QuestLevels.skinBySlot[$0.slot] }
+        return Set(free).union(db.myMarkerSkins).union(earned).union([db.me.markerSkin])
+    }
+
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
+        guard try await ownedMarkerSkins().contains(skin) else {
+            throw BackendError.constraint(code: "MWS01", message: "You don't own that marker skin yet.")
+        }
+        db.me.markerSkin = skin
+        db.me.markerShape = shape
+        save()
+    }
+
     func updateProfile(_ profile: UserProfile) async throws {
         guard profile.id == db.me.id else { return }
         // The song as `PostgRESTBackend` would send it, then the server's guard
@@ -903,6 +939,9 @@ final class MockBackend: MeadowBackend {
         var profile = profile
         profile.favoriteTrack = ProfilePatch(profile).favoriteTrack
         try Self.guardFavoriteTrack(profile.favoriteTrack)
+        // The skin is equipped through `equipMarkerSkin`, never the profile patch.
+        profile.markerSkin = db.me.markerSkin
+        profile.markerShape = db.me.markerShape
         db.me = profile
         save()
     }
@@ -981,6 +1020,42 @@ final class MockBackend: MeadowBackend {
             }.count
             return DailyActivity(date: day, planted: planted, collected: collected)
         }
+    }
+
+    // MARK: - Quests
+
+    /// What the quests count, from the demo world, as 028 counts it.
+    private var questActivity: QuestActivity {
+        let genres = Dictionary(db.seeds.map { ($0.id, $0.track.genre) }, uniquingKeysWith: { first, _ in first })
+        return QuestActivity(
+            collected: db.myCollections.map { .init(at: $0.value, genre: genres[$0.key] ?? nil) },
+            planted: db.seeds.filter { $0.planterID == db.me.id }.map { .init(at: $0.createdAt, placeIDs: $0.placeIDs) },
+            likes: db.likeEvents,
+            walkedByDay: db.questLedger.walkedByDay)
+    }
+
+    func questBoard() async throws -> QuestBoard {
+        QuestBoard(quests: db.questLedger.quests(activity: questActivity), progress: db.questLedger.progress(),
+                   grantsRewards: true, syncedAt: .now)
+    }
+
+    func claimQuest(_ id: String) async throws -> QuestClaim {
+        let claim = try db.questLedger.claim(id, activity: questActivity)
+        save()
+        return claim
+    }
+
+    func recordWalk(meters: Int) async throws {
+        let before = db.questLedger.walkedByDay
+        db.questLedger.recordWalk(meters: meters)
+        // Every sheet open sends the walk; rewriting the whole demo world
+        // for an unchanged number cost 100 ms on the main thread.
+        if db.questLedger.walkedByDay != before { save() }
+    }
+
+    func setQuestBadgeVisible(_ visible: Bool) async throws {
+        db.questLedger.showBadge = visible
+        save()
     }
 
     // MARK: - Notifications
@@ -1185,7 +1260,7 @@ final class MockBackend: MeadowBackend {
                 displayName: "Wanderer",
                 bio: "Just planted my first seed 🌱",
                 avatarURL: nil,
-                markerSkin: .classic,
+                markerSkin: .matte,
                 joinedAt: .now),
             profiles: MockFixtures.personas,
             seeds: [],

@@ -8,6 +8,7 @@ struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var cameraDistance: Double = 900
@@ -48,6 +49,15 @@ struct ExploreMapView: View {
                                thresholdMeters: Self.clusterRadiusPoints * metersPerPoint)
     }
 
+    /// The marker of the seed open in the player, or of the stack open in its sheet.
+    /// A seed only playing in the pill is not selected: tapping the map collapses
+    /// the card to the pill, and that is what shrinks its marker back.
+    private func isSelected(_ cluster: SeedCluster) -> Bool {
+        if cluster.id == selectedCluster?.id { return true }
+        guard model.seedPlayer.detent > .pill, let open = model.seedPlayer.seed?.id else { return false }
+        return cluster.isSingle && cluster.representative.id == open
+    }
+
     var body: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate, .pitch]) {
             if model.settings.mapLook == .custom {
@@ -67,14 +77,18 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
-            ForEach(clusters) { cluster in
-                Annotation("", coordinate: cluster.coordinate, anchor: .bottom) {
+            // The selected marker is declared last so it draws above its neighbours.
+            ForEach(clusters.sorted { !isSelected($0) && isSelected($1) }) { cluster in
+                Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.anchorUnit) {
                     Group {
                         if cluster.isSingle {
                             SeedMarkerView(seed: cluster.representative,
-                                           visibility: model.visibility(of: cluster.representative))
+                                           visibility: model.visibility(of: cluster.representative),
+                                           isSelected: isSelected(cluster),
+                                           viewer: model.me?.id)
                         } else {
-                            ClusterMarkerView(cluster: cluster) { !model.visibility(of: $0).isRevealed }
+                            ClusterMarkerView(cluster: cluster, isMystery: { !model.visibility(of: $0).isRevealed },
+                                              isSelected: isSelected(cluster))
                         }
                     }
                     .onTapGesture {
@@ -223,11 +237,22 @@ struct ExploreMapView: View {
                 try? await Task.sleep(for: .seconds(3))
                 showInbox = true
             }
+            if Autopilot.scene == .quests {
+                try? await Task.sleep(for: .seconds(2))
+                showQuests = Autopilot.questsFrame?.opensSheet ?? true
+                if Autopilot.questsFrame == .explore {
+                    model.quests.toast = QuestToast(title: "Forager complete", subtitle: "Claim 60 XP in Quests",
+                                                    questID: "collect-5")
+                }
+            }
             #endif
         }
         .sheet(isPresented: $showQuests) {
             QuestsView()
-                .presentationDetents([.medium, .large])
+                .presentationDetents(Self.questDetents)
+                .presentationBackground(Meadow.Quest.sheet)
+                // A swipe up grows the sheet before it scrolls the board.
+                .presentationContentInteraction(.resizes)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .presentationDragIndicator(.visible)
         }
@@ -272,7 +297,9 @@ struct ExploreMapView: View {
                     }
                 }
                 ToastSlot(top: 8)
+                questToast
             }
+            .animation(.bouncy, value: model.quests.toast)
 
             // Was bottom-leading, where the seed player kept covering it.
             if let remaining = model.remainingDropsThisWeek {
@@ -466,31 +493,34 @@ struct ExploreMapView: View {
     /// Quests live here rather than in the tab bar — they're a thing you do
     /// while you're out walking, not a destination.
     private var questsButton: some View {
-        let completed = model.quests.filter(\.isComplete).count
-
-        return Button {
+        QuestsButton(progress: model.quests.board?.progress.level.fraction ?? 0,
+                     ready: model.quests.readyCount) {
             showQuests = true
             model.analytics.log(.questsOpened)
-        } label: {
-            Image(systemName: "trophy.fill")
-                .font(.title3)
-                .frame(width: 40, height: 40)
-                .overlay(alignment: .topTrailing) {
-                    if completed > 0 {
-                        Text("\(completed)")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.accentColor, in: Capsule())
-                            .offset(x: 6, y: -4)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
         }
-        .glassEffect(.regular, in: .circle)
-        .accessibilityLabel(completed > 0 ? "Quests, \(completed) complete" : "Quests")
-        .animation(.bouncy, value: completed)
+    }
+
+    /// The design's frames are the large detent; the autopilot opens there.
+    private static var questDetents: Set<PresentationDetent> {
+        #if DEBUG
+        if Autopilot.questsFrame != nil { return [.large] }
+        #endif
+        return [.medium, .large]
+    }
+
+    @ViewBuilder private var questToast: some View {
+        if let toast = model.quests.toast {
+            QuestToastView(toast: toast) {
+                model.quests.scrollTarget = toast.questID
+                model.quests.toast = nil
+                showQuests = true
+            } dismiss: {
+                if model.quests.toast?.id == toast.id { model.quests.toast = nil }
+            }
+            .padding(.top, 8)
+            .frame(maxWidth: .infinity)
+            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+        }
     }
 
     // MARK: - Locate button

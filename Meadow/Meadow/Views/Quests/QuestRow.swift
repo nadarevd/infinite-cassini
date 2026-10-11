@@ -1,0 +1,184 @@
+import SwiftUI
+
+/// The 44 pt ring on a quest row (Figma `Progress ring`): a 3.5 pt arc over a
+/// grey track, a tinted disc while in progress, a filled one when ready,
+/// a grey check once claimed.
+struct QuestProgressRing: View {
+    var symbolName: String
+    var fraction: Double
+    var state: QuestState
+
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 44
+
+    var body: some View {
+        let line = size * 3.5 / 44
+        ZStack {
+            Circle().inset(by: line / 2).stroke(state == .claimed ? Color.secondary.opacity(0.5) : Meadow.Quest.track,
+                                                lineWidth: line)
+            // Nothing at zero: a round cap on an empty arc draws a green dot.
+            if state == .ready || (state == .inProgress && fraction > 0) {
+                Circle()
+                    .inset(by: line / 2)
+                    .trim(from: 0, to: state == .ready ? 1 : fraction)
+                    .stroke(Meadow.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            Circle()
+                .fill(discFill)
+                .padding(size * 6 / 44)
+            Image(systemName: state == .claimed ? "checkmark" : symbolName)
+                .font(.system(size: size * 13 / 44, weight: .medium))
+                .foregroundStyle(glyph)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private var discFill: Color {
+        switch state {
+        case .ready: Meadow.accent
+        case .inProgress: Meadow.accent.opacity(0.14)
+        case .claimed: .clear
+        }
+    }
+
+    private var glyph: Color {
+        switch state {
+        case .ready: Meadow.onBrand
+        case .inProgress: Meadow.accent
+        case .claimed: .secondary
+        }
+    }
+}
+
+/// One quest: ring, title and progress, then the reward or the Claim button.
+/// Equatable on what it draws, not on the claim closure, so a claim
+/// re-renders the one row that changed (`.equatable()` at the call site).
+struct QuestRow: View, Equatable {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var quest: Quest
+    var newcomer: Bool
+    var grantsRewards: Bool
+    var isClaiming: Bool
+    var onClaim: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            QuestProgressRing(symbolName: quest.symbolName, fraction: quest.fraction, state: quest.state)
+            // At accessibility sizes the reward goes under the words, so
+            // neither the title nor the Claim pill has to break.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) { words; trailing }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                words
+                trailing
+            }
+        }
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityActions {
+            if canClaim { Button("Claim \(quest.xp) XP for \(quest.title)", action: onClaim) }
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(quest.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(quest.state == .claimed ? .secondary : .primary)
+            Text(QuestText.subtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards))
+                .font(.footnote)
+                .foregroundStyle(quest.state == .ready && grantsRewards ? Meadow.link : .secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    nonisolated static func == (lhs: QuestRow, rhs: QuestRow) -> Bool {
+        lhs.quest == rhs.quest && lhs.newcomer == rhs.newcomer
+            && lhs.grantsRewards == rhs.grantsRewards && lhs.isClaiming == rhs.isClaiming
+    }
+
+    private var canClaim: Bool { grantsRewards && quest.state == .ready }
+
+    @ViewBuilder private var trailing: some View {
+        if canClaim {
+            MeadowRowAction(title: "Claim", isProminent: true, isEnabled: !isClaiming, action: onClaim)
+                .fixedSize()
+                .accessibilityLabel("Claim \(quest.xp) XP for \(quest.title)")
+        } else if grantsRewards {
+            QuestReward(primary: QuestText.reward(quest), secondary: quest.skinTier?.rewardLabel,
+                        isMuted: quest.state == .claimed)
+        }
+    }
+
+    private var accessibilityText: String {
+        let progress = QuestText.spokenSubtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards)
+        guard grantsRewards else { return "\(quest.title), \(progress)" }
+        let skin = quest.skinTier.map { " and a \($0.rewardLabel.lowercased())" } ?? ""
+        return "\(quest.title), \(progress), reward \(quest.xp) XP\(skin)"
+    }
+}
+
+/// "+80 XP" over "Rare skin", right-aligned.
+struct QuestReward: View {
+    var primary: String
+    var secondary: String?
+    var isMuted = false
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(primary)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundStyle(isMuted ? .tertiary : .primary)
+            if let secondary {
+                Text(secondary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize()
+    }
+}
+
+/// The milestone row for the next badge tier: progress by level, no claim.
+struct NextBadgeRow: View {
+    var tier: RankTier
+    var level: Int
+
+    var body: some View {
+        HStack(spacing: 14) {
+            QuestProgressRing(symbolName: "hexagon", fraction: Double(level) / Double(tier.minLevel),
+                              state: .inProgress)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(tier.title) badge").font(.subheadline.weight(.semibold))
+                Text("Level \(level) of \(tier.minLevel)").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            QuestReward(primary: "Badge", secondary: nil)
+        }
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A claimed quest in Completed.
+struct CompletedQuestRow: View {
+    var quest: CompletedQuest
+
+    var body: some View {
+        HStack(spacing: 14) {
+            QuestProgressRing(symbolName: quest.symbolName, fraction: 1, state: .claimed)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(quest.title).font(.subheadline.weight(.semibold))
+                Text(QuestText.claimedWhen(quest.claimedAt)).font(.footnote)
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            QuestReward(primary: "\(quest.xp) XP", secondary: nil, isMuted: true)
+        }
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
+    }
+}
