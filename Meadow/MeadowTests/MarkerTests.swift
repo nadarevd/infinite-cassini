@@ -196,11 +196,13 @@ final class MarkerTests: XCTestCase {
 
     // MARK: - Picker (11)
 
-    func testPickerOrderEquippedOwnedThenLockedByRarity() {
+    func testPickerOrderOwnedThenLockedByRarity() {
         let skins = MarkerSkinCatalog.bundled.skins
         let order = MarkerSkinOrder.sorted(skins, owned: [.matte, .glossy, .sparkle], equipped: .sparkle,
                                            showsPurchasable: false).map(\.id)
-        check(order.prefix(3) == [.sparkle, .matte, .glossy], "equipped first, then owned in catalogue order")
+        let other = MarkerSkinOrder.sorted(skins, owned: [.matte, .glossy, .sparkle], equipped: .matte,
+                                           showsPurchasable: false).map(\.id)
+        check(order == other && Set(order.prefix(3)) == [.matte, .glossy, .sparkle], "owned first; equipping never moves a tile")
         check(!order.contains(.metallicGold), "purchasable skins stay hidden in the beta")
         check(order.suffix(2) == [.cherryBlossom, .vinyl], "locked by rarity, the edition last")
         let rare = order.firstIndex(of: .frostedGlass) ?? 0, epic = order.firstIndex(of: .iridescent) ?? 0

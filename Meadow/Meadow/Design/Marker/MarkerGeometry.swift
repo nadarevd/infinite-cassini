@@ -7,6 +7,14 @@ enum MarkerGeometry {
     /// The map coordinate sits on the terminal centre.
     static let anchor = CGPoint(x: 24, y: 62)
     static var anchorUnit: UnitPoint { UnitPoint(x: anchor.x / size.width, y: anchor.y / size.height) }
+    /// How far decorations reach past the box to the left and top (Eldertree's
+    /// canopy, 61 × 77 pt), padded onto map annotations so nothing is clipped.
+    static let mapOverhang = CGSize(width: 14, height: 12)
+    /// `anchorUnit` for an annotation padded by `mapOverhang`.
+    static var mapAnchorUnit: UnitPoint {
+        UnitPoint(x: (anchor.x + mapOverhang.width) / (size.width + mapOverhang.width),
+                  y: (anchor.y + mapOverhang.height) / (size.height + mapOverhang.height))
+    }
 
     static let bodyCentre = CGPoint(x: 24, y: 24)
     static let bodyRadius: CGFloat = 24

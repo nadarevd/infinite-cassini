@@ -29,12 +29,6 @@ enum MarkerMotion {
     /// Figma's cubic-bezier(0.2, 0, 0, 1): fast start, long settle.
     static let fastOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.2, y: 0),
                                           endControlPoint: UnitPoint(x: 0, y: 1))
-    /// cubic-bezier(0.33, 0, 0.67, 1): the petals' gravity-ish fall.
-    static let fall = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.33, y: 0),
-                                       endControlPoint: UnitPoint(x: 0.67, y: 1))
-    /// cubic-bezier(0.4, 0, 1, 1): fades out.
-    static let fadeOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0),
-                                          endControlPoint: UnitPoint(x: 1, y: 1))
 
     /// One falling petal or blooming sparkle, in the unscaled 48 × 66 box.
     struct Particle: Sendable {
@@ -99,24 +93,24 @@ final class MarkerMotionStage {
     }
 }
 
-/// Cherry Blossom's petals. Built only while they play; they keep falling while selected.
+/// Cherry Blossom's petals: a steady fall, staggered, while selected.
 struct PetalBurst: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(MarkerMotion.petals.indices, id: \.self) { index in
-                FallingPetal(petal: MarkerMotion.petals[index])
+                FallingPetal(petal: MarkerMotion.petals[index], index: index)
             }
         }
         .markerOverlay()
     }
 }
 
-/// Sparkle's bloom: six stars grow, turn and drift outward, then fade.
+/// Sparkle's bloom: six stars twinkle in turn, drifting outward, continuously.
 struct SparkleBurst: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(MarkerMotion.sparkles.indices, id: \.self) { index in
-                BloomingSparkle(sparkle: MarkerMotion.sparkles[index])
+                BloomingSparkle(sparkle: MarkerMotion.sparkles[index], index: index)
             }
         }
         .markerOverlay()
@@ -131,50 +125,40 @@ private extension View {
     }
 }
 
-private struct ParticleFrame {
-    var offset = CGSize.zero
-    var turn: Double = 0
-    var scale: Double = 1
-    var opacity: Double = 1
+/// Where a particle is in its own cycle, 0..<1. Particles are spread evenly
+/// across the cycle, so the stream is continuous rather than a burst.
+private func cycle(_ date: Date, from start: Date, life: Double, index: Int, of count: Int) -> Double {
+    let elapsed = date.timeIntervalSince(start) + life * Double(index) / Double(count)
+    return elapsed.truncatingRemainder(dividingBy: life) / life
 }
 
 private struct FallingPetal: View {
     var petal: MarkerMotion.Particle
+    var index: Int
+    @State private var start = Date()
 
     var body: some View {
-        let life = MarkerMotion.petalLife - petal.delay
-        // Figma's petal: 5.5 × 6.5 pt plus its rose edge and contact shadow (exported at 2×).
-        Image("FallingPetal")
-            .resizable()
-            .frame(width: 11.89 / 2 * MarkerMotion.petalScale, height: 16.92 / 2 * MarkerMotion.petalScale)
-            .keyframeAnimator(initialValue: ParticleFrame(opacity: 0), repeating: true) { view, frame in
-                view.rotationEffect(.degrees(frame.turn)).offset(frame.offset).opacity(frame.opacity)
-            } keyframes: { _ in
-                KeyframeTrack(\.offset) {
-                    LinearKeyframe(.zero, duration: petal.delay)
-                    // A ±4 pt sine-ish drift while it falls.
-                    LinearKeyframe(CGSize(width: -9, height: petal.travel * 0.35), duration: life * 0.4,
-                                   timingCurve: MarkerMotion.fall)
-                    LinearKeyframe(CGSize(width: -1, height: petal.travel * 0.75), duration: life * 0.35)
-                    LinearKeyframe(CGSize(width: 6, height: petal.travel), duration: life * 0.25)
-                }
-                KeyframeTrack(\.turn) {
-                    LinearKeyframe(0, duration: petal.delay)
-                    LinearKeyframe(300, duration: life)
-                }
-                KeyframeTrack(\.opacity) {
-                    LinearKeyframe(0, duration: petal.delay)
-                    LinearKeyframe(1, duration: 0.05)
-                    LinearKeyframe(1, duration: life * 0.55)
-                    LinearKeyframe(0, duration: life * 0.45 - 0.05, timingCurve: MarkerMotion.fadeOut)
-                }
-            }
-            .position(petal.start)
+        TimelineView(.animation) { context in
+            let t = cycle(context.date, from: start, life: MarkerMotion.petalLife,
+                          index: index, of: MarkerMotion.petals.count)
+            let opacity = min(1, t / 0.08, (1 - t) / 0.35)
+            // Figma's petal: 5.5 × 6.5 pt plus its rose edge and contact shadow (exported at 2×).
+            Image("FallingPetal")
+                .resizable()
+                .frame(width: 11.89 / 2 * MarkerMotion.petalScale, height: 16.92 / 2 * MarkerMotion.petalScale)
+                .rotationEffect(.degrees(300 * t))
+                // A ±6 pt sway while it falls, gathering speed.
+                .offset(x: sin(t * 2 * .pi + Double(index)) * 6, y: petal.travel * (0.4 * t + 0.6 * t * t))
+                .opacity(opacity)
+                .position(petal.start)
+        }
     }
 }
 
 private struct BloomingSparkle: View {
     var sparkle: MarkerMotion.Particle
+    var index: Int
+    @State private var start = Date()
 
     /// Outward from the body centre, `distance` points.
     private func outward(_ distance: CGFloat) -> CGSize {
@@ -185,35 +169,20 @@ private struct BloomingSparkle: View {
     }
 
     var body: some View {
-        let life = MarkerMotion.sparkleLife - sparkle.delay
-        // The exported star is 8 pt wide at peak, plus 0.5 pt of contact shadow each side.
-        let side = sparkle.size / 8.03
-        Image("SparkleParticle")
-            .resizable()
-            .frame(width: 9.035 * side, height: 10.8 * side)
-            .keyframeAnimator(initialValue: ParticleFrame(offset: outward(-5), scale: 0, opacity: 1),
-                              repeating: true) { view, frame in
-                view.scaleEffect(frame.scale).rotationEffect(.degrees(frame.turn))
-                    .offset(frame.offset).opacity(frame.opacity)
-            } keyframes: { _ in
-                KeyframeTrack(\.offset) {
-                    LinearKeyframe(outward(-5), duration: sparkle.delay)
-                    LinearKeyframe(.zero, duration: 0.30, timingCurve: MarkerMotion.fastOut)
-                    LinearKeyframe(outward(sparkle.travel), duration: life - 0.30)
-                }
-                KeyframeTrack(\.scale) {
-                    LinearKeyframe(0, duration: sparkle.delay)
-                    LinearKeyframe(1, duration: 0.30, timingCurve: MarkerMotion.fastOut)
-                }
-                KeyframeTrack(\.turn) {
-                    LinearKeyframe(0, duration: sparkle.delay)
-                    LinearKeyframe(90, duration: life)
-                }
-                KeyframeTrack(\.opacity) {
-                    LinearKeyframe(1, duration: sparkle.delay + 0.30)
-                    LinearKeyframe(0, duration: life - 0.30, timingCurve: MarkerMotion.fadeOut)
-                }
-            }
-            .position(sparkle.start)
+        TimelineView(.animation) { context in
+            let t = cycle(context.date, from: start, life: MarkerMotion.sparkleLife,
+                          index: index, of: MarkerMotion.sparkles.count)
+            let pulse = sin(t * .pi)
+            // The exported star is 8 pt wide at peak, plus 0.5 pt of contact shadow each side.
+            let side = sparkle.size / 8.03
+            Image("SparkleParticle")
+                .resizable()
+                .frame(width: 9.035 * side, height: 10.8 * side)
+                .scaleEffect(pulse)
+                .rotationEffect(.degrees(90 * t))
+                .offset(outward(sparkle.travel * (t - 0.4)))
+                .opacity(pulse)
+                .position(sparkle.start)
+        }
     }
 }

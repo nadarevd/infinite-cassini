@@ -79,7 +79,7 @@ struct ExploreMapView: View {
 
             // The selected marker is declared last so it draws above its neighbours.
             ForEach(clusters.sorted { !isSelected($0) && isSelected($1) }) { cluster in
-                Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.anchorUnit) {
+                Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
                     Group {
                         if cluster.isSingle {
                             SeedMarkerView(seed: cluster.representative,
@@ -91,6 +91,9 @@ struct ExploreMapView: View {
                                               isSelected: isSelected(cluster))
                         }
                     }
+                    // Room for decorations past the box (Eldertree's canopy), which the map would clip.
+                    .padding(EdgeInsets(top: MarkerGeometry.mapOverhang.height, leading: MarkerGeometry.mapOverhang.width,
+                                        bottom: 0, trailing: 0))
                     .onTapGesture {
                         // A mystery seed opens nothing: the player would be
                         // the song you are not close enough to hear yet.

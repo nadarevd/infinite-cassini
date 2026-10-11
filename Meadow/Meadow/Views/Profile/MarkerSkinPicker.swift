@@ -106,16 +106,20 @@ struct MarkerSkinPicker: View {
         .padding(.top, 24)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+        .background(isEquipped ? Meadow.accent.opacity(0.14) : Color(.secondarySystemGroupedBackground),
+                    in: .rect(cornerRadius: 22))
+        .scaleEffect(isEquipped ? 1 : 0.97)
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isEquipped)
         .overlay {
             if isEquipped {
-                RoundedRectangle(cornerRadius: 22).strokeBorder(Meadow.accent, lineWidth: 2.5)
+                RoundedRectangle(cornerRadius: 22).strokeBorder(Meadow.accent, lineWidth: 3.5)
             }
         }
         .overlay(alignment: .topTrailing) {
             if isEquipped {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.title3)
+                    .font(.title2)
+                    .transition(.scale.combined(with: .opacity))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, Meadow.accent)
                     .padding(8)
@@ -147,14 +151,13 @@ struct MarkerSkinPicker: View {
     }
 }
 
-/// The picker's order: equipped first, then owned, then locked by rarity
-/// (rarest last). Purchasable skins are not promised while the beta sells nothing.
+/// The picker's order: owned, then locked by rarity (rarest last). Equipping
+/// never moves a tile, so the grid stays put under your finger. Purchasable skins are not promised while the beta sells nothing.
 enum MarkerSkinOrder {
     static func sorted(_ skins: [MarkerSkinDefinition], owned: Set<MarkerSkin>, equipped: MarkerSkin,
                        showsPurchasable: Bool) -> [MarkerSkinDefinition] {
         let shown = skins.filter { owned.contains($0.id) || $0.availability != .purchasable || showsPurchasable }
         let rank: (MarkerSkinDefinition) -> (Int, Int) = { skin in
-            if skin.id == equipped { return (0, 0) }
             if owned.contains(skin.id) { return (1, 0) }
             return (2, MarkerSkinDefinition.Rarity.allCases.firstIndex(of: skin.rarity) ?? 0)
         }
