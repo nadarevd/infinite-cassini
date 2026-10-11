@@ -97,11 +97,19 @@ disagree, the code wins and you fix this file.
 - Skins are data, not views: a new skin is an entry in
   `Design/Marker/MarkerSkins.json` (plus decoration PDFs). No protocol or
   switch per skin. Skin IDs are a published contract (quests grant them, 029
-  stores them): never rename one. `MarkerTests.publishedIDs` guards the list.
+  stores them): a rename needs a server migration (as 031 did) and an entry
+  in `MarkerSkin.legacy`, so old IDs still decode. `MarkerTests.publishedIDs`
+  guards the list.
+- A skin that differs by shape says so in data: `squareChassis` and
+  `artworkInset` (circle only), never a branch on the skin ID.
 - Static chassis layers render once per skin, shape and scale into
   `MarkerChassisCache`; only glass backdrops and artwork draw live.
-- Skin motion plays once on select, only on the selected marker, and never
-  with Reduce Motion, in Low Power Mode or in the background (`MarkerMotion`).
+- Skin motion plays once on select, only on the selected marker, one at a
+  time on screen (`MarkerMotionStage`), and never with Reduce Motion, in Low
+  Power Mode or in the background (`MarkerMotion`).
+- Play-once keyframes use `keyframeAnimator(initialValue:trigger:)` with a
+  trigger flipped in `onAppear`, in a view built only while it plays.
+  `repeating: false` never plays: it pins the first frame.
 
 ## SQLSTATEs
 

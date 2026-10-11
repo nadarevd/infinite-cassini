@@ -4,11 +4,13 @@ import Foundation
 /// carries, and what the server's `marker_skin_catalog` (029) and quests grant.
 ///
 /// The IDs are a published contract: quests grant skins by these strings, and
-/// the server stores them. Never rename one; retire it instead.
+/// the server stores them. A rename needs a server migration (031) and an
+/// entry in `legacy`, so older servers and saved data still decode.
 ///
-/// The four IDs before 0.3.0 (`classic`, `gold`, `neon`, `vinyl`) still arrive
-/// from older servers and older saved data. They are mapped here, once, so
-/// nothing past decoding ever sees them.
+/// Retired IDs (`classic`, `gold`, `neon` before 0.3.0; `collab-playful`,
+/// `premium-minimal`, `vinyl-edition` in 0.3.0) still arrive from older
+/// servers and saved data. They are mapped here, once, so nothing past
+/// decoding ever sees them.
 struct MarkerSkin: RawRepresentable, Codable, Hashable, Identifiable, Sendable {
     let rawValue: String
 
@@ -26,23 +28,36 @@ struct MarkerSkin: RawRepresentable, Codable, Hashable, Identifiable, Sendable {
     static let liquidGlass = MarkerSkin(rawValue: "liquid-glass")
     static let frostedGlass = MarkerSkin(rawValue: "frosted-glass")
     static let iridescent = MarkerSkin(rawValue: "iridescent")
-    static let premiumMinimal = MarkerSkin(rawValue: "premium-minimal")
-    static let collabPlayful = MarkerSkin(rawValue: "collab-playful")
+    static let eldertree = MarkerSkin(rawValue: "eldertree")
+    static let sparkle = MarkerSkin(rawValue: "sparkle")
     static let cherryBlossom = MarkerSkin(rawValue: "cherry-blossom")
-    static let vinylEdition = MarkerSkin(rawValue: "vinyl-edition")
+    static let vinyl = MarkerSkin(rawValue: "vinyl")
 
-    /// What every pre-0.3.0 skin became. Mirrors the mapping in 029 so the
-    /// app and the server agree on what somebody already had.
+    /// What every retired ID became. Mirrors `current_marker_skin_id` (029,
+    /// 031) so the app and the server agree on what somebody already had.
     static let legacy: [String: String] = [
         "classic": "matte",
         "gold": "metallic-gold",
         "neon": "liquid-glass",
-        "vinyl": "vinyl-edition"
+        "collab-playful": "sparkle",
+        "premium-minimal": "eldertree",
+        "vinyl-edition": "vinyl"
     ]
 
     /// How this skin draws. An ID this build does not know (a newer server
     /// catalogue) draws as Matte rather than failing.
     var definition: MarkerSkinDefinition { MarkerSkinCatalog.bundled.definition(for: self) }
+}
+
+extension MarkerSkinDefinition {
+    func chassis(for shape: MarkerShape) -> Chassis {
+        shape == .square ? squareChassis ?? chassis : chassis
+    }
+
+    func artworkRect(_ shape: MarkerShape) -> CGRect {
+        guard shape == .circle, let inset = artworkInset else { return MarkerGeometry.artworkRect(shape) }
+        return MarkerGeometry.bodyRect.insetBy(dx: inset, dy: inset)
+    }
 }
 
 /// The two silhouette families. Every skin draws in both; which one a person
@@ -69,13 +84,18 @@ struct MarkerSkinDefinition: Codable, Hashable, Identifiable, Sendable {
     /// One line in the picker on how a locked skin is had.
     var howToGet: String
     var chassis: Chassis
+    /// The rounded square's chassis when it differs (Vinyl: a sleeve, not a disc).
+    var squareChassis: Chassis?
     var edge: Edge
+    /// Inset of the circle's artwork from the body edge; 4 pt unless set
+    /// (Vinyl: 10, a 28 pt label). The square always shows the 36 pt artwork.
+    var artworkInset: Double?
     /// Asset base name; the renderer appends `Circle` or `Square`.
     var decoration: String?
     var animation: MarkerAnimation?
-    var editionMark: EditionMark?
 
-    enum Rarity: String, Codable, Sendable { case common, rare, epic, legendary, edition }
+    /// Rarest last: the picker orders locked skins by this.
+    enum Rarity: String, Codable, CaseIterable, Sendable { case common, rare, epic, legendary, edition }
     enum Availability: String, Codable, Sendable { case free, earned, purchasable, edition }
 
     /// Fills, bottom first, in marker points (the 48 × 66 box).
@@ -96,11 +116,6 @@ struct MarkerSkinDefinition: Codable, Hashable, Identifiable, Sendable {
         var specularWidth: Double = 0
         /// Opacity of the 0.5 pt black hairline on the outline.
         var hairline: Double?
-    }
-
-    struct EditionMark: Codable, Hashable, Sendable {
-        var text: String
-        var fill: String
     }
 }
 
@@ -147,10 +162,14 @@ struct MarkerShadow: Codable, Hashable, Sendable {
 
 /// Motion a skin plays on select, by name (05 · Motion spec).
 enum MarkerAnimation: String, Codable, Sendable {
-    /// Three petals fall from the left half.
+    /// Four petals fall from the left blossoms.
     case petals
-    /// The artwork turns half a turn.
-    case spin
+    /// Five sparkles bloom around the ring.
+    case sparkle
+    /// Circle: the label turns once. Square: the disc slides out of the sleeve and back.
+    case record
+    /// The canopy sways about the body centre.
+    case rustle
 }
 
 /// Every skin this build can draw, from the bundled `MarkerSkins.json`.
