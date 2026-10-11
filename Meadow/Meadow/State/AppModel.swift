@@ -1196,6 +1196,38 @@ final class AppModel {
         }
     }
 
+    // MARK: - Marker skins
+
+    /// The marker skins you own, from `refreshOwnedMarkerSkins`.
+    private(set) var ownedMarkerSkins: Set<MarkerSkin> = []
+
+    func refreshOwnedMarkerSkins() async throws {
+        ownedMarkerSkins = try await backend.ownedMarkerSkins()
+    }
+
+    /// Equips a skin and shape. Optimistic: your profile and your seeds on the
+    /// map change at once, and roll back with a toast if the server refuses.
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async {
+        guard let previous = me else { return }
+        apply(skin: skin, shape: shape)
+        do {
+            try await backend.equipMarkerSkin(skin, shape: shape)
+        } catch {
+            apply(skin: previous.markerSkin, shape: previous.markerShape)
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    private func apply(skin: MarkerSkin, shape: MarkerShape) {
+        me?.markerSkin = skin
+        me?.markerShape = shape
+        let myID = me?.id
+        for index in nearbySeeds.indices where nearbySeeds[index].planterID == myID {
+            nearbySeeds[index].planterMarkerSkin = skin
+            nearbySeeds[index].planterMarkerShape = shape
+        }
+    }
+
     // MARK: - Music provider
 
     func setProvider(_ kind: MusicProviderKind) {

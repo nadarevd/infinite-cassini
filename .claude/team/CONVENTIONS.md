@@ -72,3 +72,24 @@ disagree, the code wins and you fix this file.
   model, never in `@State`, and present sheets from outside it. A live drag
   lives in its own `@Observable` (`PlayerDrag`) read only by the view that
   moves, so the views around it do not re-render every frame.
+
+## Map markers
+
+- A marker is `MarkerView`: one silhouette (`MarkerGeometry`, Figma
+  `Meadow/Markers` · 01), a skin, the seed's `MarkerState` and selection.
+  Skin and state never mix: state is only scale, opacity and badges.
+- Skins are data, not views: a new skin is an entry in
+  `Design/Marker/MarkerSkins.json` (plus decoration PDFs). No protocol or
+  switch per skin. Skin IDs are a published contract (quests grant them, 029
+  stores them): never rename one. `MarkerTests.publishedIDs` guards the list.
+- Static chassis layers render once per skin, shape and scale into
+  `MarkerChassisCache`; only glass backdrops and artwork draw live.
+- Skin motion plays once on select, only on the selected marker, and never
+  with Reduce Motion, in Low Power Mode or in the background (`MarkerMotion`).
+
+## SQLSTATEs
+
+- A feature that may be built alongside other numbered work takes its own
+  letter (`MWS01` for marker skins) rather than the next `MW0xx`, so two
+  branches cannot hand out the same code.
+

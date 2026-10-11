@@ -48,6 +48,15 @@ struct ExploreMapView: View {
                                thresholdMeters: Self.clusterRadiusPoints * metersPerPoint)
     }
 
+    /// The marker of the seed open in the player, or of the stack open in its sheet.
+    /// A seed only playing in the pill is not selected: tapping the map collapses
+    /// the card to the pill, and that is what shrinks its marker back.
+    private func isSelected(_ cluster: SeedCluster) -> Bool {
+        if cluster.id == selectedCluster?.id { return true }
+        guard model.seedPlayer.detent > .pill, let open = model.seedPlayer.seed?.id else { return false }
+        return cluster.isSingle && cluster.representative.id == open
+    }
+
     var body: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate, .pitch]) {
             if model.settings.mapLook == .custom {
@@ -67,14 +76,18 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
-            ForEach(clusters) { cluster in
-                Annotation("", coordinate: cluster.coordinate, anchor: .bottom) {
+            // The selected marker is declared last so it draws above its neighbours.
+            ForEach(clusters.sorted { !isSelected($0) && isSelected($1) }) { cluster in
+                Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.anchorUnit) {
                     Group {
                         if cluster.isSingle {
                             SeedMarkerView(seed: cluster.representative,
-                                           visibility: model.visibility(of: cluster.representative))
+                                           visibility: model.visibility(of: cluster.representative),
+                                           isSelected: isSelected(cluster),
+                                           viewer: model.me?.id)
                         } else {
-                            ClusterMarkerView(cluster: cluster) { !model.visibility(of: $0).isRevealed }
+                            ClusterMarkerView(cluster: cluster, isMystery: { !model.visibility(of: $0).isRevealed },
+                                              isSelected: isSelected(cluster))
                         }
                     }
                     .onTapGesture {

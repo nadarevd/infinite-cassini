@@ -12,10 +12,11 @@ struct Seed: Identifiable, Codable, Hashable {
     /// anonymous seeds from the same gone account still read as one author.
     /// Nil for every normal seed.
     var deletedAuthorTag: String?
-    /// The planter's marker skin, resolved by the server at read time so a skin
-    /// bought today applies to seeds planted last week. `.classic` whenever the
-    /// planter has no subscription — the cosmetic lapses with it.
-    var planterMarkerSkin: MarkerSkin = .classic
+    /// The planter's equipped marker skin and shape, resolved by the server at
+    /// read time so a skin equipped today applies to seeds planted last week.
+    /// Matte whenever the planter does not own what they equipped (029).
+    var planterMarkerSkin: MarkerSkin = .matte
+    var planterMarkerShape: MarkerShape = .circle
     /// Planted by one of Meadow's own accounts (`profiles.is_curator`, set
     /// only by the owner on the server). The map and player badge these as
     /// Meadow's, so a curated seed never reads as a stranger's.
@@ -185,7 +186,8 @@ extension Seed {
             id: try container.decode(UUID.self, forKey: .id),
             planterID: value(.planterID, nil),
             deletedAuthorTag: value(.deletedAuthorTag, nil),
-            planterMarkerSkin: value(.planterMarkerSkin, .classic),
+            planterMarkerSkin: value(.planterMarkerSkin, .matte),
+            planterMarkerShape: value(.planterMarkerShape, .circle),
             planterIsCurator: value(.planterIsCurator, false),
             planterIsOfficial: value(.planterIsOfficial, false),
             track: try container.decode(MusicTrack.self, forKey: .track),
@@ -232,6 +234,8 @@ enum GameRules {
     /// How long after planting a seed can still be undone. Mirrors
     /// `unplant_seed` (027): an undo, not a way to delete seeds.
     static let undoPlantWindow: TimeInterval = 15 * 60
+    /// A seed with less than this left wears the Expiring badge on the map.
+    static let expiringSoonWindow: TimeInterval = 24 * 3600
     /// Seed lifetime.
     static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
     static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600

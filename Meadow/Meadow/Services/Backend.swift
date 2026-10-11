@@ -148,6 +148,10 @@ protocol MeadowBackend: AnyObject {
     func currentProfile() async throws -> UserProfile
     func profile(_ id: UUID) async throws -> UserProfile
     func updateProfile(_ profile: UserProfile) async throws
+    /// The marker skins you own (029's `user_marker_skins`).
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin>
+    /// Equips a skin you own, in a shape. Refused with MWS01 otherwise (029).
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws
     /// Whether a handle is free. Advisory, never a guarantee — somebody can
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.

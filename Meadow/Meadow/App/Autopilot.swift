@@ -34,6 +34,10 @@ enum Autopilot {
         /// (`card`, `page`) opens it a second later; `MEADOW_PILL_UNPLANTED`
         /// leaves the seed out, so the pill offers to plant the song.
         case pill
+        /// Every marker skin and state on one page (`MarkerGallery`), for
+        /// checks against Figma `Meadow/Markers`. `MEADOW_MARKERS_PAGE`
+        /// picks materials, states, taper or motion.
+        case markers
     }
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)

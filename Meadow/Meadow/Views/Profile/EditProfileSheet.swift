@@ -15,7 +15,6 @@ struct EditProfileSheet: View {
     @State private var bio = ""
     @State private var website = ""
     @State private var location = ""
-    @State private var markerSkin: MarkerSkin = .classic
     @State private var favoriteTrack: MusicTrack?
     @State private var showPaywall = false
     /// `onAppear` fires again on the way back from any pushed screen. Without
@@ -124,35 +123,12 @@ struct EditProfileSheet: View {
                 }
 
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            // Paid skins are left out of the row entirely.
-                            // They were selectable, locked and sold here, and
-                            // nothing in the app renders them on a map yet, so
-                            // in the beta they are neither shown nor promised.
-                            ForEach(MarkerSkin.allCases.filter { BetaMode.showsPaidFeatures || !$0.requiresPremium }) { skin in
-                                cosmeticSwatch(
-                                    isSelected: markerSkin == skin,
-                                    isLocked: skin.requiresPremium && !model.isPremium,
-                                    label: skin.displayName) {
-                                        Circle()
-                                            .stroke(skin.ringColor, lineWidth: 4)
-                                            .padding(10)
-                                    } onTap: {
-                                        if skin.requiresPremium && !model.isPremium {
-                                            model.presentPaywall(.cosmetic(skin.displayName))
-                                        } else {
-                                            markerSkin = skin
-                                        }
-                                    }
-                            }
-                        }
-                        .padding(.vertical, 4)
+                    // Equips at once through `equip_marker_skin` (029), not on Save.
+                    NavigationLink {
+                        MarkerSkinPicker()
+                    } label: {
+                        LabeledContent("Seed marker", value: model.me?.markerSkin.definition.name ?? "")
                     }
-                } header: {
-                    Text("Seed marker skin")
-                } footer: {
-                    Text("How your planted seeds look on everyone's map.")
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -198,7 +174,6 @@ struct EditProfileSheet: View {
                 location = me.location ?? ""
                 avatarURL = me.avatarURL
                 bannerURL = me.bannerURL
-                markerSkin = me.markerSkin
                 favoriteTrack = me.favoriteTrack
             }
             .onChange(of: avatarItem) { _, item in
@@ -327,35 +302,6 @@ struct EditProfileSheet: View {
         for url in urls { await model.media.remove(url) }
     }
 
-    private func cosmeticSwatch<Content: View>(
-        isSelected: Bool, isLocked: Bool, label: String,
-        @ViewBuilder content: () -> Content, onTap: @escaping () -> Void
-    ) -> some View {
-        Button(action: onTap) {
-            VStack(spacing: 6) {
-                content()
-                    .frame(width: 64, height: 44)
-                    .overlay {
-                        if isLocked {
-                            ZStack {
-                                Color.black.opacity(0.4)
-                                Image(systemName: "lock.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.white)
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                    }
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(isSelected ? Color.accentColor : .clear, lineWidth: 2.5))
-                Text(label)
-                    .font(.caption2)
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
     private func save() async {
         guard var me = model.me else { return }
         let replaced = [me.avatarURL, me.bannerURL].compactMap { $0 }
@@ -367,7 +313,6 @@ struct EditProfileSheet: View {
         me.location = ProfileLinks.location(location)
         me.avatarURL = avatarURL
         me.bannerURL = bannerURL
-        me.markerSkin = markerSkin
         me.favoriteTrack = favoriteTrack
         await model.updateProfile(me)
 

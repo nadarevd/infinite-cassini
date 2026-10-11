@@ -14,8 +14,6 @@ enum PaywallReason: Identifiable, Hashable {
     case statsHistory(String)
     /// Tried to export collected seeds to Apple Music.
     case playlistImport
-    /// Tapped a locked marker skin.
-    case cosmetic(String)
     /// Opened the paywall directly, with no blocked action behind it.
     case browsing
 
@@ -25,7 +23,6 @@ enum PaywallReason: Identifiable, Hashable {
         case .seedLifetime:           return "seedLifetime"
         case .statsHistory(let range): return "stats-\(range)"
         case .playlistImport:         return "playlistImport"
-        case .cosmetic(let name):     return "cosmetic-\(name)"
         case .browsing:               return "browsing"
         }
     }
@@ -41,8 +38,6 @@ enum PaywallReason: Identifiable, Hashable {
             return "\(range) history is a Meadow+ feature"
         case .playlistImport:
             return "Send your garden to Apple Music"
-        case .cosmetic(let name):
-            return "\(name) is a Meadow+ marker skin"
         case .browsing:
             return "Meadow+"
         }
@@ -58,8 +53,6 @@ enum PaywallReason: Identifiable, Hashable {
             return "Day and Week are free forever. Meadow+ opens up the long view."
         case .playlistImport:
             return "Turn the songs you've collected into a real Apple Music playlist."
-        case .cosmetic:
-            return "Meadow+ unlocks every marker skin for the seeds you plant."
         case .browsing:
             return "For the planters who keep the city singing."
         }
