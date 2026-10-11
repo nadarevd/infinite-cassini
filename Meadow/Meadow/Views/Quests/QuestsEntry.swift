@@ -18,10 +18,12 @@ struct QuestsButton: View {
         .overlay {
             ZStack {
                 Circle().stroke(Meadow.Quest.track, lineWidth: 3)
-                Circle()
-                    .trim(from: 0, to: max(0.001, progress))
-                    .stroke(Meadow.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                if progress > 0 {
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(Meadow.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
             }
             .frame(width: 45, height: 45)
             .allowsHitTesting(false)
@@ -95,17 +97,11 @@ struct ProfileLevelRow: View {
     var body: some View {
         let level = progress.level
         Button(action: open) {
-            FlowLayout(spacing: 10, lineSpacing: 4) {
-                Text("Level \(level.level)")
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.primary)
-                XPBar(fraction: level.fraction, height: 6).frame(width: 96)
-                if let badge = progress.badge {
-                    Text(badge.title).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+            // One line while it fits; otherwise the level, then the bar and tier
+            // under it, in reading order.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { levelText; rest }
+                VStack(alignment: .leading, spacing: 6) { levelText; HStack(spacing: 10) { rest } }
             }
             .padding(.vertical, 4)
             .contentShape(.rect)
@@ -113,5 +109,22 @@ struct ProfileLevelRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Level \(level.level)\(progress.badge.map { ", \($0.title) badge" } ?? "")")
         .accessibilityHint("Opens Quests")
+    }
+
+    private var levelText: some View {
+        Text("Level \(progress.level.level)")
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .foregroundStyle(.primary)
+            .fixedSize()
+    }
+
+    @ViewBuilder private var rest: some View {
+        XPBar(fraction: progress.level.fraction, height: 6).frame(width: 96)
+        if let badge = progress.badge {
+            Text(badge.title).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+        }
+        Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.tertiary)
     }
 }

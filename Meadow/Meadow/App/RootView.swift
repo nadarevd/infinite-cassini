@@ -40,6 +40,10 @@ struct RootView: View {
         .task {
             await model.start()
         }
+        // One source for your own tier wherever your name appears.
+        .environment(\.myRankBadge, model.me.map { me in
+            MyRankBadge(userID: me.id, tier: model.quests.shownBadge ?? me.questBadge)
+        })
     }
 }
 

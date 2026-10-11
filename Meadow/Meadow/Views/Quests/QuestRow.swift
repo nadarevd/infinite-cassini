@@ -15,10 +15,11 @@ struct QuestProgressRing: View {
         ZStack {
             Circle().inset(by: line / 2).stroke(state == .claimed ? Color.secondary.opacity(0.5) : Meadow.Quest.track,
                                                 lineWidth: line)
-            if state != .claimed {
+            // Nothing at zero: a round cap on an empty arc draws a green dot.
+            if state == .ready || (state == .inProgress && fraction > 0) {
                 Circle()
                     .inset(by: line / 2)
-                    .trim(from: 0, to: state == .ready ? 1 : max(0.001, fraction))
+                    .trim(from: 0, to: state == .ready ? 1 : fraction)
                     .stroke(Meadow.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
@@ -51,7 +52,9 @@ struct QuestProgressRing: View {
 }
 
 /// One quest: ring, title and progress, then the reward or the Claim button.
-struct QuestRow: View {
+/// Equatable on what it draws, not on the claim closure, so a claim
+/// re-renders the one row that changed (`.equatable()` at the call site).
+struct QuestRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     var quest: Quest
     var newcomer: Bool
@@ -92,6 +95,11 @@ struct QuestRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    nonisolated static func == (lhs: QuestRow, rhs: QuestRow) -> Bool {
+        lhs.quest == rhs.quest && lhs.newcomer == rhs.newcomer
+            && lhs.grantsRewards == rhs.grantsRewards && lhs.isClaiming == rhs.isClaiming
+    }
+
     private var canClaim: Bool { grantsRewards && quest.state == .ready }
 
     @ViewBuilder private var trailing: some View {
@@ -106,7 +114,7 @@ struct QuestRow: View {
     }
 
     private var accessibilityText: String {
-        let progress = QuestText.subtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards)
+        let progress = QuestText.spokenSubtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards)
         guard grantsRewards else { return "\(quest.title), \(progress)" }
         let skin = quest.skinTier.map { " and a \($0.rewardLabel.lowercased())" } ?? ""
         return "\(quest.title), \(progress), reward \(quest.xp) XP\(skin)"

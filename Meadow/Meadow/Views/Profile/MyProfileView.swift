@@ -29,7 +29,7 @@ struct MyProfileView: View {
                         // avatar and name. Here it pushes them down.
                         ToastSlot(top: topInset + 4, bottom: 8).padding(.horizontal, 16)
                         ProfileHeaderView(
-                            profile: withQuestBadge(me),
+                            profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
                             onFollowing: { followList = .init(direction: .following, userID: me.id) },
                             badge: profileBadge,
@@ -113,6 +113,7 @@ struct MyProfileView: View {
                 QuestsView()
                     .presentationDetents([.medium, .large])
                     .presentationBackground(Meadow.Quest.sheet)
+                    .presentationContentInteraction(.resizes)
                     .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showPaywall) {
@@ -126,17 +127,6 @@ struct MyProfileView: View {
     private var levelRow: AnyView? {
         guard let board = model.quests.board, board.grantsRewards else { return nil }
         return AnyView(ProfileLevelRow(progress: board.progress) { showQuests = true })
-    }
-
-    /// The board is fresher than the profile fetch: a tier earned a moment
-    /// ago shows beside your name straight away.
-    private func withQuestBadge(_ profile: UserProfile) -> UserProfile {
-        guard let board = model.quests.board, board.grantsRewards else { return profile }
-        let progress = board.progress
-        var profile = profile
-        profile.questLevel = progress.level.level
-        profile.questBadge = progress.showBadge ? progress.badge : nil
-        return profile
     }
 
     /// Nothing to offer during the beta, so the name stands on its own.

@@ -12,6 +12,9 @@ struct UserBadges: View {
     var onDark: Bool = false
     /// Last slot. The art carries its own rim, so it needs no dark variant.
     var rank: RankTier?
+    /// Whose badges these are, so your own rank comes from `myRankBadge`.
+    var ownerID: UUID?
+    @Environment(\.myRankBadge) private var myRank
 
     init(isOfficial: Bool, isCurator: Bool, isPremium: Bool = false,
          size: CGFloat = 18, onDark: Bool = false, rank: RankTier? = nil) {
@@ -26,15 +29,22 @@ struct UserBadges: View {
     init(_ actor: ActivityActor, size: CGFloat = 15) {
         self.init(isOfficial: actor.isOfficial, isCurator: actor.isCurator,
                   isPremium: actor.isPremium, size: size, rank: actor.badgeTier)
+        ownerID = actor.id
     }
 
     init(_ profile: UserProfile, size: CGFloat = 18, onDark: Bool = false) {
         self.init(isOfficial: profile.isOfficial, isCurator: profile.isCurator,
                   isPremium: profile.isPremium, size: size, onDark: onDark, rank: profile.questBadge)
+        ownerID = profile.id
     }
 
     /// Whether anything would be drawn, so a caller can skip the spacing.
-    var isEmpty: Bool { !isOfficial && !isCurator && !showsMember && rank == nil }
+    var isEmpty: Bool { !isOfficial && !isCurator && !showsMember && shownRank == nil }
+
+    private var shownRank: RankTier? {
+        if let myRank, myRank.userID == ownerID { return myRank.tier }
+        return rank
+    }
 
     private var showsMember: Bool { isPremium && BetaMode.showsPaidFeatures }
 
@@ -47,7 +57,7 @@ struct UserBadges: View {
                              glyph: onDark ? .black : Color(.systemBackground))
             }
             if showsMember { MemberBadge(size: size) }
-            if let rank { QuestRankBadge(tier: rank, size: size) }
+            if let shownRank { QuestRankBadge(tier: shownRank, size: size) }
         }
         // Never squeezed: a name gives way before its badges do.
         .fixedSize()

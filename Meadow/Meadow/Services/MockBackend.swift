@@ -1017,8 +1017,11 @@ final class MockBackend: MeadowBackend {
     }
 
     func recordWalk(meters: Int) async throws {
+        let before = db.questLedger.walkedByDay
         db.questLedger.recordWalk(meters: meters)
-        save()
+        // Every sheet open sends the walk; rewriting the whole demo world
+        // for an unchanged number cost 100 ms on the main thread.
+        if db.questLedger.walkedByDay != before { save() }
     }
 
     func setQuestBadgeVisible(_ visible: Bool) async throws {

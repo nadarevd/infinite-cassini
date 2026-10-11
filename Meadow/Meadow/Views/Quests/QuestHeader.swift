@@ -3,6 +3,7 @@ import SwiftUI
 /// The top of the Quests sheet: the badge in its tier ring, the level, the
 /// XP bar, and (once you have done something) the three stats.
 struct QuestHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var progress: QuestProgress
     /// "Last synced 9:12" replaces the XP-to-go line while offline.
     var syncedAt: Date?
@@ -10,18 +11,23 @@ struct QuestHeader: View {
     var body: some View {
         let level = progress.level
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 20) {
-                BadgeRing(tier: progress.badge, fraction: QuestLevels.tierFraction(forXP: progress.xp))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Level")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Text("\(level.level)")
-                        .scaledFont(60, weight: .heavy, design: .rounded, relativeTo: .largeTitle)
-                        .tracking(-1.8)
-                        .contentTransition(.numericText(value: Double(level.level)))
-                    tierLine(level: level.level)
+            // At accessibility sizes the tier line moves under the ring, so the
+            // level column stays two short lines and the header one screen high.
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 20) {
+                    BadgeRing(tier: progress.badge, fraction: QuestLevels.tierFraction(forXP: progress.xp))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Level")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text("\(level.level)")
+                            .scaledFont(60, weight: .heavy, design: .rounded, relativeTo: .largeTitle)
+                            .tracking(-1.8)
+                            .contentTransition(.numericText(value: Double(level.level)))
+                        if !typeSize.isAccessibilitySize { tierLine(level: level.level) }
+                    }
                 }
+                if typeSize.isAccessibilitySize { tierLine(level: level.level) }
             }
             VStack(alignment: .leading, spacing: 8) {
                 ViewThatFits(in: .horizontal) {
@@ -31,6 +37,9 @@ struct QuestHeader: View {
                 XPBar(fraction: level.fraction, height: 16)
             }
         }
+        // The header is a summary, not the content: capped, as the player is,
+        // so the first quest is on the first screen at the largest sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
@@ -38,7 +47,7 @@ struct QuestHeader: View {
     /// One Text, so at large sizes it wraps between words, never inside one.
     private func tierLine(level: Int) -> some View {
         let next = RankTier.next(after: level).map { Text(" · \($0.title) at \($0.minLevel)").foregroundStyle(.secondary) }
-        return (Text(progress.badge?.title ?? "No badge yet").fontWeight(.semibold) + (next ?? Text("")))
+        return (Text(progress.badge?.title ?? "No\u{00A0}badge\u{00A0}yet").fontWeight(.semibold) + (next ?? Text("")))
             .font(.subheadline)
     }
 
@@ -77,11 +86,13 @@ struct BadgeRing: View {
         let line = side * 7 / 116
         ZStack {
             Circle().inset(by: line / 2).stroke(Meadow.Quest.track, lineWidth: line)
-            Circle()
-                .inset(by: line / 2)
-                .trim(from: 0, to: max(0.001, fraction))
-                .stroke(Meadow.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            if fraction > 0 {
+                Circle()
+                    .inset(by: line / 2)
+                    .trim(from: 0, to: fraction)
+                    .stroke(Meadow.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
             QuestRankBadge(tier: tier, size: side * 76 / 116)
         }
         .frame(width: side, height: side)
@@ -155,26 +166,21 @@ struct QuestStats: View {
     var progress: QuestProgress
 
     var body: some View {
-        // Side by side while the labels fit; one under another when they don't.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                stat("\(progress.questsDone)", "Quests done").fixedSize()
-                divider
-                stat("\(progress.weekStreak)", "Week streak").fixedSize()
-                divider
-                stat("\(progress.skins.count)", "Skins earned").fixedSize()
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 8) {
-                stat("\(progress.questsDone)", "Quests done")
-                stat("\(progress.weekStreak)", "Week streak")
-                stat("\(progress.skins.count)", "Skins earned")
-            }
+        // Three short numbers, not reading matter: one row, capped so it
+        // still fits a 375 pt screen at the largest sizes.
+        HStack(spacing: 0) {
+            stat("\(progress.questsDone)", "Quests done")
+            divider
+            stat("\(progress.weekStreak)", "Week streak")
+            divider
+            stat("\(progress.skins.count)", "Skins earned")
         }
+        .fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var divider: some View {
-        Rectangle().fill(Color(.separator)).frame(width: 0.5).padding(.vertical, 4).padding(.horizontal, 16)
+        Rectangle().fill(Color(.separator)).frame(width: 0.5).padding(.vertical, 4).padding(.horizontal, 12)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
@@ -192,16 +198,19 @@ struct CollapsedQuestHeader: View {
 
     var body: some View {
         let level = progress.level
+        // The level and XP are the point; the bar gives way first.
         HStack(spacing: 10) {
             QuestRankBadge(tier: progress.badge, size: 22)
-            Text("Level \(level.level)").font(.subheadline.weight(.semibold))
-            XPBar(fraction: level.fraction, height: 6).frame(maxWidth: 150)
+            Text("Level \(level.level)").font(.subheadline.weight(.semibold)).fixedSize()
+            XPBar(fraction: level.fraction, height: 6).frame(minWidth: 24, maxWidth: 150)
             Text(QuestText.xp(progress))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .layoutPriority(1)
+                .fixedSize()
         }
         .lineLimit(1)
-        .accessibilityElement(children: .combine)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Level \(level.level), \(QuestText.spokenXP(progress))")
     }
 }

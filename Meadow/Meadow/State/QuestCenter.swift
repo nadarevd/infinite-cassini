@@ -71,6 +71,12 @@ final class QuestCenter {
 
     var readyCount: Int { board?.readyCount ?? 0 }
 
+    /// Your badge as others see it, once a board that grants has loaded.
+    var shownBadge: RankTier?? {
+        guard let board, board.grantsRewards else { return nil }
+        return .some(board.progress.showBadge ? board.progress.badge : nil)
+    }
+
     /// Reloads the board. `walkedToday` goes to the server first, so the walk
     /// quests count it; `fallback` is what an older server without 028 gets
     /// instead (the app's own counts, no XP).

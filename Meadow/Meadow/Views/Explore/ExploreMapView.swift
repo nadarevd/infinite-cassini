@@ -238,6 +238,8 @@ struct ExploreMapView: View {
             QuestsView()
                 .presentationDetents(Self.questDetents)
                 .presentationBackground(Meadow.Quest.sheet)
+                // A swipe up grows the sheet before it scrolls the board.
+                .presentationContentInteraction(.resizes)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .presentationDragIndicator(.visible)
         }

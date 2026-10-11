@@ -28,7 +28,8 @@ struct QuestsView: View {
                 .task(id: center.scrollTarget) {
                     guard let target = center.scrollTarget else { return }
                     try? await Task.sleep(for: .milliseconds(400))
-                    withAnimation { reader.scrollTo(target, anchor: .top) }
+                    // Below the sticky header that appears once the top scrolls away.
+                    withAnimation { reader.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.2)) }
                     center.scrollTarget = nil
                 }
             }
@@ -176,21 +177,28 @@ private struct QuestSectionsView: View {
                     if let message = await model.quests.claim(quest) { model.toasts.error(message) }
                 }
             }
+            .equatable()
             .id(quest.id)
         }
     }
 }
 
 struct QuestSectionHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var title: String
     var trailing: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // Stacked at accessibility sizes, so neither side hyphenates.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             if let trailing { Text(trailing).font(.footnote).foregroundStyle(.secondary) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 4)
     }
 }

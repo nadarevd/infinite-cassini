@@ -48,6 +48,33 @@ enum QuestText {
         }
     }
 
+    /// The subtitle as VoiceOver says it: units on every count ("0 of 2
+    /// likes"), where the screen leaves the daily ones bare.
+    static func spokenSubtitle(_ quest: Quest, newcomer: Bool, grantsRewards: Bool) -> String {
+        guard quest.state == .inProgress, !(newcomer && quest.target == 1 && !quest.detail.isEmpty),
+              !isWalk(quest), unit(quest).isEmpty else {
+            return subtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards)
+        }
+        return "\(quest.progress) of \(quest.target) \(spokenUnit(quest))"
+    }
+
+    /// "480 of 650 XP", for VoiceOver; the screen writes a slash.
+    static func spokenXP(_ progress: QuestProgress) -> String {
+        let level = progress.level
+        return level.isMax ? "\(progress.xp) XP" : "\(level.xpIntoLevel) of \(level.xpForLevel) XP"
+    }
+
+    private static func spokenUnit(_ quest: Quest) -> String {
+        switch quest.symbolName {
+        case "basket": "seeds collected"
+        case "leaf": "seeds planted"
+        case "heart": "likes"
+        case "music.note": "genres"
+        case "map": "neighbourhoods"
+        default: "done"
+        }
+    }
+
     /// "+20 XP" while open, "20 XP" once claimed.
     static func reward(_ quest: Quest) -> String {
         quest.state == .claimed ? "\(quest.xp) XP" : "+\(quest.xp) XP"
