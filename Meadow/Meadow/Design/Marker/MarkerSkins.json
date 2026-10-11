@@ -872,22 +872,26 @@
    }
   },
   {
-   "id": "premium-minimal",
-   "name": "Premium Minimal",
-   "rarity": "common",
-   "availability": "free",
-   "howToGet": "Free for everyone",
+   "id": "eldertree",
+   "name": "Eldertree",
+   "rarity": "rare",
+   "availability": "earned",
+   "howToGet": "Earned from quests",
    "chassis": {
     "fills": [
      {
       "kind": "linear",
       "stops": [
        {
-        "color": "#FBF9F6",
+        "color": "#8A5E3B",
         "at": 0
        },
        {
-        "color": "#E4DFD8",
+        "color": "#6B4428",
+        "at": 0.5
+       },
+       {
+        "color": "#47291A",
         "at": 1
        }
       ],
@@ -899,14 +903,127 @@
        "x": 24,
        "y": 66
       }
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#1E100700",
+        "at": 0.0
+       },
+       {
+        "color": "#1E100738",
+        "at": 0.0417
+       },
+       {
+        "color": "#1E10070D",
+        "at": 0.0833
+       },
+       {
+        "color": "#1E10074C",
+        "at": 0.125
+       },
+       {
+        "color": "#1E100700",
+        "at": 0.1667
+       },
+       {
+        "color": "#1E10071F",
+        "at": 0.2083
+       },
+       {
+        "color": "#1E100742",
+        "at": 0.25
+       },
+       {
+        "color": "#1E100705",
+        "at": 0.2917
+       },
+       {
+        "color": "#1E100700",
+        "at": 0.3333
+       },
+       {
+        "color": "#1E100738",
+        "at": 0.375
+       },
+       {
+        "color": "#1E10070D",
+        "at": 0.4167
+       },
+       {
+        "color": "#1E10074C",
+        "at": 0.4583
+       },
+       {
+        "color": "#1E100700",
+        "at": 0.5
+       },
+       {
+        "color": "#1E10071F",
+        "at": 0.5417
+       },
+       {
+        "color": "#1E100742",
+        "at": 0.5833
+       },
+       {
+        "color": "#1E100705",
+        "at": 0.625
+       },
+       {
+        "color": "#1E100700",
+        "at": 0.6667
+       },
+       {
+        "color": "#1E100738",
+        "at": 0.7083
+       },
+       {
+        "color": "#1E10070D",
+        "at": 0.75
+       },
+       {
+        "color": "#1E10074C",
+        "at": 0.7917
+       },
+       {
+        "color": "#1E100700",
+        "at": 0.8333
+       },
+       {
+        "color": "#1E10071F",
+        "at": 0.875
+       },
+       {
+        "color": "#1E100742",
+        "at": 0.9167
+       },
+       {
+        "color": "#1E100705",
+        "at": 0.9583
+       },
+       {
+        "color": "#1E100700",
+        "at": 1.0
+       }
+      ],
+      "from": {
+       "x": 0,
+       "y": 39
+      },
+      "to": {
+       "x": 48,
+       "y": 39
+      }
      }
     ],
     "innerShadows": [
      {
-      "color": "#0000001A",
+      "color": "#FFE6BF59",
       "x": 0,
-      "y": -1,
-      "blur": 1.5
+      "y": 0.75,
+      "blur": 0.5
      }
     ],
     "dropShadows": [
@@ -929,11 +1046,15 @@
      "kind": "linear",
      "stops": [
       {
-       "color": "#FFFFFF",
+       "color": "#F3D9B8B2",
        "at": 0
       },
       {
-       "color": "#FFFFFF00",
+       "color": "#8A5E3B26",
+       "at": 0.5
+      },
+      {
+       "color": "#0000001A",
        "at": 1
       }
      ],
@@ -943,16 +1064,18 @@
      },
      "to": {
       "x": 24,
-      "y": 30
+      "y": 66
      }
     },
     "specularWidth": 0.5,
-    "hairline": 0.18
-   }
+    "hairline": 0.45
+   },
+   "decoration": "DecoEldertree",
+   "animation": "rustle"
   },
   {
-   "id": "collab-playful",
-   "name": "Collab Playful",
+   "id": "sparkle",
+   "name": "Sparkle",
    "rarity": "epic",
    "availability": "earned",
    "howToGet": "Earned from quests",
@@ -962,46 +1085,25 @@
       "kind": "linear",
       "stops": [
        {
-        "color": "#FF7F92",
+        "color": "#5B49C9",
         "at": 0
        },
        {
-        "color": "#FFA66E",
-        "at": 0.5
+        "color": "#3A2C93",
+        "at": 0.55
        },
        {
-        "color": "#FFCF5E",
+        "color": "#241A63",
         "at": 1
        }
       ],
       "from": {
-       "x": 0,
+       "x": 24,
        "y": 0
       },
       "to": {
-       "x": 48,
+       "x": 24,
        "y": 66
-      }
-     },
-     {
-      "kind": "linear",
-      "stops": [
-       {
-        "color": "#FFFFFF73",
-        "at": 0
-       },
-       {
-        "color": "#FFFFFF00",
-        "at": 1
-       }
-      ],
-      "from": {
-       "x": 24,
-       "y": 1
-      },
-      "to": {
-       "x": 24,
-       "y": 20
       }
      },
      {
@@ -1012,13 +1114,13 @@
         "at": 0.55
        },
        {
-        "color": "#00000029",
+        "color": "#0000002E",
         "at": 1
        }
       ],
       "from": {
        "x": 24,
-       "y": 22
+       "y": 22.05
       },
       "radius": {
        "x": 30,
@@ -1054,15 +1156,15 @@
      "kind": "linear",
      "stops": [
       {
-       "color": "#FFFFFFB2",
+       "color": "#FFFFFFBF",
        "at": 0
       },
       {
-       "color": "#FFFFFF00",
-       "at": 0.5
+       "color": "#C9BFFF2E",
+       "at": 0.45
       },
       {
-       "color": "#FFFFFF24",
+       "color": "#FFFFFF1F",
        "at": 1
       }
      ],
@@ -1077,7 +1179,8 @@
     },
     "specularWidth": 1
    },
-   "decoration": "DecoCollab"
+   "decoration": "DecoSparkle",
+   "animation": "sparkle"
   },
   {
    "id": "cherry-blossom",
@@ -1185,7 +1288,7 @@
    "animation": "petals"
   },
   {
-   "id": "vinyl-edition",
+   "id": "vinyl",
    "name": "Vinyl",
    "rarity": "edition",
    "availability": "edition",
@@ -1196,31 +1299,15 @@
       "kind": "linear",
       "stops": [
        {
-        "color": "#F6F9FC",
+        "color": "#2A2A2E",
         "at": 0
        },
        {
-        "color": "#C7CFD8",
-        "at": 0.28
-       },
-       {
-        "color": "#6B7480",
-        "at": 0.44
-       },
-       {
-        "color": "#2D333A",
+        "color": "#141416",
         "at": 0.5
        },
        {
-        "color": "#8C96A1",
-        "at": 0.56
-       },
-       {
-        "color": "#DDE4EB",
-        "at": 0.74
-       },
-       {
-        "color": "#8E98A3",
+        "color": "#0B0B0C",
         "at": 1
        }
       ],
@@ -1234,32 +1321,233 @@
       }
      },
      {
-      "kind": "linear",
+      "kind": "radial",
       "stops": [
        {
-        "color": "#00000033",
+        "color": "#00000000",
         "at": 0
        },
        {
         "color": "#00000000",
-        "at": 0.25
+        "at": 0.6348
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.6568
+       },
+       {
+        "color": "#00000040",
+        "at": 0.6788
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.7008
+       },
+       {
+        "color": "#00000040",
+        "at": 0.7228
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.7448
+       },
+       {
+        "color": "#00000040",
+        "at": 0.7668
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.7888
+       },
+       {
+        "color": "#00000040",
+        "at": 0.8108
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.8328
+       },
+       {
+        "color": "#00000040",
+        "at": 0.8548
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.8768
+       },
+       {
+        "color": "#00000040",
+        "at": 0.8988
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.9208
+       },
+       {
+        "color": "#00000040",
+        "at": 0.9428
+       },
+       {
+        "color": "#FFFFFF17",
+        "at": 0.9648
+       },
+       {
+        "color": "#00000040",
+        "at": 0.9826
        },
        {
         "color": "#00000000",
-        "at": 0.75
+        "at": 0.9876
        },
        {
-        "color": "#00000033",
+        "color": "#00000000",
         "at": 1
        }
       ],
       "from": {
-       "x": 0,
+       "x": 24,
        "y": 24
       },
-      "to": {
-       "x": 48,
+      "radius": {
+       "x": 23,
+       "y": 23
+      }
+     },
+     {
+      "kind": "angular",
+      "stops": [
+       {
+        "color": "#FFFFFF00",
+        "at": 0
+       },
+       {
+        "color": "#FFFFFF14",
+        "at": 0.042
+       },
+       {
+        "color": "#FFFFFF2A",
+        "at": 0.092
+       },
+       {
+        "color": "#FFFFFF26",
+        "at": 0.125
+       },
+       {
+        "color": "#FFFFFF12",
+        "at": 0.167
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 0.208
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 0.5
+       },
+       {
+        "color": "#FFFFFF14",
+        "at": 0.542
+       },
+       {
+        "color": "#FFFFFF2A",
+        "at": 0.592
+       },
+       {
+        "color": "#FFFFFF26",
+        "at": 0.625
+       },
+       {
+        "color": "#FFFFFF12",
+        "at": 0.667
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 0.708
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
        "y": 24
+      }
+     }
+    ],
+    "innerShadows": [
+     {
+      "color": "#FFFFFFB2",
+      "x": 0,
+      "y": 0.75,
+      "blur": 0.5
+     }
+    ],
+    "dropShadows": [
+     {
+      "color": "#00000047",
+      "x": 0,
+      "y": 1,
+      "blur": 2
+     },
+     {
+      "color": "#00000029",
+      "x": 0,
+      "y": 4,
+      "blur": 10
+     }
+    ]
+   },
+   "squareChassis": {
+    "fills": [
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#34343A",
+        "at": 0
+       },
+       {
+        "color": "#1E1E22",
+        "at": 0.55
+       },
+       {
+        "color": "#121214",
+        "at": 1
+       }
+      ],
+      "from": {
+       "x": 24,
+       "y": 2
+      },
+      "to": {
+       "x": 24,
+       "y": 66
+      }
+     },
+     {
+      "kind": "linear",
+      "stops": [
+       {
+        "color": "#FFFFFF00",
+        "at": 0.35
+       },
+       {
+        "color": "#FFFFFF14",
+        "at": 0.5
+       },
+       {
+        "color": "#FFFFFF00",
+        "at": 0.65
+       }
+      ],
+      "from": {
+       "x": 8.29,
+       "y": 11.14
+      },
+      "to": {
+       "x": 50.97,
+       "y": 40.49
       }
      }
     ],
@@ -1291,11 +1579,11 @@
      "kind": "linear",
      "stops": [
       {
-       "color": "#FFFFFFF2",
+       "color": "#FFFFFF8C",
        "at": 0
       },
       {
-       "color": "#FFFFFF1A",
+       "color": "#FFFFFF14",
        "at": 0.5
       },
       {
@@ -1314,11 +1602,9 @@
     },
     "specularWidth": 0.75
    },
-   "animation": "spin",
-   "editionMark": {
-    "text": "V",
-    "fill": "#1C1C1E"
-   }
+   "artworkInset": 10,
+   "decoration": "DecoVinyl",
+   "animation": "record"
   }
  ]
 }

@@ -58,9 +58,9 @@ enum QuestLevels {
         "level-3": .brushedSilver, "level-8": .liquidGlass,
         "level-12": .frostedGlass, "level-18": .metallicGold,
         "level-25": .polishedChrome, "level-35": .iridescent,
-        "level-45": .collabPlayful, "level-50": .cherryBlossom,
-        "quest-walk-2000": .frostedGlass, "quest-plant-25": .frostedGlass,
-        "quest-walk-50k": .iridescent, "quest-nbhd-10": .collabPlayful
+        "level-45": .sparkle, "level-50": .cherryBlossom,
+        "quest-walk-2000": .frostedGlass, "quest-plant-25": .eldertree,
+        "quest-walk-50k": .iridescent, "quest-nbhd-10": .sparkle
     ]
 }
 

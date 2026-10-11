@@ -2,59 +2,73 @@ import SwiftUI
 
 /// One marker: skin + artwork + seed state + selection, in the 48 × 66 box
 /// (Figma `Meadow/Markers`). Layers, bottom up: chassis, artwork, decoration
-/// or edition mark, then badges. The map coordinate is the terminal centre.
+/// (or the curator glyph), then badges. The map coordinate is the terminal centre.
 struct MarkerView<Artwork: View>: View {
     /// By ID, so SwiftUI compares a string per update rather than the whole definition.
     var skin: MarkerSkin
     var shape: MarkerShape
     var state: MarkerState
     var isSelected: Bool
-    /// A Meadow-curated seed: the curator glyph takes the edition-mark spot
-    /// when the skin has no mark of its own.
+    /// A Meadow-curated seed: the curator glyph sits on the ring at 200°,
+    /// in place of the skin's decoration.
     var isCurated = false
     /// A cluster's seed count: drawn in slot A in place of the state badges.
     var count: Int?
+    /// Bump to play the skin's animation once without selecting (the picker's preview).
+    var replay = 0
     @ViewBuilder var artwork: () -> Artwork
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    /// Bumped once per select that may play the skin's animation.
-    @State private var plays = 0
-    /// True only while the petals fall, so a marker at rest carries no animation views.
-    @State private var petalsFalling = false
-    @State private var spin: Double = 0
+    /// The stage turn this marker holds while its animation plays; nil at rest,
+    /// so a marker at rest carries no animation views.
+    @State private var turn: Int?
+    private let stage = MarkerMotionStage.shared
 
     var body: some View {
+        let look = skin.definition
+        let playing = playing(look)
         ZStack {
-            marker
+            marker(look, playing: playing)
                 // Reduce Motion: a 0.15 s cross-fade between sizes, no growth.
                 .id(reduceMotion ? isSelected : false)
                 .transition(.opacity)
         }
         .animation(selectionAnimation, value: isSelected)
         .overlay(alignment: .topLeading) {
-            if petalsFalling { PetalBurst() }
+            switch playing {
+            case .petals: PetalBurst()
+            case .sparkle: SparkleBurst()
+            default: EmptyView()
+            }
         }
         .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height)
         .contentShape(Rectangle())
         .onChange(of: isSelected) { _, selected in
-            guard selected, MarkerMotion.mayPlay(reduceMotion: reduceMotion, scenePhase: scenePhase) else { return }
-            plays += 1
-            if look.animation == .spin {
-                // A full turn, so the artwork always settles upright.
-                withAnimation(MarkerMotion.spin) { spin += 360 }
-            }
+            if selected { play() }
         }
-        .task(id: plays) {
-            guard plays > 0, look.animation == .petals else { return }
-            petalsFalling = true
+        .onChange(of: replay) { play() }
+        .task(id: turn) {
+            guard turn != nil, let animation = skin.definition.animation else { return }
             // Cancelled with the view, so a marker scrolled away stops at once.
-            try? await Task.sleep(for: .seconds(MarkerMotion.petalsDuration))
-            petalsFalling = false
+            try? await Task.sleep(for: .seconds(MarkerMotion.duration(of: animation)))
+            turn = nil
         }
     }
 
-    private var look: MarkerSkinDefinition { skin.definition }
+    /// Once per selection: a re-tap while playing does not restart it.
+    private func play() {
+        let look = skin.definition
+        guard playing(look) == nil, look.animation != nil,
+              MarkerMotion.mayPlay(reduceMotion: reduceMotion, scenePhase: scenePhase) else { return }
+        turn = stage.begin()
+    }
+
+    /// The animation playing now, if this marker still holds the stage.
+    private func playing(_ look: MarkerSkinDefinition) -> MarkerAnimation? {
+        guard let turn, turn == stage.current else { return nil }
+        return look.animation
+    }
 
     private var selectionAnimation: Animation {
         if reduceMotion { return .easeInOut(duration: 0.15) }
@@ -63,12 +77,13 @@ struct MarkerView<Artwork: View>: View {
 
     private var scale: CGFloat { isSelected ? MarkerGeometry.selectedScale : 1 }
 
-    private var marker: some View {
+    private func marker(_ look: MarkerSkinDefinition, playing: MarkerAnimation?) -> some View {
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 MarkerChassisView(skin: look, shape: shape)
-                MarkerArtworkFrame(shape: shape, rotation: spin) { artwork() }
-                decoration
+                MarkerArtworkFrame(shape: shape, rect: look.artworkRect(shape),
+                                   spins: playing == .record && shape == .circle) { artwork() }
+                decoration(look, playing: playing)
             }
             .opacity(state.bodyOpacity)
             // Two fixed slots. Badges ride the scaled body but stay 16 pt, and stay opaque.
@@ -86,21 +101,61 @@ struct MarkerView<Artwork: View>: View {
         .scaleEffect(scale, anchor: MarkerGeometry.anchorUnit)
     }
 
-    /// An edition replaces the skin's decorations; both stay in the left half.
-    @ViewBuilder private var decoration: some View {
-        if let mark = look.editionMark {
-            EditionMarkView(mark: mark).position(MarkerGeometry.editionMarkCentre)
-        } else if isCurated {
-            CuratorBadge(size: MarkerGeometry.editionMarkSize, fill: .white, glyph: .black)
+    /// The curator glyph replaces the skin's decoration; both stay in the left half.
+    @ViewBuilder private func decoration(_ look: MarkerSkinDefinition, playing: MarkerAnimation?) -> some View {
+        if isCurated {
+            CuratorBadge(size: MarkerGeometry.curatorMarkSize, fill: .white, glyph: .black)
                 .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
-                .position(MarkerGeometry.editionMarkCentre)
+                .position(MarkerGeometry.curatorMarkCentre)
         } else if let name = look.decoration {
-            // The exported slot is wider than 48 pt to the left; its right edge is the box's.
-            Image(name + (shape == .circle ? "Circle" : "Square"))
+            // The exported slot reaches past the box to the left and top; its
+            // bottom right corner is the box's.
+            let image = Image(name + (shape == .circle ? "Circle" : "Square"))
                 .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height,
-                       alignment: .topTrailing)
+                       alignment: .bottomTrailing)
                 .accessibilityHidden(true)
+            switch playing {
+            case .rustle: image.modifier(CanopyRustle())
+            case .record where shape == .square: image.modifier(DiscSlide())
+            default: image
+            }
         }
+    }
+}
+
+/// Eldertree: the canopy sways about the body centre, once.
+private struct CanopyRustle: ViewModifier {
+    @State private var started = false
+
+    func body(content: Content) -> some View {
+        let centre = UnitPoint(x: MarkerGeometry.bodyCentre.x / MarkerGeometry.size.width,
+                               y: MarkerGeometry.bodyCentre.y / MarkerGeometry.size.height)
+        content.keyframeAnimator(initialValue: 0.0, trigger: started) { view, angle in
+            view.rotationEffect(.degrees(angle), anchor: centre)
+        } keyframes: { _ in
+            for step in MarkerMotion.rustle {
+                CubicKeyframe(step.angle, duration: step.duration)
+            }
+        }
+        .onAppear { started = true }
+    }
+}
+
+/// Vinyl sleeve: more of the disc edge comes out on the left, then goes back.
+/// The edge grows from where it meets the sleeve, so it never leaves a gap.
+private struct DiscSlide: ViewModifier {
+    @State private var started = false
+
+    func body(content: Content) -> some View {
+        let anchor = UnitPoint(x: MarkerMotion.discEdgeRight / MarkerGeometry.size.width, y: 0.5)
+        let out = (MarkerMotion.discEdgeWidth + MarkerMotion.discTravel) / MarkerMotion.discEdgeWidth
+        content.keyframeAnimator(initialValue: 1.0, trigger: started) { view, stretch in
+            view.scaleEffect(x: stretch, y: 1, anchor: anchor)
+        } keyframes: { _ in
+            LinearKeyframe(out, duration: 0.35, timingCurve: MarkerMotion.fastOut)
+            LinearKeyframe(1, duration: 0.35, timingCurve: .easeInOut)
+        }
+        .onAppear { started = true }
     }
 }
 
@@ -108,20 +163,43 @@ struct MarkerView<Artwork: View>: View {
 /// soft top inner shadow.
 struct MarkerArtworkFrame<Content: View>: View {
     var shape: MarkerShape
-    /// Degrees; the vinyl edition turns the artwork, never the chassis.
-    var rotation: Double = 0
+    var rect: CGRect
+    /// Vinyl: the label turns one full turn, once; the disc and its sheen stay put.
+    var spins = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        let rect = MarkerGeometry.artworkRect(shape)
         let radius = shape == .circle ? rect.width / 2 : MarkerGeometry.squareArtworkCorner
         let clip = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content()
-            .frame(width: rect.width, height: rect.height)
-            .rotationEffect(.degrees(rotation))
+        label
             .clipShape(clip)
             .overlay { MarkerArtworkRimView(shape: shape) }
+            .frame(width: rect.width, height: rect.height)
             .offset(x: rect.minX, y: rect.minY)
+    }
+
+    @ViewBuilder private var label: some View {
+        let art = content().frame(width: rect.width, height: rect.height)
+        if spins {
+            art.modifier(LabelSpin())
+        } else {
+            art
+        }
+    }
+}
+
+/// Vinyl's label: one full turn, so it always settles upright. Built only
+/// while it plays, so each play starts from upright.
+private struct LabelSpin: ViewModifier {
+    @State private var started = false
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: started) { view, angle in
+            view.rotationEffect(.degrees(angle))
+        } keyframes: { _ in
+            LinearKeyframe(360, duration: 0.7, timingCurve: MarkerMotion.fastOut)
+        }
+        .onAppear { started = true }
     }
 }
 
@@ -186,26 +264,6 @@ struct MarkerBadgeView: View {
             .frame(width: 21, height: 21)
             .offset(y: 0.75)
             .frame(width: MarkerGeometry.badgeSize, height: MarkerGeometry.badgeSize)
-            .accessibilityHidden(true)
-    }
-}
-
-/// Ø12 disc in the edition's colour with a 1.5 pt white cut-out.
-struct EditionMarkView: View {
-    var mark: MarkerSkinDefinition.EditionMark
-
-    var body: some View {
-        Circle()
-            .fill(Color(markerHex: mark.fill))
-            .overlay {
-                Text(verbatim: mark.text)
-                    .font(.system(size: 7, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: MarkerGeometry.editionMarkSize, height: MarkerGeometry.editionMarkSize)
-            .padding(1.5)
-            .background(.white, in: Circle())
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
             .accessibilityHidden(true)
     }
 }

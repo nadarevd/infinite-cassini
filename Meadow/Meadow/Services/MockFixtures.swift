@@ -27,7 +27,7 @@ enum MockFixtures {
             bio: "House sets and boom bap. If you found my seed at a bus stop, hi.",
             avatarURL: demoPhoto("1507003211169-0a1dd7228f2d", width: 320),
             location: "North York",
-            markerSkin: .vinylEdition,
+            markerSkin: .vinyl,
             joinedAt: .now.addingTimeInterval(-200 * 24 * 3600),
             isPremium: true,
             followerCount: 1023, followingCount: 340, seedsPlanted: 188, seedsCollected: 402),

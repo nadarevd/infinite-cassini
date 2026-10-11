@@ -52,7 +52,7 @@ final class MarkerTests: XCTestCase {
     func testAnchorAndSelection() {
         check(MarkerGeometry.anchorUnit == UnitPoint(x: 0.5, y: 62.0 / 66), "anchor is the terminal centre")
         check(abs(MarkerGeometry.selectedScale * 48 - 56) < 0.001, "selection is 48 → 56")
-        check(near(MarkerGeometry.editionMarkCentre, CGPoint(x: 3.33, y: 16.48)), "edition mark on the ring at 200°")
+        check(near(MarkerGeometry.curatorMarkCentre, CGPoint(x: 3.33, y: 16.48)), "curator glyph on the ring at 200°")
         check(near(MarkerGeometry.badgeSlots[1], MarkerGeometry.point(onCircleOf: 24, degrees: 5), 0.05),
               "slot B is 5° below 3 o'clock")
     }
@@ -94,11 +94,11 @@ final class MarkerTests: XCTestCase {
 
     // MARK: - Catalogue and IDs
 
-    /// Quests grant skins by these strings, and 029 seeds the same list.
+    /// Quests grant skins by these strings, and 029 + 031 seed the same list.
     /// Changing one breaks granted rewards: this test is the contract.
     static let publishedIDs = ["matte", "glossy", "metallic-gold", "brushed-silver", "polished-chrome",
-                               "liquid-glass", "frosted-glass", "iridescent", "premium-minimal",
-                               "collab-playful", "cherry-blossom", "vinyl-edition"]
+                               "liquid-glass", "frosted-glass", "iridescent", "eldertree",
+                               "sparkle", "cherry-blossom", "vinyl"]
 
     func testTheBundledCatalogueDecodesWithThePublishedIDs() throws {
         let url = try XCTUnwrap(Bundle(for: AppModel.self).url(forResource: "MarkerSkins", withExtension: "json"))
@@ -112,8 +112,24 @@ final class MarkerTests: XCTestCase {
             check(colours.allSatisfy { $0.range(of: hex, options: .regularExpression) != nil },
                   "\(skin.id.rawValue) colours are #RRGGBB(AA)")
         }
-        check(catalog.skins.first { $0.id == .cherryBlossom }?.animation == .petals, "cherry blossom drops petals")
-        check(catalog.skins.first { $0.id == .vinylEdition }?.animation == .spin, "vinyl spins")
+        let byID = Dictionary(uniqueKeysWithValues: catalog.skins.map { ($0.id, $0) })
+        check(byID[.cherryBlossom]?.animation == .petals, "cherry blossom drops petals")
+        check(byID[.sparkle]?.animation == .sparkle, "sparkle blooms")
+        check(byID[.vinyl]?.animation == .record, "vinyl plays the record")
+        check(byID[.eldertree]?.animation == .rustle, "eldertree rustles")
+        check(byID[.eldertree]?.availability == .earned, "eldertree is earned, not free")
+        check(byID[.vinyl]?.availability == .edition, "vinyl stays a limited edition")
+        check(catalog.skins.allSatisfy { $0.decoration != "DecoCollab" }, "no collab decoration left")
+    }
+
+    func testVinylIsADiscOnTheCircleAndASleeveOnTheSquare() {
+        let vinyl = MarkerSkin.vinyl.definition
+        check(vinyl.artworkRect(.circle) == CGRect(x: 10, y: 10, width: 28, height: 28), "a 28 pt label")
+        check(vinyl.artworkRect(.square) == MarkerGeometry.squareArtwork, "the sleeve shows the full cover")
+        check(vinyl.chassis(for: .square) != vinyl.chassis(for: .circle), "the square is a sleeve, not a disc")
+        let matte = MarkerSkin.matte.definition
+        check(matte.artworkRect(.circle) == MarkerGeometry.circleArtwork, "other skins keep the 40 pt artwork")
+        check(matte.chassis(for: .square) == matte.chassis, "and one chassis for both shapes")
     }
 
     func testCatalogueToleratesAServerSkinItDoesNotKnow() {
@@ -124,9 +140,13 @@ final class MarkerTests: XCTestCase {
         check(MarkerSkin(rawValue: "classic") == .matte, "classic → matte")
         check(MarkerSkin(rawValue: "gold") == .metallicGold, "gold → metallic-gold")
         check(MarkerSkin(rawValue: "neon") == .liquidGlass, "neon → liquid-glass")
-        check(MarkerSkin(rawValue: "vinyl") == .vinylEdition, "vinyl → vinyl-edition")
-        let decoded = try JSONDecoder().decode([MarkerSkin].self, from: Data(#"["gold","glossy"]"#.utf8))
-        check(decoded == [.metallicGold, .glossy], "saved data with old IDs decodes to the new ones")
+        check(MarkerSkin(rawValue: "vinyl") == .vinyl, "vinyl is vinyl again")
+        check(MarkerSkin(rawValue: "vinyl-edition") == .vinyl, "vinyl-edition → vinyl")
+        check(MarkerSkin(rawValue: "collab-playful") == .sparkle, "collab-playful → sparkle")
+        check(MarkerSkin(rawValue: "premium-minimal") == .eldertree, "premium-minimal → eldertree")
+        let decoded = try JSONDecoder().decode([MarkerSkin].self,
+                                                from: Data(#"["gold","glossy","collab-playful"]"#.utf8))
+        check(decoded == [.metallicGold, .glossy, .sparkle], "saved data with old IDs decodes to the new ones")
         let encoded = try String(data: JSONEncoder().encode(MarkerSkin.metallicGold), encoding: .utf8)
         check(encoded == #""metallic-gold""#, "encodes as a bare string")
     }
@@ -146,9 +166,43 @@ final class MarkerTests: XCTestCase {
         check(!MarkerMotion.mayPlay(reduceMotion: false, scenePhase: .background, lowPower: false),
               "not in the background")
         check(!MarkerMotion.mayPlay(reduceMotion: false, scenePhase: .active, lowPower: true), "not in Low Power Mode")
-        check(MarkerMotion.petals.count == 3, "three petals, never more")
-        check(MarkerMotion.petals.allSatisfy { $0.delay + $0.duration <= 1.0 && $0.duration <= 0.75 },
-              "each petal is gone by 0.75 s of its life")
+        check(MarkerMotion.petals.count == 4, "four petals")
+        check(MarkerMotion.petalLife <= 1.0 && MarkerMotion.duration(of: .petals) <= 1.05, "petals gone by 1.0 s")
+        check(MarkerMotion.petals.allSatisfy { $0.start.x < MarkerGeometry.bodyCentre.x }, "petals start on the left")
+        check(MarkerMotion.sparkles.count == 5, "five sparkles, never more")
+        check(MarkerMotion.sparkleLife == 0.8, "the bloom lasts 0.8 s")
+        check(!MarkerMotion.sparkles.contains { hypot($0.start.x - MarkerGeometry.badgeSlots[0].x,
+                                                      $0.start.y - MarkerGeometry.badgeSlots[0].y) < 8 },
+              "no sparkle over badge slot A")
+        let rustle = MarkerMotion.rustle.map(\.duration).reduce(0, +)
+        check(abs(rustle - 0.6) < 0.001 && MarkerMotion.rustle.last?.angle == 0, "rustle settles at 0.6 s")
+        check(MarkerMotion.rustle.allSatisfy { abs($0.angle) <= 4 }, "the canopy turns 4° at most")
+        for animation in [MarkerAnimation.petals, .sparkle, .record, .rustle] {
+            check(MarkerMotion.duration(of: animation) <= 1.05, "\(animation) plays once, briefly")
+        }
+    }
+
+    @MainActor
+    func testOneSkinAnimationAtATime() {
+        let stage = MarkerMotionStage()
+        let first = stage.begin()
+        let second = stage.begin()
+        check(first != second && stage.current == second, "a new animation takes the stage from the old one")
+    }
+
+    // MARK: - Picker (11)
+
+    func testPickerOrderEquippedOwnedThenLockedByRarity() {
+        let skins = MarkerSkinCatalog.bundled.skins
+        let order = MarkerSkinOrder.sorted(skins, owned: [.matte, .glossy, .sparkle], equipped: .sparkle,
+                                           showsPurchasable: false).map(\.id)
+        check(order.prefix(3) == [.sparkle, .matte, .glossy], "equipped first, then owned in catalogue order")
+        check(!order.contains(.metallicGold), "purchasable skins stay hidden in the beta")
+        check(order.suffix(2) == [.cherryBlossom, .vinyl], "locked by rarity, the edition last")
+        let rare = order.firstIndex(of: .frostedGlass) ?? 0, epic = order.firstIndex(of: .iridescent) ?? 0
+        check(rare < epic, "rare before epic")
+        let all = MarkerSkinOrder.sorted(skins, owned: [], equipped: .matte, showsPurchasable: true)
+        check(all.count == skins.count, "everything shows when paid features do")
     }
 
     // MARK: - Mock backend (029)
@@ -160,7 +214,8 @@ final class MarkerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: file) }
         let backend = MockBackend(fileURL: file)
         let owned = try await backend.ownedMarkerSkins()
-        check(owned.isSuperset(of: [.matte, .glossy, .premiumMinimal]), "everyone owns the free skins")
+        check(owned.isSuperset(of: [.matte, .glossy]), "everyone owns the free skins")
+        check(!owned.contains(.eldertree), "eldertree is earned, not free")
         check(!owned.contains(.cherryBlossom), "an earned skin is not owned until granted")
         do {
             try await backend.equipMarkerSkin(.cherryBlossom, shape: .circle)

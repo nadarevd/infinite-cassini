@@ -4,8 +4,10 @@ import SwiftUI
 /// The `markers` autopilot scene: every skin and state, laid out like Figma
 /// `Meadow/Markers` (02 materials, 03 states, 07 taper QA, 05 motion) for
 /// side-by-side checks. `MEADOW_MARKERS_PAGE` picks the page:
-/// `materials` (default), `states`, `taper`, `motion`.
+/// `materials` (default), `states`, `taper`, `motion`, `adjust` (10 · the set
+/// on a dark or light map), or `picker` (11 · the skin picker on the demo world).
 struct MarkerGallery: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     private let page = ProcessInfo.processInfo.environment["MEADOW_MARKERS_PAGE"] ?? "materials"
     private let skins = MarkerSkinCatalog.bundled.skins
@@ -14,6 +16,15 @@ struct MarkerGallery: View {
                               "TourArtVolumeAlpha", "TourArtDeathOfPeaceOfMind"]
 
     var body: some View {
+        if page == "picker" {
+            NavigationStack { MarkerSkinPicker() }
+                .task { await model.start() }
+        } else {
+            gallery
+        }
+    }
+
+    private var gallery: some View {
         ZStack {
             // Figma's dark and light map crops.
             (scheme == .dark ? Color(markerHex: "#0E3B3A") : Color(markerHex: "#DCEEE2")).ignoresSafeArea()
@@ -24,6 +35,7 @@ struct MarkerGallery: View {
                     switch page {
                     case "states": states
                     case "taper": taper
+                    case "adjust": adjust
                     default: materials
                     }
                 }
@@ -118,16 +130,35 @@ struct MarkerGallery: View {
         .padding(.top, 60)
     }
 
-    /// 05: Cherry Blossom and Vinyl selected and deselected every two seconds, at 2.5×.
-    private var motion: some View {
-        TimelineView(.periodic(from: .now, by: 2)) { context in
-            let selected = Int(context.date.timeIntervalSinceReferenceDate / 2) % 2 == 0
-            VStack(spacing: 24) {
-                marker(MarkerSkin.cherryBlossom.definition, .circle, art: 5, selected: selected)
-                marker(MarkerSkin.vinylEdition.definition, .circle, art: 6, selected: selected)
-                marker(MarkerSkin.liquidGlass.definition, .circle, art: 7, selected: selected)
+    /// 10: Sparkle, Vinyl and Eldertree in both shapes, then Cherry Blossom, at 2×.
+    private var adjust: some View {
+        let set: [(MarkerSkin, MarkerShape)] = [(.sparkle, .circle), (.sparkle, .square), (.vinyl, .circle),
+                                                (.vinyl, .square), (.eldertree, .circle), (.eldertree, .square),
+                                                (.cherryBlossom, .circle)]
+        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(100), spacing: 20), count: 3), spacing: 24) {
+            ForEach(set.indices, id: \.self) { index in
+                marker(set[index].0.definition, set[index].1, art: index)
+                    .environment(\.displayScale, 6)
+                    .scaleEffect(2)
+                    .frame(width: 96, height: 132)
             }
-            .scaleEffect(2.5)
+        }
+        .padding(.top, 60)
+    }
+
+    /// 05 and 10: each animated skin selected in turn for 1.5 s, at 2×. One at
+    /// a time, as on the map (`MarkerMotionStage`).
+    private var motion: some View {
+        TimelineView(.periodic(from: .now, by: 1.5)) { context in
+            let turn = Int(context.date.timeIntervalSinceReferenceDate / 1.5)
+            let set: [(MarkerSkin, MarkerShape)] = [(.cherryBlossom, .circle), (.sparkle, .circle), (.vinyl, .circle),
+                                                    (.vinyl, .square), (.eldertree, .circle), (.liquidGlass, .circle)]
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(48), spacing: 40), count: 2), spacing: 40) {
+                ForEach(set.indices, id: \.self) { index in
+                    marker(set[index].0.definition, set[index].1, art: index + 5, selected: turn % set.count == index)
+                }
+            }
+            .scaleEffect(2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

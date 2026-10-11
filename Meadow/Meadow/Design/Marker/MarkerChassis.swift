@@ -12,14 +12,15 @@ struct MarkerChassisArt: View {
     var shape: MarkerShape
 
     private var silhouette: MarkerSilhouette { MarkerSilhouette(shape: shape) }
+    private var chassis: MarkerSkinDefinition.Chassis { skin.chassis(for: shape) }
 
     var body: some View {
         ZStack {
             silhouette.fill(baseStyle)
-            ForEach(Array(skin.chassis.fills.dropFirst().enumerated()), id: \.offset) { _, paint in
+            ForEach(Array(chassis.fills.dropFirst().enumerated()), id: \.offset) { _, paint in
                 MarkerPaintLayer(paint: paint).clipShape(silhouette)
             }
-            if let grain = skin.chassis.grain {
+            if let grain = chassis.grain {
                 MarkerGrain(opacity: grain).clipShape(silhouette)
             }
             if let specular = skin.edge.specular {
@@ -33,14 +34,14 @@ struct MarkerChassisArt: View {
         }
         .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height)
         .compositingGroup()
-        .modifier(DropShadows(shadows: skin.chassis.dropShadows))
+        .modifier(DropShadows(shadows: chassis.dropShadows))
     }
 
     /// The first fill carries the inner shadows, so they sit under any
     /// translucent sheen or vignette above it, as in Figma.
     private var baseStyle: AnyShapeStyle {
-        guard let base = skin.chassis.fills.first else { return AnyShapeStyle(Color.clear) }
-        return skin.chassis.innerShadows.reduce(base.style) { style, shadow in
+        guard let base = chassis.fills.first else { return AnyShapeStyle(Color.clear) }
+        return chassis.innerShadows.reduce(base.style) { style, shadow in
             AnyShapeStyle(style.shadow(.inner(color: Color(markerHex: shadow.color),
                                               radius: shadow.blur / 2, x: shadow.offsetX, y: shadow.offsetY)))
         }
@@ -56,8 +57,9 @@ private struct MarkerPaintLayer: View {
     var body: some View {
         if paint.kind == .radial, let centre = paint.from, let radius = paint.radius {
             // Three times the ellipse, so the outer stop covers the whole box.
+            // Fractions are of the frame (0.5 is its edge), so the ellipse ends at 1/6.
             EllipticalGradient(stops: paint.gradientStops, center: .center,
-                               startRadiusFraction: 0, endRadiusFraction: 1.0 / 3)
+                               startRadiusFraction: 0, endRadiusFraction: 1.0 / 6)
                 .frame(width: radius.horizontal * 6, height: radius.vertical * 6)
                 .position(x: centre.horizontal, y: centre.vertical)
                 .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height)
@@ -165,7 +167,7 @@ struct MarkerChassisView: View {
 
     var body: some View {
         ZStack {
-            if let backdrop = skin.chassis.backdrop {
+            if let backdrop = skin.chassis(for: shape).backdrop {
                 MarkerBackdrop(backdrop: backdrop, shape: shape)
             }
             if let image = MarkerChassisCache.image(for: skin, shape: shape, scale: displayScale) {

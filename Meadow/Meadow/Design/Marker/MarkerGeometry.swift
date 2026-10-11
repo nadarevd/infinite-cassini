@@ -10,6 +10,7 @@ enum MarkerGeometry {
 
     static let bodyCentre = CGPoint(x: 24, y: 24)
     static let bodyRadius: CGFloat = 24
+    static let bodyRect = CGRect(x: 0, y: 0, width: 48, height: 48)
     /// The rounded-square body: 44 × 44 at (2, 2), corner 13.
     static let squareBody = CGRect(x: 2, y: 2, width: 44, height: 44)
     static let squareCorner: CGFloat = 13
@@ -33,9 +34,9 @@ enum MarkerGeometry {
     /// Badge slots, Ø16: A at 45° top right, B 5° below 3 o'clock.
     static let badgeSize: CGFloat = 16
     static let badgeSlots = [CGPoint(x: 40.97, y: 7.03), CGPoint(x: 47.9, y: 26.1)]
-    /// The edition mark, Ø12, centred on the ring (radius 22) at 200°.
-    static let editionMarkSize: CGFloat = 12
-    static let editionMarkCentre = point(onCircleOf: 22, degrees: 200)
+    /// The curator glyph, Ø12, centred on the ring (radius 22) at 200°.
+    static let curatorMarkSize: CGFloat = 12
+    static let curatorMarkCentre = point(onCircleOf: 22, degrees: 200)
 
     /// A point on a circle about the body centre; 0° is 3 o'clock, angles grow clockwise.
     static func point(onCircleOf radius: CGFloat, degrees: Double) -> CGPoint {
