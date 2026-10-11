@@ -84,6 +84,19 @@ final class QuestRulesTests: XCTestCase {
 
     // MARK: - Daily pick and resets
 
+    /// Every slot names a skin the bundled catalogue draws, the levels each a
+    /// different one, the quest slots only earned ones: 030's table.
+    func testSkinSlotsMapToSkins() {
+        let catalogue = Dictionary(uniqueKeysWithValues: MarkerSkinCatalog.bundled.skins.map { ($0.id, $0) })
+        let levelSlots = QuestLevels.skinSlots.keys.map { "level-\($0)" }
+        let questSlots = (QuestFactory.dailyPool + QuestFactory.weekly + QuestFactory.milestones).compactMap { $0.skinTier == nil ? nil : "quest-\($0.id)" }
+        check(Set(QuestLevels.skinBySlot.keys) == Set(levelSlots + questSlots), "every reward slot is mapped")
+        check(QuestLevels.skinBySlot.values.allSatisfy { catalogue[$0] != nil }, "every mapped skin is in the catalogue")
+        check(Set(levelSlots.compactMap { QuestLevels.skinBySlot[$0] }).count == 8, "each level gives a different skin")
+        check(questSlots.allSatisfy { catalogue[QuestLevels.skinBySlot[$0]!]?.availability == .earned },
+              "quest slots give earned skins only")
+    }
+
     func testDailyPick() {
         check(QuestFactory.dailySkipped(on: date("1970-01-01T12:00:00Z")) == "daily-collect", "day 0 skips the first")
         check(QuestFactory.dailySkipped(on: date("2026-10-13T00:00:00Z")) == "daily-like", "2026-10-13 skips like")
@@ -154,7 +167,8 @@ final class QuestRulesTests: XCTestCase {
         ledger.entries = [.init(questID: "seed", period: .distantPast, xp: 200, claimedAt: monday)]
         let claim = try ledger.claim("plant-3", activity: activity(plants: 3, at: monday), now: monday)
         check(claim.previousLevel == 2 && claim.level == 3, "260 XP is level 3")
-        check(claim.newSkins == [SkinReward(slot: "level-3", tier: .common)], "level 3 grants a Common skin slot")
+        check(claim.newSkins == [SkinReward(slot: "level-3", tier: .common, skinID: "brushed-silver")],
+              "level 3 grants a Common slot, Brushed Silver")
         check(claim.newTier == nil, "no badge until 5")
     }
 

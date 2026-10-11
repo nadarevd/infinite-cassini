@@ -42,8 +42,8 @@ enum QuestState: Hashable, Sendable {
     case inProgress, ready, claimed
 }
 
-/// A skin granted by a level or a quest. `skinID` stays nil until the
-/// markers build maps the slot to a skin (028's `quest_skin_slots`).
+/// A skin granted by a level or a quest. `skinID` is nil only from a server
+/// with 028 but not 030, whose slots name no skin yet.
 struct SkinReward: Codable, Hashable, Sendable {
     var slot: String
     var tier: SkinTier

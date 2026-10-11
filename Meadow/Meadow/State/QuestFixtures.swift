@@ -32,7 +32,7 @@ enum QuestFixtures {
 
     static func celebration(_ frame: Autopilot.QuestsFrame) -> QuestCelebration? {
         switch frame {
-        case .levelUp: .levelUp(level: 25, xpToNext: 700, skins: [SkinReward(slot: "level-25", tier: .epic)])
+        case .levelUp: .levelUp(level: 25, xpToNext: 700, skins: [SkinReward(slot: "level-25", tier: .epic, skinID: "polished-chrome")])
         case .tierUp: .tierUp(.sapling, level: 30)
         default: nil
         }

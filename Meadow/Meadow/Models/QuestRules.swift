@@ -51,6 +51,17 @@ enum QuestLevels {
     /// Levels that grant a marker skin, and the tier of each.
     static let skinSlots: [Int: SkinTier] = [3: .common, 8: .common, 12: .rare, 18: .rare,
                                               25: .epic, 35: .epic, 45: .legendary, 50: .legendary]
+
+    /// The skin each reward slot grants. Mirrors 030's `quest_skin_slots`
+    /// (the mapping table and its reasons are there); change one, change both.
+    static let skinBySlot: [String: MarkerSkin] = [
+        "level-3": .brushedSilver, "level-8": .liquidGlass,
+        "level-12": .frostedGlass, "level-18": .metallicGold,
+        "level-25": .polishedChrome, "level-35": .iridescent,
+        "level-45": .collabPlayful, "level-50": .cherryBlossom,
+        "quest-walk-2000": .frostedGlass, "quest-plant-25": .frostedGlass,
+        "quest-walk-50k": .iridescent, "quest-nbhd-10": .collabPlayful
+    ]
 }
 
 /// The rank badges (Figma `Quest/Rank Badge`). Nobody has one below level 5.

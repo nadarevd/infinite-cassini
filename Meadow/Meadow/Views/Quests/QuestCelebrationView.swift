@@ -4,6 +4,7 @@ import SwiftUI
 /// following the system appearance.
 struct QuestCelebrationView: View {
     var celebration: QuestCelebration
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var landed = false
@@ -95,6 +96,9 @@ struct QuestCelebrationView: View {
                 ForEach(skins, id: \.slot) { SkinRewardRow(reward: $0) }
                 MeadowButton(title: "Continue") { dismiss() }.padding(.top, 24)
             }
+            // The claim just granted these on the server; read them back so
+            // "Use" appears. A failed read only leaves "Use" hidden.
+            .task { if !skins.isEmpty { try? await model.refreshOwnedMarkerSkins() } }
         case .tierUp(let tier, _):
             VStack(spacing: 14) {
                 TierTrack(current: tier, lit: trackSettled || reduceMotion).padding(.bottom, 30)
@@ -136,35 +140,53 @@ private struct LevelUpRing: View {
     }
 }
 
-/// "Epic marker skin · Yours to keep". The skin's own art arrives with the
-/// markers build; until a slot maps to a skin the pin stands in, and there
-/// is nothing to "Use" yet.
+/// "Epic marker skin · Yours to keep", with the skin's own art. "Use"
+/// equips it once you own it; a server without 030 names no skin, so the
+/// row shows only the tier and offers nothing to use.
 private struct SkinRewardRow: View {
     var reward: SkinReward
+    @Environment(AppModel.self) private var model
+
+    private var skin: MarkerSkin? { reward.skinID.map(MarkerSkin.init(rawValue:)) }
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "mappin.circle.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(.white, tint)
-                .frame(width: 44, height: 44)
-                .accessibilityHidden(true)
+            MarkerView(skin: skin ?? .matte, shape: shape, state: MarkerState(), isSelected: false) {
+                ArtworkView(url: model.me?.favoriteTrack?.artworkURL,
+                            size: MarkerGeometry.artworkRect(shape).width, cornerRadius: 0)
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(reward.tier.rawValue.capitalized) marker skin").font(.subheadline.weight(.semibold))
+                Text(title).font(.subheadline.weight(.semibold))
                 Text("Yours to keep").font(.footnote).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            use
         }
-        .padding(.vertical, 12)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 8)
     }
 
-    private var tint: Color {
-        switch reward.tier {
-        case .common: Meadow.accent
-        case .rare: .blue
-        case .epic: .purple
-        case .legendary: Meadow.plus
+    private var shape: MarkerShape { model.me?.markerShape ?? .circle }
+
+    private var title: String {
+        let tier = "\(reward.tier.rawValue.capitalized) marker skin"
+        return skin.map { "\($0.definition.name) · \(tier)" } ?? tier
+    }
+
+    @ViewBuilder private var use: some View {
+        if let skin, model.ownedMarkerSkins.contains(skin) {
+            if model.me?.markerSkin == skin {
+                Label("In use", systemImage: "checkmark")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Meadow.accent)
+            } else {
+                Button("Use") { Task { await model.equipMarkerSkin(skin, shape: shape) } }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(Meadow.accent)
+                    .accessibilityLabel("Use \(skin.definition.name)")
+            }
         }
     }
 }

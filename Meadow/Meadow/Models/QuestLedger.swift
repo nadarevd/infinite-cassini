@@ -118,6 +118,7 @@ struct QuestLedger: Codable, Sendable {
             .sorted { $0.key < $1.key }
             .map { SkinReward(slot: "level-\($0.key)", tier: $0.value) }
         if let tier = definition.skinTier { slots.append(SkinReward(slot: "quest-\(id)", tier: tier)) }
+        for index in slots.indices { slots[index].skinID = QuestLevels.skinBySlot[slots[index].slot]?.rawValue }
         let granted = slots.filter { slot in !skins.contains { $0.slot == slot.slot } }
         skins += granted
         return QuestClaim(xpGained: quest.xp, xp: xp, previousLevel: before, level: after, newSkins: granted)

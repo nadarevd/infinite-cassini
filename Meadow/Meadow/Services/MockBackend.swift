@@ -914,10 +914,13 @@ final class MockBackend: MeadowBackend {
     // MARK: - Marker skins
 
     /// Free skins, plus what was granted, plus what you already wear: the
-    /// demo world's answer to 029's migration of today's skins.
+    /// demo world's answer to 029's migration of today's skins. Quest rewards
+    /// are skins you own (030), read from the ledger so older saved ledgers
+    /// are backfilled too.
     func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
         let free = MarkerSkinCatalog.bundled.skins.filter { $0.availability == .free }.map(\.id)
-        return Set(free).union(db.myMarkerSkins).union([db.me.markerSkin])
+        let earned = db.questLedger.skins.compactMap { QuestLevels.skinBySlot[$0.slot] }
+        return Set(free).union(db.myMarkerSkins).union(earned).union([db.me.markerSkin])
     }
 
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
