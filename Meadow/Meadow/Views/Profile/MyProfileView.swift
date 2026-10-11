@@ -24,9 +24,7 @@ struct MyProfileView: View {
             ScrollView {
                 if let me = model.me {
                     VStack(spacing: 0) {
-                        // In the content, not over it: the banner runs under
-                        // the bars, so a slot along the edge sat on the photo,
-                        // avatar and name. Here it pushes them down.
+                        // Below the bars, floating over the banner (zero height).
                         ToastSlot(top: topInset + 4, bottom: 8).padding(.horizontal, 16)
                         ProfileHeaderView(
                             profile: me,

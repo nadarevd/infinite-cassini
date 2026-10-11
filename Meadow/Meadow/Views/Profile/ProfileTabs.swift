@@ -6,8 +6,8 @@ enum ProfileScroll {
     static let space = "ProfileScroll"
 
     /// The row of toolbar buttons (back, close, settings) the pinned tabs
-    /// must sit beneath. Taller than a bare bar, since the glass buttons are.
-    static let toolbarRow: CGFloat = 70
+    /// must sit beneath: the 44 pt glass buttons plus a little air.
+    static let toolbarRow: CGFloat = 50
 
     /// Where the tabs pin, in the scroll view's own coordinates.
     @MainActor
