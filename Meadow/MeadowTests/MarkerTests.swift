@@ -166,19 +166,23 @@ final class MarkerTests: XCTestCase {
         check(!MarkerMotion.mayPlay(reduceMotion: false, scenePhase: .background, lowPower: false),
               "not in the background")
         check(!MarkerMotion.mayPlay(reduceMotion: false, scenePhase: .active, lowPower: true), "not in Low Power Mode")
-        check(MarkerMotion.petals.count == 4, "four petals")
-        check(MarkerMotion.petalLife <= 1.0 && MarkerMotion.duration(of: .petals) <= 1.05, "petals gone by 1.0 s")
+        check(MarkerSkin.retiredID(for: .eldertree) == "premium-minimal"
+              && MarkerSkin.retiredID(for: .sparkle) == "collab-playful"
+              && MarkerSkin.retiredID(for: .vinyl) == "vinyl-edition"
+              && MarkerSkin.retiredID(for: .matte) == nil, "equip falls back to the pre-031 ID")
+        check(MarkerMotion.petals.count == 8, "eight petals")
+        check(MarkerMotion.petalLife <= MarkerMotion.duration(of: .petals), "a petal cycle fits its loop")
         check(MarkerMotion.petals.allSatisfy { $0.start.x < MarkerGeometry.bodyCentre.x }, "petals start on the left")
-        check(MarkerMotion.sparkles.count == 5, "five sparkles, never more")
-        check(MarkerMotion.sparkleLife == 0.8, "the bloom lasts 0.8 s")
+        check(MarkerMotion.sparkles.count == 6, "six sparkles, never more")
+        check(MarkerMotion.sparkleLife <= MarkerMotion.duration(of: .sparkle), "a bloom fits its loop")
         check(!MarkerMotion.sparkles.contains { hypot($0.start.x - MarkerGeometry.badgeSlots[0].x,
                                                       $0.start.y - MarkerGeometry.badgeSlots[0].y) < 8 },
               "no sparkle over badge slot A")
         let rustle = MarkerMotion.rustle.map(\.duration).reduce(0, +)
-        check(abs(rustle - 0.6) < 0.001 && MarkerMotion.rustle.last?.angle == 0, "rustle settles at 0.6 s")
-        check(MarkerMotion.rustle.allSatisfy { abs($0.angle) <= 4 }, "the canopy turns 4° at most")
+        check(abs(rustle - 0.9) < 0.001 && MarkerMotion.rustle.last?.angle == 0, "rustle settles at 0 each 0.9 s cycle")
+        check(MarkerMotion.rustle.allSatisfy { abs($0.angle) <= 9 }, "the canopy turns 9° at most")
         for animation in [MarkerAnimation.petals, .sparkle, .record, .rustle] {
-            check(MarkerMotion.duration(of: animation) <= 1.05, "\(animation) plays once, briefly")
+            check(MarkerMotion.duration(of: animation) <= 1.4, "\(animation) loops briskly")
         }
     }
 

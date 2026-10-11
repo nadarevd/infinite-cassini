@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Marker motion from Figma `Meadow/Markers` · 05 and · 10. Static by default;
-/// a skin animation plays once, on select, only on the selected marker, and
-/// only one at a time on the whole map (`MarkerMotionStage`).
+/// Marker motion from Figma `Meadow/Markers` · 05 and · 10, exaggerated in
+/// 0.3.0 at the owner's request. Static by default; a skin animation loops
+/// while its marker is selected, and only one plays at a time on the whole
+/// map (`MarkerMotionStage`).
 enum MarkerMotion {
     /// cubic-bezier(0.42, 0, 0.58, 1), 48 → 56 pt.
     static let select = Animation.timingCurve(0.42, 0, 0.58, 1, duration: 0.25)
@@ -18,10 +19,10 @@ enum MarkerMotion {
     /// How long each animation's layers stay built: the last frame is at rest by then.
     static func duration(of animation: MarkerAnimation) -> Double {
         switch animation {
-        case .petals: 1.05
-        case .sparkle: 0.85
-        case .record: 0.75
-        case .rustle: 0.65
+        case .petals: 1.35
+        case .sparkle: 1.0
+        case .record: 1.2
+        case .rustle: 0.9
         }
     }
 
@@ -49,29 +50,36 @@ enum MarkerMotion {
     /// Cherry Blossom: four petals from the left blossoms, 40 ms apart, falling
     /// 46–52 pt, all gone by 1.0 s. Positions from Figma's 0.20 s frame.
     static let petals: [Particle] = [
-        Particle(start: CGPoint(x: -1.5, y: 20.6), delay: 0, travel: 46),
-        Particle(start: CGPoint(x: 3.2, y: 7.6), delay: 0.04, travel: 48),
-        Particle(start: CGPoint(x: -3.8, y: 34.5), delay: 0.08, travel: 50),
-        Particle(start: CGPoint(x: 8.8, y: 3.2), delay: 0.12, travel: 52)
+        Particle(start: CGPoint(x: -1.5, y: 20.6), delay: 0, travel: 62),
+        Particle(start: CGPoint(x: 3.2, y: 7.6), delay: 0.06, travel: 66),
+        Particle(start: CGPoint(x: -3.8, y: 34.5), delay: 0.12, travel: 58),
+        Particle(start: CGPoint(x: 8.8, y: 3.2), delay: 0.18, travel: 70),
+        Particle(start: CGPoint(x: 18.0, y: -2.0), delay: 0.24, travel: 64),
+        Particle(start: CGPoint(x: -6.0, y: 12.0), delay: 0.30, travel: 60),
+        Particle(start: CGPoint(x: 13.0, y: -4.0), delay: 0.36, travel: 68),
+        Particle(start: CGPoint(x: 0.5, y: 28.0), delay: 0.42, travel: 56)
     ]
-    static let petalLife = 0.95
+    static let petalLife = 1.3
+    /// Petals draw this much larger than Figma's 5.5 × 6.5 pt.
+    static let petalScale: CGFloat = 1.6
 
-    /// Sparkle: five particles around the ring (left, top, upper right), never
+    /// Sparkle: six particles around the ring (left, top, upper right), never
     /// over badge slot A. Peak positions and sizes from Figma's 0.30 s frame.
     static let sparkles: [Particle] = [
-        Particle(start: CGPoint(x: -7.2, y: 3.1), delay: 0, travel: 3, size: 8.0),
-        Particle(start: CGPoint(x: 8.5, y: -15.6), delay: 0.03, travel: 3, size: 6.1),
-        Particle(start: CGPoint(x: 36.2, y: -15.8), delay: 0.06, travel: 3, size: 7.3),
-        Particle(start: CGPoint(x: -8.1, y: 26.3), delay: 0.09, travel: 3, size: 5.4),
-        Particle(start: CGPoint(x: 51.2, y: -1.4), delay: 0.12, travel: 3, size: 5.0)
+        Particle(start: CGPoint(x: -7.2, y: 3.1), delay: 0, travel: 9, size: 13),
+        Particle(start: CGPoint(x: 8.5, y: -15.6), delay: 0.08, travel: 9, size: 10),
+        Particle(start: CGPoint(x: 36.2, y: -15.8), delay: 0.16, travel: 9, size: 12),
+        Particle(start: CGPoint(x: -8.1, y: 26.3), delay: 0.24, travel: 9, size: 9),
+        Particle(start: CGPoint(x: 51.2, y: -1.4), delay: 0.32, travel: 9, size: 9),
+        Particle(start: CGPoint(x: 22.0, y: -20.0), delay: 0.40, travel: 9, size: 11)
     ]
-    static let sparkleLife = 0.80
+    static let sparkleLife = 0.95
 
-    /// Eldertree: the canopy sways +4°, −3°, +1.5°, 0 over 0.6 s.
-    static let rustle: [(angle: Double, duration: Double)] = [(4, 0.12), (-3, 0.16), (1.5, 0.16), (0, 0.16)]
+    /// Eldertree: the canopy sways +9°, −7°, +4°, 0 over 0.9 s.
+    static let rustle: [(angle: Double, duration: Double)] = [(9, 0.18), (-7, 0.26), (4, 0.24), (0, 0.22)]
 
     /// Vinyl sleeve: the disc edge comes 4 pt out of the sleeve and back.
-    static let discTravel: CGFloat = 4
+    static let discTravel: CGFloat = 8
     /// The disc edge's width as it peeks out, and where it meets the sleeve
     /// (x in the 48 pt box), from `DecoVinylSquare`.
     static let discEdgeWidth: CGFloat = 8.95
@@ -91,7 +99,7 @@ final class MarkerMotionStage {
     }
 }
 
-/// Cherry Blossom's petals. Built only while they fall and played once as they appear.
+/// Cherry Blossom's petals. Built only while they play; they keep falling while selected.
 struct PetalBurst: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -103,7 +111,7 @@ struct PetalBurst: View {
     }
 }
 
-/// Sparkle's bloom: five stars grow, turn and drift outward, then fade.
+/// Sparkle's bloom: six stars grow, turn and drift outward, then fade.
 struct SparkleBurst: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -132,44 +140,41 @@ private struct ParticleFrame {
 
 private struct FallingPetal: View {
     var petal: MarkerMotion.Particle
-    @State private var started = false
 
     var body: some View {
         let life = MarkerMotion.petalLife - petal.delay
         // Figma's petal: 5.5 × 6.5 pt plus its rose edge and contact shadow (exported at 2×).
         Image("FallingPetal")
             .resizable()
-            .frame(width: 11.89 / 2, height: 16.92 / 2)
-            .keyframeAnimator(initialValue: ParticleFrame(opacity: 0), trigger: started) { view, frame in
+            .frame(width: 11.89 / 2 * MarkerMotion.petalScale, height: 16.92 / 2 * MarkerMotion.petalScale)
+            .keyframeAnimator(initialValue: ParticleFrame(opacity: 0), repeating: true) { view, frame in
                 view.rotationEffect(.degrees(frame.turn)).offset(frame.offset).opacity(frame.opacity)
             } keyframes: { _ in
                 KeyframeTrack(\.offset) {
                     LinearKeyframe(.zero, duration: petal.delay)
                     // A ±4 pt sine-ish drift while it falls.
-                    LinearKeyframe(CGSize(width: -4, height: petal.travel * 0.35), duration: life * 0.4,
+                    LinearKeyframe(CGSize(width: -9, height: petal.travel * 0.35), duration: life * 0.4,
                                    timingCurve: MarkerMotion.fall)
                     LinearKeyframe(CGSize(width: -1, height: petal.travel * 0.75), duration: life * 0.35)
-                    LinearKeyframe(CGSize(width: 2, height: petal.travel), duration: life * 0.25)
+                    LinearKeyframe(CGSize(width: 6, height: petal.travel), duration: life * 0.25)
                 }
                 KeyframeTrack(\.turn) {
                     LinearKeyframe(0, duration: petal.delay)
-                    LinearKeyframe(120, duration: life)
+                    LinearKeyframe(300, duration: life)
                 }
                 KeyframeTrack(\.opacity) {
                     LinearKeyframe(0, duration: petal.delay)
                     LinearKeyframe(1, duration: 0.05)
-                    LinearKeyframe(1, duration: 0.5 - petal.delay - 0.05)
-                    LinearKeyframe(0, duration: MarkerMotion.petalLife - 0.5, timingCurve: MarkerMotion.fadeOut)
+                    LinearKeyframe(1, duration: life * 0.55)
+                    LinearKeyframe(0, duration: life * 0.45 - 0.05, timingCurve: MarkerMotion.fadeOut)
                 }
             }
             .position(petal.start)
-            .onAppear { started = true }
     }
 }
 
 private struct BloomingSparkle: View {
     var sparkle: MarkerMotion.Particle
-    @State private var started = false
 
     /// Outward from the body centre, `distance` points.
     private func outward(_ distance: CGFloat) -> CGSize {
@@ -187,7 +192,7 @@ private struct BloomingSparkle: View {
             .resizable()
             .frame(width: 9.035 * side, height: 10.8 * side)
             .keyframeAnimator(initialValue: ParticleFrame(offset: outward(-5), scale: 0, opacity: 1),
-                              trigger: started) { view, frame in
+                              repeating: true) { view, frame in
                 view.scaleEffect(frame.scale).rotationEffect(.degrees(frame.turn))
                     .offset(frame.offset).opacity(frame.opacity)
             } keyframes: { _ in
@@ -202,7 +207,7 @@ private struct BloomingSparkle: View {
                 }
                 KeyframeTrack(\.turn) {
                     LinearKeyframe(0, duration: sparkle.delay)
-                    LinearKeyframe(15, duration: life)
+                    LinearKeyframe(90, duration: life)
                 }
                 KeyframeTrack(\.opacity) {
                     LinearKeyframe(1, duration: sparkle.delay + 0.30)
@@ -210,6 +215,5 @@ private struct BloomingSparkle: View {
                 }
             }
             .position(sparkle.start)
-            .onAppear { started = true }
     }
 }

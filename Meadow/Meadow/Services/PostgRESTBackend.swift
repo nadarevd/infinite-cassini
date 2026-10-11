@@ -1177,7 +1177,13 @@ final class PostgRESTBackend: MeadowBackend {
 
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
         struct Body: Encodable { var skin: String; var shape: String }
-        let _: String = try await rpc("equip_marker_skin", body: Body(skin: skin.rawValue, shape: shape.rawValue))
+        do {
+            let _: String = try await rpc("equip_marker_skin", body: Body(skin: skin.rawValue, shape: shape.rawValue))
+        } catch {
+            // A server without 031 only knows the retired ID; equip by that instead.
+            guard let retired = MarkerSkin.retiredID(for: skin) else { throw error }
+            let _: String = try await rpc("equip_marker_skin", body: Body(skin: retired, shape: shape.rawValue))
+        }
     }
 
     // MARK: - Moderation

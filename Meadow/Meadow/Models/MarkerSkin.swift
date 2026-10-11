@@ -44,6 +44,11 @@ struct MarkerSkin: RawRepresentable, Codable, Hashable, Identifiable, Sendable {
         "vinyl-edition": "vinyl"
     ]
 
+    /// The 0.3.0 retired ID a server without 031 still stores for `skin`.
+    static func retiredID(for skin: MarkerSkin) -> String? {
+        ["collab-playful", "premium-minimal", "vinyl-edition"].first { legacy[$0] == skin.rawValue }
+    }
+
     /// How this skin draws. An ID this build does not know (a newer server
     /// catalogue) draws as Matte rather than failing.
     var definition: MarkerSkinDefinition { MarkerSkinCatalog.bundled.definition(for: self) }

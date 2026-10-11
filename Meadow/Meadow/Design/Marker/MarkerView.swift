@@ -45,18 +45,19 @@ struct MarkerView<Artwork: View>: View {
         .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height)
         .contentShape(Rectangle())
         .onChange(of: isSelected) { _, selected in
-            if selected { play() }
+            if selected { play() } else { turn = nil }
         }
         .onChange(of: replay) { play() }
         .task(id: turn) {
-            guard turn != nil, let animation = skin.definition.animation else { return }
+            // Selected: loops until deselected. A picker replay plays one cycle.
+            guard turn != nil, !isSelected, let animation = skin.definition.animation else { return }
             // Cancelled with the view, so a marker scrolled away stops at once.
             try? await Task.sleep(for: .seconds(MarkerMotion.duration(of: animation)))
             turn = nil
         }
     }
 
-    /// Once per selection: a re-tap while playing does not restart it.
+    /// Starts the loop on select; a re-tap while playing does not restart it.
     private func play() {
         let look = skin.definition
         guard playing(look) == nil, look.animation != nil,
@@ -123,39 +124,36 @@ struct MarkerView<Artwork: View>: View {
     }
 }
 
-/// Eldertree: the canopy sways about the body centre, once.
+/// Eldertree: the canopy sways about the body centre, on a loop.
 private struct CanopyRustle: ViewModifier {
-    @State private var started = false
 
     func body(content: Content) -> some View {
         let centre = UnitPoint(x: MarkerGeometry.bodyCentre.x / MarkerGeometry.size.width,
                                y: MarkerGeometry.bodyCentre.y / MarkerGeometry.size.height)
-        content.keyframeAnimator(initialValue: 0.0, trigger: started) { view, angle in
+        content.keyframeAnimator(initialValue: 0.0, repeating: true) { view, angle in
             view.rotationEffect(.degrees(angle), anchor: centre)
         } keyframes: { _ in
             for step in MarkerMotion.rustle {
                 CubicKeyframe(step.angle, duration: step.duration)
             }
         }
-        .onAppear { started = true }
     }
 }
 
 /// Vinyl sleeve: more of the disc edge comes out on the left, then goes back.
 /// The edge grows from where it meets the sleeve, so it never leaves a gap.
 private struct DiscSlide: ViewModifier {
-    @State private var started = false
 
     func body(content: Content) -> some View {
         let anchor = UnitPoint(x: MarkerMotion.discEdgeRight / MarkerGeometry.size.width, y: 0.5)
         let out = (MarkerMotion.discEdgeWidth + MarkerMotion.discTravel) / MarkerMotion.discEdgeWidth
-        content.keyframeAnimator(initialValue: 1.0, trigger: started) { view, stretch in
+        content.keyframeAnimator(initialValue: 1.0, repeating: true) { view, stretch in
             view.scaleEffect(x: stretch, y: 1, anchor: anchor)
         } keyframes: { _ in
-            LinearKeyframe(out, duration: 0.35, timingCurve: MarkerMotion.fastOut)
-            LinearKeyframe(1, duration: 0.35, timingCurve: .easeInOut)
+            LinearKeyframe(out, duration: 0.45, timingCurve: MarkerMotion.fastOut)
+            LinearKeyframe(1, duration: 0.45, timingCurve: .easeInOut)
+            LinearKeyframe(1, duration: 0.3)
         }
-        .onAppear { started = true }
     }
 }
 
@@ -164,7 +162,7 @@ private struct DiscSlide: ViewModifier {
 struct MarkerArtworkFrame<Content: View>: View {
     var shape: MarkerShape
     var rect: CGRect
-    /// Vinyl: the label turns one full turn, once; the disc and its sheen stay put.
+    /// Vinyl: the label turns like a playing record; the disc and its sheen stay put.
     var spins = false
     @ViewBuilder var content: () -> Content
 
@@ -191,15 +189,13 @@ struct MarkerArtworkFrame<Content: View>: View {
 /// Vinyl's label: one full turn, so it always settles upright. Built only
 /// while it plays, so each play starts from upright.
 private struct LabelSpin: ViewModifier {
-    @State private var started = false
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 0.0, trigger: started) { view, angle in
+        content.keyframeAnimator(initialValue: 0.0, repeating: true) { view, angle in
             view.rotationEffect(.degrees(angle))
         } keyframes: { _ in
-            LinearKeyframe(360, duration: 0.7, timingCurve: MarkerMotion.fastOut)
+            LinearKeyframe(360, duration: 1.2)
         }
-        .onAppear { started = true }
     }
 }
 
