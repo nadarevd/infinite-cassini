@@ -155,8 +155,10 @@ final class MarkerTests: XCTestCase {
 
     @MainActor
     func testTheDemoWorldOnlyEquipsOwnedSkins() async throws {
-        let backend = MockBackend()
-        backend.resetAllData()
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("marker-tests-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let backend = MockBackend(fileURL: file)
         let owned = try await backend.ownedMarkerSkins()
         check(owned.isSuperset(of: [.matte, .glossy, .premiumMinimal]), "everyone owns the free skins")
         check(!owned.contains(.cherryBlossom), "an earned skin is not owned until granted")

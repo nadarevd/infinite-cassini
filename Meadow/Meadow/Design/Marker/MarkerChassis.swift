@@ -123,6 +123,22 @@ enum MarkerChassisCache {
     /// Room around the box for the drop shadows.
     static let padding: CGFloat = 14
     private static var images: [Key: UIImage] = [:]
+    private static var rims: [RimKey: UIImage] = [:]
+
+    private struct RimKey: Hashable {
+        var shape: MarkerShape
+        var scale: CGFloat
+    }
+
+    static func rim(for shape: MarkerShape, scale: CGFloat) -> UIImage? {
+        let key = RimKey(shape: shape, scale: scale)
+        if let image = rims[key] { return image }
+        let renderer = ImageRenderer(content: MarkerArtworkRim(shape: shape))
+        renderer.scale = scale * MarkerGeometry.selectedScale
+        let image = renderer.uiImage
+        rims[key] = image
+        return image
+    }
 
     private struct Key: Hashable {
         var skin: MarkerSkin
@@ -153,11 +169,7 @@ struct MarkerChassisView: View {
                 MarkerBackdrop(backdrop: backdrop, shape: shape)
             }
             if let image = MarkerChassisCache.image(for: skin, shape: shape, scale: displayScale) {
-                Image(uiImage: image)
-                    .resizable()
-                    .frame(width: MarkerGeometry.size.width + MarkerChassisCache.padding * 2,
-                           height: MarkerGeometry.size.height + MarkerChassisCache.padding * 2)
-                    .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height)
+                Image(uiImage: image).resizable().padding(-MarkerChassisCache.padding)
             }
         }
         .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height)

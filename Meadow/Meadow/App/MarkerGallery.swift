@@ -33,7 +33,7 @@ struct MarkerGallery: View {
 
     private func marker(_ skin: MarkerSkinDefinition, _ shape: MarkerShape, art index: Int,
                         state: MarkerState = MarkerState(), selected: Bool = false) -> some View {
-        MarkerView(skin: skin, shape: shape, state: state, isSelected: selected) {
+        MarkerView(skin: skin.id, shape: shape, state: state, isSelected: selected) {
             Image(Self.art[index % Self.art.count]).resizable().scaledToFill()
         }
     }

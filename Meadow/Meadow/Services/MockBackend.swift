@@ -132,12 +132,13 @@ final class MockBackend: MeadowBackend {
     /// Everyone but you — for follow lists and suggestions.
     private var otherProfiles: [UserProfile] { db.profiles + MockFixtures.crowd }
 
-    init() {
+    /// `fileURL` is for tests, so they never write into the demo world on the device.
+    init(fileURL: URL? = nil) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        fileURL = support.appendingPathComponent("meadow-mock.json")
+        self.fileURL = fileURL ?? support.appendingPathComponent("meadow-mock.json")
 
-        if let data = try? Data(contentsOf: fileURL),
+        if let data = try? Data(contentsOf: self.fileURL),
            let loaded = try? JSONDecoder().decode(Database.self, from: data) {
             db = loaded
         } else {

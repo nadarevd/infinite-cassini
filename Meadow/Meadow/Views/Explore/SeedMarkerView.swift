@@ -14,9 +14,10 @@ struct SeedMarkerView: View {
     var viewer: UUID?
 
     var body: some View {
-        MarkerView(skin: seed.planterMarkerSkin.definition,
+        let state = MarkerState(seed: seed, viewer: viewer)
+        MarkerView(skin: seed.planterMarkerSkin,
                    shape: seed.planterMarkerShape,
-                   state: MarkerState(seed: seed, viewer: viewer),
+                   state: state,
                    isSelected: isSelected,
                    // Meadow's own seed, even as a mystery: who planted it was
                    // never the secret, and a curated pick must not pass for a
@@ -25,13 +26,13 @@ struct SeedMarkerView: View {
             SeedMarkerFace(seed: seed, isMystery: visibility == .mystery)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(accessibilityText(state))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var accessibilityText: String {
+    private func accessibilityText(_ state: MarkerState) -> String {
         let what = visibility == .mystery ? "Something's planted here. Get closer to see what." : seed.track.title
-        let badges = MarkerState(seed: seed, viewer: viewer).badges.map(\.accessibilityText)
+        let badges = state.badges.map(\.accessibilityText)
         let curated = seed.planterIsCurator ? ["Curated by Meadow."] : []
         let collected = seed.isCollectedByMe ? ["Collected."] : []
         return ([what] + collected + badges + curated).joined(separator: " ")

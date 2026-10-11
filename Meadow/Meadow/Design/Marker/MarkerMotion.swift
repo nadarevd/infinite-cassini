@@ -6,7 +6,8 @@ enum MarkerMotion {
     /// cubic-bezier(0.42, 0, 0.58, 1), 48 → 56 pt.
     static let select = Animation.timingCurve(0.42, 0, 0.58, 1, duration: 0.25)
     static let deselect = Animation.timingCurve(0.42, 0, 0.58, 1, duration: 0.20)
-    /// Vinyl: half a turn, ease-out, cubic-bezier(0.2, 0, 0, 1).
+    /// Vinyl: Figma's 0.7 s ease-out, cubic-bezier(0.2, 0, 0, 1), over a full turn so the
+    /// artwork settles upright (Figma's half turn left it upside down after every select).
     static let spin = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.7)
 
     /// Skin animations do not play with Reduce Motion, in Low Power Mode or
@@ -15,6 +16,9 @@ enum MarkerMotion {
                         lowPower: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> Bool {
         !reduceMotion && !lowPower && scenePhase == .active
     }
+
+    /// How long `PetalBurst` stays built: the last petal is gone by then.
+    static let petalsDuration: Double = 1.05
 
     /// One falling petal, in marker points. Times are seconds after select.
     struct Petal: Sendable {
@@ -48,15 +52,13 @@ enum MarkerMotion {
     ]
 }
 
-/// Cherry Blossom's three petals. Renders nothing at rest (opacity 0, no
-/// timeline); the keyframes run only when `trigger` changes.
+/// Cherry Blossom's three petals. Built only while they fall (`MarkerView`)
+/// and played once as they appear.
 struct PetalBurst: View {
-    var trigger: Int
-
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(MarkerMotion.petals.indices, id: \.self) { index in
-                FallingPetal(petal: MarkerMotion.petals[index], trigger: trigger)
+                FallingPetal(petal: MarkerMotion.petals[index])
             }
         }
         .frame(width: MarkerGeometry.size.width, height: MarkerGeometry.size.height, alignment: .topLeading)
@@ -67,7 +69,6 @@ struct PetalBurst: View {
 
 private struct FallingPetal: View {
     var petal: MarkerMotion.Petal
-    var trigger: Int
 
     private struct Frame {
         var offset = CGSize.zero
@@ -83,7 +84,7 @@ private struct FallingPetal: View {
         Image("FallingPetal")
             .resizable()
             .frame(width: 10.53 / 3, height: 12.4 / 3)
-            .keyframeAnimator(initialValue: Frame(turn: petal.turn.from), trigger: trigger) { view, frame in
+            .keyframeAnimator(initialValue: Frame(turn: petal.turn.from), repeating: false) { view, frame in
                 view.rotationEffect(.degrees(frame.turn - Self.bakedTurn))
                     .offset(frame.offset)
                     .opacity(frame.opacity)

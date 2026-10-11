@@ -57,7 +57,7 @@ struct MarkerSkinPicker: View {
             equip(skin.id, shape)
         } label: {
             HStack(spacing: 16) {
-                MarkerView(skin: skin, shape: shape, state: MarkerState(), isSelected: false) {
+                MarkerView(skin: skin.id, shape: shape, state: MarkerState(), isSelected: false) {
                     ArtworkView(url: model.me?.favoriteTrack?.artworkURL,
                                 size: MarkerGeometry.artworkRect(shape).width, cornerRadius: 0)
                 }
