@@ -102,13 +102,18 @@ struct MarkerView<Artwork: View>: View {
         .scaleEffect(scale, anchor: MarkerGeometry.anchorUnit)
     }
 
-    /// The curator glyph replaces the skin's decoration; both stay in the left half.
+    /// The skin's decoration, with the curator glyph drawn over it.
     @ViewBuilder private func decoration(_ look: MarkerSkinDefinition, playing: MarkerAnimation?) -> some View {
+        skinDecoration(look, playing: playing)
         if isCurated {
             CuratorBadge(size: MarkerGeometry.curatorMarkSize, fill: .white, glyph: .black)
                 .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
                 .position(MarkerGeometry.curatorMarkCentre)
-        } else if let name = look.decoration {
+        }
+    }
+
+    @ViewBuilder private func skinDecoration(_ look: MarkerSkinDefinition, playing: MarkerAnimation?) -> some View {
+        if let name = look.decoration {
             // The exported slot reaches past the box to the left and top; its
             // bottom right corner is the box's.
             let image = Image(name + (shape == .circle ? "Circle" : "Square"))

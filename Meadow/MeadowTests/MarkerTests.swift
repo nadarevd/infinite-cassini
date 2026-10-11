@@ -172,7 +172,7 @@ final class MarkerTests: XCTestCase {
               && MarkerSkin.retiredID(for: .matte) == nil, "equip falls back to the pre-031 ID")
         check(MarkerMotion.petals.count == 8, "eight petals")
         check(MarkerMotion.petalLife <= MarkerMotion.duration(of: .petals), "a petal cycle fits its loop")
-        check(MarkerMotion.petals.allSatisfy { $0.start.x < MarkerGeometry.bodyCentre.x }, "petals start on the left")
+        check(MarkerMotion.petals.contains { $0.start.x < MarkerGeometry.bodyCentre.x } && MarkerMotion.petals.contains { $0.start.x > MarkerGeometry.bodyCentre.x }, "petals fall on both sides")
         check(MarkerMotion.sparkles.count == 6, "six sparkles, never more")
         check(MarkerMotion.sparkleLife <= MarkerMotion.duration(of: .sparkle), "a bloom fits its loop")
         check(!MarkerMotion.sparkles.contains { hypot($0.start.x - MarkerGeometry.badgeSlots[0].x,

@@ -128,9 +128,7 @@ struct MarkerSkinPicker: View {
     }
 
     @ViewBuilder private func status(_ skin: MarkerSkinDefinition, owned: Bool, equipped: Bool) -> some View {
-        if equipped {
-            Text("Equipped").foregroundStyle(Meadow.accent)
-        } else if !owned {
+        if !owned && !equipped {
             Label(skin.howToGet, systemImage: "lock.fill")
                 .labelStyle(.titleAndIcon)
                 .foregroundStyle(Meadow.inkSecondary)

@@ -18,11 +18,9 @@ struct SeedMarkerView: View {
         MarkerView(skin: seed.planterMarkerSkin,
                    shape: seed.planterMarkerShape,
                    state: state,
-                   isSelected: isSelected,
-                   // Meadow's own seed, even as a mystery: who planted it was
-                   // never the secret, and a curated pick must not pass for a
-                   // stranger's.
-                   isCurated: seed.planterIsCurator) {
+                   // No curator glyph on the map: it crowds the skin and the
+                   // badges. Curation shows in the seed's detail and to VoiceOver.
+                   isSelected: isSelected) {
             SeedMarkerFace(seed: seed, isMystery: visibility == .mystery)
         }
         .accessibilityElement(children: .ignore)

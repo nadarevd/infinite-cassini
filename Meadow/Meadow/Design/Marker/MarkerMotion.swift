@@ -43,15 +43,16 @@ enum MarkerMotion {
 
     /// Cherry Blossom: four petals from the left blossoms, 40 ms apart, falling
     /// 46–52 pt, all gone by 1.0 s. Positions from Figma's 0.20 s frame.
+    /// Petals fall on both sides of the marker, alternating left and right.
     static let petals: [Particle] = [
         Particle(start: CGPoint(x: -1.5, y: 20.6), delay: 0, travel: 62),
-        Particle(start: CGPoint(x: 3.2, y: 7.6), delay: 0.06, travel: 66),
-        Particle(start: CGPoint(x: -3.8, y: 34.5), delay: 0.12, travel: 58),
-        Particle(start: CGPoint(x: 8.8, y: 3.2), delay: 0.18, travel: 70),
-        Particle(start: CGPoint(x: 18.0, y: -2.0), delay: 0.24, travel: 64),
-        Particle(start: CGPoint(x: -6.0, y: 12.0), delay: 0.30, travel: 60),
-        Particle(start: CGPoint(x: 13.0, y: -4.0), delay: 0.36, travel: 68),
-        Particle(start: CGPoint(x: 0.5, y: 28.0), delay: 0.42, travel: 56)
+        Particle(start: CGPoint(x: 49.5, y: 18.0), delay: 0, travel: 66),
+        Particle(start: CGPoint(x: 3.2, y: 7.6), delay: 0, travel: 58),
+        Particle(start: CGPoint(x: 45.0, y: 5.0), delay: 0, travel: 70),
+        Particle(start: CGPoint(x: -3.8, y: 34.5), delay: 0, travel: 64),
+        Particle(start: CGPoint(x: 52.0, y: 32.0), delay: 0, travel: 60),
+        Particle(start: CGPoint(x: 13.0, y: -4.0), delay: 0, travel: 68),
+        Particle(start: CGPoint(x: 35.0, y: -4.0), delay: 0, travel: 56)
     ]
     static let petalLife = 1.3
     /// Petals draw this much larger than Figma's 5.5 × 6.5 pt.

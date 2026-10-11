@@ -17,7 +17,6 @@ struct ClusterMarkerView: View {
                    shape: seed.planterMarkerShape,
                    state: MarkerState(isCollected: cluster.seeds.allSatisfy(\.isCollectedByMe)),
                    isSelected: isSelected,
-                   isCurated: seed.planterIsCurator,
                    count: cluster.seeds.count) {
             SeedMarkerFace(seed: seed, isMystery: isMystery(seed))
         }
