@@ -48,7 +48,7 @@ enum AutoPlantNotifications {
     }
 }
 
-/// Hands notification actions to the app. Set as the delegate in
+/// Hands notification actions, and taps on remote pushes, to the app. Set as the delegate in
 /// `AppModel.init`, so an action that launches Meadow in the background
 /// finds it listening before any view exists.
 final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
@@ -68,10 +68,12 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate, @
     }
 
     /// In the foreground the toast already said it; a banner as well would
-    /// say it twice. Other notifications behave as they did before this
+    /// say it twice. Other local notifications behave as they did before this
     /// delegate existed, which was to stay quiet while Meadow is open.
+    /// A remote push has no toast behind it, so it shows: somebody liking your
+    /// post is news while you are on the map too.
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        []
+        notification.request.trigger is UNPushNotificationTrigger ? [.banner, .sound, .list] : []
     }
 }

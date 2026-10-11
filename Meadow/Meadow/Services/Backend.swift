@@ -144,6 +144,13 @@ protocol MeadowBackend: AnyObject {
     /// "clear" gesture, which is not the same as having seen a page.
     func markAllNotificationsRead() async throws
 
+    /// This phone can be pushed to (032). `token` is APNs' token in lowercase
+    /// hex; a token another account registered moves to this one.
+    func registerDeviceToken(_ token: String, environment: RemotePush.Environment) async throws
+
+    /// Sign-out: this phone stops being pushed to. Leaves anyone else's alone.
+    func unregisterDeviceToken(_ token: String) async throws
+
     // Profiles
     func currentProfile() async throws -> UserProfile
     func profile(_ id: UUID) async throws -> UserProfile

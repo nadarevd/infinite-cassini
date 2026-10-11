@@ -78,11 +78,13 @@ struct SettingsView: View {
                 CollectSessionSettingsRow()
                 Toggle("Notifications", isOn: $model.settings.notificationsEnabled)
                     .onChange(of: model.settings.notificationsEnabled) { _, enabled in
-                        if enabled {
-                            Task {
+                        Task {
+                            if enabled {
                                 let granted = await NotificationService.requestPermission()
                                 if !granted { model.settings.notificationsEnabled = false }
                             }
+                            // Registers, or takes this phone off the server when off.
+                            await model.refreshPushRegistration()
                         }
                     }
             } header: {

@@ -1092,6 +1092,10 @@ final class MockBackend: MeadowBackend {
         save()
     }
 
+    /// The demo world has nobody to push from.
+    func registerDeviceToken(_ token: String, environment: RemotePush.Environment) async throws {}
+    func unregisterDeviceToken(_ token: String) async throws {}
+
     /// Files one event into the inbox, collapsing it into the row for the same
     /// subject when there is one.
     ///

@@ -465,6 +465,16 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("rpc/mark_all_notifications_read", method: "POST", body: body)
     }
 
+    func registerDeviceToken(_ token: String, environment: RemotePush.Environment) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["token": token, "env": environment.rawValue])
+        _ = try await request("rpc/register_device_token", method: "POST", body: body)
+    }
+
+    func unregisterDeviceToken(_ token: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["token": token])
+        _ = try await request("rpc/unregister_device_token", method: "POST", body: body)
+    }
+
     /// Both reads go through views the feed already uses (`activity_feed`,
     /// `activity_comments_with_authors`), so this needs no migration: the
     /// notification view's `subject_title` stays the fallback.
@@ -1447,27 +1457,9 @@ private struct NotificationRow: Decodable {
             isRead: is_read)
     }
 
-    private var decodedKind: MeadowNotification.Kind? {
-        switch kind {
-        case "liked":      .liked
-        case "commented":  .commented
-        case "reposted":   .reposted
-        case "followed":   .followed
-        case "pickedUp":   .pickedUp
-        case "trending":   .trending
-        case "grew.sprout": .grew(.sprout)
-        case "grew.bloom":  .grew(.bloom)
-        case "grew.tree":   .grew(.tree)
-        default:            nil
-        }
-    }
+    private var decodedKind: MeadowNotification.Kind? { MeadowNotification.Kind(key: kind) }
 
     private var decodedSubject: MeadowNotification.Subject? {
-        switch subject_kind {
-        case "you":  .you
-        case "post": subject_id.map { .post(id: $0, excerpt: subject_title ?? "") }
-        case "seed": subject_id.map { .seed(id: $0, title: subject_title ?? "a seed") }
-        default:     nil
-        }
+        MeadowNotification.Subject(wireKind: subject_kind, id: subject_id, title: subject_title)
     }
 }

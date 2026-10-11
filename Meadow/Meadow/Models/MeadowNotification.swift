@@ -59,6 +59,23 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
         /// things that happened, and collapsing them would lose the first.
         case grew(Seed.GrowthStage)
 
+        /// The server's spelling, from the inbox view or a push. Nil for a
+        /// kind this build does not know yet.
+        init?(key: String) {
+            switch key {
+            case "liked":       self = .liked
+            case "commented":   self = .commented
+            case "reposted":    self = .reposted
+            case "followed":    self = .followed
+            case "pickedUp":    self = .pickedUp
+            case "trending":    self = .trending
+            case "grew.sprout": self = .grew(.sprout)
+            case "grew.bloom":  self = .grew(.bloom)
+            case "grew.tree":   self = .grew(.tree)
+            default:            return nil
+            }
+        }
+
         var key: String {
             switch self {
             case .liked:            "liked"
@@ -111,6 +128,16 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
             case .post(let id, _): "post.\(id.uuidString)"
             case .seed(let id, _): "seed.\(id.uuidString)"
             case .you:             "you"
+            }
+        }
+
+        /// The server's columns, from the inbox view or a push.
+        init?(wireKind: String, id: UUID?, title: String?) {
+            switch wireKind {
+            case "you":  self = .you
+            case "post": guard let id else { return nil }; self = .post(id: id, excerpt: title ?? "")
+            case "seed": guard let id else { return nil }; self = .seed(id: id, title: title ?? "a seed")
+            default:     return nil
             }
         }
 

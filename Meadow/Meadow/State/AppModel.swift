@@ -43,6 +43,11 @@ final class AppModel {
     /// Notification actions (auto-plant's Undo and Turn Off). Held here so it
     /// exists from launch, including a background launch for an action.
     let notificationResponder = NotificationResponder()
+    /// This phone's APNs token, once APNs has said it. Kept to unregister it
+    /// at sign-out. See `AppModel+Push`.
+    @ObservationIgnored var pushToken: String?
+    /// Where a tapped push leads, for the Feed to open in its stack.
+    var pushDestination: NotificationDestination?
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -653,6 +658,7 @@ final class AppModel {
             location.startTracking()
         }
         await reloadProfile()
+        await refreshPushRegistration()
         // After the profile, not before: `load()` only fires the callback on a
         // *change*, and a relaunch starts from `false`, so a subscriber who was
         // already entitled would never write it. Reconciled explicitly — and it
@@ -1056,6 +1062,7 @@ final class AppModel {
         await refreshWeeklyCounters()
         await refreshNearby(force: true)
         refreshQuests()
+        await refreshPushRegistration()
     }
 
     /// Finishes a signup that was interrupted by email confirmation.
@@ -1110,6 +1117,8 @@ final class AppModel {
     }
 
     func signOut() async {
+        // First: removing the token needs the session that is about to end.
+        await unregisterPushToken()
         await auth?.signOut()
         forgetAccount()
     }
@@ -1147,6 +1156,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: ActivityFeed.showsEveryoneKey)
         distance.clear()
         notifications.clear()
+        pushDestination = nil
         // Onboarding belongs to an account, not the device. Left set, the next
         // sign-in skips straight past the funnel — so a brand-new Apple
         // account landed on a blank profile with no name or handle.
