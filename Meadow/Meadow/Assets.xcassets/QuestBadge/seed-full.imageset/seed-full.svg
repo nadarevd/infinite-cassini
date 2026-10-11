@@ -1,0 +1,34 @@
+<svg width="112" height="112" viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest/Rank Badge">
+<g id="Rank=Seed, Size=Full">
+<path id="Badge Frame" d="M48.55 17.3C53.5167 14.4334 58.4833 14.4334 63.45 17.3L85.79 30.2C90.7567 33.0667 93.24 37.3667 93.24 43.1V68.9C93.24 74.6334 90.7567 78.9334 85.79 81.8L63.45 94.7C58.4833 97.5667 53.5167 97.5667 48.55 94.7L26.21 81.8C21.2433 78.9334 18.76 74.6334 18.76 68.9V43.1C18.76 37.3667 21.2433 33.0667 26.21 30.2L48.55 17.3Z" fill="url(#paint0_linear_280_14)"/>
+<path id="Inner Surface" d="M49.76 23.6C53.92 21.2 58.08 21.2 62.24 23.6L80.94 34.4C85.1 36.8 87.18 40.4 87.18 45.2V66.8C87.18 71.6 85.1 75.2 80.94 77.6L62.24 88.4C58.08 90.8 53.92 90.8 49.76 88.4L31.06 77.6C26.9 75.2 24.82 71.6 24.82 66.8V45.2C24.82 40.4 26.9 36.8 31.06 34.4L49.76 23.6Z" fill="url(#paint1_linear_280_14)"/>
+<path id="Highlight Detail" d="M50.0095 24.0325C54.0148 21.7217 57.9846 21.7227 61.9899 24.0334L80.6901 34.8333C84.6954 37.144 86.6804 40.5793 86.6804 45.2004V66.8C86.6804 71.277 84.8175 74.6408 81.0593 76.9475L80.6901 77.1672L61.9899 87.967C57.9846 90.2777 54.0148 90.2778 50.0095 87.967H50.0104L31.3102 77.1672C27.3049 74.8565 25.32 71.4212 25.32 66.8V45.2004C25.32 40.5793 27.3049 37.144 31.3102 34.8333L50.0104 24.0334L50.0095 24.0325Z" stroke="url(#paint2_linear_280_14)" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="Botanical Symbol">
+<path id="Soil" d="M24.8213 66.8841C45.375 65.1263 66.5931 65.317 87.1475 67.7884C86.8772 72.097 84.8096 75.3676 80.9404 77.5999L62.2402 88.3997C58.0802 90.7997 53.9198 90.7997 49.7598 88.3997L31.0605 77.5999C26.9248 75.2139 24.8454 71.6421 24.8213 66.8841Z" fill="#5A3A25"/>
+<path id="Soil Front" d="M30.1562 77.0355C47.7215 76.1544 64.3097 76.6247 82.4258 76.6244C81.964 76.9685 81.4696 77.2947 80.9404 77.5999L62.2402 88.3997C58.0802 90.7997 53.9198 90.7997 49.7598 88.3997L31.0605 77.5999C30.7471 77.4191 30.4461 77.23 30.1562 77.0355Z" fill="#47301F"/>
+<path id="Seed" d="M47 76C64.02 75.51 70.34 51.67 67 36C52.46 42.73 37.18 62.09 47 76Z" fill="url(#paint3_linear_280_14)"/>
+<path id="Seam" d="M51 72C54 62 59 51 64 42" stroke="#A35F26" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Seed Highlight" d="M48.9999 64C53.9799 59.39 57.1799 51.79 56.9999 45C52.0199 49.61 48.8199 57.21 48.9999 64Z" fill="#FFE2AA" fill-opacity="0.8"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_280_14" x1="56" y1="15.15" x2="56" y2="96.85" gradientUnits="userSpaceOnUse">
+<stop stop-color="#B07445"/>
+<stop offset="1" stop-color="#7A4A2C"/>
+</linearGradient>
+<linearGradient id="paint1_linear_280_14" x1="56" y1="21.8" x2="56" y2="90.2001" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3B2A20"/>
+<stop offset="1" stop-color="#2A1D16"/>
+</linearGradient>
+<linearGradient id="paint2_linear_280_14" x1="56" y1="21.8" x2="56" y2="90.2001" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.1125"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint3_linear_280_14" x1="55.8745" y1="36" x2="55.8745" y2="76" gradientUnits="userSpaceOnUse">
+<stop stop-color="#F6C277"/>
+<stop offset="1" stop-color="#C77A31"/>
+</linearGradient>
+</defs>
+</svg>

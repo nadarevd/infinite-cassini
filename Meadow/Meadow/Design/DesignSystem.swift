@@ -134,6 +134,18 @@ enum Meadow {
     /// Fills the "you are here" portion of a progress bar.
     static let progressTrack = adaptive(light: (0.886, 0.894, 0.875), dark: (0.227, 0.227, 0.235))
 
+    /// Green text that reads as an action ("Show all 9", "Try again").
+    /// The design's `label/link`.
+    static let link = adaptive(light: (0.118, 0.557, 0.306), dark: (0.263, 0.780, 0.478))
+
+    /// The Quests sheet and celebrations (Figma `quest/*`).
+    enum Quest {
+        static let sheet = adaptive(light: (0.965, 0.969, 0.957), dark: (0.071, 0.071, 0.078))
+        /// The top of the hero field, which fades to clear.
+        static let hero = adaptive(light: (0.839, 0.937, 0.867), dark: (0.059, 0.227, 0.133))
+        static let track = adaptive(light: (0.886, 0.894, 0.875), dark: (0.173, 0.173, 0.180))
+    }
+
     // MARK: - Type
     //
     // Sizes are relative to a text style so Dynamic Type still scales them,

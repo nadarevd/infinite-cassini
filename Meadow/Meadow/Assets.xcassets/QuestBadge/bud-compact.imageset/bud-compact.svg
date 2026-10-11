@@ -1,0 +1,43 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest/Rank Badge">
+<g id="Rank=Bud, Size=Compact">
+<path id="Badge Frame" d="M17.1535 4.17862C19.0512 3.00719 20.9488 3.00719 22.8464 4.17862L31.3821 9.45362C33.2797 10.625 34.2285 12.3822 34.2285 14.725V25.275C34.2285 27.6179 33.2797 29.375 31.3821 30.5465L22.8464 35.8215C20.9488 36.9929 19.0512 36.9929 17.1535 35.8215L8.61782 30.5465C6.7202 29.375 5.77139 27.6179 5.77139 25.275V14.725C5.77139 12.3822 6.7202 10.625 8.61782 9.45362L17.1535 4.17862Z" fill="url(#paint0_linear_280_14)"/>
+<path id="Inner Surface" d="M17.8357 7.96058C19.2786 7.07011 20.7214 7.07011 22.1643 7.96058L28.6607 11.9749C30.1036 12.8677 30.825 14.2058 30.825 15.9892V24.0106C30.825 25.7939 30.1036 27.132 28.6607 28.0249L22.1643 32.0356C20.7214 32.9284 19.2786 32.9284 17.8357 32.0356L11.3393 28.0249C9.89642 27.132 9.17499 25.7939 9.17499 24.0106V15.9856C9.17499 14.2022 9.89642 12.8653 11.3393 11.9749L17.8357 7.96058Z" fill="url(#paint1_linear_280_14)"/>
+<path id="Highlight Detail" d="M20.0002 7.59253C20.6568 7.59257 21.3246 7.79442 22.007 8.21558L28.5031 12.2302C29.852 13.0651 30.5246 14.3034 30.5246 15.989V24.0105C30.5246 25.6962 29.852 26.9344 28.5031 27.7693L22.007 31.78H22.006C21.3237 32.2023 20.6566 32.405 20.0002 32.405C19.4258 32.405 18.843 32.25 18.2492 31.9285L17.9933 31.78L11.4973 27.7693C10.1482 26.9344 9.47479 25.6963 9.47479 24.0105V15.9851C9.47492 14.2995 10.1485 13.0626 11.4973 12.2302L17.9933 8.21558C18.6758 7.79446 19.3436 7.59253 20.0002 7.59253Z" stroke="url(#paint2_linear_280_14)" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="Botanical Symbol">
+<path id="Leaf 1" d="M20 33.3928C19.5286 23.8428 13.8143 18.8428 5.7143 20.8928C4.75716 29.1928 10.4714 34.1928 20 33.3928Z" fill="url(#paint3_linear_280_14)"/>
+<path id="Leaf 2" d="M20.0001 33.3928C29.5286 34.1928 35.2429 29.1928 34.2858 20.8928C26.1858 18.8428 20.4715 23.8428 20.0001 33.3928Z" fill="url(#paint4_linear_280_14)"/>
+<path id="Bud" d="M20 30.7143C27.3679 25.6071 24.9107 14 20 7.5C15.0893 14 12.6357 25.6071 20 30.7143Z" fill="url(#paint5_linear_280_14)"/>
+<path id="Bud Fold" d="M20.0001 11.0715C18.6608 17.3215 18.6608 23.5715 20.0001 28.9287" stroke="#5EB33C" stroke-opacity="0.9" stroke-width="0.928571" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Leaf 1_2" d="M20.0001 30.7142C21.0394 26.7678 19.0751 23.5535 15.0894 22.6785C14.0501 26.6249 16.0144 29.8392 20.0001 30.7142Z" fill="#2E9E45"/>
+<path id="Leaf 2_2" d="M20.0001 30.7142C23.9858 29.8392 25.9501 26.6249 24.9108 22.6785C20.9251 23.5535 18.9608 26.7678 20.0001 30.7142Z" fill="#2E9E45"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_280_14" x1="20" y1="3.30005" x2="20" y2="36.7" gradientUnits="userSpaceOnUse">
+<stop stop-color="#8FEA5C"/>
+<stop offset="1" stop-color="#2C9A3C"/>
+</linearGradient>
+<linearGradient id="paint1_linear_280_14" x1="20" y1="7.29272" x2="20" y2="32.7052" gradientUnits="userSpaceOnUse">
+<stop stop-color="#124424"/>
+<stop offset="1" stop-color="#0A2716"/>
+</linearGradient>
+<linearGradient id="paint2_linear_280_14" x1="20" y1="7.29272" x2="20" y2="32.7052" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.1125"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint3_linear_280_14" x1="12.8051" y1="20.4377" x2="12.8051" y2="33.4764" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3DBA4E"/>
+<stop offset="1" stop-color="#1F7F37"/>
+</linearGradient>
+<linearGradient id="paint4_linear_280_14" x1="27.195" y1="20.4377" x2="27.195" y2="33.4764" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3DBA4E"/>
+<stop offset="1" stop-color="#1F7F37"/>
+</linearGradient>
+<linearGradient id="paint5_linear_280_14" x1="20.0008" y1="7.5" x2="20.0008" y2="30.7143" gradientUnits="userSpaceOnUse">
+<stop stop-color="#D9F784"/>
+<stop offset="1" stop-color="#78CC45"/>
+</linearGradient>
+</defs>
+</svg>

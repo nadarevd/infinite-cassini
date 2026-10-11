@@ -1,71 +1,109 @@
 import Foundation
 
-/// Pokemon-Go-style weekly quest. Progress is evaluated against live app
-/// state; quests reset every week (Monday 00:00 local).
-struct Quest: Identifiable, Codable, Hashable {
+/// How often a quest comes back: every UTC day, every Monday, or never.
+enum QuestCadence: String, Codable, Hashable, Sendable {
+    case daily, weekly, milestone
+}
+
+/// The marker skin tiers the markers build names (Meadow/Markers). A quest
+/// or a level grants a slot of a tier; which skin fills it is theirs.
+enum SkinTier: String, Codable, Hashable, Sendable {
+    case common, rare, epic, legendary
+
+    /// "Rare skin", the second line under a quest's XP.
+    var rewardLabel: String { "\(rawValue.capitalized) skin" }
+}
+
+/// One quest on the board, with progress the server evaluated (or the mock,
+/// by the same rules).
+struct Quest: Identifiable, Codable, Hashable, Sendable {
     let id: String
+    var cadence: QuestCadence
     var title: String
     var detail: String
     var symbolName: String
     var target: Int
     var progress: Int = 0
-    var reward: String
+    var xp: Int
+    var skinTier: SkinTier?
+    var claimedAt: Date?
 
-    var isComplete: Bool { progress >= target }
+    var state: QuestState {
+        if claimedAt != nil { return .claimed }
+        return progress >= target ? .ready : .inProgress
+    }
+
     var fraction: Double { target == 0 ? 0 : min(1, Double(progress) / Double(target)) }
 }
 
-enum QuestFactory {
-    /// Nothing grants a quest's reward yet, so no screen may name one: an app
-    /// that promises a prize it never gives fails App Review (Guideline 2.1)
-    /// and disappoints the people who earn it. Flip this when rewards exist.
-    static let rewardsAreGranted = false
+/// The claim state machine: in progress until the target is met, then ready
+/// until claimed, then claimed for good (for its period).
+enum QuestState: Hashable, Sendable {
+    case inProgress, ready, claimed
+}
 
-    /// The current quest week's start (Monday 00:00 local time).
-    /// Monday 00:00 UTC: the same instant for everybody, and the one the
-    /// server's `meadow_week_start()` uses to count plantings. A local Monday
-    /// would let the app and the server disagree for a day either side.
-    static var currentWeekStart: Date {
-        let calendar = utcWeeks
-        let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: .now)
-        return calendar.date(from: components) ?? .now
+/// A skin granted by a level or a quest. `skinID` stays nil until the
+/// markers build maps the slot to a skin (028's `quest_skin_slots`).
+struct SkinReward: Codable, Hashable, Sendable {
+    var slot: String
+    var tier: SkinTier
+    var skinID: String?
+}
+
+/// A claimed quest, for the Completed list.
+struct CompletedQuest: Identifiable, Codable, Hashable, Sendable {
+    var questID: String
+    var title: String
+    var symbolName: String
+    var xp: Int
+    var claimedAt: Date
+
+    var id: String { "\(questID)@\(claimedAt.timeIntervalSince1970)" }
+}
+
+/// Your standing: what `my_progress()` answers.
+struct QuestProgress: Codable, Hashable, Sendable {
+    var xp = 0
+    var showBadge = true
+    var questsDone = 0
+    var weekStreak = 0
+    var skins: [SkinReward] = []
+    var recentClaims: [CompletedQuest] = []
+
+    var level: LevelProgress { QuestLevels.progress(forXP: xp) }
+    var badge: RankTier? { RankTier.forLevel(level.level) }
+}
+
+/// What a claim did, so the sheet knows whether to celebrate.
+struct QuestClaim: Hashable, Sendable {
+    var xpGained: Int
+    var xp: Int
+    var previousLevel: Int
+    var level: Int
+    var newSkins: [SkinReward]
+
+    /// The badge tier this claim reached, if it crossed into a new one.
+    var newTier: RankTier? {
+        let tier = RankTier.forLevel(level)
+        return tier != RankTier.forLevel(previousLevel) ? tier : nil
     }
+}
 
-    static var nextResetDate: Date {
-        utcWeeks.date(byAdding: .weekOfYear, value: 1, to: currentWeekStart) ?? currentWeekStart
-    }
+/// Everything the Quests sheet shows.
+struct QuestBoard: Hashable, Sendable {
+    var quests: [Quest]
+    var progress: QuestProgress
+    /// True only when a server (or the mock standing in for one) grants XP.
+    /// An older server without 028 gives a board the app counted itself,
+    /// and nothing on it may promise a reward (App Review 2.1).
+    var grantsRewards: Bool
+    var syncedAt: Date
 
-    /// ISO weeks (Monday first) in UTC.
-    private static let utcWeeks: Calendar = {
-        var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = .gmt
-        return calendar
-    }()
+    func quests(_ cadence: QuestCadence) -> [Quest] { quests.filter { $0.cadence == cadence } }
 
-    /// This week's quest board. Deterministic per week so everyone sees the
-    /// same board — server-driven quests can replace this later.
-    static func weeklyQuests() -> [Quest] {
-        [
-            Quest(id: "collect-5", title: "Forager",
-                  detail: "Collect 5 seeds this week",
-                  symbolName: "basket.fill", target: 5,
-                  reward: "Neon marker skin (7 days)"),
-            Quest(id: "plant-3", title: "Green Thumb",
-                  detail: "Plant 3 seeds this week",
-                  symbolName: "leaf.circle.fill", target: 3,
-                  reward: "+1 bonus drop this week"),
-            Quest(id: "walk-2000", title: "Wanderer",
-                  detail: "Walk 2 km with Meadow open",
-                  symbolName: "figure.walk", target: 2000,
-                  reward: "Gold marker skin (7 days)"),
-            Quest(id: "genres-3", title: "Eclectic Ears",
-                  detail: "Collect seeds from 3 different genres",
-                  symbolName: "music.note.list", target: 3,
-                  reward: "Profile badge"),
-            Quest(id: "like-5", title: "Good Neighbour",
-                  detail: "Like 5 seeds from other planters",
-                  symbolName: "heart.fill", target: 5,
-                  reward: "Profile badge"),
-        ]
-    }
+    /// Finished and waiting for a tap: the green count on the trophy.
+    var readyCount: Int { grantsRewards ? quests.filter { $0.state == .ready }.count : 0 }
+
+    /// Nobody has earned anything yet: the sheet says "First steps".
+    var isNewcomer: Bool { progress.xp == 0 && progress.questsDone == 0 }
 }

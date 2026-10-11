@@ -44,6 +44,10 @@ struct RootView: View {
             guard !Self.showsMarkerGallery else { return }
             await model.start()
         }
+        // One source for your own tier wherever your name appears.
+        .environment(\.myRankBadge, model.me.map { me in
+            MyRankBadge(userID: me.id, tier: model.quests.shownBadge ?? me.questBadge)
+        })
     }
 }
 
@@ -237,7 +241,7 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore, .inbox, .onboarding, .markers: break
+        case .explore, .inbox, .onboarding, .markers, .quests: break
         case .collect:
             model.location.startSimulation()
             model.collectSession.start(.oneHour)

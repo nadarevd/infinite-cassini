@@ -185,6 +185,17 @@ protocol MeadowBackend: AnyObject {
 
     // Stats
     func activity(days: Int) async throws -> [DailyActivity]
+
+    // Quests (028)
+    /// The board with server-evaluated progress, and your standing. Throws
+    /// `MeadowBackendError.unsupported` while the server has no 028, so the
+    /// app can fall back to the board it counts itself.
+    func questBoard() async throws -> QuestBoard
+    /// Claims a finished quest. Safe to repeat: a second claim grants nothing.
+    func claimQuest(_ id: String) async throws -> QuestClaim
+    /// Today's metres walked, measured on the device. Only ever grows.
+    func recordWalk(meters: Int) async throws
+    func setQuestBadgeVisible(_ visible: Bool) async throws
 }
 
 /// Which side of the follow graph a list is showing.

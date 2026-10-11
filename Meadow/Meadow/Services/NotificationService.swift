@@ -37,9 +37,4 @@ enum NotificationService {
         guard let title = Milestone.title(for: reaction, count: count) else { return }
         notify(title: title, body: "“\(trackTitle)”")
     }
-
-    static func notifyQuestComplete(_ quest: Quest) {
-        let body = QuestFactory.rewardsAreGranted ? "\(quest.detail) — reward: \(quest.reward)" : quest.detail
-        notify(title: "Quest complete: \(quest.title) 🏆", body: body)
-    }
 }

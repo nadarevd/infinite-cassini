@@ -9,20 +9,22 @@ import SwiftUI
 private struct ScaledFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
     private let weight: Font.Weight
+    private let design: Font.Design
 
-    init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle) {
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design, relativeTo style: Font.TextStyle) {
         _size = ScaledMetric(wrappedValue: size, relativeTo: style)
         self.weight = weight
+        self.design = design
     }
 
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: weight))
+        content.font(.system(size: size, weight: weight, design: design))
     }
 }
 
 extension View {
-    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular,
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default,
                     relativeTo style: Font.TextStyle = .body) -> some View {
-        modifier(ScaledFont(size: size, weight: weight, relativeTo: style))
+        modifier(ScaledFont(size: size, weight: weight, design: design, relativeTo: style))
     }
 }

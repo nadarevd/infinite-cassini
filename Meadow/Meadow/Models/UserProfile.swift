@@ -33,6 +33,11 @@ struct UserProfile: Identifiable, Codable, Hashable {
     /// The account that speaks for Meadow itself (023). Read-only like
     /// `isCurator`; set with `curator.sh official grant <email>`.
     var isOfficial: Bool = false
+    /// Quest level (028). Public: everyone sees "Level N", never the bar.
+    /// Nil from a server without 028, which has no levels to show.
+    var questLevel: Int?
+    /// The rank badge, nil below level 5 or when its owner hides it.
+    var questBadge: RankTier?
 
     // Social counters.
     var followerCount: Int = 0
@@ -73,6 +78,8 @@ struct UserProfile: Identifiable, Codable, Hashable {
         isPremium       = value(.isPremium, false)
         isCurator       = value(.isCurator, false)
         isOfficial      = value(.isOfficial, false)
+        questLevel      = value(.questLevel, nil)
+        questBadge      = value(.questBadge, nil)
         followerCount   = value(.followerCount, 0)
         followingCount  = value(.followingCount, 0)
         seedsPlanted    = value(.seedsPlanted, 0)
