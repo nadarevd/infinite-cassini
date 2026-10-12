@@ -22,6 +22,7 @@ final class AutoPlanter {
     private var walk: Date?
 
     private var handled: AutoPlantRule.Play?
+    private var sighting: AutoPlantRule.Sighting?
     private var isPlanting = false
     private var timer: Timer?
 
@@ -34,14 +35,18 @@ final class AutoPlanter {
     /// Decides once and plants if the rule says so. Returns the decision, or
     /// nil when nothing is playing or a plant is already in flight.
     @discardableResult
-    func evaluate(_ listening: AutoPlantRule.Listening?, in surroundings: AutoPlantRule.Surroundings,
+    func evaluate(_ reading: AutoPlantRule.Listening?, in surroundings: AutoPlantRule.Surroundings,
+                  now: Date = .now,
                   plant: (AutoPlantRule.Listening) async -> Void) async -> AutoPlantRule.Decision? {
         guard !isPlanting else { return nil }
-        guard let listening else {
+        guard let reading else {
+            sighting = nil
             handled = AutoPlantRule.remember(nil, decision: nil, previous: handled)
             return nil
         }
-        let decision = AutoPlantRule.decide(listening, in: surroundings, lastHandled: handled)
+        sighting = AutoPlantRule.sight(reading, previous: sighting, now: now)
+        let listening = AutoPlantRule.seen(reading, in: sighting, now: now)
+        let decision = AutoPlantRule.decide(listening, in: surroundings, lastHandled: handled, now: now)
         // Before the await, so a tick arriving mid-plant sees this play handled.
         handled = AutoPlantRule.remember(listening, decision: decision, previous: handled)
         guard case .plant = decision else { return decision }

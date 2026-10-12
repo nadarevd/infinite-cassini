@@ -79,6 +79,17 @@ struct AppleMusicCatalog: MusicCatalog {
         return song.playParameters.flatMap(AppleMusicPlaylistExporter.catalogID(of:)).map { MusicItemID($0) }
     }
 
+    /// One catalogue song by its store id, as a preview-catalogue track (the
+    /// ids are shared), or nil without permission or a MusicKit service.
+    static func catalogSong(id: String) async throws -> MusicTrack? {
+        guard MusicAuthorization.currentStatus == .authorized, MusicTrack.isStoreID(id) else { return nil }
+        let request = MusicCatalogResourceRequest<Song>(matching: \.id, equalTo: MusicItemID(id))
+        guard var track = try await request.response().items.first?.asTrack() else { return nil }
+        track.provider = .previewCatalog
+        track.providerTrackID = id
+        return track
+    }
+
     /// The songs most recently played on this account.
     ///
     /// Returns nothing rather than throwing when Apple Music is not authorized:

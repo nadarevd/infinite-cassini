@@ -17,6 +17,8 @@ final class SystemMusicStartTests: XCTestCase {
         check(track(nil, "Imported", isPlaying: true).start(after: track(nil, "Other", isPlaying: true)) == .newSong,
               "a new library-only song, told apart by title")
         check(track("2", "B", isPlaying: false).start(after: playing) == nil, "a new song loaded but paused")
+        check(track("1", "A", isPlaying: true).start(after: track("1", "", isPlaying: true)) == nil,
+              "a title loading late is the same song, not a new one")
     }
 
     func testWhichStartsShowThePill() {

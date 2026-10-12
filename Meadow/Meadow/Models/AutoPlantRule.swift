@@ -13,6 +13,10 @@ enum AutoPlantRule {
     static let minimumListen: TimeInterval = 30
     /// Scrubbing back this little is still the same play. More is a replay.
     static let replayTolerance: TimeInterval = 5
+    /// A new song's first reading is not trusted: right after the item
+    /// changes the system player can still report the previous song's
+    /// position, which would count a song as heard the moment it starts.
+    static let settle: TimeInterval = 3
 
     /// What the Music app is playing, read at one moment.
     struct Listening: Equatable {
@@ -47,8 +51,20 @@ enum AutoPlantRule {
         var elapsed: TimeInterval
     }
 
+    /// When this play of a song was first seen, and the reading its heard
+    /// time is measured from. A song only counts as heard for as long as
+    /// Meadow has seen it play, so a stale position from the previous song or
+    /// a scrub forward cannot plant it early.
+    struct Sighting: Equatable {
+        var storeID: String
+        var firstSeen: Date
+        var anchorElapsed: TimeInterval
+    }
+
     enum Skip: Equatable {
         case noStoreID
+        /// No title or artist yet. Never planted as "Unknown song".
+        case unknownSong
         case alreadyHandled
         case notPlaying
         case tooShort
@@ -101,6 +117,7 @@ enum AutoPlantRule {
     static func decide(_ listening: Listening, in surroundings: Surroundings,
                        lastHandled: Play?, now: Date = .now) -> Decision {
         guard let storeID = listening.storeID else { return .skip(.noStoreID) }
+        guard !listening.title.isEmpty, !listening.artist.isEmpty else { return .skip(.unknownSong) }
         if isSamePlay(listening, as: lastHandled) { return .skip(.alreadyHandled) }
         guard listening.isPlaying else { return .skip(.notPlaying) }
         guard listening.duration > minimumListen else { return .skip(.tooShort) }
@@ -113,6 +130,28 @@ enum AutoPlantRule {
             return .skip(.plantedNearby)
         }
         return .plant(storeID: storeID)
+    }
+
+    /// The sighting after this reading: the same one while the song keeps
+    /// playing forward, a new one for another song or the same song again.
+    static func sight(_ listening: Listening, previous: Sighting?, now: Date = .now) -> Sighting? {
+        guard let storeID = listening.storeID else { return nil }
+        if let previous, previous.storeID == storeID,
+           listening.elapsed >= previous.anchorElapsed - replayTolerance {
+            return previous
+        }
+        return Sighting(storeID: storeID, firstSeen: now, anchorElapsed: listening.elapsed)
+    }
+
+    /// `listening` with its position limited to what was seen: nothing until
+    /// the sighting settles, then no more than the first reading plus the
+    /// time since. Opening Meadow mid-song still counts the part already heard.
+    static func seen(_ listening: Listening, in sighting: Sighting?, now: Date = .now) -> Listening {
+        guard let sighting, sighting.storeID == listening.storeID else { return listening }
+        var seen = listening
+        let watched = now.timeIntervalSince(sighting.firstSeen)
+        seen.elapsed = watched < settle ? 0 : min(listening.elapsed, sighting.anchorElapsed + watched)
+        return seen
     }
 
     static func isSamePlay(_ listening: Listening, as handled: Play?) -> Bool {
