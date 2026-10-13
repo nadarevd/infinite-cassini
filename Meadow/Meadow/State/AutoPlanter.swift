@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import os
 
 /// Runs `AutoPlantRule` against what the Music app is playing and remembers
 /// which play it already handled. The plant itself is passed in, so tests can
@@ -30,6 +31,22 @@ final class AutoPlanter {
     /// Stands in for the Music app on the simulator, which has no playback.
     /// Set by the `MEADOW_AUTOPLANT` launch flag; see `AppModel+AutoPlant`.
     var simulatedListening: (() -> AutoPlantRule.Listening)?
+
+    private static let log = Logger(subsystem: "com.dnadarevic.Meadow", category: "auto-plant")
+    private var lastLogged: (decision: AutoPlantRule.Decision, storeID: String?)?
+
+    /// Logs a decision only when it or the song changed, since the timer asks
+    /// every few seconds. Skips at .debug, plants at .info.
+    func logIfChanged(_ decision: AutoPlantRule.Decision?, storeID: String?) {
+        guard let decision else { return }
+        if let last = lastLogged, last.decision == decision, last.storeID == storeID { return }
+        lastLogged = (decision, storeID)
+        let text = String(describing: decision)
+        switch decision {
+        case .plant: Self.log.info("auto-plant: \(text, privacy: .public)")
+        case .skip: Self.log.debug("auto-plant: \(text, privacy: .public) song=\(storeID ?? "-", privacy: .public)")
+        }
+    }
     #endif
 
     /// Decides once and plants if the rule says so. Returns the decision, or

@@ -18,7 +18,6 @@ struct QuestsView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 4)
                         .padding(.bottom, 40)
-                        .background(alignment: .top) { heroField }
                 }
                 .onScrollGeometryChange(for: Bool.self) {
                     $0.contentOffset.y + $0.contentInsets.top > 200
@@ -72,15 +71,6 @@ struct QuestsView: View {
         } else {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
         }
-    }
-
-    /// The green field behind the header, fading to the sheet.
-    private var heroField: some View {
-        LinearGradient(colors: [Meadow.Quest.hero, Meadow.Quest.hero.opacity(0)], startPoint: .top, endPoint: .bottom)
-            .frame(height: 360)
-            .padding(.horizontal, -20)
-            .padding(.top, -200)
-            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var collapsedHeader: some View {
