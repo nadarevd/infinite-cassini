@@ -74,7 +74,7 @@ struct SeedCompassButton: View {
         case .pointing(let nearest):
             CompassNeedle(bearing: nearest.bearing.degrees, camera: camera, reduceMotion: reduceMotion)
                 .transition(.opacity)
-        case .noSeeds, .locationOff:
+        case .noSeeds, .searching, .locationOff:
             // Rests north, dimmed: the tip only, no tail.
             CompassNeedleShape(part: .tip)
                 .fill(.tertiary)
@@ -104,11 +104,30 @@ struct SeedCompassButton: View {
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
         case .noSeeds:
             Circle().fill(.tertiary).frame(width: 4, height: 4)
+        case .searching:
+            SearchingDot(reduceMotion: reduceMotion)
         case .locationOff:
             Path { $0.move(to: CGPoint(x: 1, y: 1)); $0.addLine(to: CGPoint(x: 17, y: 17)) }
                 .stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .frame(width: 18, height: 18)
         }
+    }
+}
+
+/// `noSeeds`' centre dot, breathing while the next answer is on its way.
+/// Still under Reduce Motion.
+private struct SearchingDot: View {
+    var reduceMotion: Bool
+    @State private var dim = false
+
+    var body: some View {
+        Circle().fill(.secondary).frame(width: 4, height: 4)
+            .opacity(dim ? 0.35 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -190,6 +209,7 @@ private struct SeedGlyph: Shape {
         SeedCompassButton(state: .pointing(NearestSeed(distanceMeters: 400, bearing: .northEast)), camera: camera) {}
         SeedCompassButton(state: .pointing(NearestSeed(distanceMeters: 12_000, bearing: .south)), camera: camera) {}
         SeedCompassButton(state: .noSeeds, camera: camera) {}
+        SeedCompassButton(state: .searching, camera: camera) {}
         SeedCompassButton(state: .locationOff, camera: camera) {}
     }
     .padding()

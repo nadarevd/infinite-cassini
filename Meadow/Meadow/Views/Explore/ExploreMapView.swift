@@ -703,6 +703,8 @@ struct ExploreMapView: View {
         case .noSeeds:
             locateTapped()
             model.toasts.show("No seeds nearby yet. Plant the first one")
+        case .searching:
+            locateTapped()
         case .pointing(let nearest):
             frameNearest(nearest)
         }

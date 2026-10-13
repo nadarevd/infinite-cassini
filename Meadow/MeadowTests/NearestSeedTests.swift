@@ -110,13 +110,57 @@ final class NearestSeedTests: XCTestCase {
         XCTAssertEqual(NearestSeedHint(nearest), .seed(nearest))
     }
 
-    func testPolicyStaysInsideTwentyAnHour() {
+    func testPolicyAsksEveryThirtySeconds() {
         let start = Date(timeIntervalSince1970: 1_000_000)
-        check(NearestSeedPolicy.shouldAsk(lastAskedAt: nil, now: start), "asks the first time")
-        check(!NearestSeedPolicy.shouldAsk(lastAskedAt: start, now: start.addingTimeInterval(179)),
-              "not again within three minutes")
-        check(NearestSeedPolicy.shouldAsk(lastAskedAt: start, now: start.addingTimeInterval(180)),
-              "again after three minutes")
-        XCTAssertLessThanOrEqual(3600 / NearestSeedPolicy.minimumInterval, 20, "at most 20 an hour")
+        check(NearestSeedPolicy.shouldAsk(asked: [], now: start), "asks the first time")
+        check(!NearestSeedPolicy.shouldAsk(asked: [start], now: start.addingTimeInterval(29)),
+              "not again within 30 s")
+        check(NearestSeedPolicy.shouldAsk(asked: [start], now: start.addingTimeInterval(30)),
+              "again after 30 s")
+        check(NearestSeedPolicy.shouldAsk(asked: [start], afterCollect: true, now: start.addingTimeInterval(1)),
+              "straight away after a collect")
+        XCTAssertLessThanOrEqual(3600 / NearestSeedPolicy.minimumInterval, 120, "the timer alone stays inside 120 an hour")
+    }
+
+    func testPolicyNeverPassesTheHourlyLimitEvenAfterCollects() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertLessThan(NearestSeedPolicy.hourlyBudget, 120)
+        let full = (0..<NearestSeedPolicy.hourlyBudget).map { start.addingTimeInterval(Double($0)) }
+        let now = start.addingTimeInterval(600)
+        check(!NearestSeedPolicy.shouldAsk(asked: full, afterCollect: true, now: now),
+              "a collect cannot spend past the budget")
+        check(!NearestSeedPolicy.shouldAsk(asked: full, now: now), "nor can the timer")
+        check(NearestSeedPolicy.shouldAsk(asked: full, now: start.addingTimeInterval(3600 + 200)),
+              "an hour on, the budget is back")
+        XCTAssertEqual(NearestSeedPolicy.pruned(full + [now], now: start.addingTimeInterval(3600 + 200)), [now])
+    }
+
+    private struct Refused: Error {}
+
+    func testRefusalOrFailureKeepsTheLastAnswer() {
+        let last = NearestSeedHint.seed(NearestSeed(distanceMeters: 800, bearing: .west))
+        check(last.updated(with: .failure(Refused())) == last, "MW429 or a network failure keeps it")
+        check(NearestSeedHint.searching.updated(with: .failure(Refused())) == .searching,
+              "searching stays searching until an answer")
+        let next = NearestSeed(distanceMeters: 300, bearing: .east)
+        check(last.updated(with: .success(next)) == .seed(next), "an answer replaces it")
+        check(NearestSeedHint.searching.updated(with: .success(nil)) == .nothingNearby, "a real empty answer is none")
+    }
+
+    func testAfterCollectingKeepsOnlyAnotherSeed() {
+        let collected = CLLocationCoordinate2D(latitude: 45.42, longitude: -75.70)
+        let sameCell = SeedArea.cell(containing: collected)
+        let farCell = SeedArea.cell(containing: CLLocationCoordinate2D(latitude: 45.43, longitude: -75.70))
+        let elsewhere = NearestSeedHint.seed(NearestSeed(distanceMeters: 1_100, bearing: .north, area: farCell))
+        check(elsewhere.afterCollecting(at: collected) == elsewhere, "another seed's area: keep pointing")
+        let same = NearestSeedHint.seed(NearestSeed(distanceMeters: 100, bearing: .north, area: sameCell))
+        check(same.afterCollecting(at: collected) == .searching, "the collected seed's area: searching")
+        let noArea = NearestSeedHint.seed(NearestSeed(distanceMeters: 100, bearing: .north))
+        check(noArea.afterCollecting(at: collected) == .searching, "no area, cannot tell: searching")
+        check(elsewhere.afterCollecting(at: nil) == .searching, "no collected spot, cannot tell: searching")
+        check(NearestSeedHint.nothingNearby.afterCollecting(at: collected) == .nothingNearby, "none stays none")
+        check(SeedCompass.state(hasLocation: true, collectable: nil, nearestOnMap: nil, hint: .searching) == .searching,
+              "the compass shows searching")
+        XCTAssertEqual(SeedCompass.speech(for: .searching).value, "Looking for the next seed")
     }
 }

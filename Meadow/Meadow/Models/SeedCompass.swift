@@ -13,6 +13,9 @@ enum SeedCompass {
         case inRange(Seed)
         /// No uncollected seed known anywhere, or not asked yet. Tip rests north, dimmed.
         case noSeeds
+        /// Just collected the seed it pointed at; waiting for the next
+        /// answer. Drawn like `noSeeds`, with the centre dot breathing.
+        case searching
         /// Without a location there is nothing to point from. Tap opens Settings.
         case locationOff
 
@@ -20,7 +23,7 @@ enum SeedCompass {
             switch (lhs, rhs) {
             case (.pointing(let left), .pointing(let right)): left == right
             case (.inRange(let left), .inRange(let right)): left.id == right.id
-            case (.noSeeds, .noSeeds), (.locationOff, .locationOff): true
+            case (.noSeeds, .noSeeds), (.searching, .searching), (.locationOff, .locationOff): true
             default: false
             }
         }
@@ -34,8 +37,11 @@ enum SeedCompass {
         guard hasLocation else { return .locationOff }
         if let collectable { return .inRange(collectable) }
         if let nearestOnMap { return .pointing(nearestOnMap) }
-        if case .seed(let nearest) = hint { return .pointing(nearest) }
-        return .noSeeds
+        switch hint {
+        case .seed(let nearest): return .pointing(nearest)
+        case .searching: return .searching
+        case .unknown, .nothingNearby: return .noSeeds
+        }
     }
 
     /// What the map's own seeds give the compass. Only seeds you could still
@@ -104,6 +110,8 @@ enum SeedCompass {
             return Speech(label: "Seed in range", value: "Collect", hint: "Collects it")
         case .noSeeds:
             return Speech(label: "Nearest seed", value: "None known nearby", hint: nil)
+        case .searching:
+            return Speech(label: "Nearest seed", value: "Looking for the next seed", hint: nil)
         case .locationOff:
             return Speech(label: "Nearest seed", value: "Location is off", hint: "Opens Settings")
         }

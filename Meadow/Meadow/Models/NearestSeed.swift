@@ -131,20 +131,63 @@ enum NearestSeedHint: Equatable {
     /// No uncollected seed anywhere (035; 021 and 033 stopped at 25 km).
     case nothingNearby
     case seed(NearestSeed)
+    /// Just collected the seed the last answer may have meant, and no new
+    /// answer yet: point nowhere rather than at a seed already picked up.
+    case searching
 
     init(_ nearest: NearestSeed?) {
         self = nearest.map(Self.seed) ?? .nothingNearby
     }
+
+    /// What to keep showing once a seed at `collected` is picked up. The
+    /// last answer stays only when it is provably another seed: its area
+    /// (033's fixed grid cell) is not the collected seed's cell. Without an
+    /// area (within the collect radius, or a server before 033) it may be
+    /// this very seed, so the compass searches until the next answer.
+    func afterCollecting(at collected: CLLocationCoordinate2D?) -> NearestSeedHint {
+        switch self {
+        case .seed(let nearest):
+            guard let area = nearest.area, let collected,
+                  area != SeedArea.cell(containing: collected) else { return .searching }
+            return self
+        case .unknown, .nothingNearby, .searching:
+            return self
+        }
+    }
+
+    /// What a lookup's outcome leaves on screen: a new answer replaces the
+    /// old; a refusal (MW429) or failure keeps the last good one, so the
+    /// compass never blanks to "none" for a hiccup.
+    func updated(with result: Result<NearestSeed?, Error>) -> NearestSeedHint {
+        switch result {
+        case .success(let nearest): NearestSeedHint(nearest)
+        case .failure: self
+        }
+    }
 }
 
-/// How often the app may ask. The server allows 20 an hour (021) and refuses
-/// the rest; asking at most every three minutes stays inside that however
-/// much somebody walks or reopens the map.
+/// How often the app may ask. The server allows 120 an hour (035) and
+/// refuses the rest. The app asks at most every 30 s, except straight after
+/// a collect; and never more than `hourlyBudget` in any hour, so the
+/// collect exception cannot push it past the server's limit.
 enum NearestSeedPolicy {
-    static let minimumInterval: TimeInterval = 180
+    static let minimumInterval: TimeInterval = 30
+    /// Under the server's 120, with room for a clock skew or a retry.
+    static let hourlyBudget = 110
 
-    static func shouldAsk(lastAskedAt: Date?, now: Date = .now) -> Bool {
-        guard let lastAskedAt else { return true }
-        return now.timeIntervalSince(lastAskedAt) >= minimumInterval
+    /// - Parameters:
+    ///   - asked: when the app asked, any order; older than an hour is ignored.
+    ///   - afterCollect: a seed was just collected, so the 30 s wait is skipped.
+    static func shouldAsk(asked: [Date], afterCollect: Bool = false, now: Date = .now) -> Bool {
+        let lastHour = asked.filter { now.timeIntervalSince($0) < 3600 }
+        guard lastHour.count < hourlyBudget else { return false }
+        if afterCollect { return true }
+        guard let last = lastHour.max() else { return true }
+        return now.timeIntervalSince(last) >= minimumInterval
+    }
+
+    /// `asked` without the times older than an hour, so the list stays small.
+    static func pruned(_ asked: [Date], now: Date = .now) -> [Date] {
+        asked.filter { now.timeIntervalSince($0) < 3600 }
     }
 }

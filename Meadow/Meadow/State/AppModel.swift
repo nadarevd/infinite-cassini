@@ -440,7 +440,10 @@ final class AppModel {
     var plantsThisWeek: Int { allowance.used }
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
-    private var nearestAskedAt: Date?
+    /// When the app asked `nearest_seed`, within the last hour.
+    private var nearestAsks: [Date] = []
+    /// Set by a collect: the next ask skips the 30 s wait.
+    private var nearestAfterCollect = false
     /// `seed_areas` (034): nil until it answers, and whenever it is missing
     /// or fails, which leaves the rustle on the nearest area alone.
     private(set) var seedAreas: [SeedArea]?
@@ -836,20 +839,22 @@ final class AppModel {
         }
     }
 
-    /// The compass's server answer (021). Asked only when nothing on the map
-    /// is left to collect (`SeedCompass.needsHint`), and
-    /// at most every `NearestSeedPolicy.minimumInterval`, which keeps the app
-    /// inside the server's 20 an hour however much somebody walks.
+    /// The compass's server answer (021, 035). Asked only when nothing on
+    /// the map is left to collect (`SeedCompass.needsHint`), at most every
+    /// 30 s except right after a collect, and within `NearestSeedPolicy`'s
+    /// hourly budget, under the server's 120 an hour.
     private func refreshNearestSeed(around coordinate: CLLocationCoordinate2D) async {
         guard SeedCompass.needsHint(nearbySeeds, viewer: backend.currentUserID) else { return }
-        guard NearestSeedPolicy.shouldAsk(lastAskedAt: nearestAskedAt) else { return }
-        nearestAskedAt = .now
-        do {
-            nearestSeed = NearestSeedHint(try await backend.nearestSeed(to: coordinate))
-        } catch {
-            // A hint nobody asked for: a refusal (slow down, a location jump)
-            // keeps the last answer on screen instead of raising a toast.
-        }
+        let now = Date.now
+        nearestAsks = NearestSeedPolicy.pruned(nearestAsks, now: now)
+        guard NearestSeedPolicy.shouldAsk(asked: nearestAsks, afterCollect: nearestAfterCollect, now: now) else { return }
+        nearestAsks.append(now)
+        nearestAfterCollect = false
+        let result: Result<NearestSeed?, Error>
+        do { result = .success(try await backend.nearestSeed(to: coordinate)) } catch { result = .failure(error) }
+        // A refusal (MW429, a location jump) or a failure keeps the last
+        // answer on screen, without a toast: a hint nobody asked for.
+        nearestSeed = nearestSeed.updated(with: result)
     }
 
     /// Whether a seed held as a mystery is now inside `GameRules.revealRadius`,
@@ -1023,9 +1028,11 @@ final class AppModel {
             nearbySeeds[index].pickUpCount += 1
             nearbySeeds[index].collectedAt = .now
         }
-        // The last answer may be this very seed: ask again, not on the timer.
-        nearestSeed = .unknown
-        nearestAskedAt = nil
+        // The last answer may be this very seed: keep it only when it is
+        // provably another, and ask again now rather than on the timer.
+        let collectedAt = nearbySeeds.first { $0.id == seedID }?.coordinate
+        nearestSeed = nearestSeed.afterCollecting(at: collectedAt)
+        nearestAfterCollect = true
         // The open player holds its own copy. An auto-collect while it is up
         // otherwise leaves a Collect button that can no longer do anything.
         if seedPlayer.seed?.id == seedID, seedPlayer.seed?.isCollectedByMe == false {
@@ -1249,7 +1256,8 @@ final class AppModel {
         settings.lastBufferExportAt = nil
         allowance = .standard
         nearestSeed = .unknown
-        nearestAskedAt = nil
+        nearestAsks = []
+        nearestAfterCollect = false
         seedAreas = nil
         seedAreasAsked = nil
         quests.clear()
