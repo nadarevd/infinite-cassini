@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Sprout } from '@lucide/vue'
 import HomeLiveActivity from '~/components/home/HomeLiveActivity.vue'
+import HomeSeedNote from '~/components/home/HomeSeedNote.vue'
 
 /**
  * The rest of the app, named plainly: notes, auto-collect, quests, skins.
  *
- * Everything here is the app's own material: the note and comments are a
- * crop of a seed sheet captured in the simulator, the Lock Screen card is
+ * Everything here is the app's own material: the note and replies are the
+ * seed sheet drawn in HTML with the demo world's content, the Lock Screen card is
  * drawn to its Figma frame, the badges are QuestBadge from Assets.xcassets
  * and the skins are markers exported from Figma Meadow/Markers. No stock or
  * generated photography.
@@ -44,8 +45,7 @@ const { root, running, reduced } = useSceneLoop(0.25)
     <div class="bento">
       <article class="tile tile-note">
         <div class="note-art">
-          <img src="/images/app/scene/seed-note.webp" width="700" height="383" loading="lazy" decoding="async"
-            alt="A seed's note and comments in Meadow: pinned by Meadow, “Our pick for this corner. Welcome to Meadow.”, and a reply from Dee: “Been sleeping on this artist, thanks for the wake-up.”" />
+          <HomeSeedNote />
         </div>
         <div class="tile-text">
           <h3>Every seed can <span>carry a note.</span></h3>
@@ -117,7 +117,9 @@ h3 span { color: var(--primary); }
 .tile-note h3 span { color: #43c77a; }
 .tile-note .tile-text p { color: #ffffffb3; }
 .note-art { flex: 1; display: grid; place-items: center; padding: 36px 24px 0; }
-.note-art img { width: 100%; max-width: 380px; height: auto; border-radius: 22px; box-shadow: 0 20px 40px #00000059; }
+.why { --play: paused; }
+.why.running { --play: running; }
+.reduced :deep(.replies li) { animation: none; opacity: 1; }
 
 /* Auto-collect: a Lock Screen, its clock and the card. */
 .tile-collect { grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1.05fr; background: #0e130f; color: #fff; }
