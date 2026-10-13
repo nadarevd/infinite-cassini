@@ -78,17 +78,38 @@ struct SettingsView: View {
                 CollectSessionSettingsRow()
                 Toggle("Notifications", isOn: $model.settings.notificationsEnabled)
                     .onChange(of: model.settings.notificationsEnabled) { _, enabled in
-                        if enabled {
-                            Task {
+                        Task {
+                            if enabled {
                                 let granted = await NotificationService.requestPermission()
                                 if !granted { model.settings.notificationsEnabled = false }
                             }
+                            // Registers, or takes this phone off the server when off.
+                            await model.refreshPushRegistration()
                         }
                     }
             } header: {
                 Text("Gameplay")
             } footer: {
                 Text("Auto-collect grabs any seed you walk within \(Int(GameRules.collectRadius))m of. A session keeps collecting with Meadow closed, for as long as you choose, and uses more battery while on.")
+            }
+
+            if model.quests.board?.grantsRewards == true {
+                Section {
+                    Toggle("Show my rank badge", isOn: Binding(
+                        get: { model.quests.board?.progress.showBadge ?? true },
+                        set: { visible in
+                            Task {
+                                if let message = await model.quests.setBadgeVisible(visible) {
+                                    model.toasts.error(message)
+                                }
+                            }
+                        }))
+                } header: {
+                    Text("Quests")
+                } footer: {
+                    Text("Your badge sits next to your name in the feed and on your profile. "
+                         + "Others see your level either way, never your progress.")
+                }
             }
 
             // Stated plainly and switchable off, in the app rather than only
@@ -284,7 +305,7 @@ struct SettingsView: View {
         }
         .toastSlotUnderBar()
         #if DEBUG
-        .navigationDestination(isPresented: .constant(AppModel.debugScreen == "zone")) { NoPlantZoneView() }
+        .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
         #endif
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {

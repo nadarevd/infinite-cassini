@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import CoreLocation
 
 /// Drives the app through one scene on its own, for screen recordings.
 ///
@@ -34,7 +35,51 @@ enum Autopilot {
         /// (`card`, `page`) opens it a second later; `MEADOW_PILL_UNPLANTED`
         /// leaves the seed out, so the pill offers to plant the song.
         case pill
+        /// Every marker skin and state on one page (`MarkerGallery`), for
+        /// checks against Figma `Meadow/Markers`. `MEADOW_MARKERS_PAGE`
+        /// picks materials, states, taper or motion.
+        case markers
+        /// Explore with the Quests sheet open on a fixed board, for the
+        /// Figma comparison. `MEADOW_QUESTS` picks the frame (`QuestsFrame`).
+        case quests
+        /// An empty map with the nearest seed ~400 m north-east: the seed
+        /// compass and the rustle over its area. `MEADOW_COMPASS=none` has
+        /// no seed known (the compass rests, dimmed); `MEADOW_COMPASS_HEADING`
+        /// turns the map, for the needle;
+        /// `MEADOW_COMPASS_TAP` taps the compass after 4 s.
+        case compass
+        /// The marker lifecycle beats on the demo map, one after another:
+        /// leave, enter wave, expire, your plant, a live plant, collect, a
+        /// failed collect, a filter (`LifecycleAutopilot`).
+        case lifecycle
+        /// The mystery funnel: from 650 m out (rustle only) a walk east into
+        /// the demo world, so seeds sprout as mysteries at 500 m and turn
+        /// over one by one inside the 50 m ring (`FunnelAutopilot`).
+        case funnel
     }
+
+    /// The compass scene's nearest seed, from where you stand.
+    static func compassNearest(from here: CLLocationCoordinate2D) -> NearestSeed? {
+        guard ProcessInfo.processInfo.environment["MEADOW_COMPASS"] != "none" else { return nil }
+        let seed = MockFixtures.offset(here, east: 300, north: 300)
+        var nearest = NearestSeed.coarsened(metres: 424, azimuth: CompassPoint.azimuth(from: here, to: seed))
+        nearest.area = SeedArea.cell(containing: seed)
+        return nearest
+    }
+
+    static let compassHeading = ProcessInfo.processInfo.environment["MEADOW_COMPASS_HEADING"].flatMap(Double.init)
+
+    /// Which Figma frame the quests scene reproduces.
+    enum QuestsFrame: String {
+        case filled, scrolled, newcomer, done, offline, levelUp, tierUp, explore, profile
+
+        /// Explore and Profile frames show the entry points, not the sheet.
+        var opensSheet: Bool { self != .explore && self != .profile }
+    }
+
+    static let questsFrame: QuestsFrame? = scene == .quests || scene == .profile
+        ? ProcessInfo.processInfo.environment["MEADOW_QUESTS"].flatMap(QuestsFrame.init) ?? (scene == .quests ? .filled : nil)
+        : nil
 
     static let scene = ProcessInfo.processInfo.environment["MEADOW_AUTOPILOT"].flatMap(Scene.init)
 

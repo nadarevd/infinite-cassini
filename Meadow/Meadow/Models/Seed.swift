@@ -12,10 +12,11 @@ struct Seed: Identifiable, Codable, Hashable {
     /// anonymous seeds from the same gone account still read as one author.
     /// Nil for every normal seed.
     var deletedAuthorTag: String?
-    /// The planter's marker skin, resolved by the server at read time so a skin
-    /// bought today applies to seeds planted last week. `.classic` whenever the
-    /// planter has no subscription — the cosmetic lapses with it.
-    var planterMarkerSkin: MarkerSkin = .classic
+    /// The planter's equipped marker skin and shape, resolved by the server at
+    /// read time so a skin equipped today applies to seeds planted last week.
+    /// Matte whenever the planter does not own what they equipped (029).
+    var planterMarkerSkin: MarkerSkin = .matte
+    var planterMarkerShape: MarkerShape = .circle
     /// Planted by one of Meadow's own accounts (`profiles.is_curator`, set
     /// only by the owner on the server). The map and player badge these as
     /// Meadow's, so a curated seed never reads as a stranger's.
@@ -37,6 +38,11 @@ struct Seed: Identifiable, Codable, Hashable {
     // Client-side flags, filled in by the backend for the current user.
     var isCollectedByMe: Bool = false
     var isLikedByMe: Bool = false
+    /// You have stood within `GameRules.revealRadius` of it once, so its song
+    /// shows at any distance from now on. The server records it
+    /// (`nearby_seeds_v3`'s `is_revealed`); the app also keeps the ids it saw
+    /// revealed (`RevealedSeeds`) for a server without 036.
+    var isRevealedToMe: Bool = false
     /// Set when this seed appears in the garden's "collected" list.
     var collectedAt: Date?
 
@@ -185,7 +191,8 @@ extension Seed {
             id: try container.decode(UUID.self, forKey: .id),
             planterID: value(.planterID, nil),
             deletedAuthorTag: value(.deletedAuthorTag, nil),
-            planterMarkerSkin: value(.planterMarkerSkin, .classic),
+            planterMarkerSkin: value(.planterMarkerSkin, .matte),
+            planterMarkerShape: value(.planterMarkerShape, .circle),
             planterIsCurator: value(.planterIsCurator, false),
             planterIsOfficial: value(.planterIsOfficial, false),
             track: try container.decode(MusicTrack.self, forKey: .track),
@@ -199,6 +206,7 @@ extension Seed {
             commentCount: value(.commentCount, 0),
             isCollectedByMe: value(.isCollectedByMe, false),
             isLikedByMe: value(.isLikedByMe, false),
+            isRevealedToMe: value(.isRevealedToMe, false),
             collectedAt: value(.collectedAt, nil),
             placeIDs: value(.placeIDs, []),
             placeName: value(.placeName, nil))
@@ -207,18 +215,22 @@ extension Seed {
 
 /// Discovery + gameplay tuning knobs, in one place.
 enum GameRules {
-    /// Seeds within this many meters of the user appear on the map — as a
-    /// mystery until you are inside `revealRadius`.
-    static let discoveryRadius: CLLocationDistance = 150
-    /// Inside this radius a seed shows its song. Outside it the backend sends
-    /// no track at all, so there is nothing to peek at in a network log.
-    static let revealRadius: CLLocationDistance = 80
+    /// Seeds within this many meters of the user appear on the map as a
+    /// mystery marker (Figma `Meadow/Map Engagement` · 07); beyond it only the
+    /// rustle says seeds are there. `MysteryFunnel` holds the band edges.
+    static let discoveryRadius: CLLocationDistance = 500
     /// Seeds within this many meters can be collected (auto or manual). The
     /// server checks the same number in `collect_seed` (005_seed_distance.sql).
     static let collectRadius: CLLocationDistance = 50
-    /// Re-fetch nearby seeds after moving this far from the last fetch. Kept
-    /// below `discoveryRadius`; reveals crossing 80 m trigger their own refetch.
-    static let refetchDistance: CLLocationDistance = 60
+    /// Inside this radius a seed shows its song, and keeps showing it for good.
+    /// One ring with collecting (owner, 0.3.0): the blue circle on the map.
+    /// Outside it the backend sends no track at all, so there is nothing to
+    /// peek at in a network log.
+    static let revealRadius: CLLocationDistance = collectRadius
+    /// Re-fetch nearby seeds after moving this far from the last fetch. Seeds
+    /// crossing the reveal ring are revealed one by one (`reveal_seed`), not
+    /// by a refetch.
+    static let refetchDistance: CLLocationDistance = 150
     /// Free-tier weekly seed drop allowance. Meadow+ is unlimited. Mirrors
     /// `meadow_weekly_drop_limit()` (021). Only a fallback until the server's
     /// `planting_allowance` answers, since one account can have its own limit.
@@ -232,6 +244,8 @@ enum GameRules {
     /// How long after planting a seed can still be undone. Mirrors
     /// `unplant_seed` (027): an undo, not a way to delete seeds.
     static let undoPlantWindow: TimeInterval = 15 * 60
+    /// A seed with less than this left wears the Expiring badge on the map.
+    static let expiringSoonWindow: TimeInterval = 24 * 3600
     /// Seed lifetime.
     static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
     static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600

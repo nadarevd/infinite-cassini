@@ -156,11 +156,16 @@ final class AutoPlanterTests: XCTestCase {
     func testPlantsOncePerPlay() async {
         let planter = AutoPlanter()
         var calls = 0
-        let first = await planter.evaluate(song, in: surroundings) { _ in calls += 1 }
-        check(first == .plant(storeID: "42"), "the first look plants")
+        let start = Date(timeIntervalSince1970: 1_000)
+        let seen = await planter.evaluate(song, in: surroundings, now: start) { _ in calls += 1 }
+        check(seen == .skip(.notYet), "the first look only sees the song")
+        var next = song
+        next.elapsed = 50
+        let first = await planter.evaluate(next, in: surroundings, now: start + 5) { _ in calls += 1 }
+        check(first == .plant(storeID: "42"), "the next look plants a song opened mid-way")
         var later = song
         later.elapsed = 60
-        let second = await planter.evaluate(later, in: surroundings) { _ in calls += 1 }
+        let second = await planter.evaluate(later, in: surroundings, now: start + 15) { _ in calls += 1 }
         check(second == .skip(.alreadyHandled), "the next look skips the same play")
         check(calls == 1, "one plant per play")
     }
@@ -178,6 +183,53 @@ final class AutoPlanterTests: XCTestCase {
             called = true
         }
         check(nothing == nil && !called, "nothing playing decides nothing")
+    }
+
+    /// The owner's report: a song planted the moment it started. Right after
+    /// the item changes, the player can still report the last song's position.
+    func testStaleElapsedFromThePreviousSongDoesNotPlant() async {
+        let planter = AutoPlanter()
+        let start = Date(timeIntervalSince1970: 1_000)
+        var calls = 0
+        var stale = song
+        stale.elapsed = 180
+        let first = await planter.evaluate(stale, in: surroundings, now: start) { _ in calls += 1 }
+        check(first == .skip(.notYet), "the first reading of a new song is never trusted")
+        var real = song
+        for second in stride(from: 5.0, through: 25, by: 5) {
+            real.elapsed = second
+            let decision = await planter.evaluate(real, in: surroundings, now: start + second) { _ in calls += 1 }
+            check(decision == .skip(.notYet), "not heard at \(second) s")
+        }
+        real.elapsed = 40
+        let heard = await planter.evaluate(real, in: surroundings, now: start + 40) { _ in calls += 1 }
+        check(heard == .plant(storeID: "42") && calls == 1, "planted once really heard")
+    }
+
+    func testScrubbingForwardDoesNotCountAsHeard() async {
+        let planter = AutoPlanter()
+        let start = Date(timeIntervalSince1970: 1_000)
+        var reading = song
+        reading.elapsed = 2
+        _ = await planter.evaluate(reading, in: surroundings, now: start) { _ in }
+        reading.elapsed = 150
+        let scrubbed = await planter.evaluate(reading, in: surroundings, now: start + 5) { _ in }
+        check(scrubbed == .skip(.notYet), "a scrub forward is not listening")
+        reading.elapsed = 180
+        let heard = await planter.evaluate(reading, in: surroundings, now: start + 30) { _ in }
+        check(heard == .plant(storeID: "42"), "30 s actually heard plants")
+    }
+
+    func testUnknownSongIsNeverPlanted() async {
+        let planter = AutoPlanter()
+        let start = Date(timeIntervalSince1970: 1_000)
+        var unknown = song
+        unknown.title = ""
+        _ = await planter.evaluate(unknown, in: surroundings, now: start) { _ in }
+        let decision = await planter.evaluate(unknown, in: surroundings, now: start + 60) { _ in
+            XCTFail("a song with no title must not plant")
+        }
+        check(decision == .skip(.unknownSong), "no title, no plant")
     }
 
     func testTimerTicksUntilStopped() async {

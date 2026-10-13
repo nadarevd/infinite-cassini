@@ -26,8 +26,22 @@ disagree, the code wins and you fix this file.
   list to show your own change, and never reach into another screen's store.
 - Post actions are optimistic: announce, write, and on failure announce the
   rollback and show a toast. Pass the write in as a closure so tests can fail it.
-- A name with badges is `UserBadges` (official, curator, member, in that
-  order); a post's first line is `UserNameLine`.
+- A name with badges is `UserBadges` (official, curator, member, then the
+  quest rank badge, in that order); a post's first line is `UserNameLine`.
+
+## Quests
+
+- The server (028) is the source of truth for quest progress, XP, levels,
+  badge tiers and skin rewards. The rules are mirrored once in
+  `Models/QuestRules.swift` and `QuestLedger` (the mock's ledger); change
+  one, change both, and `QuestRulesTests` pins the SQL checks' numbers.
+- `QuestCenter` owns the board. A backend without 028 throws
+  `MeadowBackendError.unsupported`, and the app shows its own weekly board
+  with nothing claimable (`QuestBoard.grantsRewards == false`). Nothing may
+  name a reward unless `grantsRewards` is true.
+- Skins are granted as reward slots (`level-3`, `quest-walk-2000`). The
+  slot-to-skin mapping lives in one table on the server
+  (`quest_skin_slots`); the app never maps slots to skins itself.
 
 ## Comments
 
@@ -58,6 +72,8 @@ disagree, the code wins and you fix this file.
   present after the first one dismisses.
 - Text fields in forms: `MeadowField`, return key moves to the next field,
   no keyboard toolbar, swipe down dismisses (`.scrollDismissesKeyboard`).
+- Green action text ("Show all", "Try again") is `Meadow.link`, the
+  design's `label/link`; the Quests surfaces use `Meadow.Quest.*`.
 - Placeholders with addresses or URLs use `Text(verbatim:)`; a string key is
   Markdown and renders links blue.
 - A Figma point size that is not a text style uses `.scaledFont(size,
@@ -72,3 +88,68 @@ disagree, the code wins and you fix this file.
   model, never in `@State`, and present sheets from outside it. A live drag
   lives in its own `@Observable` (`PlayerDrag`) read only by the view that
   moves, so the views around it do not re-render every frame.
+
+## Map markers
+
+- A marker is `MarkerView`: one silhouette (`MarkerGeometry`, Figma
+  `Meadow/Markers` · 01), a skin, the seed's `MarkerState` and selection.
+  Skin and state never mix: state is only scale, opacity and badges.
+- Skins are data, not views: a new skin is an entry in
+  `Design/Marker/MarkerSkins.json` (plus decoration PDFs). No protocol or
+  switch per skin. Skin IDs are a published contract (quests grant them, 029
+  stores them): a rename needs a server migration (as 031 did) and an entry
+  in `MarkerSkin.legacy`, so old IDs still decode. `MarkerTests.publishedIDs`
+  guards the list.
+- A skin that differs by shape says so in data: `squareChassis` and
+  `artworkInset` (circle only), never a branch on the skin ID.
+- Static chassis layers render once per skin, shape and scale into
+  `MarkerChassisCache`; only glass backdrops and artwork draw live.
+- Skin motion plays once on select, only on the selected marker, one at a
+  time on screen (`MarkerMotionStage`), and never with Reduce Motion, in Low
+  Power Mode or in the background (`MarkerMotion`).
+- Play-once keyframes use `keyframeAnimator(initialValue:trigger:)` with a
+  trigger flipped in `onAppear`, in a view built only while it plays.
+  `repeating: false` never plays: it pins the first frame.
+
+- Lifecycle beats (enter, leave, expire, planted, collected; boards 12–13)
+  come only from data diffs: `AppModel.nearbySeeds` and the genre filter
+  report every change to `MarkerBeats`, and the pure `MarkerLifecycle`
+  decides what plays. Pans and zooms change no seeds, so they never animate a
+  marker. A marker draws its beat through `MarkerBeatPlayer`, whose timeline
+  is paused at rest; the frame is a pure function of time (`MarkerBeatFrame`).
+  A skin may declare its own beats later as `lifecycle` in `MarkerSkins.json`
+  (a `MarkerLifecycleStyle` case), never as a branch on the skin ID.
+
+## Map engagement (seed compass, rustle)
+
+- The compass's state, needle maths, VoiceOver text and tap framing live in
+  `SeedCompass`; the rustle's cadence, pause rules, placement and keyframes in
+  `Rustle`. Views only draw.
+- Values that change every frame of a map gesture (heading) go through
+  `MapLiveCamera`, read only by the leaf view that shows them (the needle).
+- Ambient map motion draws in one `Canvas` per tuft inside a
+  `TimelineView(.animation(paused:))` that is paused at rest, and does not
+  take `MarkerMotionStage`, so it never stops a marker's select motion.
+- Which rustle patches mount and gust (on screen, merged when they would
+  overlap, at most `RustlePatches.maxAnimating` gusting) is decided in
+  `RustlePatches` from the settled camera region, never per frame.
+- An RPC the app can ship before (a decoration like `seed_areas`) maps
+  PostgREST's missing-function codes to `MeadowBackendError.unsupported`
+  and falls back silently; other refusals keep the last good answer.
+
+## Mystery funnel (07)
+
+- Visibility is data, never distance: `Seed.visibility(viewer:)` reads
+  `isRevealedToMe` (036's `is_revealed`, or `RevealedSeeds` on an older
+  server). The bands and hysteresis live in `MysteryFunnel`; reveals are
+  asked per seed (`reveal_seed`) from `AppModel+Funnel`, never by a refetch.
+- A seed with `MusicTrack.withheld` never reaches the player
+  (`SeedPlayer.open` refuses it), the garden or auto-collect; a mystery opens
+  `MysterySeedCard`.
+
+## SQLSTATEs
+
+- A feature that may be built alongside other numbered work takes its own
+  letter (`MWS01` for marker skins) rather than the next `MW0xx`, so two
+  branches cannot hand out the same code.
+

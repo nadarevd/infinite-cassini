@@ -1,0 +1,38 @@
+<svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Listen, State=Active, Size=Detail">
+<circle id="Badge Frame" cx="48" cy="48" r="48" fill="#9B7BFF"/>
+<circle id="Rim Shade" cx="48" cy="48" r="44.5" fill="#6A4FD1"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="#1B1533"/>
+<g id="Mission Scene">
+<path id="Ground" d="M0 76C24 70 72 70 96 76V96H0V76Z" fill="#2E265E"/>
+<circle id="Record" cx="48" cy="56" r="20.2" fill="#140F28" stroke="#CDB6FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="Groove Outer" cx="48" cy="56" r="15" stroke="#785CDC" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="Groove Inner" cx="48" cy="56" r="10" stroke="#785CDC" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Record Shine" d="M34 47C36 42 40 39 45 38" stroke="#E6DCFF" stroke-opacity="0.7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="Label" cx="48" cy="56" r="7" fill="#7BE36A"/>
+<path id="Label Leaf" d="M47.9992 58.5C44.4992 57 44.4992 53 48.4992 51.5C51.4992 53 51.4992 57 47.9992 58.5Z" fill="#2C8C48"/>
+<path id="Headband" d="M21 58C21 24 75 24 75 58" stroke="#B596FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect id="Ear Cup Left" x="14" y="50" width="12" height="22" rx="6" fill="#B596FF"/>
+<rect id="Ear Pad Left" x="22" y="53" width="4" height="16" rx="2" fill="#6A4FD1"/>
+<rect id="Ear Cup Right" x="70" y="50" width="12" height="22" rx="6" fill="#B596FF"/>
+<rect id="Ear Pad Right" x="70" y="53" width="4" height="16" rx="2" fill="#6A4FD1"/>
+<path id="Band Sprout" d="M48.0009 26.5C44.0009 26.5 41.5009 23.5 42.0009 20C45.5009 20 48.0009 22.5 48.0009 26.5ZM48.0009 25C51.5009 25 55.0009 22 54.5009 18C50.5009 18 48.0009 21 48.0009 25Z" fill="#7BE36A"/>
+<path id="Note" d="M78.5 30V15L85 17.5" stroke="#CDB6FF" stroke-width="1.8"/>
+<ellipse id="Note Head" cx="77" cy="30.1" rx="3" ry="2.3" fill="#CDB6FF"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M4.77344 32.2671C10.5909 16.2836 24.7536 4.81492 41.5973 2.44769" stroke="white" stroke-opacity="0.32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="white"/>
+</clipPath>
+</defs>
+</svg>

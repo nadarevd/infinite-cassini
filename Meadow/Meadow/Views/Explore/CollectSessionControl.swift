@@ -32,7 +32,9 @@ struct CollectSessionButton: View {
             Menu {
                 CollectSessionMenuItems()
             } label: {
-                Image(systemName: "leaf.arrow.triangle.circlepath")
+                // A basket, not a leaf: with a leaf people read it as
+                // auto-plant, which is a different switch in the tools menu.
+                Image(systemName: "basket")
                     .font(.title3)
                     .frame(width: 40, height: 40)
             }

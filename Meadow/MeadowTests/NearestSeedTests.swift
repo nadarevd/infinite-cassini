@@ -17,24 +17,47 @@ final class NearestSeedTests: XCTestCase {
         XCTAssertEqual(NearestSeed.coarseDistance(9_949), 9_900)
         XCTAssertEqual(NearestSeed.coarseDistance(12_600), 13_000, "beyond 10 km, whole kilometres")
         XCTAssertEqual(NearestSeed.coarseDistance(20), 100, "never closer than 100 m")
+        XCTAssertEqual(NearestSeed.coarseDistance(99_400), 99_000)
+        XCTAssertEqual(NearestSeed.coarseDistance(304_900), 300_000, "beyond 100 km, 10 km steps (035)")
     }
 
     func testDistanceText() {
         XCTAssertEqual(NearestSeed(distanceMeters: 400, bearing: .north).distanceText(locale: english), "400 m")
         XCTAssertEqual(NearestSeed(distanceMeters: 2_400, bearing: .north).distanceText(locale: english), "2.4 km")
-        XCTAssertEqual(NearestSeed(distanceMeters: 1_000, bearing: .north).distanceText(locale: english), "1.0 km")
+        XCTAssertEqual(NearestSeed(distanceMeters: 1_000, bearing: .north).distanceText(locale: english), "1 km")
         XCTAssertEqual(NearestSeed(distanceMeters: 13_000, bearing: .north).distanceText(locale: english), "13 km")
+        XCTAssertEqual(NearestSeed(distanceMeters: 300_000, bearing: .north).distanceText(locale: english), "300 km")
+        XCTAssertEqual(NearestSeed(distanceMeters: 1_200_000, bearing: .north).distanceText(locale: english), "1,200 km")
         let french = Locale(identifier: "fr_CA")
         XCTAssertEqual(NearestSeed(distanceMeters: 2_400, bearing: .north).distanceText(locale: french),
                        "2,4 km", "the decimal separator follows the locale")
     }
 
-    func testHeadlineAndDirection() {
-        let nearest = NearestSeed(distanceMeters: 2_400, bearing: .northEast)
-        check(nearest.headline.hasPrefix("The nearest seed is ") && nearest.headline.hasSuffix(" away"),
-              "the headline names the distance")
-        XCTAssertEqual(nearest.directionText, "Head north-east")
-        XCTAssertEqual(NearestSeed(distanceMeters: 100, bearing: .southWest).directionText, "Head south-west")
+    func testAreaDecodesWhenPresent() throws {
+        let json = #"[{"distance_m":400,"bearing":"NE","area_lat":43.665,"area_lng":-79.384,"area_radius_m":75}]"#
+        let rows = try JSONDecoder().decode([NearestSeed].self, from: Data(json.utf8))
+        XCTAssertEqual(rows.first?.area?.radiusMeters, 75)
+        XCTAssertEqual(rows.first?.area?.center.latitude, 43.665)
+    }
+
+    func testAreaIsNilFromAnOlderServerOrWhenNull() throws {
+        let old = #"[{"distance_m":400,"bearing":"NE"}]"#
+        XCTAssertNil(try JSONDecoder().decode([NearestSeed].self, from: Data(old.utf8)).first?.area)
+        let nulls = #"[{"distance_m":400,"bearing":"NE","area_lat":null,"area_lng":null,"area_radius_m":null}]"#
+        let row = try JSONDecoder().decode([NearestSeed].self, from: Data(nulls.utf8)).first
+        XCTAssertNil(row?.area)
+        XCTAssertEqual(row?.distanceMeters, 400, "the rest still decodes")
+    }
+
+    func testAreaCellIsFixedAndHoldsThePoint() {
+        let point = CLLocationCoordinate2D(latitude: 43.6626, longitude: -79.3874)
+        let cell = SeedArea.cell(containing: point)
+        XCTAssertEqual(cell, SeedArea.cell(containing: CLLocationCoordinate2D(latitude: cell.center.latitude + 0.0001,
+                                                                             longitude: cell.center.longitude)),
+                       "nearby points share the cell: nothing to average")
+        let metres = CLLocation(latitude: point.latitude, longitude: point.longitude)
+            .distance(from: CLLocation(latitude: cell.center.latitude, longitude: cell.center.longitude))
+        check(metres <= 75 * 1.5, "the centre is within the cell's half-diagonal")
     }
 
     func testCompassPointsOwnFortyFiveDegrees() {
@@ -87,13 +110,57 @@ final class NearestSeedTests: XCTestCase {
         XCTAssertEqual(NearestSeedHint(nearest), .seed(nearest))
     }
 
-    func testPolicyStaysInsideTwentyAnHour() {
+    func testPolicyAsksEveryThirtySeconds() {
         let start = Date(timeIntervalSince1970: 1_000_000)
-        check(NearestSeedPolicy.shouldAsk(lastAskedAt: nil, now: start), "asks the first time")
-        check(!NearestSeedPolicy.shouldAsk(lastAskedAt: start, now: start.addingTimeInterval(179)),
-              "not again within three minutes")
-        check(NearestSeedPolicy.shouldAsk(lastAskedAt: start, now: start.addingTimeInterval(180)),
-              "again after three minutes")
-        XCTAssertLessThanOrEqual(3600 / NearestSeedPolicy.minimumInterval, 20, "at most 20 an hour")
+        check(NearestSeedPolicy.shouldAsk(asked: [], now: start), "asks the first time")
+        check(!NearestSeedPolicy.shouldAsk(asked: [start], now: start.addingTimeInterval(29)),
+              "not again within 30 s")
+        check(NearestSeedPolicy.shouldAsk(asked: [start], now: start.addingTimeInterval(30)),
+              "again after 30 s")
+        check(NearestSeedPolicy.shouldAsk(asked: [start], afterCollect: true, now: start.addingTimeInterval(1)),
+              "straight away after a collect")
+        XCTAssertLessThanOrEqual(3600 / NearestSeedPolicy.minimumInterval, 120, "the timer alone stays inside 120 an hour")
+    }
+
+    func testPolicyNeverPassesTheHourlyLimitEvenAfterCollects() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertLessThan(NearestSeedPolicy.hourlyBudget, 120)
+        let full = (0..<NearestSeedPolicy.hourlyBudget).map { start.addingTimeInterval(Double($0)) }
+        let now = start.addingTimeInterval(600)
+        check(!NearestSeedPolicy.shouldAsk(asked: full, afterCollect: true, now: now),
+              "a collect cannot spend past the budget")
+        check(!NearestSeedPolicy.shouldAsk(asked: full, now: now), "nor can the timer")
+        check(NearestSeedPolicy.shouldAsk(asked: full, now: start.addingTimeInterval(3600 + 200)),
+              "an hour on, the budget is back")
+        XCTAssertEqual(NearestSeedPolicy.pruned(full + [now], now: start.addingTimeInterval(3600 + 200)), [now])
+    }
+
+    private struct Refused: Error {}
+
+    func testRefusalOrFailureKeepsTheLastAnswer() {
+        let last = NearestSeedHint.seed(NearestSeed(distanceMeters: 800, bearing: .west))
+        check(last.updated(with: .failure(Refused())) == last, "MW429 or a network failure keeps it")
+        check(NearestSeedHint.searching.updated(with: .failure(Refused())) == .searching,
+              "searching stays searching until an answer")
+        let next = NearestSeed(distanceMeters: 300, bearing: .east)
+        check(last.updated(with: .success(next)) == .seed(next), "an answer replaces it")
+        check(NearestSeedHint.searching.updated(with: .success(nil)) == .nothingNearby, "a real empty answer is none")
+    }
+
+    func testAfterCollectingKeepsOnlyAnotherSeed() {
+        let collected = CLLocationCoordinate2D(latitude: 45.42, longitude: -75.70)
+        let sameCell = SeedArea.cell(containing: collected)
+        let farCell = SeedArea.cell(containing: CLLocationCoordinate2D(latitude: 45.43, longitude: -75.70))
+        let elsewhere = NearestSeedHint.seed(NearestSeed(distanceMeters: 1_100, bearing: .north, area: farCell))
+        check(elsewhere.afterCollecting(at: collected) == elsewhere, "another seed's area: keep pointing")
+        let same = NearestSeedHint.seed(NearestSeed(distanceMeters: 100, bearing: .north, area: sameCell))
+        check(same.afterCollecting(at: collected) == .searching, "the collected seed's area: searching")
+        let noArea = NearestSeedHint.seed(NearestSeed(distanceMeters: 100, bearing: .north))
+        check(noArea.afterCollecting(at: collected) == .searching, "no area, cannot tell: searching")
+        check(elsewhere.afterCollecting(at: nil) == .searching, "no collected spot, cannot tell: searching")
+        check(NearestSeedHint.nothingNearby.afterCollecting(at: collected) == .nothingNearby, "none stays none")
+        check(SeedCompass.state(hasLocation: true, collectable: nil, nearestOnMap: nil, hint: .searching) == .searching,
+              "the compass shows searching")
+        XCTAssertEqual(SeedCompass.speech(for: .searching).value, "Looking for the next seed")
     }
 }

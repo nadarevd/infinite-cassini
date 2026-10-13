@@ -267,6 +267,7 @@ struct SignupPermissionsView: View {
                 .requestAuthorization(options: [.alert, .sound, .badge])
             model.settings.notificationsEnabled = granted
             await refreshPermissions()
+            await model.refreshPushRegistration()
         } catch {
             permissionError = "Couldn't open notification settings. Try again, or continue for now."
         }

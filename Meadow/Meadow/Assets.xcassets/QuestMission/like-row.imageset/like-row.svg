@@ -1,0 +1,26 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Like, State=Active, Size=Row">
+<circle id="Badge Frame" cx="16" cy="16" r="16" fill="#FF6F91"/>
+<circle id="Rim Shade" cx="15.9993" cy="16" r="14.8333" fill="#C9415F"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="2.33398" y="2.33334" width="27.3333" height="27.3333" rx="13.6667" fill="#2E1320"/>
+<g id="Mission Scene">
+<path id="Stem" d="M16 26C16 27.3333 15.6667 28.6667 15 30" stroke="#4FBF4A" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Leaf Left" d="M15.9999 26.6667C9.99991 22.6667 5.33325 18.6667 6.66658 13.6667C7.99991 9.33335 13.9999 9.00001 15.9999 13.3333V26.6667Z" fill="#FF7E9C" stroke="black" stroke-width="0.333333"/>
+<path id="Leaf Right" d="M16 26.6667C22 22.6667 26.6667 18.6667 25.3333 13.6667C24 9.33335 18 9.00001 16 13.3333V26.6667Z" fill="#E24A70" stroke="black" stroke-width="0.333333"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M1.5918 10.7557C3.53096 5.42787 8.25186 1.60496 13.8664 0.815887" stroke="white" stroke-opacity="0.32" stroke-width="1.16667" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="2.33398" y="2.33334" width="27.3333" height="27.3333" rx="13.6667" fill="white"/>
+</clipPath>
+</defs>
+</svg>

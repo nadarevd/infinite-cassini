@@ -69,9 +69,12 @@ extension AppModel {
             AutoPlantNotifications.post(AutoPlantReceipt.undoneNotice(title: title),
                                         id: AutoPlantNotifications.identifier(for: id),
                                         category: "", silent: true)
+        case UNNotificationDefaultActionIdentifier:
+            // A remote push opens what it is about; anything else (a local
+            // receipt or milestone) only asks for Meadow to open.
+            guard let notification = RemotePush.notification(from: info) else { return }
+            await openRemoteNotification(notification)
         default:
-            // A tap on the notification itself opens Meadow, which is all it
-            // asks for.
             break
         }
     }

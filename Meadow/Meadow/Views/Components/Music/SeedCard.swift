@@ -17,7 +17,7 @@ struct SeedCard: View {
     @State private var palette: ArtworkPalette
 
     static let height: CGFloat = 50
-    private static let coverSize: CGFloat = 38
+    private static let coverSize: CGFloat = 36
 
     init(track: MusicTrack, onOpen: (() -> Void)? = nil) {
         self.track = track
@@ -40,7 +40,8 @@ struct SeedCard: View {
 
             if track.previewURL != nil { playButton }
         }
-        .padding(.leading, 6)
+        // The cover clears the capsule's curve, not just its top and bottom.
+        .padding(.leading, 9)
         .padding(.trailing, 9)
         .frame(height: Self.height)
         .background {
@@ -56,7 +57,7 @@ struct SeedCard: View {
     /// Cover, title and artist.
     private var identity: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: track.artworkURL, size: Self.coverSize, cornerRadius: 9)
+            ArtworkView(url: track.artworkURL, size: Self.coverSize, cornerRadius: 11)
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
 
             VStack(alignment: .leading, spacing: 2) {

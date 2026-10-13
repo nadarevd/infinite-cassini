@@ -14,8 +14,13 @@ final class PostgRESTBackend: MeadowBackend {
 
     private let baseURL: URL
     private let auth: any MeadowAuth
-    private let decoder: JSONDecoder
+    /// Internal so the extensions in other files can decode rows too.
+    let decoder: JSONDecoder
     private let encoder: JSONEncoder
+    /// Set once `nearby_seeds_v3` turned out to be missing (no 036), so the
+    /// rest of the session goes straight to the old `nearby_seeds`.
+    var lacksMysteryFunnel = false
+    var mapsMysteries: Bool { !lacksMysteryFunnel }
 
     /// Stand-in id while signed out. Nothing writable accepts it — RLS compares
     /// the JWT's `sub` claim, and an anonymous request carries none.
@@ -59,7 +64,7 @@ final class PostgRESTBackend: MeadowBackend {
     /// `headers` overrides the defaults set below, which is how a caller asks
     /// for a different `Prefer` — `resolution=ignore-duplicates`, so blocking
     /// somebody twice succeeds instead of failing on the primary key.
-    private func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
+    func request(_ path: String, method: String = "GET", query: [URLQueryItem] = [],
                          body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
         try await send(path, method: method, query: query, body: body, headers: headers).data
     }
@@ -144,7 +149,7 @@ final class PostgRESTBackend: MeadowBackend {
         return try decoder.decode(T.self, from: data)
     }
 
-    private struct NoParams: Encodable {}
+    struct NoParams: Encodable {}
 
     private struct Position: Encodable {
         var lat: Double
@@ -189,12 +194,17 @@ final class PostgRESTBackend: MeadowBackend {
         /// Only `nearby_seeds` returns this — the garden is a list, not
         /// markers — so it is optional rather than assumed.
         var planter_marker_skin: String?
+        /// 029; absent from older servers, which only had circles.
+        var planter_marker_shape: String?
         /// Also `nearby_seeds` only (021).
         var planter_is_curator: Bool?
         var planter_is_official: Bool?
+        /// `nearby_seeds_v3` and `reveal_seed` (036): you revealed it once.
+        /// False rows carry no song at all (every track column null).
+        var is_revealed: Bool?
 
         func asSeed() -> Seed {
-            // No track id means the server held the song back (beyond 80 m).
+            // No track id means the server held the song back (not revealed).
             // The placeholder keeps the model whole and tells the client to
             // refetch once it is close enough.
             let track = provider_track_id.map { trackID in
@@ -225,9 +235,11 @@ final class PostgRESTBackend: MeadowBackend {
                 commentCount: comment_count ?? 0)
             seed.isCollectedByMe = collected_by_me ?? false
             seed.isLikedByMe = liked_by_me ?? false
-            seed.planterMarkerSkin = MarkerSkin(rawValue: planter_marker_skin ?? "") ?? .classic
+            seed.planterMarkerSkin = planter_marker_skin.map(MarkerSkin.init(rawValue:)) ?? .matte
+            seed.planterMarkerShape = planter_marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle
             seed.planterIsCurator = planter_is_curator ?? false
             seed.planterIsOfficial = planter_is_official ?? false
+            seed.isRevealedToMe = (is_revealed ?? false) && !track.isWithheld
             return seed
         }
     }
@@ -242,6 +254,7 @@ final class PostgRESTBackend: MeadowBackend {
         var website: String?
         var location: String?
         var marker_skin: String?
+        var marker_shape: String?
         var favorite_track: MusicTrack?
         var is_premium: Bool?
         var is_curator: Bool?
@@ -251,9 +264,12 @@ final class PostgRESTBackend: MeadowBackend {
         var following_count: Int?
         var seeds_planted: Int?
         var seeds_collected: Int?
+        // 028. Absent on an older server, so optional like the rest.
+        var quest_level: Int?
+        var quest_badge_tier: String?
 
         func asProfile() -> UserProfile {
-            UserProfile(
+            var profile = UserProfile(
                 id: id,
                 handle: handle,
                 displayName: display_name,
@@ -263,7 +279,8 @@ final class PostgRESTBackend: MeadowBackend {
                 website: ProfileLinks.openableWebsite(website.flatMap(URL.init(string:))),
                 location: location.flatMap(ProfileLinks.location),
                 favoriteTrack: favorite_track,
-                markerSkin: MarkerSkin(rawValue: marker_skin ?? "") ?? .classic,
+                markerSkin: marker_skin.map(MarkerSkin.init(rawValue:)) ?? .matte,
+                markerShape: marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle,
                 joinedAt: created_at,
                 isPremium: is_premium ?? false,
                 isCurator: is_curator ?? false,
@@ -272,6 +289,9 @@ final class PostgRESTBackend: MeadowBackend {
                 followingCount: following_count ?? 0,
                 seedsPlanted: seeds_planted ?? 0,
                 seedsCollected: seeds_collected ?? 0)
+            profile.questLevel = quest_level
+            profile.questBadge = quest_badge_tier.flatMap(RankTier.init(rawValue:))
+            return profile
         }
     }
 
@@ -320,15 +340,15 @@ final class PostgRESTBackend: MeadowBackend {
         }
     }
 
-    func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
-        // `nearby_seeds` (007_seed_distance.sql) nulls the track columns beyond
-        // 80 m, so a mystery seed's song is not in this response to be read,
-        // and caps the radius at 150 m. The caller comes from the JWT. It is
-        // the only way to read seeds near you: 009 closed `nearby_seeds_v2`.
+    /// The pre-036 read, for a server without `nearby_seeds_v3`: the caller
+    /// comes from the JWT, songs are withheld beyond 80 m and the radius is
+    /// capped at 150 m (007_seed_distance.sql). `nearby_seeds_v2` itself is
+    /// closed to clients (009, 014).
+    func legacyNearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
         let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
             "lat": coordinate.latitude,
             "lon": coordinate.longitude,
-            "radius": radius,
+            "radius": min(radius, 150),
         ])
         return rows.map { $0.asSeed() }
     }
@@ -454,6 +474,16 @@ final class PostgRESTBackend: MeadowBackend {
         _ = try await request("rpc/mark_all_notifications_read", method: "POST", body: body)
     }
 
+    func registerDeviceToken(_ token: String, environment: RemotePush.Environment) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["token": token, "env": environment.rawValue])
+        _ = try await request("rpc/register_device_token", method: "POST", body: body)
+    }
+
+    func unregisterDeviceToken(_ token: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["token": token])
+        _ = try await request("rpc/unregister_device_token", method: "POST", body: body)
+    }
+
     /// Both reads go through views the feed already uses (`activity_feed`,
     /// `activity_comments_with_authors`), so this needs no migration: the
     /// notification view's `subject_title` stays the fallback.
@@ -494,11 +524,28 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     /// Rounded and coarse on the server (`nearest_seed`, 021). An empty
-    /// answer means nothing findable within 25 km.
+    /// answer means no uncollected seed anywhere (035).
     func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed? {
         let rows: [NearestSeed] = try await rpc("nearest_seed",
                                                 body: Position(lat: coordinate.latitude, lon: coordinate.longitude))
         return rows.first
+    }
+
+    private struct AreaQuery: Encodable {
+        var lat: Double
+        var lon: Double
+        var radius_m: Int
+    }
+
+    func seedAreas(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [SeedArea] {
+        do {
+            let rows: [SeedAreaRow] = try await rpc("seed_areas", body: AreaQuery(lat: coordinate.latitude,
+                                                                                 lon: coordinate.longitude,
+                                                                                 radius_m: Int(radius)))
+            return rows.compactMap(\.area)
+        } catch BackendError.constraint(let code, _) where Self.missingFunctionCodes.contains(code) {
+            throw MeadowBackendError.unsupported("seed_areas")
+        }
     }
 
     /// The map and the seed sheet still speak in seed ids. A planted seed's
@@ -672,6 +719,7 @@ final class PostgRESTBackend: MeadowBackend {
         var actor_is_curator: Bool?
         var actor_is_official: Bool?
         var is_pinned: Bool?
+        var actor_badge_tier: String?
 
         struct MediaRow: Decodable {
             var id: UUID
@@ -708,7 +756,8 @@ final class PostgRESTBackend: MeadowBackend {
                                      avatarURL: actor_avatar_url.flatMap(URL.init(string:)),
                                      isPremium: actor_is_premium ?? false,
                                      isCurator: actor_is_curator ?? false,
-                                     isOfficial: actor_is_official ?? false),
+                                     isOfficial: actor_is_official ?? false,
+                                     badgeTier: actor_badge_tier.flatMap(RankTier.init(rawValue:))),
                 createdAt: created_at,
                 payload: payload,
                 counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),
@@ -1151,6 +1200,28 @@ final class PostgRESTBackend: MeadowBackend {
                               body: body)
     }
 
+    // MARK: - Marker skins
+
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
+        struct Row: Decodable { var skin_id: String }
+        let data = try await request("user_marker_skins", query: [
+            URLQueryItem(name: "select", value: "skin_id"),
+            URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)")
+        ])
+        return Set(try decoder.decode([Row].self, from: data).map { MarkerSkin(rawValue: $0.skin_id) })
+    }
+
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
+        struct Body: Encodable { var skin: String; var shape: String }
+        do {
+            let _: String = try await rpc("equip_marker_skin", body: Body(skin: skin.rawValue, shape: shape.rawValue))
+        } catch {
+            // A server without 031 only knows the retired ID; equip by that instead.
+            guard let retired = MarkerSkin.retiredID(for: skin) else { throw error }
+            let _: String = try await rpc("equip_marker_skin", body: Body(skin: retired, shape: shape.rawValue))
+        }
+    }
+
     // MARK: - Moderation
 
     func setBlocked(_ blocked: Bool, userID: UUID) async throws {
@@ -1412,27 +1483,9 @@ private struct NotificationRow: Decodable {
             isRead: is_read)
     }
 
-    private var decodedKind: MeadowNotification.Kind? {
-        switch kind {
-        case "liked":      .liked
-        case "commented":  .commented
-        case "reposted":   .reposted
-        case "followed":   .followed
-        case "pickedUp":   .pickedUp
-        case "trending":   .trending
-        case "grew.sprout": .grew(.sprout)
-        case "grew.bloom":  .grew(.bloom)
-        case "grew.tree":   .grew(.tree)
-        default:            nil
-        }
-    }
+    private var decodedKind: MeadowNotification.Kind? { MeadowNotification.Kind(key: kind) }
 
     private var decodedSubject: MeadowNotification.Subject? {
-        switch subject_kind {
-        case "you":  .you
-        case "post": subject_id.map { .post(id: $0, excerpt: subject_title ?? "") }
-        case "seed": subject_id.map { .seed(id: $0, title: subject_title ?? "a seed") }
-        default:     nil
-        }
+        MeadowNotification.Subject(wireKind: subject_kind, id: subject_id, title: subject_title)
     }
 }

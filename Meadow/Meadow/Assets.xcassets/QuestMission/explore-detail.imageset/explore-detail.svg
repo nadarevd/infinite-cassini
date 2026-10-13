@@ -1,0 +1,31 @@
+<svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Explore, State=Active, Size=Detail">
+<circle id="Badge Frame" cx="48" cy="48" r="48" fill="#4EA4FF"/>
+<circle id="Rim Shade" cx="48" cy="48" r="44.5" fill="#2C6FD0"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="#0E1C33"/>
+<g id="Mission Scene">
+<path id="Panel Left" d="M18 34L37 27V74L18 81V34Z" fill="#9CCBFF" stroke="black"/>
+<path id="Panel Middle" d="M37 27L58 34V81L37 74V27Z" fill="#6FA9F0" stroke="black"/>
+<path id="Panel Right" d="M58 34L78 27V74L58 81V34Z" fill="#9CCBFF" stroke="black"/>
+<path id="Park" d="M22 62C26 56 32 58 33 64C30 70 24 70 22 62Z" fill="#5BD05F" stroke="black"/>
+<path id="Park 2" d="M64 40C68 36 74 38 74 44C70 48 65 47 64 40Z" fill="#5BD05F" stroke="black"/>
+<path id="Route" d="M26 72C32 66 40 62 46 60C52 58 56 56 58 52" stroke="#1E4F9A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3"/>
+<path id="Pin" d="M56 62C50 54 46 49 46 43C46 37 50.5 33 56 33C61.5 33 66 37 66 43C66 49 62 54 56 62Z" fill="#FF7A59" stroke="black"/>
+<circle id="Pin Seed" cx="56.0004" cy="43" r="3.6" fill="#FFE3D6"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M4.77344 32.2671C10.5909 16.2836 24.7536 4.81492 41.5973 2.44769" stroke="white" stroke-opacity="0.32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="white"/>
+</clipPath>
+</defs>
+</svg>

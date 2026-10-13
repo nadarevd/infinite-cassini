@@ -15,7 +15,9 @@ struct SeedCluster: Identifiable, Hashable {
     var id: UUID { seeds.map(\.id).min() ?? UUID() }
 
     var isSingle: Bool { seeds.count == 1 }
-    var representative: Seed { seeds[0] }
+    /// The seed whose face the cluster shows: one you can already see if
+    /// there is one, otherwise the newest (Figma `Meadow/Map Engagement` · 07c).
+    var representative: Seed { seeds.first(where: \.showsFace) ?? seeds[0] }
 
     /// Any seed in the group already collected shows the group as collected.
     var containsCollected: Bool { seeds.contains(where: \.isCollectedByMe) }
@@ -28,6 +30,12 @@ struct SeedCluster: Identifiable, Hashable {
         hasher.combine(id)
         hasher.combine(seeds.count)
     }
+}
+
+extension Seed {
+    /// Its artwork can be drawn. Clustering does not know who is looking, so
+    /// it reads the flag `MysteryFunnel.remembering` sets for your own seeds.
+    var showsFace: Bool { !isTrackWithheld && isRevealedToMe }
 }
 
 enum SeedClustering {

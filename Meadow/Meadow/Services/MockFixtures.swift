@@ -18,7 +18,7 @@ enum MockFixtures {
             avatarURL: demoPhoto("1544005313-94ddf0286df2", width: 320),
             website: URL(string: "https://www.riyaplays.ca/mixes"),
             location: "College Park, Toronto",
-            markerSkin: .classic,
+            markerSkin: .cherryBlossom,
             joinedAt: .now.addingTimeInterval(-90 * 24 * 3600),
             followerCount: 214, followingCount: 180, seedsPlanted: 42, seedsCollected: 130),
         UserProfile(
@@ -36,7 +36,7 @@ enum MockFixtures {
             handle: "scarboroughsounds", displayName: "Dee",
             bio: "Golden-era R&B only. Respect the classics.",
             avatarURL: demoPhoto("1531123897727-8f129e1688ce", width: 320),
-            markerSkin: .classic,
+            markerSkin: .metallicGold, markerShape: .square,
             joinedAt: .now.addingTimeInterval(-45 * 24 * 3600),
             followerCount: 88, followingCount: 61, seedsPlanted: 17, seedsCollected: 54),
         UserProfile(
@@ -44,7 +44,7 @@ enum MockFixtures {
             handle: "patiowave", displayName: "Jules",
             bio: "Songs for patios, streetcars and long walks west.",
             avatarURL: demoPhoto("1517841905240-472988babdf9", width: 320),
-            markerSkin: .classic,
+            markerSkin: .liquidGlass,
             joinedAt: .now.addingTimeInterval(-30 * 24 * 3600),
             followerCount: 45, followingCount: 132, seedsPlanted: 9, seedsCollected: 77),
     ]
@@ -112,7 +112,9 @@ enum MockFixtures {
                 bio: bios[index % bios.count],
                 avatarURL: demoPhoto(crowdPortraits[index % crowdPortraits.count], width: 320),
                 bannerURL: nil,
-                markerSkin: .classic,
+                // Every skin and both shapes appear on the demo map.
+                markerSkin: MarkerSkinCatalog.bundled.skins[index % MarkerSkinCatalog.bundled.skins.count].id,
+                markerShape: index % 3 == 2 ? .square : .circle,
                 joinedAt: .now.addingTimeInterval(-Double(20 + index * 9) * 24 * 3600),
                 followerCount: 12 + index * 37,
                 followingCount: 8 + index * 13,

@@ -1,8 +1,5 @@
 import Foundation
 import UIKit
-#if DEBUG
-import os
-#endif
 
 /// Auto-plant: the Music app's song is planted where you hear it. The rules
 /// are `AutoPlantRule`; this is only where they meet the app.
@@ -61,10 +58,7 @@ extension AppModel {
             await self?.autoPlant(song, inBackground: !foreground)
         }
         #if DEBUG
-        if let decision {
-            Logger(subsystem: "com.dnadarevic.Meadow", category: "autoplant")
-                .notice("auto-plant: \(String(describing: decision), privacy: .public)")
-        }
+        autoPlanter.logIfChanged(decision, storeID: listening?.storeID)
         #endif
     }
 

@@ -166,6 +166,9 @@ struct ActivityActor: Identifiable, Hashable, Codable, Sendable {
     /// draws `Name [badges] @handle` on every row.
     var isCurator: Bool = false
     var isOfficial: Bool = false
+    /// The rank badge (028), drawn last in `UserBadges`. Nil below level 5
+    /// or when hidden in Settings.
+    var badgeTier: RankTier?
 
     var handleFormatted: String { "@\(handle)" }
 
@@ -191,6 +194,7 @@ extension ActivityActor {
         isPremium = (try? container.decodeIfPresent(Bool.self, forKey: .isPremium)) .flatMap { $0 } ?? false
         isCurator = (try? container.decodeIfPresent(Bool.self, forKey: .isCurator)) .flatMap { $0 } ?? false
         isOfficial = (try? container.decodeIfPresent(Bool.self, forKey: .isOfficial)) .flatMap { $0 } ?? false
+        badgeTier = (try? container.decodeIfPresent(RankTier.self, forKey: .badgeTier)) .flatMap { $0 }
     }
 }
 

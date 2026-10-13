@@ -29,7 +29,7 @@ struct PlayerPillContent: View {
 
     var body: some View {
         HStack(spacing: isInline ? 10 : 12) {
-            ArtworkView(url: track?.artworkURL, size: isInline ? 30 : 36, cornerRadius: isInline ? 6 : 7)
+            ArtworkView(url: track?.artworkURL, size: isInline ? 26 : 32, cornerRadius: isInline ? 8 : 9)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -64,10 +64,10 @@ struct PlayerPillContent: View {
             }
         }
         // The accessory gives the content no inset from its capsule's ends, and
-        // a cover flush with the curve had its corners cut off. Inset by what
-        // the glass leaves above and below it (48pt around 36, 46 around 30),
-        // so the cover sits as far from every edge, as Apple Music's does.
-        .padding(.leading, isInline ? 8 : 6)
+        // a cover near the curve had its corners touch it. Inset so the cover
+        // clears the curve with the same air it has above and below
+        // (48pt around 32, 46 around 26).
+        .padding(.leading, isInline ? 11 : 10)
         .padding(.trailing, isInline ? 2 : 0)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityShowsLargeContentViewer {

@@ -39,7 +39,8 @@ final class ToastCenter {
     /// stays empty so a toast is never drawn twice.
     private(set) var slotCount = 0
 
-    func show(_ text: String, symbol: String? = "leaf.fill", tint: Color = .accentColor, action: Action? = nil) {
+    func show(_ text: String, symbol: String? = "leaf.fill", tint: Color = .accentColor, action: Action? = nil,
+              duration: Double? = nil) {
         var toast = Toast(text: text, symbolName: symbol, tint: tint)
         // An action is spent once used: the toast leaves first, so Undo can
         // never be offered twice for the same seed.
@@ -58,7 +59,7 @@ final class ToastCenter {
         AccessibilityNotification.Announcement(text).post()
         Task {
             // Long enough to reach the button when there is one.
-            try? await Task.sleep(for: .seconds(action == nil ? 3 : 6))
+            try? await Task.sleep(for: .seconds(duration ?? (action == nil ? 3 : 6)))
             dismiss(toast.id)
         }
     }

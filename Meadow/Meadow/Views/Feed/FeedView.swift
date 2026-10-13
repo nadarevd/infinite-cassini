@@ -49,6 +49,18 @@ struct FeedView: View {
             .sheet(isPresented: $showInbox) {
                 NotificationInboxView()
             }
+            // A tapped push (AppModel+Push). Initial too: a push that launched
+            // Meadow set this before the Feed existed.
+            .onChange(of: model.pushDestination, initial: true) { _, destination in
+                guard let destination else { return }
+                model.pushDestination = nil
+                showInbox = false
+                switch destination {
+                case .post(let activity): openPost = activity
+                case .profile(let id):    openProfile = id
+                case .seed, .resolvePost: break
+                }
+            }
             // The badge has to be right before anyone opens the inbox, and
             // the moment it is most likely to be stale is the one where the
             // app has just come back.

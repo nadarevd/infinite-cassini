@@ -73,6 +73,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private var simulatedCoordinate: CLLocationCoordinate2D?
     private var simulationTarget: CLLocationCoordinate2D?
     private var simulationTimer: Timer?
+    /// Speed and fix rate of the walk simulator. Changes apply to the next fix.
+    var walkPace = WalkPace.standard {
+        didSet { if walkPace.interval != oldValue.interval, isSimulating { scheduleSimulationTimer() } }
+    }
 
     /// What the rest of the app should treat as the user's position.
     var currentCoordinate: CLLocationCoordinate2D? {
@@ -150,6 +154,11 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }()
 
     func requestPermission(caller: String = #function, file: String = #fileID, line: Int = #line) {
+        #if DEBUG
+        // The quest frames and the funnel walk are recordings on a simulated
+        // position; the system prompt would cover them.
+        if Autopilot.questsFrame != nil || Autopilot.scene == .funnel { return }
+        #endif
         Self.note("requestWhenInUseAuthorization from \(file):\(line) \(caller)")
         manager.requestWhenInUseAuthorization()
     }
@@ -337,9 +346,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     // MARK: - Walk simulator (dev)
 
-    /// Wanders toward random points ~400m away at a brisk walk, updating a few
-    /// times a second. Discovery, auto-collect and refetch logic all react to
-    /// it exactly as they would to real movement.
+    /// Wanders toward random waypoints at `walkPace`, one fix per interval.
+    /// Discovery, auto-collect and refetch logic all react to it exactly as
+    /// they would to real movement.
     func startSimulation() {
         guard !isSimulating else { return }
         let start = gpsCoordinate ?? MockFixtures.torontoAnchor
@@ -347,12 +356,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         pickNewSimulationTarget()
         isSimulating = true
         onFix?(start)
-
-        simulationTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.simulationTick()
-            }
-        }
+        scheduleSimulationTimer()
     }
 
     func stopSimulation() {
@@ -363,34 +367,43 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         simulationTarget = nil
     }
 
+    #if DEBUG
+    /// Puts the simulated walker exactly at `coordinate`, for autopilot walks
+    /// that must take the same path every take.
+    func debugPlace(at coordinate: CLLocationCoordinate2D) {
+        simulationTimer?.invalidate()
+        simulationTimer = nil
+        isSimulating = true
+        simulatedCoordinate = coordinate
+        simulationTarget = nil
+        onFix?(coordinate)
+    }
+    #endif
+
+    private func scheduleSimulationTimer() {
+        simulationTimer?.invalidate()
+        simulationTimer = Timer.scheduledTimer(withTimeInterval: walkPace.interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.simulationTick()
+            }
+        }
+    }
+
     private func simulationTick() {
         guard let current = simulatedCoordinate else { return }
         guard let target = simulationTarget else { pickNewSimulationTarget(); return }
-
-        let currentLoc = CLLocation(latitude: current.latitude, longitude: current.longitude)
-        let targetLoc = CLLocation(latitude: target.latitude, longitude: target.longitude)
-        let remaining = currentLoc.distance(from: targetLoc)
-
-        // ~2 m per tick ≈ 8 m/s: fast walk / slow jog, good for testing.
-        let step: Double = 2.0
-        if remaining <= step {
-            simulatedCoordinate = target
-            pickNewSimulationTarget()
-            return
-        }
-        let fraction = step / remaining
-        simulatedCoordinate = CLLocationCoordinate2D(
-            latitude: current.latitude + (target.latitude - current.latitude) * fraction,
-            longitude: current.longitude + (target.longitude - current.longitude) * fraction)
-        odometerMeters += step
-        distanceLog?.record(step)
-        if let coordinate = simulatedCoordinate { onFix?(coordinate) }
+        let step = WalkPace.advance(from: current, toward: target, meters: walkPace.stepMeters)
+        simulatedCoordinate = step.coordinate
+        if step.arrived { pickNewSimulationTarget() }
+        odometerMeters += step.moved
+        distanceLog?.record(step.moved)
+        onFix?(step.coordinate)
     }
 
     private func pickNewSimulationTarget() {
         guard let current = simulatedCoordinate else { return }
         let bearing = Double.random(in: 0..<(2 * .pi))
-        let distance = Double.random(in: 250...450)
+        let distance = walkPace.waypointDistance(random: .random(in: 0...1))
         simulationTarget = MockFixtures.offset(current,
                                                east: cos(bearing) * distance,
                                                north: sin(bearing) * distance)

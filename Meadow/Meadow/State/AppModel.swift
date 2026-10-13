@@ -14,6 +14,8 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
+    /// The map markers' enter, leave, plant and collect beats.
+    let markerBeats = MarkerBeats()
     /// The Apple Music playlist collected songs go to. See `AppModel+MyMeadow`.
     let myMeadow: MyMeadowPlaylist
     /// "Add to Apple Music queue". See `AppModel+MyMeadow`.
@@ -43,6 +45,11 @@ final class AppModel {
     /// Notification actions (auto-plant's Undo and Turn Off). Held here so it
     /// exists from launch, including a background launch for an action.
     let notificationResponder = NotificationResponder()
+    /// This phone's APNs token, once APNs has said it. Kept to unregister it
+    /// at sign-out. See `AppModel+Push`.
+    @ObservationIgnored var pushToken: String?
+    /// Where a tapped push leads, for the Feed to open in its stack.
+    var pushDestination: NotificationDestination?
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -125,6 +132,10 @@ final class AppModel {
         /// Where auto-plant never plants. Nil until set; Meadow has no other
         /// idea of where home is (`homePlace` is a feed room, not a spot).
         var autoPlantHome: AutoPlantRule.HomeZone?
+        /// The multi-area rustle experiment (`RustlePatches`). On by default
+        /// in development builds only, so the owner can compare it with the
+        /// single patch from the map's tools menu.
+        var multiRustle = FeatureFlags.isDevelopment
 
         init() {}
 
@@ -159,6 +170,7 @@ final class AppModel {
             mapCamera            = value(.mapCamera, nil)
             autoPlant            = value(.autoPlant, false)
             autoPlantHome        = value(.autoPlantHome, nil)
+            multiRustle          = value(.multiRustle, FeatureFlags.isDevelopment)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
@@ -184,7 +196,12 @@ final class AppModel {
     }
 
     /// Session-only genre filter for the Explore map (nil = show everything).
-    var activeGenreFilter: String?
+    var activeGenreFilter: String? {
+        didSet {
+            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: oldValue, hidden: hiddenMysteries),
+                                     to: visibleSeeds)
+        }
+    }
 
     /// The rooms you are standing in, finest first. Empty until a fix and a
     /// gazetteer lookup have both landed, which is the state the feed labels
@@ -213,11 +230,12 @@ final class AppModel {
         // A seed reached from the feed or a profile carries a rounded position
         // (seed_cards withholds a stranger's exact spot). If the map already
         // has it nearby, take the map's exact point, so reach and collecting
-        // are judged from where the seed really is.
+        // are judged from where the seed really is, and its reveal.
         var seed = seed
         if let near = nearbySeeds.first(where: { $0.id == seed.id }) {
             seed.latitude = near.latitude
             seed.longitude = near.longitude
+            seed.isRevealedToMe = seed.isRevealedToMe || near.isRevealedToMe
         }
         seedPlayer.open(seed)
     }
@@ -411,7 +429,24 @@ final class AppModel {
     // MARK: - State
 
     private(set) var me: UserProfile?
-    private(set) var nearbySeeds: [Seed] = []
+    /// Every change reaches `markerBeats`, which plays it on the map.
+    private(set) var nearbySeeds: [Seed] = [] {
+        didSet {
+            markerBeats.seedsChanged(from: Self.visible(oldValue, genre: activeGenreFilter, hidden: hiddenMysteries),
+                                     to: visibleSeeds)
+        }
+    }
+    /// Mysteries fetched but drawn only as rustle from where you are now
+    /// (`MysteryFunnel.hidden`). Written by `updateBands` alone.
+    var hiddenMysteries: Set<UUID> = [] {
+        didSet {
+            guard hiddenMysteries != oldValue else { return }
+            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: activeGenreFilter, hidden: oldValue),
+                                     to: visibleSeeds)
+        }
+    }
+    /// Seeds a reveal is being asked for, so overlapping fixes ask once.
+    @ObservationIgnored var revealsAsked: Set<UUID> = []
     private(set) var plantedSeeds: [Seed] = []
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
@@ -419,13 +454,24 @@ final class AppModel {
     var plantsThisWeek: Int { allowance.used }
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
-    private var nearestAskedAt: Date?
-    private(set) var quests: [Quest] = QuestFactory.weeklyQuests()
+    /// When the app asked `nearest_seed`, within the last hour.
+    private var nearestAsks: [Date] = []
+    /// Set by a collect: the next ask skips the 30 s wait.
+    private var nearestAfterCollect = false
+    /// `seed_areas` (034): nil until it answers, and whenever it is missing
+    /// or fails, which leaves the rustle on the nearest area alone.
+    private(set) var seedAreas: [SeedArea]?
+    private var seedAreasAsked: (at: Date, from: CLLocationCoordinate2D)?
+    /// The quest board, claims and celebrations. See there.
+    private(set) var quests: QuestCenter
     private(set) var activity: [DailyActivity] = []
 
     private var lastFetchCoordinate: CLLocationCoordinate2D?
+    /// Fetches started, so only the newest answer lands. See `NearbyRefetch`.
+    private var nearbyFetchCount = 0
+    private var nearbyFailures = 0
+    private var nearbyRetry: Task<Void, Never>?
     private var bootstrapped = false
-    private var completedQuestIDs: Set<String> = []
     private var communityTimer: Timer?
 
     // MARK: - Init
@@ -508,6 +554,7 @@ final class AppModel {
 
         notifications = NotificationInbox(backend: resolvedBackend)
         posts = PostActions(backend: resolvedBackend, toasts: toasts)
+        quests = QuestCenter(backend: resolvedBackend)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
         myMeadow = MyMeadowPlaylist(library: resolvedBackend is MockBackend
@@ -518,7 +565,6 @@ final class AppModel {
                                           : SystemMusicQueue())
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider, auth: resolvedAuth)
 
-        completedQuestIDs = Set(UserDefaults.standard.stringArray(forKey: "meadow.completedQuests") ?? [])
         location.distanceLog = distance
         collectSession = CollectSession(location: location, toasts: toasts,
                                         autoCollectEnabled: loadedSettings.autoCollectEnabled)
@@ -539,6 +585,8 @@ final class AppModel {
         Task { await appleMusicQueue.refreshAccess() }
         observeReactions()
         wireAutoPlantNotifications()
+        markerBeats.origin = { [weak self] in self?.location.currentCoordinate }
+        markerBeats.viewer = { [weak self] in self?.backend.currentUserID }
     }
 
     /// Likes landing from the feed or a profile lane, folded back into the seed
@@ -653,6 +701,7 @@ final class AppModel {
             location.startTracking()
         }
         await reloadProfile()
+        await refreshPushRegistration()
         // After the profile, not before: `load()` only fires the callback on a
         // *change*, and a relaunch starts from `false`, so a subscriber who was
         // already entitled would never write it. Reconciled explicitly — and it
@@ -698,15 +747,16 @@ final class AppModel {
         if let last = lastFetchCoordinate {
             let moved = CLLocation(latitude: last.latitude, longitude: last.longitude)
                 .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
-            // Moving far is one reason to refetch; walking a mystery seed
-            // inside 80 m is the other, because its song only arrives with a
-            // fetch made from close enough.
-            if moved >= GameRules.refetchDistance || crossedIntoReveal(at: coordinate) {
+            if moved >= GameRules.refetchDistance {
                 await refreshNearby(force: true)
             }
         } else {
             await refreshNearby(force: true)
         }
+        updateBands(at: coordinate)
+        // Before collecting: a seed is revealed before it can be picked up,
+        // so the garden never receives a mystery.
+        await revealNearby(at: coordinate)
 
         // Only from a precise fix: an indoor or reduced-accuracy one could
         // hand over seeds the person never walked to.
@@ -736,48 +786,112 @@ final class AppModel {
     func refreshNearby(force: Bool = false) async {
         guard let coordinate = location.currentCoordinate else { return }
         if !force, lastFetchCoordinate != nil { return }
+        nearbyFetchCount += 1
+        let fetch = nearbyFetchCount
         do {
-            nearbySeeds = try await backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius)
+            let seeds = try await remembered(backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius))
+            // A slower fetch from where you were must not overwrite this one.
+            guard NearbyRefetch.isCurrent(fetch: fetch, latestStarted: nearbyFetchCount) else { return }
+            nearbySeeds = seeds
+            updateBands(at: coordinate)
             lastFetchCoordinate = coordinate
+            nearbyFailures = 0
+            nearbyRetry?.cancel()
+            nearbyRetry = nil
         } catch {
-            toasts.error(error.localizedDescription)
+            guard NearbyRefetch.isCurrent(fetch: fetch, latestStarted: nearbyFetchCount) else { return }
+            // Seeds from the last place that answered are not near you now.
+            if let here = location.currentCoordinate {
+                nearbySeeds = NearbyRefetch.keptAfterFailure(nearbySeeds, at: here)
+            }
+            if nearbyFailures == 0 { toasts.error(error.localizedDescription) }
+            nearbyFailures += 1
+            scheduleNearbyRetry()
             return
         }
         await refreshNearestSeed(around: coordinate)
+        await refreshSeedAreas(around: coordinate)
     }
 
-    /// The empty map's hint (021). Asked only when nothing is in range, and
-    /// at most every `NearestSeedPolicy.minimumInterval`, which keeps the app
-    /// inside the server's 20 an hour however much somebody walks.
-    private func refreshNearestSeed(around coordinate: CLLocationCoordinate2D) async {
-        guard nearbySeeds.isEmpty else { return }
-        guard NearestSeedPolicy.shouldAsk(lastAskedAt: nearestAskedAt) else { return }
-        nearestAskedAt = .now
+    /// Turns the multi-area rustle on or off, asking for its areas at once.
+    func setMultiRustle(_ on: Bool) {
+        settings.multiRustle = on
+        seedAreas = nil
+        seedAreasAsked = nil
+        guard on, let here = location.currentCoordinate else { return }
+        Task { await refreshSeedAreas(around: here) }
+    }
+
+    /// The multi-area rustle's areas, on the nearby fetch's cadence and
+    /// inside `seed_areas`' own limit (`RustlePatches.shouldAsk`). Decoration
+    /// nobody asked for, so never a toast: a server without 034 falls back
+    /// to the nearest area, and a refusal (MW429 slow down, MW430 location
+    /// jump) or a network error keeps the last good areas.
+    private func refreshSeedAreas(around coordinate: CLLocationCoordinate2D) async {
+        guard settings.multiRustle else { return }
+        guard RustlePatches.shouldAsk(last: seedAreasAsked, here: coordinate) else { return }
+        seedAreasAsked = (.now, coordinate)
         do {
-            nearestSeed = NearestSeedHint(try await backend.nearestSeed(to: coordinate))
+            seedAreas = try await backend.seedAreas(around: coordinate, radius: RustlePatches.fetchRadius)
+        } catch MeadowBackendError.unsupported {
+            seedAreas = nil
         } catch {
-            // A hint nobody asked for: a refusal (slow down, a location jump)
-            // keeps the last answer on screen instead of raising a toast.
+            // Kept as they are.
         }
     }
 
-    /// Whether a seed held as a mystery is now inside `GameRules.revealRadius`,
-    /// so a fresh fetch would carry its song.
-    private func crossedIntoReveal(at coordinate: CLLocationCoordinate2D) -> Bool {
-        nearbySeeds.contains {
-            $0.isTrackWithheld && $0.distance(from: coordinate) <= GameRules.revealRadius
+    /// A still phone sends no more fixes, so a refused fetch (the server's
+    /// location-jump check) would otherwise never be tried again.
+    private func scheduleNearbyRetry() {
+        nearbyRetry?.cancel()
+        guard let delay = NearbyRefetch.retryDelay(afterFailures: nearbyFailures) else {
+            nearbyRetry = nil
+            return
+        }
+        nearbyRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            await self.refreshNearby(force: true)
         }
     }
 
-    /// How much of `seed` the map may show from where you are standing.
+    /// The compass's server answer (021, 035). Asked only when nothing on
+    /// the map is left to collect (`SeedCompass.needsHint`), at most every
+    /// 30 s except right after a collect, and within `NearestSeedPolicy`'s
+    /// hourly budget, under the server's 120 an hour.
+    private func refreshNearestSeed(around coordinate: CLLocationCoordinate2D) async {
+        guard SeedCompass.needsHint(nearbySeeds, viewer: backend.currentUserID) else { return }
+        let now = Date.now
+        nearestAsks = NearestSeedPolicy.pruned(nearestAsks, now: now)
+        guard NearestSeedPolicy.shouldAsk(asked: nearestAsks, afterCollect: nearestAfterCollect, now: now) else { return }
+        nearestAsks.append(now)
+        nearestAfterCollect = false
+        let result: Result<NearestSeed?, Error>
+        do { result = .success(try await backend.nearestSeed(to: coordinate)) } catch { result = .failure(error) }
+        // A refusal (MW429, a location jump) or a failure keeps the last
+        // answer on screen, without a toast: a hint nobody asked for.
+        nearestSeed = nearestSeed.updated(with: result)
+    }
+
+    /// How much of `seed` the map may show you.
     func visibility(of seed: Seed) -> SeedVisibility {
-        seed.visibility(from: location.currentCoordinate, viewer: backend.currentUserID)
+        seed.visibility(viewer: backend.currentUserID)
     }
 
-    /// Seeds to draw on the map, honoring the genre filter.
-    var visibleSeeds: [Seed] {
-        guard let filter = activeGenreFilter else { return nearbySeeds }
-        return nearbySeeds.filter { $0.track.genre == filter }
+    /// Seeds to draw on the map: inside the mystery band or revealed, and
+    /// honoring the genre filter.
+    var visibleSeeds: [Seed] { Self.visible(nearbySeeds, genre: activeGenreFilter, hidden: hiddenMysteries) }
+
+    private static func visible(_ seeds: [Seed], genre: String?, hidden: Set<UUID>) -> [Seed] {
+        seeds.filter { !hidden.contains($0.id) && (genre == nil || $0.track.genre == genre) }
+    }
+
+    /// Writes revealed copies over their mysteries in one change, so they
+    /// turn over as one wave (`MarkerLifecycle.revealWave`).
+    func applyReveals(_ revealed: [Seed]) {
+        let byID = Dictionary(revealed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard nearbySeeds.contains(where: { byID[$0.id] != nil }) else { return }
+        nearbySeeds = nearbySeeds.map { byID[$0.id] ?? $0 }
     }
 
     /// Genres present around the player right now (for the filter menu),
@@ -824,6 +938,8 @@ final class AppModel {
                                   longitude: coordinate.longitude,
                                   places: placeChain),
                 lifetime: lifetime)
+            // Your own plant lands with a haptic; auto-plant's (`announce` off) quietly.
+            markerBeats.expectPlant(seed.id, haptic: announce)
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
             allowance.used += 1
@@ -834,6 +950,11 @@ final class AppModel {
             return .failed(error.localizedDescription)
         }
     }
+
+    #if DEBUG
+    /// The lifecycle autopilot's way to stage map data changes.
+    func debugEditNearby(_ edit: (inout [Seed]) -> Void) { edit(&nearbySeeds) }
+    #endif
 
     /// Takes an undone seed off the map and the garden, and gives its
     /// planting back. Only after the server removed it.
@@ -899,6 +1020,7 @@ final class AppModel {
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
                 markCollected(seed.id)
+                await refreshNearestSeed(around: coordinate)
                 collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
                                              artist: seed.track.artistName, artworkURL: seed.track.artworkURL)
                 toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
@@ -910,6 +1032,7 @@ final class AppModel {
         } catch {
             // `.failed`, not `.tooFar`: the write broke, which says nothing
             // about where the person is standing.
+            markerBeats.collectFailed(seed.id)
             toasts.error(error.localizedDescription)
             return .failed
         }
@@ -921,6 +1044,11 @@ final class AppModel {
             nearbySeeds[index].pickUpCount += 1
             nearbySeeds[index].collectedAt = .now
         }
+        // The last answer may be this very seed: keep it only when it is
+        // provably another, and ask again now rather than on the timer.
+        let collectedAt = nearbySeeds.first { $0.id == seedID }?.coordinate
+        nearestSeed = nearestSeed.afterCollecting(at: collectedAt)
+        nearestAfterCollect = true
         // The open player holds its own copy. An auto-collect while it is up
         // otherwise leaves a Collect button that can no longer do anything.
         if seedPlayer.seed?.id == seedID, seedPlayer.seed?.isCollectedByMe == false {
@@ -934,8 +1062,10 @@ final class AppModel {
 
     private func autoCollectNearby(around coordinate: CLLocationCoordinate2D) async {
         let viewer = backend.currentUserID
+        // A mystery waits for its reveal (the next fix): collecting it would
+        // put a seed with no song in the garden and the toast.
         let candidates = nearbySeeds.filter {
-            $0.reach(from: coordinate, viewer: viewer).isCollectable
+            $0.visibility(viewer: viewer) == .revealed && $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
         for seed in candidates {
             _ = await performCollect(seed)
@@ -1056,6 +1186,7 @@ final class AppModel {
         await refreshWeeklyCounters()
         await refreshNearby(force: true)
         refreshQuests()
+        await refreshPushRegistration()
     }
 
     /// Finishes a signup that was interrupted by email confirmation.
@@ -1110,6 +1241,8 @@ final class AppModel {
     }
 
     func signOut() async {
+        // First: removing the token needs the session that is about to end.
+        await unregisterPushToken()
         await auth?.signOut()
         forgetAccount()
     }
@@ -1137,18 +1270,20 @@ final class AppModel {
         // person was, never refetches and the map stays empty.
         lastFetchCoordinate = nil
         player.stop()
-        completedQuestIDs = []
-        UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
         myMeadow.forget()
         settings.lastBufferExportAt = nil
         allowance = .standard
         nearestSeed = .unknown
-        nearestAskedAt = nil
-        quests = QuestFactory.weeklyQuests()
+        nearestAsks = []
+        nearestAfterCollect = false
+        seedAreas = nil
+        seedAreasAsked = nil
+        quests.clear()
         homePlace = nil
         UserDefaults.standard.removeObject(forKey: ActivityFeed.showsEveryoneKey)
         distance.clear()
         notifications.clear()
+        pushDestination = nil
         // Onboarding belongs to an account, not the device. Left set, the next
         // sign-in skips straight past the funnel — so a brand-new Apple
         // account landed on a blank profile with no name or handle.
@@ -1196,6 +1331,38 @@ final class AppModel {
         }
     }
 
+    // MARK: - Marker skins
+
+    /// The marker skins you own, from `refreshOwnedMarkerSkins`.
+    private(set) var ownedMarkerSkins: Set<MarkerSkin> = []
+
+    func refreshOwnedMarkerSkins() async throws {
+        ownedMarkerSkins = try await backend.ownedMarkerSkins()
+    }
+
+    /// Equips a skin and shape. Optimistic: your profile and your seeds on the
+    /// map change at once, and roll back with a toast if the server refuses.
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async {
+        guard let previous = me else { return }
+        apply(skin: skin, shape: shape)
+        do {
+            try await backend.equipMarkerSkin(skin, shape: shape)
+        } catch {
+            apply(skin: previous.markerSkin, shape: previous.markerShape)
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    private func apply(skin: MarkerSkin, shape: MarkerShape) {
+        me?.markerSkin = skin
+        me?.markerShape = shape
+        let myID = me?.id
+        for index in nearbySeeds.indices where nearbySeeds[index].planterID == myID {
+            nearbySeeds[index].planterMarkerSkin = skin
+            nearbySeeds[index].planterMarkerShape = shape
+        }
+    }
+
     // MARK: - Music provider
 
     func setProvider(_ kind: MusicProviderKind) {
@@ -1231,42 +1398,43 @@ final class AppModel {
 
     // MARK: - Quests
 
-    private var walkedThisWeekMeters: Double {
-        distance.total(in: DateInterval(start: QuestFactory.currentWeekStart, end: .now))
-    }
-
     private func refreshWeeklyCounters() async {
         allowance = (try? await backend.plantingAllowance()) ?? .standard
     }
 
+    /// Reloads the quest board. Counting happens on the server; the app only
+    /// reports today's walk, which it measures and the server cannot.
     func refreshQuests() {
-        let weekStart = QuestFactory.currentWeekStart
-        let collectedThisWeek = collectedSeeds.filter { ($0.collectedAt ?? .distantPast) >= weekStart }
-        let genresThisWeek = Set(collectedThisWeek.compactMap { $0.track.genre })
-
-        Task {
-            let likes = (try? await backend.likesGivenThisWeek()) ?? 0
-            var updated = QuestFactory.weeklyQuests()
-            for index in updated.indices {
-                switch updated[index].id {
-                case "collect-5":  updated[index].progress = collectedThisWeek.count
-                case "plant-3":    updated[index].progress = plantsThisWeek
-                case "walk-2000":  updated[index].progress = Int(walkedThisWeekMeters)
-                case "genres-3":   updated[index].progress = genresThisWeek.count
-                case "like-5":     updated[index].progress = likes
-                default: break
-                }
-            }
-            for quest in updated where quest.isComplete && !completedQuestIDs.contains(quest.id) {
-                completedQuestIDs.insert(quest.id)
-                UserDefaults.standard.set(Array(completedQuestIDs), forKey: "meadow.completedQuests")
-                toasts.show("Quest complete: \(quest.title) 🏆", symbol: "trophy.fill")
-                if settings.notificationsEnabled {
-                    NotificationService.notifyQuestComplete(quest)
-                }
-            }
-            quests = updated
+        #if DEBUG
+        if let frame = Autopilot.questsFrame {
+            quests.showFixture(QuestFixtures.board(frame), load: frame == .offline ? .failed : .loaded,
+                               keep: QuestFixtures.keptClaims, celebration: QuestFixtures.celebration(frame),
+                               celebratedQuest: QuestFixtures.celebratedQuest(frame))
+            if frame == .scrolled { quests.scrollTarget = "genres-3" }
+            return
         }
+        #endif
+        Task {
+            let walkedToday = Int(distance.total(in: DateInterval(start: QuestFactory.dayStart(), end: .now)))
+            let before = quests.toast?.id
+            await quests.refresh(walkedToday: walkedToday, fallback: localQuestActivity)
+            if let toast = quests.toast, toast.id != before, settings.notificationsEnabled {
+                NotificationService.notify(title: toast.title, body: toast.subtitle)
+            }
+        }
+    }
+
+    /// What an older server without 028 gets: the counts this app has always
+    /// kept. Likes arrive as a weekly number, so they are dated Monday:
+    /// right for the weekly board, which is all that board shows.
+    private func localQuestActivity() async -> QuestActivity {
+        let likes = (try? await backend.likesGivenThisWeek()) ?? 0
+        let weekStart = QuestFactory.currentWeekStart
+        return QuestActivity(
+            collected: collectedSeeds.compactMap { seed in seed.collectedAt.map { .init(at: $0, genre: seed.track.genre) } },
+            planted: plantedSeeds.map { .init(at: $0.createdAt, placeIDs: $0.placeIDs) },
+            likes: Array(repeating: weekStart, count: likes),
+            walkedByDay: [weekStart: Int(distance.total(in: DateInterval(start: weekStart, end: .now)))])
     }
 
     // MARK: - Stats
@@ -1337,8 +1505,7 @@ final class AppModel {
         me = nil
         bootstrapped = false
         lastFetchCoordinate = nil
-        UserDefaults.standard.removeObject(forKey: "meadow.completedQuests")
-        completedQuestIDs = []
+        quests.clear()
         await start()
     }
 }

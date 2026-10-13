@@ -17,21 +17,21 @@ struct MyProfileView: View {
     @State private var isCollapsed = false
     @State private var postCount: Int?
     @State private var isSearching = false
+    @State private var showQuests = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 if let me = model.me {
                     VStack(spacing: 0) {
-                        // In the content, not over it: the banner runs under
-                        // the bars, so a slot along the edge sat on the photo,
-                        // avatar and name. Here it pushes them down.
+                        // Below the bars, floating over the banner (zero height).
                         ToastSlot(top: topInset + 4, bottom: 8).padding(.horizontal, 16)
                         ProfileHeaderView(
                             profile: me,
                             onFollowers: { followList = .init(direction: .followers, userID: me.id) },
                             onFollowing: { followList = .init(direction: .following, userID: me.id) },
                             badge: profileBadge,
+                            levelRow: levelRow,
                             collapseLine: topInset,
                             onCollapsedChange: { isCollapsed = $0 }) {
                             EmptyView()
@@ -65,7 +65,7 @@ struct MyProfileView: View {
             }
             #if DEBUG
             .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("settings") == true
-                                                     || AppModel.debugScreen == "zone")) { SettingsView() }
+                                                     || AppModel.debugScreen?.hasPrefix("zone") == true)) { SettingsView() }
             #endif
             .navigationDestination(item: $followList) { route in
                 FollowListView(direction: route.direction, userID: route.userID)
@@ -95,6 +95,7 @@ struct MyProfileView: View {
                 await model.reloadProfile()
                 await loadPostCount()
                 await model.loadGarden(maxAge: 60)
+                if model.quests.board == nil { model.refreshQuests() }
             }
             // Your own posts change from anywhere (the tab bar's composer, a
             // post's menu), and the header's count follows without a reload.
@@ -106,10 +107,24 @@ struct MyProfileView: View {
             .sheet(isPresented: $showEdit) {
                 EditProfileSheet()
             }
+            .sheet(isPresented: $showQuests) {
+                QuestsView()
+                    .presentationDetents([.medium, .large])
+                    .presentationBackground(Meadow.Quest.sheet)
+                    .presentationContentInteraction(.resizes)
+                    .presentationDragIndicator(.visible)
+            }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
             }
                     }
+    }
+
+    /// Your level, above the stats so it reads as identity. Only once the
+    /// server grants XP: an older server has no levels to show.
+    private var levelRow: AnyView? {
+        guard let board = model.quests.board, board.grantsRewards else { return nil }
+        return AnyView(ProfileLevelRow(progress: board.progress) { showQuests = true })
     }
 
     /// Nothing to offer during the beta, so the name stands on its own.

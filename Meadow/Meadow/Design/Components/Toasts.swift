@@ -81,9 +81,9 @@ struct ToastView: View {
     }
 }
 
-/// Where a screen's toasts go: under its top controls, taking room, so the
-/// cards below move down while a toast shows and back when it leaves.
-/// Zero height while there is nothing to say.
+/// Where a screen's toasts go: under its top controls, floating over the
+/// content. The slot itself is zero height, so a toast never moves the
+/// screen.
 struct ToastSlot: View {
     @Environment(AppModel.self) private var model
     /// Space above and below the toasts, only while there are any, so an
@@ -92,10 +92,13 @@ struct ToastSlot: View {
     var bottom: CGFloat = 0
 
     var body: some View {
-        let showing = !model.toasts.toasts.isEmpty
-        ToastStack()
-            .padding(.top, showing ? top : 0)
-            .padding(.bottom, showing ? bottom : 0)
+        Color.clear
+            .frame(height: 0)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) {
+                ToastStack().padding(.top, top).fixedSize(horizontal: false, vertical: true)
+            }
+            .zIndex(1)
             .onAppear { model.toasts.slotAppeared() }
             .onDisappear { model.toasts.slotDisappeared() }
     }

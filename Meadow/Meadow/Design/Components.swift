@@ -206,7 +206,13 @@ struct SeedRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: seed.track.artworkURL, size: 52)
+            if seed.isTrackWithheld {
+                MysteryFace()
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                ArtworkView(url: seed.track.artworkURL, size: 52)
+            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(seed.track.title)

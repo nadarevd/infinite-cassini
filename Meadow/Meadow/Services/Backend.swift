@@ -7,6 +7,10 @@ import CoreLocation
 /// The UI never knows which one it's talking to.
 @MainActor
 protocol MeadowBackend: AnyObject {
+    /// True when nearby seeds come from `nearby_seeds_v3` (036), so seeds out
+    /// to `GameRules.discoveryRadius` are drawn as mysteries.
+    var mapsMysteries: Bool { get }
+
     var currentUserID: UUID { get }
 
     /// Called once at startup (and when a first location fix arrives) so the
@@ -16,11 +20,16 @@ protocol MeadowBackend: AnyObject {
     func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async
 
     // Seeds
-    /// Seeds within `radius`. Any seed further than `GameRules.revealRadius`
-    /// comes back with `MusicTrack.withheld` in place of its song, unless it
-    /// is yours or already collected — the rule `Seed.visibility(from:viewer:)`
-    /// draws on the map, applied before the data leaves the server.
+    /// At most 300 seeds within `radius`, nearest first. A seed you never
+    /// revealed comes back with `MusicTrack.withheld` in place of its song;
+    /// one within `GameRules.revealRadius` comes back revealed, and the
+    /// backend remembers it (`nearby_seeds_v3`, 036). A server without 036
+    /// answers from the old `nearby_seeds` (150 m, songs within 80 m).
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed]
+    /// Reveals one seed for good, with its song: the server checks you are
+    /// within `GameRules.revealRadius` (MW460) and remembers it (036). Throws
+    /// `MeadowBackendError.unsupported` on a server without it.
+    func revealSeed(_ id: UUID, at coordinate: CLLocationCoordinate2D) async throws -> Seed
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
     /// Undoes your own seed within `GameRules.undoPlantWindow` of planting it,
@@ -36,8 +45,12 @@ protocol MeadowBackend: AnyObject {
     /// can have more than `GameRules.freeWeeklyDropLimit`).
     func plantingAllowance() async throws -> PlantingAllowance
     /// The closest seed you could go and find, coarse on purpose, for the
-    /// empty map. Nil when there is none within 25 km.
+    /// empty map. Nil when there is none (035: any distance).
     func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed?
+    /// Every ~150 m area with seeds outside your discovery radius, nearest
+    /// first, for the multi-area rustle (`seed_areas`, 034). Throws on a
+    /// server without it; the map then rustles the nearest area only.
+    func seedAreas(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [SeedArea]
     /// One seed by id. Needed wherever something refers to a seed it does not
     /// carry — a notification row holds an id and a song title, which is
     /// enough to describe the seed and not enough to open it.
@@ -144,10 +157,21 @@ protocol MeadowBackend: AnyObject {
     /// "clear" gesture, which is not the same as having seen a page.
     func markAllNotificationsRead() async throws
 
+    /// This phone can be pushed to (032). `token` is APNs' token in lowercase
+    /// hex; a token another account registered moves to this one.
+    func registerDeviceToken(_ token: String, environment: RemotePush.Environment) async throws
+
+    /// Sign-out: this phone stops being pushed to. Leaves anyone else's alone.
+    func unregisterDeviceToken(_ token: String) async throws
+
     // Profiles
     func currentProfile() async throws -> UserProfile
     func profile(_ id: UUID) async throws -> UserProfile
     func updateProfile(_ profile: UserProfile) async throws
+    /// The marker skins you own (029's `user_marker_skins`).
+    func ownedMarkerSkins() async throws -> Set<MarkerSkin>
+    /// Equips a skin you own, in a shape. Refused with MWS01 otherwise (029).
+    func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws
     /// Whether a handle is free. Advisory, never a guarantee — somebody can
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.
@@ -181,6 +205,17 @@ protocol MeadowBackend: AnyObject {
 
     // Stats
     func activity(days: Int) async throws -> [DailyActivity]
+
+    // Quests (028)
+    /// The board with server-evaluated progress, and your standing. Throws
+    /// `MeadowBackendError.unsupported` while the server has no 028, so the
+    /// app can fall back to the board it counts itself.
+    func questBoard() async throws -> QuestBoard
+    /// Claims a finished quest. Safe to repeat: a second claim grants nothing.
+    func claimQuest(_ id: String) async throws -> QuestClaim
+    /// Today's metres walked, measured on the device. Only ever grows.
+    func recordWalk(meters: Int) async throws
+    func setQuestBadgeVisible(_ visible: Bool) async throws
 }
 
 /// Which side of the follow graph a list is showing.
@@ -246,4 +281,8 @@ extension MeadowBackend {
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
         try await searchActivity(query, author: nil, limit: limit)
     }
+}
+
+extension MeadowBackend {
+    var mapsMysteries: Bool { true }
 }
