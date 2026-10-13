@@ -121,40 +121,36 @@ final class SeedReachTests: XCTestCase {
         check(seed(expiresIn: 0).isExpired(at: now) == false, "isExpired shares the exclusive boundary")
     }
 
-    // Visibility tiers — 150 m mystery, 80 m revealed, 50 m collect
-    func testVisibilityTiers() {
-        check(GameRules.discoveryRadius == 150, "discovery radius is 150 m")
-        check(GameRules.revealRadius == 80, "reveal radius is 80 m")
+    // One ring (reveal = collect), 500 m discovery
+    func testRadii() {
+        check(GameRules.discoveryRadius == 500, "discovery radius is 500 m")
+        check(GameRules.revealRadius == GameRules.collectRadius, "one ring: reveal and collect")
         check(GameRules.collectRadius == 50, "collect radius is 50 m")
-        check(GameRules.collectRadius < GameRules.revealRadius
-              && GameRules.revealRadius < GameRules.discoveryRadius,
-              "you see a seed before you can collect it, and find it before you see it")
         check(GameRules.refetchDistance < GameRules.discoveryRadius, "refetch sooner than the map runs out")
+        check(MysteryFunnel.hideRadius > GameRules.discoveryRadius, "hysteresis past the edge")
+    }
 
-        check(seed().visibility(from: here, viewer: me) == .revealed, "underfoot is revealed")
-        check(seed(metresAway: 79.5).visibility(from: here, viewer: me) == .revealed, "just inside 80 m is revealed")
-        check(seed(metresAway: 80.5).visibility(from: here, viewer: me) == .mystery, "just outside 80 m is a mystery")
-        check(seed(metresAway: 140).visibility(from: here, viewer: me) == .mystery, "inside discovery is still a mystery")
-        check(seed(metresAway: 60).visibility(from: here, viewer: me) == .revealed
-              && seed(metresAway: 60).reach(from: here, viewer: me, now: now).isCollectable == false,
-              "60 m: revealed but not collectable — the two tiers are separate")
-        check(seed().visibility(from: nil, viewer: me) == .mystery, "no fix keeps others' seeds a mystery")
-        check(seed(metresAway: 140, planter: me).visibility(from: here, viewer: me) == .revealed,
+    // Visibility is data, never distance: the server decides a reveal.
+    func testVisibilityIsTheRevealFlag() {
+        check(seed().visibility(viewer: me) == .mystery, "underfoot but unrevealed is a mystery until revealed")
+        var revealed = seed(metresAway: 400)
+        revealed.isRevealedToMe = true
+        check(revealed.visibility(viewer: me) == .revealed, "revealed once, revealed from anywhere")
+        check(seed(metresAway: 400, planter: me).visibility(viewer: me) == .revealed,
               "your own seed is always revealed")
-        check(seed(planter: me).visibility(from: nil, viewer: me) == .revealed,
-              "your own seed is revealed without a fix")
-        check(seed(metresAway: 140, collected: true).visibility(from: here, viewer: me) == .revealed,
+        check(seed(metresAway: 400, collected: true).visibility(viewer: me) == .revealed,
               "a collected seed is always revealed")
     }
 
-    // Withheld tracks — what a backend sends beyond 80 m
+    // Withheld tracks — what a backend sends for a seed you never revealed
     func testWithheldTracks() {
         let stripped = seed(metresAway: 140).withholdingTrack()
         check(stripped.isTrackWithheld, "a withheld copy knows it is withheld")
         check(stripped.track.title != "Test" && stripped.message == nil, "a withheld copy carries no song or message")
         check(seed().isTrackWithheld == false, "a normal seed is not withheld")
-        check(seed().withholdingTrack().visibility(from: here, viewer: me) == .mystery,
-              "a withheld copy stays a mystery even underfoot, until it is refetched")
+        var flagged = seed().withholdingTrack()
+        flagged.isRevealedToMe = true
+        check(flagged.visibility(viewer: me) == .mystery, "a copy without its song stays a mystery whatever its flag")
     }
 }
 

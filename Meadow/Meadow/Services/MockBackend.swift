@@ -45,6 +45,8 @@ final class MockBackend: MeadowBackend {
         var worldSeeded = false
         /// Skins granted beyond the free ones (029's `user_marker_skins`).
         var myMarkerSkins: Set<MarkerSkin> = []
+        /// Seeds you revealed (036's `seed_reveals`): they keep their song at any distance.
+        var myReveals: Set<UUID> = []
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
             self.me = me
@@ -83,6 +85,7 @@ final class MockBackend: MeadowBackend {
             questLedger   = value(.questLedger, QuestLedger())
             worldSeeded   = value(.worldSeeded, false)
             myMarkerSkins = value(.myMarkerSkins, [])
+            myReveals     = value(.myReveals, [])
         }
     }
 
@@ -273,6 +276,7 @@ final class MockBackend: MeadowBackend {
         seed.isCollectedByMe = db.myCollections[seed.id] != nil
         seed.isLikedByMe = db.myLikes.contains(seed.id)
         seed.collectedAt = db.myCollections[seed.id]
+        seed.isRevealedToMe = seed.isCollectedByMe || seed.planterID == db.me.id || db.myReveals.contains(seed.id)
         // Resolved from the planter, the way the server's join does it, so a
         // skin chosen now applies to seeds already planted.
         let planter = allProfiles.first { $0.id == seed.planterID }
@@ -290,16 +294,43 @@ final class MockBackend: MeadowBackend {
         // The compass scene is an empty map with a seed further out.
         if Autopilot.scene == .compass { return [] }
         #endif
-        return db.seeds
+        // What `nearby_seeds_v3` does on the server (036): the 300 nearest,
+        // a seed within the reveal ring revealed and remembered on the way
+        // out, and an unrevealed one without its song.
+        let near = db.seeds
             // Anonymous seeds live on only in collectors' gardens, never on
             // the map, exactly as the server's `nearby_seeds` filters them.
             .filter { $0.planterID != nil && !$0.isExpired() && $0.distance(from: coordinate) <= radius && !isHidden($0) }
-            .map(decorated)
-            // What `nearby_seeds` does on the server (005_seed_distance.sql):
-            // beyond 80 m the song never leaves the backend. `visibility`
-            // already exempts your own and collected seeds.
-            .map { $0.visibility(from: coordinate, viewer: db.me.id).isRevealed ? $0 : $0.withholdingTrack() }
+            .sorted { $0.distance(from: coordinate) < $1.distance(from: coordinate) }
+            .prefix(300)
+        let inRing = near.filter { $0.distance(from: coordinate) <= GameRules.revealRadius }.map(\.id)
+        if !db.myReveals.isSuperset(of: inRing) {
+            db.myReveals.formUnion(inRing)
+            save()
+        }
+        return near.map(decorated).map { $0.isRevealedToMe ? $0 : $0.withholdingTrack() }
     }
+
+    func revealSeed(_ id: UUID, at coordinate: CLLocationCoordinate2D) async throws -> Seed {
+        guard let seed = db.seeds.first(where: { $0.id == id && !isHidden($0) }) else { throw BackendError.notFound }
+        // `reveal_seed` returns a seed already revealed from any distance.
+        if !decorated(seed).isRevealedToMe {
+            guard seed.distance(from: coordinate) <= GameRules.revealRadius else {
+                throw BackendError.constraint(code: "MW460", message: "Get closer to see what's planted.")
+            }
+            db.myReveals.insert(id)
+            save()
+        }
+        return decorated(seed)
+    }
+
+    #if DEBUG
+    /// Every demo seed a mystery again, so the funnel scene plays the same each take.
+    func debugForgetReveals() {
+        db.myReveals = []
+        save()
+    }
+    #endif
 
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed]) {
         let planted = db.seeds

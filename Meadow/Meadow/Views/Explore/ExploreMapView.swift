@@ -1,9 +1,9 @@
 import SwiftUI
 import MapKit
 
-/// The exploration map — Meadow's home screen. Seeds appear within the
-/// discovery radius as a mystery, show their song inside 80m, and are
-/// collected inside 50m.
+/// The exploration map — Meadow's home screen. Beyond 500 m seeds only
+/// rustle; inside it they are mysteries at their real spots; inside the
+/// blue 50 m ring they reveal for good and can be collected (`MysteryFunnel`).
 struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -27,8 +27,8 @@ struct ExploreMapView: View {
     /// camera with pitch 0 on every launch.
     @State private var hasPlacedCamera = false
     @State private var selectedCluster: SeedCluster?
-    /// Bumped on every tap on a mystery marker, for the light haptic.
-    @State private var mysteryTaps = 0
+    /// The mystery whose card is open (`MysterySeedCard`).
+    @State private var mysterySeed: Seed?
     /// Set while a stack sheet is closing, then opened once it's gone —
     /// presenting a second sheet during dismissal drops it.
     @State private var pendingSeed: Seed?
@@ -71,6 +71,7 @@ struct ExploreMapView: View {
     /// the card to the pill, and that is what shrinks its marker back.
     private func isSelected(_ cluster: SeedCluster) -> Bool {
         if cluster.id == selectedCluster?.id { return true }
+        if cluster.isSingle, cluster.representative.id == mysterySeed?.id { return true }
         guard model.seedPlayer.detent > .pill, let open = model.seedPlayer.seed?.id else { return false }
         return cluster.isSingle && cluster.representative.id == open
     }
@@ -82,7 +83,8 @@ struct ExploreMapView: View {
             }
 
             if let user = model.location.currentCoordinate {
-                MapCircle(center: user, radius: GameRules.discoveryRadius)
+                // One ring: reveal and collect (owner, 0.3.0).
+                MapCircle(center: user, radius: GameRules.revealRadius)
                     .foregroundStyle(Color.accentColor.opacity(0.06))
                     .stroke(Color.accentColor.opacity(0.35), lineWidth: 1.5)
                     // Above the custom look's wash, which tinted it at the same level.
@@ -119,14 +121,8 @@ struct ExploreMapView: View {
                 Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
                     MapSeedMarker(model: model, cluster: cluster, isSelected: isSelected(cluster))
                     .onTapGesture {
-                        // A mystery seed opens nothing: the player would be
-                        // the song you are not close enough to hear yet.
-                        let revealed = cluster.seeds.filter { model.visibility(of: $0).isRevealed }
-                        if revealed.isEmpty {
-                            mysteryTaps += 1
-                            model.toasts.show("Get closer to see what's planted", symbol: "questionmark.circle")
-                        } else if revealed.count == 1 {
-                            model.open(revealed[0])
+                        if cluster.isSingle {
+                            open(cluster.representative)
                         } else {
                             selectedCluster = cluster
                         }
@@ -137,7 +133,6 @@ struct ExploreMapView: View {
         }
         .mapStyle(model.settings.mapLook.style(elevation: .realistic))
         .mapControlVisibility(.hidden)
-        .sensoryFeedback(.impact(weight: .light), trigger: mysteryTaps)
         .ignoresSafeArea(edges: .bottom)
         // Tapping the map dismisses an open seed; panning, zooming and rotating
         // leave it alone.
@@ -264,15 +259,21 @@ struct ExploreMapView: View {
         // which opens over the map instead of covering it.
         .sheet(item: $selectedCluster, onDismiss: {
             if let pendingSeed {
-                model.open(pendingSeed)
+                open(pendingSeed)
                 self.pendingSeed = nil
             }
         }) { cluster in
-            SeedStackSheet(seeds: cluster.seeds.filter { model.visibility(of: $0).isRevealed }) { seed in
+            SeedStackSheet(seeds: cluster.seeds) { seed in
                 pendingSeed = seed
                 selectedCluster = nil
             }
             .presentationDetents([.medium, .large])
+        }
+        // A mystery opens its card, never the player: there is no song to play.
+        .sheet(item: $mysterySeed) { seed in
+            MysterySeedCard(seed: seed)
+                .presentationDetents([.height(220)])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showAppleMusic) {
             AppleMusicImportSheet()
@@ -679,6 +680,15 @@ struct ExploreMapView: View {
     /// The rustle patches to mount: on screen, apart, at most
     /// `RustlePatches.maxAnimating` gusting. One, the nearest, with the
     /// experiment off.
+    /// A seed you can see opens in the player; a mystery opens its card.
+    private func open(_ seed: Seed) {
+        if model.visibility(of: seed).isRevealed {
+            model.open(seed)
+        } else {
+            mysterySeed = seed
+        }
+    }
+
     private var rustlePatches: [RustlePatches.Patch] {
         RustlePatches.patches(model.rustleAreas, nearest: model.rustleArea, region: settledRegion,
                               metersPerPoint: metersPerPoint)

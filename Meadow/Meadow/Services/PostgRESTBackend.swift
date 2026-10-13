@@ -14,8 +14,12 @@ final class PostgRESTBackend: MeadowBackend {
 
     private let baseURL: URL
     private let auth: any MeadowAuth
-    private let decoder: JSONDecoder
+    /// Internal so the extensions in other files can decode rows too.
+    let decoder: JSONDecoder
     private let encoder: JSONEncoder
+    /// Set once `nearby_seeds_v3` turned out to be missing (no 036), so the
+    /// rest of the session goes straight to the old `nearby_seeds`.
+    var lacksMysteryFunnel = false
 
     /// Stand-in id while signed out. Nothing writable accepts it — RLS compares
     /// the JWT's `sub` claim, and an anonymous request carries none.
@@ -194,9 +198,12 @@ final class PostgRESTBackend: MeadowBackend {
         /// Also `nearby_seeds` only (021).
         var planter_is_curator: Bool?
         var planter_is_official: Bool?
+        /// `nearby_seeds_v3` and `reveal_seed` (036): you revealed it once.
+        /// False rows carry no song at all (every track column null).
+        var is_revealed: Bool?
 
         func asSeed() -> Seed {
-            // No track id means the server held the song back (beyond 80 m).
+            // No track id means the server held the song back (not revealed).
             // The placeholder keeps the model whole and tells the client to
             // refetch once it is close enough.
             let track = provider_track_id.map { trackID in
@@ -231,6 +238,7 @@ final class PostgRESTBackend: MeadowBackend {
             seed.planterMarkerShape = planter_marker_shape.flatMap(MarkerShape.init(rawValue:)) ?? .circle
             seed.planterIsCurator = planter_is_curator ?? false
             seed.planterIsOfficial = planter_is_official ?? false
+            seed.isRevealedToMe = (is_revealed ?? false) && !track.isWithheld
             return seed
         }
     }
@@ -331,15 +339,15 @@ final class PostgRESTBackend: MeadowBackend {
         }
     }
 
-    func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
-        // `nearby_seeds` (007_seed_distance.sql) nulls the track columns beyond
-        // 80 m, so a mystery seed's song is not in this response to be read,
-        // and caps the radius at 150 m. The caller comes from the JWT. It is
-        // the only way to read seeds near you: 009 closed `nearby_seeds_v2`.
+    /// The pre-036 read, for a server without `nearby_seeds_v3`: the caller
+    /// comes from the JWT, songs are withheld beyond 80 m and the radius is
+    /// capped at 150 m (007_seed_distance.sql). `nearby_seeds_v2` itself is
+    /// closed to clients (009, 014).
+    func legacyNearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
         let rows: [SeedRow] = try await rpc("nearby_seeds", params: [
             "lat": coordinate.latitude,
             "lon": coordinate.longitude,
-            "radius": radius,
+            "radius": min(radius, 150),
         ])
         return rows.map { $0.asSeed() }
     }

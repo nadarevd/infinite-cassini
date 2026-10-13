@@ -143,12 +143,12 @@ final class MarkerLifecycleTests: XCTestCase {
     func testAClusterSproutsWholeOrPulsesForAPlant() {
         let first = seed(north: 1), second = seed(north: 2)
         let wave = change([], [first, second])
-        XCTAssertEqual(MarkerLifecycle.clusterBeat([first, second], beats: wave)?.kind, .enter)
+        XCTAssertEqual(MarkerLifecycle.clusterBeat(SeedCluster(seeds: [first, second], coordinate: home), beats: wave)?.kind, .enter)
         let mine = seed(north: 3)
         let planted = change([first, second], [first, second, mine], plants: [mine.id])
-        let pulse = MarkerLifecycle.clusterBeat([first, second, mine], beats: planted)
+        let pulse = MarkerLifecycle.clusterBeat(SeedCluster(seeds: [first, second, mine], coordinate: home), beats: planted)
         XCTAssertEqual(pulse?.kind, .countPulse)
-        XCTAssertNil(MarkerLifecycle.clusterBeat([first, second], beats: [:]))
+        XCTAssertNil(MarkerLifecycle.clusterBeat(SeedCluster(seeds: [first, second], coordinate: home), beats: [:]))
     }
 
     /// Pans and zooms change no seeds, so they never reach `MarkerBeats`; a

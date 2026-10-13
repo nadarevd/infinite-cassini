@@ -52,6 +52,10 @@ enum Autopilot {
         /// leave, enter wave, expire, your plant, a live plant, collect, a
         /// failed collect, a filter (`LifecycleAutopilot`).
         case lifecycle
+        /// The mystery funnel: from 650 m out (rustle only) a walk east into
+        /// the demo world, so seeds sprout as mysteries at 500 m and turn
+        /// over one by one inside the 50 m ring (`FunnelAutopilot`).
+        case funnel
     }
 
     /// The compass scene's nearest seed, from where you stand.

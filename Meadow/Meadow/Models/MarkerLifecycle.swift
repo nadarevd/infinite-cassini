@@ -24,6 +24,11 @@ struct MarkerBeat: Equatable, Sendable {
         case collectFailed
         /// A plant inside a cluster: its count bubble pulses.
         case countPulse
+        /// Crossed the ring: the mystery face turns over to the artwork
+        /// (`Meadow/Map Engagement` · 07d). Only the face turns.
+        case reveal
+        /// A reveal wave's overflow past the fifth: the faces cross-fade.
+        case revealFade
     }
 
     var id = UUID()
@@ -32,12 +37,14 @@ struct MarkerBeat: Equatable, Sendable {
     var delay: Double = 0
     var start: Date = .now
     var isReduced = false
+    /// The first reveal of a wave: the one that plays the wave's haptic.
+    var leadsWave = false
 
     /// Seconds from the beat's own start to its last frame.
     var duration: Double {
         if isReduced {
             switch kind {
-            case .planted, .collected: return 0.2
+            case .planted, .collected, .reveal, .revealFade: return 0.2
             case .collectFailed, .countPulse: return 0
             default: return 0.15
             }
@@ -53,6 +60,8 @@ struct MarkerBeat: Equatable, Sendable {
         case .collected: return 0.9
         case .collectFailed: return 0.3
         case .countPulse: return 0.24
+        case .reveal: return 0.56
+        case .revealFade: return 0.2
         }
     }
 
@@ -63,15 +72,19 @@ struct MarkerBeat: Equatable, Sendable {
 /// The haptic a beat plays, and when. Only your own actions play one.
 enum MarkerHaptic: Equatable, Sendable {
     case soft, success, error
+    /// A reveal wave's one tap: soft, at 0.7.
+    case reveal
 
-    /// Your plant lands at 140 ms; a collect plucks at 120 ms. Reduce Motion
-    /// keeps the haptics but has no landing to wait for.
+    /// Your plant lands at 140 ms; a collect plucks at 120 ms; a reveal's face
+    /// is edge-on at 200 ms. Reduce Motion keeps the haptics (they are
+    /// information) but has no landing to wait for.
     static func cue(for beat: MarkerBeat, plantHaptic: Bool) -> (haptic: MarkerHaptic, after: Double)? {
         let lead = beat.isReduced ? 0 : 1.0
         switch beat.kind {
         case .planted where plantHaptic: return (.soft, beat.delay + 0.14 * lead)
         case .collected: return (.success, beat.delay + 0.12 * lead)
         case .collectFailed: return (.error, beat.delay)
+        case .reveal where beat.leadsWave, .revealFade where beat.leadsWave: return (.reveal, beat.delay + 0.2 * lead)
         default: return nil
         }
     }
@@ -97,6 +110,11 @@ enum MarkerLifecycle {
     static let waveSpan = 0.6
     /// Enters start this long after the leaves of the same change.
     static let enterAfterLeaves = 0.08
+    /// Reveals turn nearest first, this far apart, at most `revealCap` of
+    /// them; the rest cross-fade together at `revealFadeAt`.
+    static let revealStagger = 0.09
+    static let revealCap = 5
+    static let revealFadeAt = 0.45
     /// Someone else's plant counts as live when it is this fresh.
     static let liveWindow: TimeInterval = 120
     /// At most one live-plant ring this often.
@@ -153,12 +171,32 @@ enum MarkerLifecycle {
                 delay: offset + min(Double(min(index, waveCap - 1)) * enterStagger, waveSpan - 0.36))
         }
 
+        for (id, beat) in revealWave(change) { beats[id] = beat }
+
         let wasCollected = Set(change.old.filter(\.isCollectedByMe).map(\.id))
         let collected = change.new.filter {
             $0.isCollectedByMe && oldIDs.contains($0.id) && !wasCollected.contains($0.id)
         }
         for seed in collected {
             add(seed.id, .collected, delay: 0)
+        }
+        return beats
+    }
+
+    /// Seeds that were mysteries and now show their song: nearest first,
+    /// `revealStagger` apart up to `revealCap`, the rest fading together.
+    /// One haptic for the whole wave, on its first reveal.
+    static func revealWave(_ change: Change) -> [UUID: MarkerBeat] {
+        guard let viewer = change.viewer else { return [:] }
+        let wasMystery = Set(change.old.filter { $0.visibility(viewer: viewer) == .mystery }.map(\.id))
+        let revealed = change.new.filter { wasMystery.contains($0.id) && $0.visibility(viewer: viewer) == .revealed }
+        let reduced = change.mode == .reduced
+        var beats: [UUID: MarkerBeat] = [:]
+        for (index, seed) in sorted(revealed, from: change.origin).enumerated() {
+            let turns = reduced || index < revealCap
+            beats[seed.id] = MarkerBeat(kind: turns ? .reveal : .revealFade,
+                                        delay: reduced ? 0 : turns ? Double(index) * revealStagger : revealFadeAt,
+                                        start: change.now, isReduced: reduced, leadsWave: index == 0)
         }
         return beats
     }
@@ -170,20 +208,25 @@ enum MarkerLifecycle {
     }
 
     /// A cluster's beat: its own enter or leave when every seed in it plays
-    /// one (MapKit's split and merge are not beats), a count pulse when your
-    /// or a live plant lands inside it, otherwise nothing.
-    static func clusterBeat(_ seeds: [Seed], beats: [UUID: MarkerBeat]) -> MarkerBeat? {
-        let own = seeds.compactMap { beats[$0.id] }
+    /// one (MapKit's split and merge are not beats); the face turning when
+    /// the seed it shows was revealed; a count pulse when your or a live plant
+    /// lands inside it, or another of its seeds reveals; otherwise nothing.
+    static func clusterBeat(_ cluster: SeedCluster, beats: [UUID: MarkerBeat]) -> MarkerBeat? {
+        let own = cluster.seeds.compactMap { beats[$0.id] }
         guard !own.isEmpty else { return nil }
         let wholeKinds: Set<MarkerBeat.Kind> = [.enter, .enterFade, .leave, .expire]
-        if own.count == seeds.count, let first = own.min(by: { $0.delay < $1.delay }),
+        if own.count == cluster.seeds.count, let first = own.min(by: { $0.delay < $1.delay }),
            wholeKinds.contains(first.kind) {
             return first
         }
-        guard var plant = own.first(where: { $0.kind == .planted || $0.kind == .plantedLive }) else { return nil }
-        plant.kind = .countPulse
-        // The pulse lands with the seed.
-        plant.delay += plant.isReduced ? 0 : 0.14
-        return plant
+        let revealKinds: Set<MarkerBeat.Kind> = [.reveal, .revealFade]
+        if let face = beats[cluster.representative.id], revealKinds.contains(face.kind) { return face }
+        let pulseKinds: Set<MarkerBeat.Kind> = revealKinds.union([.planted, .plantedLive])
+        guard var pulse = own.first(where: { pulseKinds.contains($0.kind) }) else { return nil }
+        // A plant's pulse lands with the seed; a reveal's when its face would turn.
+        let landing = revealKinds.contains(pulse.kind) ? 0.2 : 0.14
+        pulse.kind = .countPulse
+        pulse.delay += pulse.isReduced ? 0 : landing
+        return pulse
     }
 }

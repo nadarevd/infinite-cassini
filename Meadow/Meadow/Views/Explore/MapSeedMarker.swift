@@ -11,17 +11,16 @@ struct MapSeedMarker: View {
 
     var body: some View {
         let beats = model.markerBeats.beats
-        let beat = cluster.isSingle ? beats[cluster.id] : MarkerLifecycle.clusterBeat(cluster.seeds, beats: beats)
-        let style = cluster.representative.planterMarkerSkin.definition.lifecycle ?? .sprout
-        MarkerBeatPlayer(beat: beat, style: style) { countScale in
+        let beat = cluster.isSingle ? beats[cluster.id] : MarkerLifecycle.clusterBeat(cluster, beats: beats)
+        let face = cluster.representative
+        let style = face.planterMarkerSkin.definition.lifecycle ?? .sprout
+        MarkerBeatPlayer(beat: beat, style: style) { frame in
             if cluster.isSingle {
-                SeedMarkerView(seed: cluster.representative,
-                               visibility: model.visibility(of: cluster.representative),
-                               isSelected: isSelected,
-                               viewer: model.me?.id)
+                SeedMarkerView(seed: face, visibility: model.visibility(of: face),
+                               isSelected: isSelected, viewer: model.me?.id, turn: frame.face)
             } else {
-                ClusterMarkerView(cluster: cluster, isMystery: { !model.visibility(of: $0).isRevealed },
-                                  isSelected: isSelected, countScale: countScale)
+                ClusterMarkerView(cluster: cluster, isMystery: !model.visibility(of: face).isRevealed,
+                                  isSelected: isSelected, countScale: frame.countScale, turn: frame.face)
             }
         }
         // Room for decorations past the box (Eldertree's canopy) and the soil

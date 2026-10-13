@@ -137,6 +137,16 @@ disagree, the code wins and you fix this file.
   PostgREST's missing-function codes to `MeadowBackendError.unsupported`
   and falls back silently; other refusals keep the last good answer.
 
+## Mystery funnel (07)
+
+- Visibility is data, never distance: `Seed.visibility(viewer:)` reads
+  `isRevealedToMe` (036's `is_revealed`, or `RevealedSeeds` on an older
+  server). The bands and hysteresis live in `MysteryFunnel`; reveals are
+  asked per seed (`reveal_seed`) from `AppModel+Funnel`, never by a refetch.
+- A seed with `MusicTrack.withheld` never reaches the player
+  (`SeedPlayer.open` refuses it), the garden or auto-collect; a mystery opens
+  `MysterySeedCard`.
+
 ## SQLSTATEs
 
 - A feature that may be built alongside other numbered work takes its own

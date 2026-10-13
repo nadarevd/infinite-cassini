@@ -7,13 +7,13 @@ import SwiftUI
 struct MarkerBeatPlayer<Marker: View>: View {
     var beat: MarkerBeat?
     var style: MarkerLifecycleStyle = .sprout
-    /// Given the count bubble's scale, for a cluster's pulse.
-    @ViewBuilder var marker: (_ countScale: CGFloat) -> Marker
+    /// Given the frame, for a cluster's count pulse and a reveal's face.
+    @ViewBuilder var marker: (MarkerBeatFrame) -> Marker
 
     var body: some View {
         TimelineView(.animation(paused: beat == nil)) { context in
             let frame = MarkerBeatFrame(beat, at: context.date, style: style)
-            marker(frame.countScale)
+            marker(frame)
                 .scaleEffect(frame.scale, anchor: MarkerGeometry.anchorUnit)
                 .offset(y: frame.lift)
                 .opacity(frame.opacity)

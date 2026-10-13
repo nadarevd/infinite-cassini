@@ -80,6 +80,7 @@ final class MarkerBeats {
     private static func play(_ haptic: MarkerHaptic) {
         switch haptic {
         case .soft: UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        case .reveal: UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7)
         case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
         case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
         }

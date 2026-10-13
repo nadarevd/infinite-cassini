@@ -17,6 +17,9 @@ enum AutoPlantRule {
     /// changes the system player can still report the previous song's
     /// position, which would count a song as heard the moment it starts.
     static let settle: TimeInterval = 3
+    /// Your own live planting of the same song this close blocks another.
+    /// The old discovery radius, kept when the map's grew to 500 m.
+    static let duplicateRadius: CLLocationDistance = 150
 
     /// What the Music app is playing, read at one moment.
     struct Listening: Equatable {
@@ -126,7 +129,7 @@ enum AutoPlantRule {
         guard let home = surroundings.home else { return .skip(.noHome) }
         if home.contains(location) { return .skip(.atHome) }
         if let near = Seed.nearestPlanting(of: storeID, in: surroundings.plantings, from: location, now: now),
-           near.distance(from: location) <= GameRules.discoveryRadius {
+           near.distance(from: location) <= duplicateRadius {
             return .skip(.plantedNearby)
         }
         return .plant(storeID: storeID)

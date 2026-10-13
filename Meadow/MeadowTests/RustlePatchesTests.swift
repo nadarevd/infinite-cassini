@@ -110,8 +110,8 @@ final class RustlePatchesTests: XCTestCase {
     func testMockCellsMatchTheServerContract() {
         let seeds = [
             area(north: 50).center,            // inside the discovery radius
-            area(north: 400).center,
-            area(north: 405).center,           // same cell as the one above
+            area(north: 700).center,
+            area(north: 705).center,           // same cell as the one above
             area(north: 1_000).center,
             area(north: 3_000).center          // past 2 km
         ]
@@ -123,10 +123,10 @@ final class RustlePatchesTests: XCTestCase {
     }
 
     func testMockKeepsACellWithOneSeedOutsideTheRadius() {
-        // One seed 100 m out and one 160 m out, in cells that may coincide:
-        // a cell is dropped only when every seed in it is inside 150 m.
-        let inside = area(north: 100).center
-        let outside = area(north: 160).center
+        // One seed 450 m out and one 510 m out, in cells that may coincide:
+        // a cell is dropped only when every seed in it is inside 500 m.
+        let inside = area(north: 450).center
+        let outside = area(north: 510).center
         let cells = RustlePatches.cells(of: [inside, outside], around: here, radius: 2_000)
         XCTAssertTrue(cells.contains(SeedArea.cell(containing: outside)))
         if SeedArea.cell(containing: inside) != SeedArea.cell(containing: outside) {

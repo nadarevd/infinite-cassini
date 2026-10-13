@@ -243,6 +243,7 @@ struct MainTabView: View {
             Autopilot.mark("end")
         case .explore, .inbox, .onboarding, .markers, .quests, .compass: break
         case .lifecycle: await LifecycleAutopilot.run(model)
+        case .funnel: await FunnelAutopilot.run(model)
         case .collect:
             model.location.startSimulation()
             model.collectSession.start(.oneHour)

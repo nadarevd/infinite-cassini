@@ -111,8 +111,11 @@ final class SeedPlayer {
     var isDescribing: Bool { seed != nil || repeatSong != nil }
 
     /// Opens a seed. The same call from the map, the garden, a profile or a
-    /// post, so the seed always arrives in the same place.
+    /// post, so the seed always arrives in the same place. Never a mystery:
+    /// a seed without its song has nothing to play, and its card is
+    /// `MysterySeedCard`.
     func open(_ seed: Seed) {
+        guard !seed.isTrackWithheld else { return }
         self.seed = seed
         repeatSong = nil
         if detent < .card { detent = .card }

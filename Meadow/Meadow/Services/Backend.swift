@@ -16,11 +16,16 @@ protocol MeadowBackend: AnyObject {
     func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async
 
     // Seeds
-    /// Seeds within `radius`. Any seed further than `GameRules.revealRadius`
-    /// comes back with `MusicTrack.withheld` in place of its song, unless it
-    /// is yours or already collected — the rule `Seed.visibility(from:viewer:)`
-    /// draws on the map, applied before the data leaves the server.
+    /// At most 300 seeds within `radius`, nearest first. A seed you never
+    /// revealed comes back with `MusicTrack.withheld` in place of its song;
+    /// one within `GameRules.revealRadius` comes back revealed, and the
+    /// backend remembers it (`nearby_seeds_v3`, 036). A server without 036
+    /// answers from the old `nearby_seeds` (150 m, songs within 80 m).
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed]
+    /// Reveals one seed for good, with its song: the server checks you are
+    /// within `GameRules.revealRadius` (MW460) and remembers it (036). Throws
+    /// `MeadowBackendError.unsupported` on a server without it.
+    func revealSeed(_ id: UUID, at coordinate: CLLocationCoordinate2D) async throws -> Seed
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
     /// Undoes your own seed within `GameRules.undoPlantWindow` of planting it,

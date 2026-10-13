@@ -198,7 +198,8 @@ final class AppModel {
     /// Session-only genre filter for the Explore map (nil = show everything).
     var activeGenreFilter: String? {
         didSet {
-            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: oldValue), to: visibleSeeds)
+            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: oldValue, hidden: hiddenMysteries),
+                                     to: visibleSeeds)
         }
     }
 
@@ -229,11 +230,12 @@ final class AppModel {
         // A seed reached from the feed or a profile carries a rounded position
         // (seed_cards withholds a stranger's exact spot). If the map already
         // has it nearby, take the map's exact point, so reach and collecting
-        // are judged from where the seed really is.
+        // are judged from where the seed really is, and its reveal.
         var seed = seed
         if let near = nearbySeeds.first(where: { $0.id == seed.id }) {
             seed.latitude = near.latitude
             seed.longitude = near.longitude
+            seed.isRevealedToMe = seed.isRevealedToMe || near.isRevealedToMe
         }
         seedPlayer.open(seed)
     }
@@ -430,9 +432,21 @@ final class AppModel {
     /// Every change reaches `markerBeats`, which plays it on the map.
     private(set) var nearbySeeds: [Seed] = [] {
         didSet {
-            markerBeats.seedsChanged(from: Self.visible(oldValue, genre: activeGenreFilter), to: visibleSeeds)
+            markerBeats.seedsChanged(from: Self.visible(oldValue, genre: activeGenreFilter, hidden: hiddenMysteries),
+                                     to: visibleSeeds)
         }
     }
+    /// Mysteries fetched but drawn only as rustle from where you are now
+    /// (`MysteryFunnel.hidden`). Written by `updateBands` alone.
+    var hiddenMysteries: Set<UUID> = [] {
+        didSet {
+            guard hiddenMysteries != oldValue else { return }
+            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: activeGenreFilter, hidden: oldValue),
+                                     to: visibleSeeds)
+        }
+    }
+    /// Seeds a reveal is being asked for, so overlapping fixes ask once.
+    @ObservationIgnored var revealsAsked: Set<UUID> = []
     private(set) var plantedSeeds: [Seed] = []
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
@@ -733,15 +747,16 @@ final class AppModel {
         if let last = lastFetchCoordinate {
             let moved = CLLocation(latitude: last.latitude, longitude: last.longitude)
                 .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
-            // Moving far is one reason to refetch; walking a mystery seed
-            // inside 80 m is the other, because its song only arrives with a
-            // fetch made from close enough.
-            if moved >= GameRules.refetchDistance || crossedIntoReveal(at: coordinate) {
+            if moved >= GameRules.refetchDistance {
                 await refreshNearby(force: true)
             }
         } else {
             await refreshNearby(force: true)
         }
+        updateBands(at: coordinate)
+        // Before collecting: a seed is revealed before it can be picked up,
+        // so the garden never receives a mystery.
+        await revealNearby(at: coordinate)
 
         // Only from a precise fix: an indoor or reduced-accuracy one could
         // hand over seeds the person never walked to.
@@ -774,10 +789,11 @@ final class AppModel {
         nearbyFetchCount += 1
         let fetch = nearbyFetchCount
         do {
-            let seeds = try await backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius)
+            let seeds = try await remembered(backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius))
             // A slower fetch from where you were must not overwrite this one.
             guard NearbyRefetch.isCurrent(fetch: fetch, latestStarted: nearbyFetchCount) else { return }
             nearbySeeds = seeds
+            updateBands(at: coordinate)
             lastFetchCoordinate = coordinate
             nearbyFailures = 0
             nearbyRetry?.cancel()
@@ -857,25 +873,25 @@ final class AppModel {
         nearestSeed = nearestSeed.updated(with: result)
     }
 
-    /// Whether a seed held as a mystery is now inside `GameRules.revealRadius`,
-    /// so a fresh fetch would carry its song.
-    private func crossedIntoReveal(at coordinate: CLLocationCoordinate2D) -> Bool {
-        nearbySeeds.contains {
-            $0.isTrackWithheld && $0.distance(from: coordinate) <= GameRules.revealRadius
-        }
-    }
-
-    /// How much of `seed` the map may show from where you are standing.
+    /// How much of `seed` the map may show you.
     func visibility(of seed: Seed) -> SeedVisibility {
-        seed.visibility(from: location.currentCoordinate, viewer: backend.currentUserID)
+        seed.visibility(viewer: backend.currentUserID)
     }
 
-    /// Seeds to draw on the map, honoring the genre filter.
-    var visibleSeeds: [Seed] { Self.visible(nearbySeeds, genre: activeGenreFilter) }
+    /// Seeds to draw on the map: inside the mystery band or revealed, and
+    /// honoring the genre filter.
+    var visibleSeeds: [Seed] { Self.visible(nearbySeeds, genre: activeGenreFilter, hidden: hiddenMysteries) }
 
-    private static func visible(_ seeds: [Seed], genre: String?) -> [Seed] {
-        guard let genre else { return seeds }
-        return seeds.filter { $0.track.genre == genre }
+    private static func visible(_ seeds: [Seed], genre: String?, hidden: Set<UUID>) -> [Seed] {
+        seeds.filter { !hidden.contains($0.id) && (genre == nil || $0.track.genre == genre) }
+    }
+
+    /// Writes revealed copies over their mysteries in one change, so they
+    /// turn over as one wave (`MarkerLifecycle.revealWave`).
+    func applyReveals(_ revealed: [Seed]) {
+        let byID = Dictionary(revealed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard nearbySeeds.contains(where: { byID[$0.id] != nil }) else { return }
+        nearbySeeds = nearbySeeds.map { byID[$0.id] ?? $0 }
     }
 
     /// Genres present around the player right now (for the filter menu),
@@ -1046,8 +1062,10 @@ final class AppModel {
 
     private func autoCollectNearby(around coordinate: CLLocationCoordinate2D) async {
         let viewer = backend.currentUserID
+        // A mystery waits for its reveal (the next fix): collecting it would
+        // put a seed with no song in the garden and the toast.
         let candidates = nearbySeeds.filter {
-            $0.reach(from: coordinate, viewer: viewer).isCollectable
+            $0.visibility(viewer: viewer) == .revealed && $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
         for seed in candidates {
             _ = await performCollect(seed)

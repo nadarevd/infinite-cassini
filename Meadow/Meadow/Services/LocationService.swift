@@ -155,8 +155,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     func requestPermission(caller: String = #function, file: String = #fileID, line: Int = #line) {
         #if DEBUG
-        // The quest frames are screenshots; the system prompt would cover them.
-        if Autopilot.questsFrame != nil { return }
+        // The quest frames and the funnel walk are recordings on a simulated
+        // position; the system prompt would cover them.
+        if Autopilot.questsFrame != nil || Autopilot.scene == .funnel { return }
         #endif
         Self.note("requestWhenInUseAuthorization from \(file):\(line) \(caller)")
         manager.requestWhenInUseAuthorization()
@@ -365,6 +366,19 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         simulatedCoordinate = nil
         simulationTarget = nil
     }
+
+    #if DEBUG
+    /// Puts the simulated walker exactly at `coordinate`, for autopilot walks
+    /// that must take the same path every take.
+    func debugPlace(at coordinate: CLLocationCoordinate2D) {
+        simulationTimer?.invalidate()
+        simulationTimer = nil
+        isSimulating = true
+        simulatedCoordinate = coordinate
+        simulationTarget = nil
+        onFix?(coordinate)
+    }
+    #endif
 
     private func scheduleSimulationTimer() {
         simulationTimer?.invalidate()

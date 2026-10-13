@@ -21,6 +21,16 @@ struct MarkerBeatFrame: Equatable {
     var sproutGrowth: CGFloat = 0
     var sproutRise: CGFloat = 0
     var sproutOpacity: Double = 0
+    /// A reveal's face (07d); nil at rest, when only the artwork draws.
+    var face: FaceTurn?
+
+    /// The two faces mid-reveal. The mystery face lies over the artwork; each
+    /// turns about its vertical centre, so `scaleX` 0 is edge-on.
+    struct FaceTurn: Equatable {
+        var mysteryScaleX: CGFloat = 1
+        var mysteryOpacity: Double = 1
+        var artworkScaleX: CGFloat = 1
+    }
 
     var drawsGround: Bool { ringOpacity > 0 || seedOpacity > 0 || sproutOpacity > 0 }
 
@@ -47,6 +57,7 @@ struct MarkerBeatFrame: Equatable {
         switch kind {
         case .enter, .enterFade, .planted, .plantedLive: frame.opacity = progress
         case .leave, .expire: frame.opacity = 1 - progress
+        case .reveal, .revealFade: frame.face = FaceTurn(mysteryOpacity: 1 - progress)
         // The body's own 200 ms cross-fade to 0.5 (`MarkerView`) is the whole beat.
         case .collected, .collectFailed, .countPulse: break
         }
@@ -70,6 +81,11 @@ struct MarkerBeatFrame: Equatable {
             var frame = MarkerBeatFrame()
             frame.countScale = 1 + 0.08 * sin(.pi * min(1, time / 0.24))
             return frame
+        case .reveal: return reveal(time)
+        case .revealFade:
+            var frame = MarkerBeatFrame()
+            frame.face = FaceTurn(mysteryOpacity: 1 - phase(time, 0, 0.2))
+            return frame
         }
     }
 
@@ -78,6 +94,7 @@ struct MarkerBeatFrame: Equatable {
     private static let enterSpring = Spring(response: 0.34, dampingRatio: 0.78)
     private static let plantSpring = Spring(response: 0.38, dampingRatio: 0.7)
     private static let returnSpring = Spring(response: 0.3, dampingRatio: 0.85)
+    private static let turnSpring = Spring(response: 0.32, dampingRatio: 0.72)
     private static let easeIn = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0),
                                                  endControlPoint: UnitPoint(x: 1, y: 1))
     private static let sinkCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.55, y: 0),
@@ -136,6 +153,36 @@ struct MarkerBeatFrame: Equatable {
     private static func peaked(_ value: Double) -> CGFloat {
         let overshoot = exp(-0.7 * .pi / (1 - 0.49).squareRoot())
         return value > 1 ? 1 + (value - 1) * 0.06 / overshoot : value
+    }
+
+    /// The reveal (07d): the marker gathers 1 → 0.94 (0–100 ms) while the
+    /// mystery face turns edge-on (100–200 ms); then the artwork turns in on
+    /// a spring as the marker rises 0.96 → 1.04 → 1. Under it the planting
+    /// ring at half strength, 10 → 42 pt over 420 ms.
+    private static func reveal(_ time: Double) -> MarkerBeatFrame {
+        var frame = MarkerBeatFrame()
+        let turned = time - 0.2
+        let spring = turned > 0 ? turnSpring.value(target: 1.0, time: turned) : 0
+        if time < 0.1 {
+            frame.scale = 1 - 0.06 * easeIn.value(at: phase(time, 0, 0.1))
+        } else if turned < 0 {
+            frame.scale = 0.94 + 0.02 * phase(time, 0.1, 0.2)
+        } else {
+            frame.scale = turnPeaked(spring)
+        }
+        frame.face = FaceTurn(mysteryScaleX: 1 - easeIn.value(at: phase(time, 0.1, 0.2)),
+                              artworkScaleX: min(1, max(0, spring)))
+        let ring = phase(time, 0, 0.42)
+        frame.ringWidth = 10 + 32 * UnitCurve.easeOut.value(at: ring)
+        frame.ringOpacity = 0.3 * (1 - UnitCurve.easeOut.value(at: ring))
+        return frame
+    }
+
+    /// 0.96 → 1 on the turn spring, its overshoot stretched to the board's
+    /// 1.04 peak (as `peaked` does for the plant).
+    private static func turnPeaked(_ value: Double) -> CGFloat {
+        let overshoot = exp(-0.72 * .pi / (1 - 0.72 * 0.72).squareRoot())
+        return value > 1 ? 1 + (value - 1) * 0.04 / overshoot : 0.96 + 0.04 * value
     }
 
     /// Someone else's: the ring first, then the normal sprout from 180 ms.
