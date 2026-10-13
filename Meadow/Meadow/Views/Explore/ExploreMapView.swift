@@ -426,10 +426,12 @@ struct ExploreMapView: View {
     /// rather than being flattened into the same list.
     private var toolsMenu: some View {
         Menu {
-            Picker("Map style", selection: mapLookSelection) {
+            Picker(selection: mapLookSelection) {
                 ForEach(MapLook.allCases) { look in
                     Label(look.title, systemImage: look.symbol).tag(look)
                 }
+            } label: {
+                Label("Map style", systemImage: "map")
             }
             .pickerStyle(.menu)
 
@@ -440,12 +442,14 @@ struct ExploreMapView: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     Button("Map colour", systemImage: "paintpalette") { showMapColours = true }
                 } else {
-                    Picker("Map colour", selection: mapTintSelection) {
+                    Picker(selection: mapTintSelection) {
                         ForEach(MapTint.allCases) { tint in
                             Label(tint.name(in: colorScheme), systemImage: "circle.fill")
                                 .tint(tint.chip(in: colorScheme))
                                 .tag(tint)
                         }
+                    } label: {
+                        Label("Map colour", systemImage: "paintpalette")
                     }
                     .pickerStyle(.palette)
                 }
