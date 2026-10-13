@@ -7,10 +7,8 @@ import MapKit
 struct NoPlantZoneView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRemove = false
+    @State private var isEditing = false
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
-
-    static let radiusRange: ClosedRange<Double> = 100...1_000
-    static let radiusStep: Double = 50
 
     private var home: AutoPlantRule.HomeZone? { model.settings.autoPlantHome }
 
@@ -24,18 +22,8 @@ struct NoPlantZoneView: View {
 
             if let home {
                 Section {
-                    VStack(alignment: .leading, spacing: Meadow.Space.m) {
-                        HStack {
-                            Text("Radius")
-                            Spacer()
-                            Text(DistanceText.format(home.radius)).foregroundStyle(.secondary)
-                        }
-                        Slider(value: radius, in: Self.radiusRange, step: Self.radiusStep)
-                            .accessibilityLabel("Radius")
-                            .accessibilityValue(DistanceText.format(home.radius))
-                    }
-                    .padding(.vertical, 4)
-                    setHomeButton("Move Home to where I am")
+                    LabeledContent("Radius", value: DistanceText.format(home.radius))
+                    editButton("Edit Home")
                 } footer: {
                     Text("Auto-plant never plants inside this circle. Home stays on this iPhone.")
                 }
@@ -51,7 +39,7 @@ struct NoPlantZoneView: View {
                 }
             } else {
                 Section {
-                    setHomeButton("Set Home to where I am")
+                    editButton("Set Home")
                 } footer: {
                     Text("Seeds are public. Set Home before Auto-plant runs, so it never plants where you live.")
                 }
@@ -60,6 +48,15 @@ struct NoPlantZoneView: View {
         .navigationTitle("No-plant zone")
         .navigationBarTitleDisplayMode(.inline)
         .toastSlotUnderBar()
+        .navigationDestination(isPresented: $isEditing) { HomeZoneEditor(home: home) }
+        #if DEBUG
+        // A push from a push on launch is dropped, so the screenshot route waits a beat.
+        .task {
+            guard AppModel.debugScreen == "zone-edit" else { return }
+            try? await Task.sleep(for: .seconds(1))
+            isEditing = true
+        }
+        #endif
         .onChange(of: home, initial: true) { _, home in recentre(on: home) }
     }
 
@@ -88,26 +85,10 @@ struct NoPlantZoneView: View {
                             ?? "Map of where you are")
     }
 
-    private func setHomeButton(_ title: String) -> some View {
-        Button(title) {
-            guard let here = model.location.actionableCoordinate else {
-                model.toasts.show("Waiting for an accurate location fix. Try again in a moment.",
-                                  symbol: "location.slash")
-                return
-            }
-            model.settings.autoPlantHome = AutoPlantRule.HomeZone(
-                latitude: here.latitude, longitude: here.longitude,
-                radius: home?.radius ?? AutoPlantRule.HomeZone.defaultRadius)
-        }
-        .foregroundStyle(Meadow.statusSuccess)
-    }
-
-    private var radius: Binding<Double> {
-        Binding {
-            home?.radius ?? AutoPlantRule.HomeZone.defaultRadius
-        } set: { value in
-            model.settings.autoPlantHome?.radius = value
-        }
+    /// Opens the editor, which starts from the saved centre and radius.
+    private func editButton(_ title: String) -> some View {
+        Button(title) { isEditing = true }
+            .foregroundStyle(Meadow.statusSuccess)
     }
 
     /// The whole circle in view, with a margin.

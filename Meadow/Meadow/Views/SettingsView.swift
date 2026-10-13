@@ -305,7 +305,7 @@ struct SettingsView: View {
         }
         .toastSlotUnderBar()
         #if DEBUG
-        .navigationDestination(isPresented: .constant(AppModel.debugScreen == "zone")) { NoPlantZoneView() }
+        .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
         #endif
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
