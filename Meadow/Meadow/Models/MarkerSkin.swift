@@ -98,6 +98,9 @@ struct MarkerSkinDefinition: Codable, Hashable, Identifiable, Sendable {
     /// Asset base name; the renderer appends `Circle` or `Square`.
     var decoration: String?
     var animation: MarkerAnimation?
+    /// How its markers enter, leave, plant and collect; the board's sprout
+    /// unless a skin declares its own (none does yet).
+    var lifecycle: MarkerLifecycleStyle?
 
     /// Rarest last: the picker orders locked skins by this.
     enum Rarity: String, Codable, CaseIterable, Sendable { case common, rare, epic, legendary, edition }
@@ -175,6 +178,13 @@ enum MarkerAnimation: String, Codable, Sendable {
     case record
     /// The canopy sways about the body centre.
     case rustle
+}
+
+/// A skin's lifecycle beats, by name (`Meadow/Markers` · 12). A skin with its
+/// own enter or collect adds a case here and says so in `MarkerSkins.json`.
+enum MarkerLifecycleStyle: String, Codable, Sendable {
+    /// Grow from the terminal, sink into it (board 13).
+    case sprout
 }
 
 /// Every skin this build can draw, from the bundled `MarkerSkins.json`.

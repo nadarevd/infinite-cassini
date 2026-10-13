@@ -48,6 +48,10 @@ enum Autopilot {
         /// turns the map, for the needle;
         /// `MEADOW_COMPASS_TAP` taps the compass after 4 s.
         case compass
+        /// The marker lifecycle beats on the demo map, one after another:
+        /// leave, enter wave, expire, your plant, a live plant, collect, a
+        /// failed collect, a filter (`LifecycleAutopilot`).
+        case lifecycle
     }
 
     /// The compass scene's nearest seed, from where you stand.

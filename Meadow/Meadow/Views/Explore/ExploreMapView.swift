@@ -54,6 +54,11 @@ struct ExploreMapView: View {
                                thresholdMeters: Self.clusterRadiusPoints * metersPerPoint)
     }
 
+    private var leavingClusters: [SeedCluster] {
+        SeedClustering.cluster(model.markerBeats.leaving,
+                               thresholdMeters: Self.clusterRadiusPoints * metersPerPoint)
+    }
+
     /// The marker of the seed open in the player, or of the stack open in its sheet.
     /// A seed only playing in the pill is not selected: tapping the map collapses
     /// the card to the pill, and that is what shrinks its marker back.
@@ -92,23 +97,18 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
+            // Seeds gone from the data, sinking or fading out where they were.
+            ForEach(leavingClusters) { cluster in
+                Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
+                    MapSeedMarker(model: model, cluster: cluster).allowsHitTesting(false)
+                }
+                .annotationTitles(.hidden)
+            }
+
             // The selected marker is declared last so it draws above its neighbours.
             ForEach(clusters.sorted { !isSelected($0) && isSelected($1) }) { cluster in
                 Annotation("", coordinate: cluster.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
-                    Group {
-                        if cluster.isSingle {
-                            SeedMarkerView(seed: cluster.representative,
-                                           visibility: model.visibility(of: cluster.representative),
-                                           isSelected: isSelected(cluster),
-                                           viewer: model.me?.id)
-                        } else {
-                            ClusterMarkerView(cluster: cluster, isMystery: { !model.visibility(of: $0).isRevealed },
-                                              isSelected: isSelected(cluster))
-                        }
-                    }
-                    // Room for decorations past the box (Eldertree's canopy), which the map would clip.
-                    .padding(EdgeInsets(top: MarkerGeometry.mapOverhang.height, leading: MarkerGeometry.mapOverhang.width,
-                                        bottom: 0, trailing: 0))
+                    MapSeedMarker(model: model, cluster: cluster, isSelected: isSelected(cluster))
                     .onTapGesture {
                         // A mystery seed opens nothing: the player would be
                         // the song you are not close enough to hear yet.

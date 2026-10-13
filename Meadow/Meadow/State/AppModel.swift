@@ -14,6 +14,8 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
+    /// The map markers' enter, leave, plant and collect beats.
+    let markerBeats = MarkerBeats()
     /// The Apple Music playlist collected songs go to. See `AppModel+MyMeadow`.
     let myMeadow: MyMeadowPlaylist
     /// "Add to Apple Music queue". See `AppModel+MyMeadow`.
@@ -189,7 +191,11 @@ final class AppModel {
     }
 
     /// Session-only genre filter for the Explore map (nil = show everything).
-    var activeGenreFilter: String?
+    var activeGenreFilter: String? {
+        didSet {
+            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: oldValue), to: visibleSeeds)
+        }
+    }
 
     /// The rooms you are standing in, finest first. Empty until a fix and a
     /// gazetteer lookup have both landed, which is the state the feed labels
@@ -416,7 +422,12 @@ final class AppModel {
     // MARK: - State
 
     private(set) var me: UserProfile?
-    private(set) var nearbySeeds: [Seed] = []
+    /// Every change reaches `markerBeats`, which plays it on the map.
+    private(set) var nearbySeeds: [Seed] = [] {
+        didSet {
+            markerBeats.seedsChanged(from: Self.visible(oldValue, genre: activeGenreFilter), to: visibleSeeds)
+        }
+    }
     private(set) var plantedSeeds: [Seed] = []
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
@@ -548,6 +559,8 @@ final class AppModel {
         Task { await appleMusicQueue.refreshAccess() }
         observeReactions()
         wireAutoPlantNotifications()
+        markerBeats.origin = { [weak self] in self?.location.currentCoordinate }
+        markerBeats.viewer = { [weak self] in self?.backend.currentUserID }
     }
 
     /// Likes landing from the feed or a profile lane, folded back into the seed
@@ -815,9 +828,11 @@ final class AppModel {
     }
 
     /// Seeds to draw on the map, honoring the genre filter.
-    var visibleSeeds: [Seed] {
-        guard let filter = activeGenreFilter else { return nearbySeeds }
-        return nearbySeeds.filter { $0.track.genre == filter }
+    var visibleSeeds: [Seed] { Self.visible(nearbySeeds, genre: activeGenreFilter) }
+
+    private static func visible(_ seeds: [Seed], genre: String?) -> [Seed] {
+        guard let genre else { return seeds }
+        return seeds.filter { $0.track.genre == genre }
     }
 
     /// Genres present around the player right now (for the filter menu),
@@ -864,6 +879,8 @@ final class AppModel {
                                   longitude: coordinate.longitude,
                                   places: placeChain),
                 lifetime: lifetime)
+            // Your own plant lands with a haptic; auto-plant's (`announce` off) quietly.
+            markerBeats.expectPlant(seed.id, haptic: announce)
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
             allowance.used += 1
@@ -874,6 +891,11 @@ final class AppModel {
             return .failed(error.localizedDescription)
         }
     }
+
+    #if DEBUG
+    /// The lifecycle autopilot's way to stage map data changes.
+    func debugEditNearby(_ edit: (inout [Seed]) -> Void) { edit(&nearbySeeds) }
+    #endif
 
     /// Takes an undone seed off the map and the garden, and gives its
     /// planting back. Only after the server removed it.
@@ -950,6 +972,7 @@ final class AppModel {
         } catch {
             // `.failed`, not `.tooFar`: the write broke, which says nothing
             // about where the person is standing.
+            markerBeats.collectFailed(seed.id)
             toasts.error(error.localizedDescription)
             return .failed
         }

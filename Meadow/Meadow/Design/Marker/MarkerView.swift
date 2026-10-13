@@ -14,6 +14,7 @@ struct MarkerView<Artwork: View>: View {
     var isCurated = false
     /// A cluster's seed count: drawn in slot A in place of the state badges.
     var count: Int?
+    var countScale: CGFloat = 1
     /// Bump to play the skin's animation once without selecting (the picker's preview).
     var replay = 0
     @ViewBuilder var artwork: () -> Artwork
@@ -87,10 +88,13 @@ struct MarkerView<Artwork: View>: View {
                 decoration(look, playing: playing)
             }
             .opacity(state.bodyOpacity)
+            // Collected: 1 → 0.5 once the pluck is up (150–500 ms); Reduce Motion cross-fades in 200 ms.
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .easeInOut(duration: 0.35).delay(0.15),
+                       value: state.isCollected)
             // Two fixed slots. Badges ride the scaled body but stay 16 pt, and stay opaque.
             let badges = state.badges
             if let count {
-                MarkerCountBadge(count: count).scaleEffect(1 / scale).position(MarkerGeometry.badgeSlots[0])
+                MarkerCountBadge(count: count).scaleEffect(countScale / scale).position(MarkerGeometry.badgeSlots[0])
             } else if let first = badges.first {
                 MarkerBadgeView(badge: first).scaleEffect(1 / scale).position(MarkerGeometry.badgeSlots[0])
             }
