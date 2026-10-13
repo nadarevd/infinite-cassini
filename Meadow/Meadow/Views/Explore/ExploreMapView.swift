@@ -40,6 +40,11 @@ struct ExploreMapView: View {
     /// When the Apple Music explainer shows. A "Not now" earns one more look
     /// a few days later; Settings → Music provider can change it any time.
     @State private var appleMusicPrompt = AppleMusicPrompt.load()
+    @State private var mapWidth: Double = 1
+    /// The heading the compass needle reads, live during a rotation.
+    @State private var liveCamera = MapLiveCamera()
+    /// Bumped when the compass tap lands, so the area rustles once.
+    @State private var rustleBurst = 0
 
     /// Marker size in points; seeds closer together than this on screen merge.
     private static let clusterRadiusPoints: Double = 46
@@ -73,6 +78,16 @@ struct ExploreMapView: View {
 
                 Annotation("", coordinate: user, anchor: .center) {
                     UserDotView()
+                }
+                .annotationTitles(.hidden)
+            }
+
+            // Under the markers: decoration, never in the way of a tap.
+            if let area = model.rustleArea {
+                Annotation("", coordinate: area.center, anchor: .center) {
+                    RustleAreaView(zoom: Rustle.Zoom(spanMeters: metersPerPoint * mapWidth),
+                                   radiusPoints: area.radiusMeters / max(metersPerPoint, 0.01),
+                                   isCovered: isMapCovered, camera: liveCamera, burst: rustleBurst)
                 }
                 .annotationTitles(.hidden)
             }
@@ -135,8 +150,17 @@ struct ExploreMapView: View {
                     model.seedPlayer.closeSeed(isPlaying: model.player.isPlaying || model.appleMusicTrack != nil)
                 }
             })
-        .onGeometryChange(for: Double.self) { $0.size.height } action: { mapHeight = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: {
+            mapHeight = $0.height
+            mapWidth = $0.width
+        }
+        // Every frame of a pan, pinch or turn, but only the compass needle
+        // reads what this writes (see `MapLiveCamera`).
+        .onMapCameraChange(frequency: .continuous) { context in
+            liveCamera.cameraMoved(heading: context.camera.heading)
+        }
         .onMapCameraChange(frequency: .onEnd) { context in
+            liveCamera.cameraSettled(heading: context.camera.heading)
             // One degree of latitude is ~111 km anywhere on Earth, which is
             // accurate enough to decide whether two markers would collide.
             let metresTall = context.region.span.latitudeDelta * 111_000
@@ -170,6 +194,9 @@ struct ExploreMapView: View {
             cameraPitch = saved.pitch
             cameraHeading = saved.heading
             cameraDistance = saved.distance
+            #if DEBUG
+            if let heading = Autopilot.compassHeading { cameraHeading = heading }
+            #endif
             if let user = model.location.currentCoordinate {
                 camera = .camera(MapCamera(centerCoordinate: user, distance: saved.distance,
                                            heading: saved.heading, pitch: saved.pitch))
@@ -236,6 +263,10 @@ struct ExploreMapView: View {
         .task {
             await model.notifications.refreshUnreadCount()
             #if DEBUG
+            if Autopilot.scene == .compass, ProcessInfo.processInfo.environment["MEADOW_COMPASS_TAP"] != nil {
+                try? await Task.sleep(for: .seconds(4))
+                compassTapped()
+            }
             if Autopilot.scene == .inbox {
                 try? await Task.sleep(for: .seconds(3))
                 showInbox = true
@@ -269,7 +300,9 @@ struct ExploreMapView: View {
             // toast pushes the cards below it down instead of covering them.
             VStack(spacing: 0) {
                 GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
+                    // The compass hangs under Locate (board 03); the row
+                    // stays centred on the buttons, not on that column.
+                    HStack(alignment: .topBarRow, spacing: 8) {
                         // Through to your own profile. It was decoration before,
                         // which is a 32pt circle of your own face that does nothing
                         // when tapped.
@@ -296,7 +329,11 @@ struct ExploreMapView: View {
 
                         questsButton
 
-                        locateButton
+                        VStack(spacing: 8) {
+                            locateButton
+                            seedCompass
+                        }
+                        .alignmentGuide(.topBarRow) { _ in 22 }
                     }
                 }
                 ToastSlot(top: 8)
@@ -307,10 +344,6 @@ struct ExploreMapView: View {
             // Was bottom-leading, where the seed player kept covering it.
             if let remaining = model.remainingDropsThisWeek {
                 dropsRemainingPill(remaining)
-            }
-
-            if model.nearbySeeds.isEmpty {
-                NearestSeedHintView(hint: model.nearestSeed, mapHeading: cameraHeading)
             }
 
             if appleMusicPrompt.isShown(featureOn: model.appleMusicInPlayerShown != .off) {
@@ -531,20 +564,7 @@ struct ExploreMapView: View {
     /// The leaf button used to expand a cluster of map controls; those now live
     /// in the top bar, so the primary action here is simply "take me back".
     private var locateButton: some View {
-        Button {
-            model.location.stopSimulation()
-            isFollowing = true
-            // Keeps the zoom, tilt and heading the person chose; it used to
-            // reset the zoom to 900m on every tap.
-            if let user = model.location.currentCoordinate {
-                withAnimation(.easeInOut) {
-                    camera = .camera(MapCamera(centerCoordinate: user,
-                                               distance: cameraDistance,
-                                               heading: cameraHeading,
-                                               pitch: cameraPitch))
-                }
-            }
-        } label: {
+        Button(action: locateTapped) {
             Image(systemName: isFollowing ? "location.fill" : "location")
                 .font(.title3)
                 .frame(width: 44, height: 44)
@@ -560,6 +580,86 @@ struct ExploreMapView: View {
         .accessibilityLabel("Follow my location")
         .accessibilityValue(isFollowing ? "On" : "Off")
         .accessibilityIdentifier("explore.locate")
+    }
+
+    // MARK: - Seed compass
+
+    private var seedCompass: some View {
+        let state = model.seedCompass
+        return SeedCompassButton(state: state, camera: liveCamera, action: compassTapped)
+            .onChange(of: state) { _, new in showCompassIntroIfNeeded(new) }
+            .onAppear { showCompassIntroIfNeeded(state) }
+    }
+
+    /// A sheet, the open player or a menu is over the map: the rustle waits.
+    private var isMapCovered: Bool {
+        selectedCluster != nil || showQuests || showAppleMusic || showMapColours || showInbox
+            || model.seedPlayer.detent > .pill
+    }
+
+    private func compassTapped() {
+        switch model.seedCompass {
+        case .inRange(let seed):
+            model.open(seed)
+        case .locationOff:
+            if model.location.authorizationStatus == .notDetermined {
+                model.location.requestPermission()
+            } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        case .noSeeds:
+            locateTapped()
+            model.toasts.show("No seeds nearby yet. Plant the first one")
+        case .pointing(let nearest):
+            frameNearest(nearest)
+        }
+    }
+
+    /// Eases to show you and the seed's area together (board 03, Tap), keeps
+    /// heading and pitch, stops following, and the area rustles on arrival.
+    private func frameNearest(_ nearest: NearestSeed) {
+        guard let user = model.location.currentCoordinate else { return }
+        let target = nearest.area?.center ?? SeedCompass.coarseTarget(from: user, nearest: nearest)
+        let framing = SeedCompass.framing(user: user, target: target, radius: nearest.area?.radiusMeters ?? 0,
+                                          heading: cameraHeading, viewSize: CGSize(width: mapWidth, height: mapHeight),
+                                          padding: 60, currentDistance: cameraDistance, metersPerPoint: metersPerPoint)
+        isFollowing = false
+        let camera = MapCamera(centerCoordinate: framing.center, distance: framing.distance,
+                               heading: cameraHeading, pitch: cameraPitch)
+        if reduceMotion {
+            self.camera = .camera(camera)
+        } else {
+            withAnimation(.easeInOut(duration: 0.6)) { self.camera = .camera(camera) }
+        }
+        if nearest.area != nil {
+            model.toasts.show("A seed is somewhere in here", duration: 2.5)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0.05 : 0.6))
+                rustleBurst += 1
+            }
+        }
+    }
+
+    /// Once per account, the first time the compass has somewhere to point.
+    private func showCompassIntroIfNeeded(_ state: SeedCompass.State) {
+        guard case .pointing = state, SeedCompassIntro.shouldShow(for: model.me?.id) else { return }
+        SeedCompassIntro.markShown(for: model.me?.id)
+        model.toasts.show(SeedCompassIntro.text, symbol: "location.north.line")
+    }
+
+    private func locateTapped() {
+        model.location.stopSimulation()
+        isFollowing = true
+        // Keeps the zoom, tilt and heading the person chose; it used to
+        // reset the zoom to 900m on every tap.
+        if let user = model.location.currentCoordinate {
+            withAnimation(.easeInOut) {
+                camera = .camera(MapCamera(centerCoordinate: user,
+                                           distance: cameraDistance,
+                                           heading: cameraHeading,
+                                           pitch: cameraPitch))
+            }
+        }
     }
 
     /// Small glass circle used by every top-bar map control.
@@ -603,6 +703,15 @@ struct ExploreMapView: View {
         .padding(.vertical, 8)
         .glassEffect()
     }
+}
+
+private extension VerticalAlignment {
+    private enum TopBarRow: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    /// The middle of the top bar's row of buttons.
+    static let topBarRow = VerticalAlignment(TopBarRow.self)
 }
 
 /// Pulsing blue "you are here" dot.

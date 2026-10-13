@@ -29,12 +29,31 @@ final class NearestSeedTests: XCTestCase {
                        "2,4 km", "the decimal separator follows the locale")
     }
 
-    func testHeadlineAndDirection() {
-        let nearest = NearestSeed(distanceMeters: 2_400, bearing: .northEast)
-        check(nearest.headline.hasPrefix("The nearest seed is ") && nearest.headline.hasSuffix(" away"),
-              "the headline names the distance")
-        XCTAssertEqual(nearest.directionText, "Head north-east")
-        XCTAssertEqual(NearestSeed(distanceMeters: 100, bearing: .southWest).directionText, "Head south-west")
+    func testAreaDecodesWhenPresent() throws {
+        let json = #"[{"distance_m":400,"bearing":"NE","area_lat":43.665,"area_lng":-79.384,"area_radius_m":75}]"#
+        let rows = try JSONDecoder().decode([NearestSeed].self, from: Data(json.utf8))
+        XCTAssertEqual(rows.first?.area?.radiusMeters, 75)
+        XCTAssertEqual(rows.first?.area?.center.latitude, 43.665)
+    }
+
+    func testAreaIsNilFromAnOlderServerOrWhenNull() throws {
+        let old = #"[{"distance_m":400,"bearing":"NE"}]"#
+        XCTAssertNil(try JSONDecoder().decode([NearestSeed].self, from: Data(old.utf8)).first?.area)
+        let nulls = #"[{"distance_m":400,"bearing":"NE","area_lat":null,"area_lng":null,"area_radius_m":null}]"#
+        let row = try JSONDecoder().decode([NearestSeed].self, from: Data(nulls.utf8)).first
+        XCTAssertNil(row?.area)
+        XCTAssertEqual(row?.distanceMeters, 400, "the rest still decodes")
+    }
+
+    func testAreaCellIsFixedAndHoldsThePoint() {
+        let point = CLLocationCoordinate2D(latitude: 43.6626, longitude: -79.3874)
+        let cell = SeedArea.cell(containing: point)
+        XCTAssertEqual(cell, SeedArea.cell(containing: CLLocationCoordinate2D(latitude: cell.center.latitude + 0.0001,
+                                                                             longitude: cell.center.longitude)),
+                       "nearby points share the cell: nothing to average")
+        let metres = CLLocation(latitude: point.latitude, longitude: point.longitude)
+            .distance(from: CLLocation(latitude: cell.center.latitude, longitude: cell.center.longitude))
+        check(metres <= 75 * 1.5, "the centre is within the cell's half-diagonal")
     }
 
     func testCompassPointsOwnFortyFiveDegrees() {

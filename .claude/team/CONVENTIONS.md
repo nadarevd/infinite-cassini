@@ -111,6 +111,17 @@ disagree, the code wins and you fix this file.
   trigger flipped in `onAppear`, in a view built only while it plays.
   `repeating: false` never plays: it pins the first frame.
 
+## Map engagement (seed compass, rustle)
+
+- The compass's state, needle maths, VoiceOver text and tap framing live in
+  `SeedCompass`; the rustle's cadence, pause rules, placement and keyframes in
+  `Rustle`. Views only draw.
+- Values that change every frame of a map gesture (heading) go through
+  `MapLiveCamera`, read only by the leaf view that shows them (the needle).
+- Ambient map motion draws in one `Canvas` per tuft inside a
+  `TimelineView(.animation(paused:))` that is paused at rest, and does not
+  take `MarkerMotionStage`, so it never stops a marker's select motion.
+
 ## SQLSTATEs
 
 - A feature that may be built alongside other numbered work takes its own

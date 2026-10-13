@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import CoreLocation
 
 /// Drives the app through one scene on its own, for screen recordings.
 ///
@@ -41,7 +42,24 @@ enum Autopilot {
         /// Explore with the Quests sheet open on a fixed board, for the
         /// Figma comparison. `MEADOW_QUESTS` picks the frame (`QuestsFrame`).
         case quests
+        /// An empty map with the nearest seed ~400 m north-east: the seed
+        /// compass and the rustle over its area. `MEADOW_COMPASS=none` has
+        /// no seed known (the compass rests, dimmed); `MEADOW_COMPASS_HEADING`
+        /// turns the map, for the needle;
+        /// `MEADOW_COMPASS_TAP` taps the compass after 4 s.
+        case compass
     }
+
+    /// The compass scene's nearest seed, from where you stand.
+    static func compassNearest(from here: CLLocationCoordinate2D) -> NearestSeed? {
+        guard ProcessInfo.processInfo.environment["MEADOW_COMPASS"] != "none" else { return nil }
+        let seed = MockFixtures.offset(here, east: 300, north: 300)
+        var nearest = NearestSeed.coarsened(metres: 424, azimuth: CompassPoint.azimuth(from: here, to: seed))
+        nearest.area = SeedArea.cell(containing: seed)
+        return nearest
+    }
+
+    static let compassHeading = ProcessInfo.processInfo.environment["MEADOW_COMPASS_HEADING"].flatMap(Double.init)
 
     /// Which Figma frame the quests scene reproduces.
     enum QuestsFrame: String {
