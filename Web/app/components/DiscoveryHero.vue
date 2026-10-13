@@ -2,6 +2,13 @@
 import { Pause, Play } from '@lucide/vue'
 import HomePhone from '~/components/home/HomePhone.vue'
 import HomeSeedPin from '~/components/home/HomeSeedPin.vue'
+
+/** Every skin in 0.3.0, plus the Liked and Your seed badges. */
+const pins = [
+  { skin: 'cherry', w: 118 }, { skin: 'sparkle', w: 84 }, { skin: 'eldertree', w: 124 },
+  { skin: 'state-liked', w: 70 }, { skin: 'liquid', w: 60 }, { skin: 'vinyl', w: 112 },
+  { skin: 'metallic', w: 80 }, { skin: 'glossy', w: 104 }, { skin: 'state-yours', w: 74 }, { skin: 'square', w: 64 },
+]
 import HomeLiveActivity from '~/components/home/HomeLiveActivity.vue'
 
 const video = ref<HTMLVideoElement | null>(null)
@@ -75,13 +82,17 @@ onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQ
     </div>
 
     <div class="hero-stage">
+      <!--
+        Markers from the Figma marker system (Meadow/Markers, "00 · Hero board"
+        and the 030 skins), exported at 3x. They sprout in the way the app's
+        markers enter the map (Figma 12 · Marker lifecycle), then idle.
+      -->
       <div class="pins" aria-hidden="true">
-        <HomeSeedPin class="pin pin-a" :size="46" />
-        <HomeSeedPin class="pin pin-b" art="/images/sos.webp" skin="gold" :size="62" />
-        <HomeSeedPin class="pin pin-c" art="/images/pinkwhite.webp" skin="cherry" :size="54" />
-        <HomeSeedPin class="pin pin-d" :size="40" skin="glossy" />
+        <span v-for="(pin, index) in pins" :key="pin.skin" class="pin" :class="`pin-${pin.skin}`"
+          :style="{ '--d': `${index * 90 + 250}ms`, '--w': `${pin.w}px` }">
+          <img :src="`/images/app/markers/marker-${pin.skin}-${pin.w > 90 ? 'lg' : 'sm'}.webp`" alt="" />
+        </span>
       </div>
-
       <div class="phones">
         <HomePhone class="phone phone-left" screen="seed" sizes="(max-width: 767px) 0px, 260px"
           alt="A seed opened in Meadow: Harvest Moon by Neil Young, 22 pickups, 126 m away, with a note pinned by Meadow and two comments." />
@@ -154,32 +165,45 @@ h1 {
 .hero-note { margin: 16px 0 0; text-wrap: balance; font-size: 13px; color: #ffffffd9; text-shadow: 0 1px 12px #0f2f4a66; }
 
 /* ---- Stage: phones, pins, the toast and the Lock Screen card ---- */
-.hero-stage { position: relative; z-index: 1; width: min(1180px, 100%); height: 640px; margin: 56px auto 0; }
+.hero-stage { position: relative; z-index: 1; width: min(1180px, 100%); height: 700px; margin: 56px auto 0; }
 .phones { position: absolute; inset: 0; }
 .phone { position: absolute; top: 0; left: 50%; filter: drop-shadow(0 30px 40px #0b2a1c47); }
-.phone-center { width: 300px; margin-left: -150px; z-index: 3; }
-.phone-left { width: 260px; margin-left: -400px; top: 74px; transform: rotate(-7deg); z-index: 2; }
-.phone-right { width: 260px; margin-left: 140px; top: 74px; transform: rotate(7deg); z-index: 2; }
+/* Measured from the SpeakSilq reference: the centre phone upright and in
+   front; the left one lower, turned -14deg and tucked behind; the right one
+   higher, turned +14deg and tucked behind. Only the outer edges show. */
+.phone-center { width: 330px; margin-left: -165px; z-index: 3; }
+.phone-left { width: 300px; margin-left: -292px; top: 184px; transform: rotate(-14deg); z-index: 2; }
+.phone-right { width: 300px; margin-left: 2px; top: 72px; transform: rotate(14deg); z-index: 2; }
 
-.pins { position: absolute; inset: 0; }
-.pin { position: absolute; }
-.pin-a { left: 7%; top: 70px; opacity: 0.92; }
-.pin-b { left: 3%; top: 250px; }
-.pin-c { right: 4%; top: 210px; }
-.pin-d { right: 8%; top: 60px; opacity: 0.9; }
+.pins { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.pin { position: absolute; width: var(--w); animation: sprout 620ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) both; transform-origin: 50% 100%; }
+.pin img { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 18px #0b2a1c40); animation: idle 5.5s ease-in-out calc(var(--d) + 700ms) infinite alternate; }
+.pin-cherry { left: 1%; top: 30px; }
+.pin-sparkle { left: 15%; top: -30px; }
+.pin-eldertree { left: 3%; top: 380px; }
+.pin-state-liked { left: 21%; top: 470px; }
+.pin-liquid { left: 31%; top: -50px; }
+.pin-vinyl { right: 2%; top: 0; }
+.pin-metallic { right: 17%; top: -40px; }
+.pin-glossy { right: 3%; top: 420px; }
+.pin-state-yours { right: 22%; top: 470px; }
+.pin-square { right: 30%; top: -60px; }
+@keyframes sprout { from { transform: translateY(24px) scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes idle { from { transform: translateY(0) rotate(-1.5deg); } to { transform: translateY(-8px) rotate(1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .pin, .pin img { animation: none; } }
 
-.hero-toast { position: absolute; z-index: 4; width: max-content; left: calc(50% - 610px); top: 380px; transform: rotate(-3deg); }
+.hero-toast { position: absolute; z-index: 4; width: max-content; left: calc(50% - 560px); top: 230px; transform: rotate(-3deg); }
 .toast-body { display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 14px; color: #0e130f; text-align: left; }
 .toast-body strong { display: block; font-size: 15px; font-weight: 600; }
 .toast-body span { display: block; font-size: 13px; color: #3c4740; margin-top: 1px; }
-.hero-activity { position: absolute; z-index: 4; left: calc(50% + 290px); top: 340px; transform: rotate(3deg); }
+.hero-activity { position: absolute; z-index: 4; left: calc(50% + 250px); top: 250px; transform: rotate(-4deg); }
 
 .hero-fade {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 240px; z-index: 5; pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--background) 70%, transparent) 55%, var(--background) 100%);
+  position: absolute; left: 0; right: 0; bottom: 0; height: 110px; z-index: 5; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--background) 75%, transparent) 60%, var(--background) 100%);
 }
 .motion-toggle {
-  position: absolute; right: 28px; bottom: 260px; z-index: 6;
+  position: absolute; right: 28px; bottom: 130px; z-index: 6;
   width: 36px; height: 36px; display: grid; place-items: center;
   color: #fff; border: 1px solid #ffffff70; border-radius: 50%; background: #ffffff1f; backdrop-filter: blur(12px);
 }
@@ -187,7 +211,7 @@ h1 {
 @media (max-width: 1080px) {
   .hero-toast { left: 2%; top: 420px; }
   .hero-activity { left: auto; right: 1%; top: 380px; }
-  .pin-a, .pin-d { display: none; }
+  .pin-liquid, .pin-square, .pin-state-liked, .pin-state-yours { display: none; }
 }
 
 @media (max-width: 767px) {
@@ -199,10 +223,13 @@ h1 {
   .hero-stage { height: 520px; margin-top: 40px; }
   .phone-left { display: none; }
   .phone-center { width: 62vw; max-width: 270px; margin-left: calc(-31vw - 8vw); }
-  .phone-right { width: 46vw; max-width: 200px; margin-left: 12vw; top: 56px; transform: rotate(6deg); }
-  .pins, .hero-toast { display: none; }
+  .phone-right { width: 46vw; max-width: 200px; margin-left: 12vw; top: 56px; transform: rotate(12deg); }
+  .hero-toast { display: none; }
+  .pin { width: calc(var(--w) * 0.55); }
+  .pin-sparkle, .pin-metallic, .pin-eldertree, .pin-glossy { display: none; }
+  .pin-cherry { left: -2%; top: 150px; } .pin-vinyl { right: -2%; top: 0; }
   .hero-activity { left: 50%; right: auto; top: 330px; transform: translateX(-50%) rotate(-2deg) scale(0.86); transform-origin: top center; }
-  .hero-fade { height: 180px; }
+  .hero-fade { height: 90px; }
   .motion-toggle { right: 16px; bottom: auto; top: 76px; }
 }
 @media (max-width: 380px) {
