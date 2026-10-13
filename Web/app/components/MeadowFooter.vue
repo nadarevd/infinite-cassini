@@ -2,7 +2,7 @@
 import { ArrowRight, Mail, Play } from '@lucide/vue'
 /**
  * The invitation closes every page with the app's first screen: the
- * WelcomeField backdrop from Assets.xcassets, its white button, and a few
+ * WelcomeField backdrop redrawn in CSS, its white button, and a few
  * seeds in their skins (Figma Meadow/Markers). It replaced a generated
  * video of a field; nothing here is generated or streamed.
  */
@@ -14,7 +14,6 @@ const pins = [
 <template>
   <footer class="meadow-footer">
     <section class="footer-invitation" aria-labelledby="footer-invitation-title">
-      <img class="invitation-field" src="/images/app/welcome-field.webp" alt="" width="440" height="956" loading="lazy" decoding="async" />
       <img v-for="pin in pins" :key="pin.skin" class="invitation-pin" :class="`pin-${pin.skin}`" :style="{ width: `${pin.w}px` }"
         :src="`/images/app/markers/marker-${pin.skin}-sm.webp`" alt="" loading="lazy" aria-hidden="true" />
       <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />Every song you plant stays on the map for seven days.</p><AppStoreLink class="button-app button-app-light invitation-button"><Play :size="17" fill="currentColor" aria-hidden="true" />Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
@@ -32,9 +31,14 @@ const pins = [
 
 <style scoped>
 .meadow-footer { margin-top: auto; background: #f5f6f3; border-top: 1px solid #e5e9e1; }
-.footer-invitation { position: relative; isolation: isolate; min-height: 420px; display: grid; place-items: center; overflow: hidden; padding: 72px 24px; text-align: center; color: #fff; background: #009e28; }
-/* The welcome backdrop is a soft portrait blur; stretched to the band it stays a field of green. */
-.invitation-field { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.footer-invitation { position: relative; isolation: isolate; min-height: 420px; display: grid; place-items: center; overflow: hidden; padding: 72px 24px; text-align: center; color: #fff;
+  /* The app's welcome backdrop (WelcomeField) redrawn in its own greens, so it
+     stays sharp at any width: heroGreen #009E28, accent #34C759, a pale glow. */
+  background:
+    radial-gradient(60% 90% at 12% 0%, #d9f5df 0%, #8fe0a400 60%),
+    radial-gradient(55% 80% at 88% 100%, #34c759cc 0%, #34c75900 70%),
+    radial-gradient(70% 90% at 55% 45%, #00701c 0%, #00701c00 70%),
+    linear-gradient(180deg, #2fbf55 0%, #009e28 55%, #0b8a2c 100%); }
 .invitation-pin { position: absolute; z-index: -1; height: auto; filter: drop-shadow(0 12px 16px #00330f40); }
 .pin-cherry { left: 8%; top: 18%; transform: rotate(-8deg); }
 .pin-sparkle { left: 20%; bottom: 14%; transform: rotate(6deg); }
