@@ -242,6 +242,7 @@ struct MainTabView: View {
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
         case .explore, .inbox, .onboarding, .markers, .quests, .compass: break
+        case .lifecycle: await LifecycleAutopilot.run(model)
         case .collect:
             model.location.startSimulation()
             model.collectSession.start(.oneHour)

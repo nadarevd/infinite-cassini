@@ -111,6 +111,15 @@ disagree, the code wins and you fix this file.
   trigger flipped in `onAppear`, in a view built only while it plays.
   `repeating: false` never plays: it pins the first frame.
 
+- Lifecycle beats (enter, leave, expire, planted, collected; boards 12–13)
+  come only from data diffs: `AppModel.nearbySeeds` and the genre filter
+  report every change to `MarkerBeats`, and the pure `MarkerLifecycle`
+  decides what plays. Pans and zooms change no seeds, so they never animate a
+  marker. A marker draws its beat through `MarkerBeatPlayer`, whose timeline
+  is paused at rest; the frame is a pure function of time (`MarkerBeatFrame`).
+  A skin may declare its own beats later as `lifecycle` in `MarkerSkins.json`
+  (a `MarkerLifecycleStyle` case), never as a branch on the skin ID.
+
 ## Map engagement (seed compass, rustle)
 
 - The compass's state, needle maths, VoiceOver text and tap framing live in

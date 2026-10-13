@@ -7,13 +7,15 @@ enum MarkerGeometry {
     /// The map coordinate sits on the terminal centre.
     static let anchor = CGPoint(x: 24, y: 62)
     static var anchorUnit: UnitPoint { UnitPoint(x: anchor.x / size.width, y: anchor.y / size.height) }
-    /// How far decorations reach past the box to the left and top (Eldertree's
-    /// canopy, 61 × 77 pt), padded onto map annotations so nothing is clipped.
-    static let mapOverhang = CGSize(width: 14, height: 12)
+    /// How far drawing reaches past the box, padded onto map annotations so
+    /// nothing is clipped: Eldertree's canopy (61 × 77 pt) to the left and
+    /// top, and the lifecycle soil ring's 40 × 13 pt ellipse under the terminal.
+    static let mapOverhang = EdgeInsets(top: 12, leading: 14, bottom: 4, trailing: 0)
     /// `anchorUnit` for an annotation padded by `mapOverhang`.
     static var mapAnchorUnit: UnitPoint {
-        UnitPoint(x: (anchor.x + mapOverhang.width) / (size.width + mapOverhang.width),
-                  y: (anchor.y + mapOverhang.height) / (size.height + mapOverhang.height))
+        let pad = mapOverhang
+        return UnitPoint(x: (anchor.x + pad.leading) / (size.width + pad.leading + pad.trailing),
+                         y: (anchor.y + pad.top) / (size.height + pad.top + pad.bottom))
     }
 
     static let bodyCentre = CGPoint(x: 24, y: 24)

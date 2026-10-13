@@ -72,7 +72,7 @@ enum SeedCompass {
             // "metres" spelled out: VoiceOver reads "400 m" as "400 m".
             let distance = nearest.distanceMeters < 1_000
                 ? "\(nearest.distanceMeters) metres"
-                : DistanceText.format(Double(nearest.distanceMeters), locale: locale)
+                : nearest.distanceText(locale: locale)
                     .replacingOccurrences(of: " km", with: " kilometres")
             return Speech(label: "Nearest seed", value: "\(distance), \(nearest.bearing.name)",
                           hint: "Shows you and the seed's area on the map")

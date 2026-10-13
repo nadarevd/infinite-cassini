@@ -9,6 +9,8 @@ struct ClusterMarkerView: View {
     /// representative shows a `MysterySeedDisc` rather than its artwork.
     var isMystery: (Seed) -> Bool = { _ in false }
     var isSelected = false
+    /// The count bubble's pulse when a plant lands inside the cluster.
+    var countScale: CGFloat = 1
 
     private var seed: Seed { cluster.representative }
 
@@ -17,7 +19,7 @@ struct ClusterMarkerView: View {
                    shape: seed.planterMarkerShape,
                    state: MarkerState(isCollected: cluster.seeds.allSatisfy(\.isCollectedByMe)),
                    isSelected: isSelected,
-                   count: cluster.seeds.count) {
+                   count: cluster.seeds.count, countScale: countScale) {
             SeedMarkerFace(seed: seed, isMystery: isMystery(seed))
         }
         .accessibilityElement(children: .ignore)
