@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The 44 pt ring on a quest row (Figma `Progress ring`): a 3.5 pt arc over a
 /// grey track, a tinted disc while in progress, a filled one when ready,
-/// a grey check once claimed.
+/// a grey check once claimed. A quest shows its 32 pt mission art inside
+/// instead (Figma `Quest/Mission Art`, Row): the ring alone carries the state.
 struct QuestProgressRing: View {
-    var symbolName: String
+    var symbolName: String = "hexagon"
+    var family: QuestMissionFamily?
     var fraction: Double
     var state: QuestState
 
@@ -23,12 +25,18 @@ struct QuestProgressRing: View {
                     .stroke(Meadow.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            Circle()
-                .fill(discFill)
-                .padding(size * 6 / 44)
-            Image(systemName: state == .claimed ? "checkmark" : symbolName)
-                .font(.system(size: size * 13 / 44, weight: .medium))
-                .foregroundStyle(glyph)
+            if let family {
+                Image(family.assetName(detail: false))
+                    .resizable()
+                    .padding(size * 6 / 44)
+            } else {
+                Circle()
+                    .fill(discFill)
+                    .padding(size * 6 / 44)
+                Image(systemName: state == .claimed ? "checkmark" : symbolName)
+                    .font(.system(size: size * 13 / 44, weight: .medium))
+                    .foregroundStyle(glyph)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -64,7 +72,8 @@ struct QuestRow: View, Equatable {
 
     var body: some View {
         HStack(spacing: 14) {
-            QuestProgressRing(symbolName: quest.symbolName, fraction: quest.fraction, state: quest.state)
+            QuestProgressRing(family: QuestMissionFamily(questID: quest.id), fraction: quest.fraction,
+                              state: quest.state)
             // At accessibility sizes the reward goes under the words, so
             // neither the title nor the Claim pill has to break.
             if typeSize.isAccessibilitySize {
@@ -169,7 +178,7 @@ struct CompletedQuestRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            QuestProgressRing(symbolName: quest.symbolName, fraction: 1, state: .claimed)
+            QuestProgressRing(family: QuestMissionFamily(questID: quest.questID), fraction: 1, state: .claimed)
             VStack(alignment: .leading, spacing: 2) {
                 Text(quest.title).font(.subheadline.weight(.semibold))
                 Text(QuestText.claimedWhen(quest.claimedAt)).font(.footnote)

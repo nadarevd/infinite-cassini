@@ -38,6 +38,12 @@ enum QuestFixtures {
         }
     }
 
+    /// Wanderer's claim is the one that crossed the level in both frames.
+    static func celebratedQuest(_ frame: Autopilot.QuestsFrame) -> Quest? {
+        guard celebration(frame) != nil else { return nil }
+        return quest("walk-2000", 2000, claimed: .now)
+    }
+
     private static func filled(_ now: Date) -> QuestBoard {
         let progress = QuestProgress(xp: QuestLevels.totalXP(toReach: 23) + 480, questsDone: 41, weekStreak: 6,
                                      skins: [.init(slot: "level-3", tier: .common),
