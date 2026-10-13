@@ -1,52 +1,23 @@
 <script setup lang="ts">
-import { ArrowRight, Mail, Pause, Play } from '@lucide/vue'
-const video = ref<HTMLVideoElement | null>(null)
-const section = ref<HTMLElement | null>(null)
-const paused = ref(true)
-const source = ref<string>()
+import { ArrowRight, Mail, Play } from '@lucide/vue'
 /**
- * Nothing here loads until the footer is nearly on screen.
- *
- * This sits at the very bottom of every page, and both the still and the
- * CloudFront mp4 were being fetched during the first paint — competing for
- * bandwidth with the hero image the visitor is actually looking at.
+ * The invitation closes every page with the app's first screen: the
+ * WelcomeField backdrop from Assets.xcassets, its white button, and a few
+ * seeds in their skins (Figma Meadow/Markers). It replaced a generated
+ * video of a field; nothing here is generated or streamed.
  */
-const near = ref(false)
-let motion: MediaQueryList | undefined
-let observer: IntersectionObserver | undefined
-async function play() {
-  source.value = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260328_083109_283f3553-e28f-428b-a723-d639c617eb2b.mp4'
-  await nextTick()
-  try { await video.value?.play() } catch { paused.value = true }
-}
-function updateMotion() { if (!near.value) return; if (motion?.matches) video.value?.pause(); else void play() }
-onMounted(() => {
-  motion = matchMedia('(prefers-reduced-motion: reduce)')
-  motion.addEventListener('change', updateMotion)
-  // No observer (or no section yet) is not a reason to show nothing: fall back
-  // to the old eager behaviour rather than a permanently blank panel.
-  if (!section.value || typeof IntersectionObserver === 'undefined') {
-    near.value = true
-    updateMotion()
-    return
-  }
-  observer = new IntersectionObserver(([entry]) => {
-    if (!entry?.isIntersecting) return
-    near.value = true
-    observer?.disconnect()
-    updateMotion()
-  }, { rootMargin: '300px' })
-  observer.observe(section.value)
-})
-onBeforeUnmount(() => { motion?.removeEventListener('change', updateMotion); observer?.disconnect() })
+const pins = [
+  { skin: 'cherry', w: 92 }, { skin: 'vinyl', w: 84 }, { skin: 'sparkle', w: 66 }, { skin: 'metallic', w: 62 },
+]
 </script>
 
 <template>
   <footer class="meadow-footer">
-    <section ref="section" class="footer-invitation" aria-labelledby="footer-invitation-title">
-      <video ref="video" :src="source" :poster="near ? '/images/footer-poster-1280.jpg' : undefined" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" />
-      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />Every song you plant stays on the map for seven days.</p><AppStoreLink class="button-app button-app-dark invitation-button">Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
-      <button class="footer-motion" :aria-label="paused ? 'Play footer video' : 'Pause footer video'" :title="paused ? 'Play footer video' : 'Pause footer video'" @click="paused ? play() : video?.pause()"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button>
+    <section class="footer-invitation" aria-labelledby="footer-invitation-title">
+      <img class="invitation-field" src="/images/app/welcome-field.webp" alt="" width="440" height="956" loading="lazy" decoding="async" />
+      <img v-for="pin in pins" :key="pin.skin" class="invitation-pin" :class="`pin-${pin.skin}`" :style="{ width: `${pin.w}px` }"
+        :src="`/images/app/markers/marker-${pin.skin}-sm.webp`" alt="" loading="lazy" aria-hidden="true" />
+      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />Every song you plant stays on the map for seven days.</p><AppStoreLink class="button-app button-app-light invitation-button"><Play :size="17" fill="currentColor" aria-hidden="true" />Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
     </section>
     <div class="footer-content">
       <div class="footer-columns">
@@ -61,13 +32,16 @@ onBeforeUnmount(() => { motion?.removeEventListener('change', updateMotion); obs
 
 <style scoped>
 .meadow-footer { margin-top: auto; background: #f5f6f3; border-top: 1px solid #e5e9e1; }
-.footer-invitation { position: relative; isolation: isolate; min-height: 370px; display: grid; place-items: center; overflow: hidden; padding: 64px 24px; text-align: center; color: #193b29; background: #dbecd0; }
-.footer-invitation video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 48%; z-index: -2; }
-.footer-invitation::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #f6ffe67a; }
-.invitation-copy h2 { font-size: 38px; font-weight: 500; line-height: 1.15; text-wrap: balance; }
-.invitation-copy p { font-size: 14px; line-height: 1.8; margin: 20px 0; }
-.invitation-copy h2 { font-weight: 700; letter-spacing: -0.035em; }
-.footer-motion { position: absolute; bottom: 20px; right: 24px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #ffffffa0; border-radius: 50%; background: #ffffff80; color: #23432a; }
+.footer-invitation { position: relative; isolation: isolate; min-height: 420px; display: grid; place-items: center; overflow: hidden; padding: 72px 24px; text-align: center; color: #fff; background: #009e28; }
+/* The welcome backdrop is a soft portrait blur; stretched to the band it stays a field of green. */
+.invitation-field { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.invitation-pin { position: absolute; z-index: -1; height: auto; filter: drop-shadow(0 12px 16px #00330f40); }
+.pin-cherry { left: 8%; top: 18%; transform: rotate(-8deg); }
+.pin-sparkle { left: 20%; bottom: 14%; transform: rotate(6deg); }
+.pin-vinyl { right: 9%; top: 22%; transform: rotate(7deg); }
+.pin-metallic { right: 21%; bottom: 12%; transform: rotate(-5deg); }
+.invitation-copy h2 { font-size: 46px; font-weight: 700; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; margin: 0; }
+.invitation-copy p { font-size: 16px; line-height: 1.6; margin: 18px 0 28px; color: #ffffffe6; }
 .footer-content { max-width: 1152px; margin: 0 auto; padding: 64px 32px 24px; }
 .footer-columns { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 32px; }
 h3 { font-size: 16px; font-weight: 500; margin: 0 0 22px; color: #26322a; }
@@ -79,5 +53,5 @@ a:hover { color: var(--primary); }
 .contact-link, .discord-link { display: inline-flex; gap: 9px; align-items: center; }
 .footer-legal { margin-top: 56px; padding: 18px 20px; background: #ffffff90; border-radius: 6px; display: flex; justify-content: space-between; gap: 20px; font-size: 10px; color: #838b7e; }
 .footer-legal > div { display: flex; gap: 26px; }
-@media (max-width: 767px) { .footer-content { padding: 40px 24px 24px; }.footer-columns { grid-template-columns: 1fr 1fr; gap: 32px 22px; }.footer-about { grid-column: 1 / -1; }.footer-invitation { padding: 56px 24px; }.invitation-copy h2 { font-size: 30px; }.invitation-copy p { font-size: 13px; }.footer-legal { flex-direction: column; padding: 16px; margin-top: 32px; }.footer-legal > div { flex-wrap: wrap; gap: 20px; } }
+@media (max-width: 767px) { .footer-content { padding: 40px 24px 24px; }.footer-columns { grid-template-columns: 1fr 1fr; gap: 32px 22px; }.footer-about { grid-column: 1 / -1; }.footer-invitation { padding: 64px 20px; min-height: 380px; }.invitation-copy h2 { font-size: 34px; }.invitation-copy p { font-size: 14px; }.pin-sparkle, .pin-metallic { display: none; }.pin-cherry { left: -4%; top: 6%; }.pin-vinyl { right: -9%; top: auto; bottom: -4%; }.footer-legal { flex-direction: column; padding: 16px; margin-top: 32px; }.footer-legal > div { flex-wrap: wrap; gap: 20px; } }
 </style>
