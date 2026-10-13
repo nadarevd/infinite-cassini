@@ -3,7 +3,7 @@ import DiscoveryHero from '~/components/DiscoveryHero.vue'
 import HomeSections from '~/components/HomeSections.vue'
 import { HOME_FAQ } from '~/data/homeFaq'
 import { TESTFLIGHT_URL } from '~/utils/appStore'
-useMeadowSeo({ title: 'Meadow — Songs left in real places', description: 'Meadow is an iOS app for leaving songs in real places. Walk within 80 m of a seed to hear it, and within 50 m to keep it.' })
+useMeadowSeo({ title: 'Meadow — Songs left in real places', description: 'Meadow is an iOS app for leaving songs in real places. Seeds show up as mysteries within 500 m; walk within 50 m to hear one and keep it.' })
 useHead({
   link: [
     {

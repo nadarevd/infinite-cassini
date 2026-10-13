@@ -95,14 +95,32 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
 </template>
 
 <style>
+/*
+ * The app's own colours, by their names in Meadow/Design/DesignSystem.swift
+ * and the Figma "Meadow Colors" variables, so the site and the app read as
+ * one product.
+ *
+ * Green has two jobs, as in the app: `--accent` (accent/brand, #34C759) fills
+ * buttons, and `--primary` (label/link, #1E8E4E) is green type. Meadow green
+ * as text on paper is 2.2:1; the link green passes at body size. Type on a
+ * green fill is `--on-accent` (label/on-brand), never white, for the same
+ * reason the app made that switch.
+ *
+ * SF Pro first, as in the app. It is a local face on every Apple device, so
+ * it never swaps in late; everyone else still gets the self-hosted Inter.
+ */
 :root {
-  --primary: #389e4b;
-  --primary-foreground: #fff;
-  --background: #fefefd;
-  --foreground: #222a25;
-  --muted-foreground: #737a75;
-  --border: #e7eae6;
-  font-family: 'Inter', 'Inter Fallback', sans-serif;
+  --primary: #1e8e4e;
+  --primary-foreground: #06210f;
+  --accent: #34c759;
+  --accent-hover: #2fb552;
+  --on-accent: #06210f;
+  --background: #fcfaf6;
+  --foreground: #0e130f;
+  --muted-foreground: #5d655f;
+  --border: #e0e2dd;
+  --surface: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Inter Fallback', sans-serif;
   color: var(--foreground);
   background: var(--background);
   font-synthesis: none;
@@ -194,7 +212,7 @@ input:focus-visible {
   overflow-x: clip;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(#389e4b09 .7px, transparent .7px) 0 0 / 7px 7px, var(--background);
+  background: radial-gradient(#1e8e4e09 .7px, transparent .7px) 0 0 / 7px 7px, var(--background);
 }
 
 /* The floating pill is the header, on every page. It was only ever applied on
@@ -400,7 +418,7 @@ input:focus-visible {
 
 .discord-icon:hover {
   color: var(--primary);
-  border-color: #389e4b55;
+  border-color: #1e8e4e55;
   background: #f3f9f1;
 }
 
@@ -444,12 +462,71 @@ input:focus-visible {
 }
 
 .button-primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
 .button-primary:hover {
-  background: #2d853e;
+  background: var(--accent-hover);
+}
+
+/*
+ * The app's full-size actions (MeadowPrimaryButton, MeadowDarkButton): a
+ * rounded rectangle with the 20pt continuous corner, not a capsule, 17pt
+ * semibold, 52pt tall. Compact controls such as the header pill stay capsules,
+ * the way iOS 26 draws them.
+ */
+.button-app {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 20px;
+  border: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background 150ms;
+}
+
+.button-app:active {
+  transform: scale(0.97);
+}
+
+.button-app-light {
+  background: #fff;
+  color: #000;
+}
+
+.button-app-light:hover {
+  background: #f2f2f2;
+}
+
+.button-app-dark {
+  background: #000;
+  color: #fff;
+}
+
+.button-app-dark:hover {
+  background: #1c1c1e;
+}
+
+.button-app-green {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-app-green:hover {
+  background: var(--accent-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button-app:active {
+    transform: none;
+  }
 }
 
 .mobile-toggle {

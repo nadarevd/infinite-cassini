@@ -9,7 +9,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "What is a seed?",
     answer:
-      "A seed is a song someone plants at their real location, with an optional personal note. It shows on your map as an unopened seed once you are within 150 metres. Within 80 metres you can see which song it is and hear a 30-second preview, and within 50 metres you can collect it.",
+      "A seed is a song someone plants at their real location, with an optional personal note. Within 500 metres it shows on your map as a mystery. Walk within 50 metres and the song reveals itself for good: you can hear a 30-second preview and collect it.",
   },
   {
     question: "Do I need an Apple Music subscription?",
@@ -19,7 +19,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "Is collecting really free?",
     answer:
-      "Yes. There is no daily collecting limit and no garden cap. Free accounts also get ten plants each week, and those seeds stay in the world for seven days.",
+      "Yes. There is no collecting limit and no garden cap, and the beta costs nothing. Every seed stays on the map for seven days, and anyone who collects it keeps it.",
   },
   {
     question: "Can I browse songs in another city?",
@@ -29,12 +29,12 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "What happens when a seed expires?",
     answer:
-      "It disappears from the discovery map, but anyone who collected it keeps it in their garden. Free seeds last seven days; seeds planted with Meadow+ last thirty days.",
+      "After seven days it disappears from the map, but anyone who collected it keeps it in their garden.",
   },
   {
     question: "When can I get Meadow?",
     answer:
-      "Right now, through the public beta on TestFlight. Install Apple's free TestFlight app on your iPhone, then open the Meadow invite link from this site. There is no App Store listing yet, and Android is not currently planned.",
+      "Right now, through the public beta on TestFlight. Install Apple's free TestFlight app on an iPhone with iOS 26.2 or later, then open the Meadow invite link from this site. There is no App Store listing yet, and Android is not currently planned.",
   },
 ];
 

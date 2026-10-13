@@ -3,28 +3,44 @@
 The marketing site for **Meadow**, the iOS app in [`../Meadow`](../Meadow).
 Nuxt 4, static output, deployed to Cloudflare Pages.
 
-The homepage is implemented in `app/pages/index.vue`, with `DiscoveryHero.vue`
-providing the supplied illustrated meadow background video, the Meadow wordmark,
-and a launch CTA. Hero markers and the little-garden strip have been removed.
-The video loops muted without native controls; an accessible pause/play button
-is provided. Reduced motion starts with a locally extracted matching poster
-(`public/images/meadow-video-poster.jpg`) instead of downloading the video.
-The compact homepage navigation is fixed; other routes use a sticky header.
-The globe video remains on Product and Examples, not the homepage.
-Product, Features, Resources, Examples, Pricing, Login, and Sign Up each have
-their own Nuxt page. `app/app.vue` wraps routes in the shared `MeadowSite`
-header and footer. Inter is self-hosted through Fontsource; icons use Lucide's
-Vue package. `public/meadow-logo.svg` is copied unchanged from the Swift app's
+The homepage is implemented in `app/pages/index.vue`. `DiscoveryHero.vue` sets
+the app's welcome line ("Every song has a place.") and its white and black
+buttons over the illustrated meadow video, then stands three real app screens
+in the meadow with seed markers (`home/HomeSeedPin.vue`), a Liquid Glass toast
+and the auto-collect Lock Screen card (`home/HomeLiveActivity.vue`, drawn to
+the Figma frame "A · Collecting dark" on Meadow/External). The video loops
+muted without native controls; an accessible pause/play button is provided,
+and reduced motion keeps the still. The compact homepage navigation is fixed;
+other routes use a sticky header. Product, Features, Resources, Examples,
+Pricing, Login, and Sign Up each have their own Nuxt page. `app/app.vue` wraps
+routes in the shared `MeadowSite` header and footer. Type is SF Pro on Apple
+devices and self-hosted Inter elsewhere; icons use Lucide's Vue package.
+`public/meadow-logo.svg` is copied unchanged from the Swift app's
 `MeadowLogo.imageset` and displayed in dark ink using CSS.
 
-The homepage continues into `HomeSections.vue`: a perspective song carousel,
-planting and garden sections, monthly/yearly pricing, and FAQs. `SongCarousel.vue`
-uses bundled album artwork and fictional Toronto seed activity. Likes only change
-local example state. Arrow controls, keyboard arrows, and horizontal swipes navigate
-the cards. Automatic rotation pauses offscreen, on hover/focus, and in hidden tabs;
-reduced motion starts paused and disables transitions. Carousel colors inherit
-`--background`, `--foreground`, `--muted-foreground`, `--border`, and `--primary`
-so a future theme toggle can update the same tokens.
+Colours and buttons come from the app (`Meadow/Design/DesignSystem.swift`, the
+Figma "Meadow Colors" variables): `--accent` #34C759 fills, `--primary`
+#1E8E4E for green type, `--on-accent` #06210F on green, and `.button-app` for
+the app's 52pt, 20pt-corner actions.
+
+The homepage continues into `HomeSections.vue`: how it works
+(`home/HomeHowItWorks.vue`, the 500 m and 50 m rules from `GameRules`), the
+perspective song carousel, the "Music with an address" bento
+(`home/HomeWhyMeadow.vue`, with the app's own photographs, quest rank badges
+and marker skins), the Discord band and FAQs.
+
+App screens live in `public/images/app/phone-*.webp`: simulator captures of the
+demo world (`MEADOW_AUTOPILOT` scenes, dark appearance, 9:41 status bar)
+composited under the iPhone 16 Pro frame from the Figma iOS page, whose
+opening is exactly 1206×2622 at (72, 69) in the 1350×2760 frame. Recapture
+them when the app's look changes. `home/HomePhone.vue` serves the 480 and 960
+widths.
+
+`SongCarousel.vue` uses bundled album artwork and fictional Toronto seed
+activity. Likes only change local example state. Arrow controls, keyboard
+arrows, and horizontal swipes navigate the cards. Automatic rotation pauses
+offscreen, on hover/focus, and in hidden tabs; reduced motion starts paused and
+disables transitions.
 
 Navigation no longer exposes login/signup buttons. Acquisition CTAs use
 `AppStoreLink.vue`, which currently opens the public TestFlight beta
@@ -33,8 +49,11 @@ real listing before launch. The current `id0000000000` URL is intentionally a
 placeholder and does not resolve to Meadow.
 
 Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,
-with discovery (150 m), reveal (80 m), collection (50 m), and free planting
-(10/week) checked against `GameRules` in `Meadow/Models/Seed.swift`. Older
+but `GameRules` in `Meadow/Models/Seed.swift` wins where they disagree. As of
+0.3.0: seeds show as mysteries within 500 m and reveal for good, and can be
+collected, within 50 m; the weekly planting limit is switched off. The
+homepage follows these; Product, Resources, Pricing and the web demo still use
+the older 150/80/50 m and ten-a-week rules. Older
 native README claims about auth and subscriptions are stale. Do not market
 production notifications as an available feature.
 
@@ -74,8 +93,8 @@ Decide this before the first deploy, not after.
 ### 2. What the app actually is
 
 A song, left in a real place, found by walking there. You plant a track at a
-coordinate; somebody else sees an unopened seed within **150 metres**, learns
-the song within **80 metres**, and can take it within **50 metres**.
+coordinate; somebody else sees a mystery seed within **500 metres**, and
+learns the song and can take it within **50 metres** (0.3.0).
 
 Full detail in [`../app-explanation.md`](../app-explanation.md). Read it — it is
 current and it will stop you writing copy that describes a different product.

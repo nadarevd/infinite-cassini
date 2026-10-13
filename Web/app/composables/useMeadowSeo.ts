@@ -58,7 +58,7 @@ export function useMeadowSeo(options: MeadowSeoOptions) {
     twitterDescription: options.description,
     twitterImage: image,
     twitterImageAlt: imageAlt,
-    themeColor: '#389E4B',
+    themeColor: '#34C759',
     robots: options.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
   })
 

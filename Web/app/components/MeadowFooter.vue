@@ -45,7 +45,7 @@ onBeforeUnmount(() => { motion?.removeEventListener('change', updateMotion); obs
   <footer class="meadow-footer">
     <section ref="section" class="footer-invitation" aria-labelledby="footer-invitation-title">
       <video ref="video" :src="source" :poster="near ? '/images/footer-poster-1280.jpg' : undefined" muted autoplay loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true" @play="paused = false" @pause="paused = true" />
-      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />Plant up to ten songs a week, each kept on the map for seven days.</p><AppStoreLink class="button invitation-button">Join on TestFlight <ArrowRight :size="16" /></AppStoreLink></div>
+      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />Every song you plant stays on the map for seven days.</p><AppStoreLink class="button-app button-app-dark invitation-button">Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
       <button class="footer-motion" :aria-label="paused ? 'Play footer video' : 'Pause footer video'" :title="paused ? 'Play footer video' : 'Pause footer video'" @click="paused ? play() : video?.pause()"><Play v-if="paused" :size="16" /><Pause v-else :size="16" /></button>
     </section>
     <div class="footer-content">
@@ -66,8 +66,7 @@ onBeforeUnmount(() => { motion?.removeEventListener('change', updateMotion); obs
 .footer-invitation::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #f6ffe67a; }
 .invitation-copy h2 { font-size: 38px; font-weight: 500; line-height: 1.15; text-wrap: balance; }
 .invitation-copy p { font-size: 14px; line-height: 1.8; margin: 20px 0; }
-.invitation-button { background: #fff; color: #243c29; padding: 12px 24px; }
-.invitation-button:hover { background: #edfacd; }
+.invitation-copy h2 { font-weight: 700; letter-spacing: -0.035em; }
 .footer-motion { position: absolute; bottom: 20px; right: 24px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #ffffffa0; border-radius: 50%; background: #ffffff80; color: #23432a; }
 .footer-content { max-width: 1152px; margin: 0 auto; padding: 64px 32px 24px; }
 .footer-columns { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 32px; }
@@ -76,7 +75,7 @@ h3 { font-size: 16px; font-weight: 500; margin: 0 0 22px; color: #26322a; }
 nav { display: flex; flex-direction: column; align-items: flex-start; gap: 15px; }
 nav h3 { margin-bottom: 7px; }
 nav a, nav button, .contact-link { font-size: 12px; color: #6e796b; }
-a:hover { color: #389e4b; }
+a:hover { color: var(--primary); }
 .contact-link, .discord-link { display: inline-flex; gap: 9px; align-items: center; }
 .footer-legal { margin-top: 56px; padding: 18px 20px; background: #ffffff90; border-radius: 6px; display: flex; justify-content: space-between; gap: 20px; font-size: 10px; color: #838b7e; }
 .footer-legal > div { display: flex; gap: 26px; }
