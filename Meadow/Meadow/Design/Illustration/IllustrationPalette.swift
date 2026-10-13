@@ -20,6 +20,10 @@ enum IllustrationPalette {
     static let grass        = adaptive(dark: 0x3E9E60, light: 0x5FB876)
     static let flower       = adaptive(dark: 0xEDE6CC, light: 0xFFFFFF)
     static let flowerCenter = adaptive(dark: 0xE5B64A, light: 0xE5A93A)
+    static let blossom      = adaptive(dark: 0xF2A7B8, light: 0xF07E98)
+    /// Not a variable in the design: the rustle tuft's contact shadow, used
+    /// at 30% in both modes.
+    static let groundShadow = Color(red: 5 / 255, green: 26 / 255, blue: 13 / 255)
 
     private static func adaptive(dark: UInt32, light: UInt32) -> Color {
         Color(UIColor { traits in

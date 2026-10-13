@@ -1,8 +1,8 @@
 import Foundation
 import CoreLocation
 
-/// Where the closest seed is, roughly, for the empty map: "The nearest seed is
-/// 2.4 km away", and which way.
+/// Where the closest seed is, roughly, for the map's seed compass: how far,
+/// which way, and (033) the ~150 m area it is in, for the rustle.
 ///
 /// Deliberately coarse. The server (`nearest_seed`, 021) rounds the distance
 /// and gives one of eight compass points, so the answer helps somebody choose
@@ -11,10 +11,32 @@ import CoreLocation
 struct NearestSeed: Equatable, Decodable {
     var distanceMeters: Int
     var bearing: CompassPoint
+    /// Nil from a server without 033, and when the seed is already within
+    /// the collect radius: then the compass shows and nothing rustles.
+    var area: SeedArea?
 
     enum CodingKeys: String, CodingKey {
         case distanceMeters = "distance_m"
         case bearing
+        case areaLat = "area_lat", areaLng = "area_lng", areaRadius = "area_radius_m"
+    }
+
+    init(distanceMeters: Int, bearing: CompassPoint, area: SeedArea? = nil) {
+        self.distanceMeters = distanceMeters
+        self.bearing = bearing
+        self.area = area
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        distanceMeters = try container.decode(Int.self, forKey: .distanceMeters)
+        bearing = try container.decode(CompassPoint.self, forKey: .bearing)
+        // All three or none: half an area is no area.
+        if let lat = try container.decodeIfPresent(Double.self, forKey: .areaLat),
+           let lng = try container.decodeIfPresent(Double.self, forKey: .areaLng),
+           let radius = try container.decodeIfPresent(Int.self, forKey: .areaRadius) {
+            area = SeedArea(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), radiusMeters: Double(radius))
+        }
     }
 
     /// The server's rounding: 100 m steps under 10 km, whole kilometres
@@ -34,9 +56,28 @@ struct NearestSeed: Equatable, Decodable {
         DistanceText.format(Double(distanceMeters), locale: locale)
     }
 
-    var headline: String { "The nearest seed is \(distanceText()) away" }
+}
 
-    var directionText: String { "Head \(bearing.name)" }
+/// The ~150 m cell the nearest seed is in (033). The grid is fixed to the
+/// world, so asking again teaches nothing new about the seed's spot.
+struct SeedArea: Equatable {
+    var center: CLLocationCoordinate2D
+    var radiusMeters: Double
+
+    static func == (lhs: SeedArea, rhs: SeedArea) -> Bool {
+        lhs.center.latitude == rhs.center.latitude && lhs.center.longitude == rhs.center.longitude
+            && lhs.radiusMeters == rhs.radiusMeters
+    }
+
+    /// `meadow_area_cell` (033), for the demo world: rows of 150 m of
+    /// latitude, each cut into 150 m of longitude at the row's centre.
+    static func cell(containing point: CLLocationCoordinate2D) -> SeedArea {
+        let latStep = 150 / 111_320.0
+        let centerLat = ((point.latitude / latStep).rounded(.down) + 0.5) * latStep
+        let lngStep = 150 / (111_320.0 * max(cos(centerLat * .pi / 180), 0.01))
+        let centerLng = ((point.longitude / lngStep).rounded(.down) + 0.5) * lngStep
+        return SeedArea(center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLng), radiusMeters: 75)
+    }
 }
 
 /// One of eight compass points, as `nearest_seed` sends them.

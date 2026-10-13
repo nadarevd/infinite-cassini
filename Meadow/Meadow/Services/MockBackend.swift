@@ -286,7 +286,11 @@ final class MockBackend: MeadowBackend {
     // MARK: - Seeds
 
     func nearbySeeds(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [Seed] {
-        db.seeds
+        #if DEBUG
+        // The compass scene is an empty map with a seed further out.
+        if Autopilot.scene == .compass { return [] }
+        #endif
+        return db.seeds
             // Anonymous seeds live on only in collectors' gardens, never on
             // the map, exactly as the server's `nearby_seeds` filters them.
             .filter { $0.planterID != nil && !$0.isExpired() && $0.distance(from: coordinate) <= radius && !isHidden($0) }
@@ -394,6 +398,9 @@ final class MockBackend: MeadowBackend {
     /// What `nearest_seed` answers (021): the closest seed you could still
     /// go and collect, hidden ones excluded, coarsened by the same rules.
     func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed? {
+        #if DEBUG
+        if Autopilot.scene == .compass { return Autopilot.compassNearest(from: coordinate) }
+        #endif
         let nearest = db.seeds
             .filter { $0.planterID != nil && $0.planterID != db.me.id && !$0.isExpired()
                       && db.myCollections[$0.id] == nil && !isHidden($0) }
@@ -401,8 +408,11 @@ final class MockBackend: MeadowBackend {
             .filter { $0.metres <= 25_000 }
             .min { $0.metres < $1.metres }
         return nearest.map {
-            NearestSeed.coarsened(metres: $0.metres,
-                                  azimuth: CompassPoint.azimuth(from: coordinate, to: $0.seed.coordinate))
+            var answer = NearestSeed.coarsened(metres: $0.metres,
+                                               azimuth: CompassPoint.azimuth(from: coordinate, to: $0.seed.coordinate))
+            // 033: the area, unless the seed is collectable already.
+            if $0.metres > GameRules.collectRadius { answer.area = SeedArea.cell(containing: $0.seed.coordinate) }
+            return answer
         }
     }
 
