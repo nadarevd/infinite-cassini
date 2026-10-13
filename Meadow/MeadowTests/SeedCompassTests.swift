@@ -39,6 +39,45 @@ final class SeedCompassTests: XCTestCase {
         XCTAssertEqual(SeedCompass.state(hasLocation: true, collectable: nil, nearestOnMap: nil, hint: .unknown), .noSeeds)
     }
 
+    // MARK: - Only seeds you could still collect (compass bug: it pointed at collected seeds)
+
+    private let here = CLLocationCoordinate2D(latitude: 43.66, longitude: -79.39)
+    private let viewer = UUID()
+
+    /// A seed `north` metres north of `here`.
+    private func seed(north metres: Double, planter: UUID = UUID(), collected: Bool = false,
+                      expired: Bool = false) -> Seed {
+        var seed = Seed(id: UUID(), planterID: planter,
+                        track: MusicTrack(provider: .previewCatalog, providerTrackID: "1", title: "T", artistName: "A"),
+                        latitude: here.latitude + metres / 111_320, longitude: here.longitude, createdAt: .now,
+                        expiresAt: .now.addingTimeInterval(expired ? -60 : 3600))
+        seed.isCollectedByMe = collected
+        return seed
+    }
+
+    func testOnMapSkipsCollectedOwnAndExpired() {
+        let seeds = [seed(north: 10, collected: true), seed(north: 20, planter: viewer),
+                     seed(north: 30, expired: true), seed(north: 300, collected: true), seed(north: 900)]
+        let pick = SeedCompass.onMap(seeds, from: here, viewer: viewer)
+        XCTAssertNil(pick.collectable, "a collected, own or expired seed in reach is not 'in range'")
+        XCTAssertEqual(pick.nearest?.distanceMeters, 900, "points past the collected seed at 300 m")
+        XCTAssertEqual(pick.nearest?.bearing, .north)
+    }
+
+    func testOnMapPicksNearestUncollectedAndInRange() {
+        let near = seed(north: 20)
+        let pick = SeedCompass.onMap([seed(north: 5, collected: true), seed(north: 600), near], from: here, viewer: viewer)
+        XCTAssertEqual(pick.collectable?.id, near.id)
+    }
+
+    func testNeedsHintWhenNothingOnTheMapIsLeft() {
+        XCTAssertTrue(SeedCompass.needsHint([], viewer: viewer))
+        XCTAssertTrue(SeedCompass.needsHint([seed(north: 10, collected: true), seed(north: 20, planter: viewer),
+                                             seed(north: 30, expired: true)], viewer: viewer),
+                      "a map of collected seeds still asks the server for the next one")
+        XCTAssertFalse(SeedCompass.needsHint([seed(north: 10, collected: true), seed(north: 900)], viewer: viewer))
+    }
+
     func testDistanceLabelFitsTheBoardsCases() {
         let english = Locale(identifier: "en_CA")
         XCTAssertEqual(NearestSeed(distanceMeters: 400, bearing: .north).distanceText(locale: english), "400 m")
@@ -53,6 +92,10 @@ final class SeedCompassTests: XCTestCase {
                              hint: "Shows you and the seed's area on the map"))
         XCTAssertEqual(SeedCompass.speech(for: .pointing(NearestSeed(distanceMeters: 2_400, bearing: .south)), locale: english).value,
                        "2.4 kilometres, south")
+        XCTAssertEqual(SeedCompass.speech(for: .pointing(NearestSeed(distanceMeters: 12_000, bearing: .west)), locale: english).value,
+                       "12 kilometres, west")
+        XCTAssertEqual(SeedCompass.speech(for: .pointing(NearestSeed(distanceMeters: 300_000, bearing: .east)), locale: english).value,
+                       "300 kilometres, east")
         XCTAssertEqual(SeedCompass.speech(for: .noSeeds).value, "None known nearby")
         XCTAssertEqual(SeedCompass.speech(for: .locationOff).hint, "Opens Settings")
     }

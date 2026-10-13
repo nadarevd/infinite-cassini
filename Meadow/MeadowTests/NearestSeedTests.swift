@@ -17,6 +17,8 @@ final class NearestSeedTests: XCTestCase {
         XCTAssertEqual(NearestSeed.coarseDistance(9_949), 9_900)
         XCTAssertEqual(NearestSeed.coarseDistance(12_600), 13_000, "beyond 10 km, whole kilometres")
         XCTAssertEqual(NearestSeed.coarseDistance(20), 100, "never closer than 100 m")
+        XCTAssertEqual(NearestSeed.coarseDistance(99_400), 99_000)
+        XCTAssertEqual(NearestSeed.coarseDistance(304_900), 300_000, "beyond 100 km, 10 km steps (035)")
     }
 
     func testDistanceText() {
@@ -24,6 +26,8 @@ final class NearestSeedTests: XCTestCase {
         XCTAssertEqual(NearestSeed(distanceMeters: 2_400, bearing: .north).distanceText(locale: english), "2.4 km")
         XCTAssertEqual(NearestSeed(distanceMeters: 1_000, bearing: .north).distanceText(locale: english), "1 km")
         XCTAssertEqual(NearestSeed(distanceMeters: 13_000, bearing: .north).distanceText(locale: english), "13 km")
+        XCTAssertEqual(NearestSeed(distanceMeters: 300_000, bearing: .north).distanceText(locale: english), "300 km")
+        XCTAssertEqual(NearestSeed(distanceMeters: 1_200_000, bearing: .north).distanceText(locale: english), "1,200 km")
         let french = Locale(identifier: "fr_CA")
         XCTAssertEqual(NearestSeed(distanceMeters: 2_400, bearing: .north).distanceText(locale: french),
                        "2,4 km", "the decimal separator follows the locale")

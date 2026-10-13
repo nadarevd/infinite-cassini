@@ -36,7 +36,7 @@ protocol MeadowBackend: AnyObject {
     /// can have more than `GameRules.freeWeeklyDropLimit`).
     func plantingAllowance() async throws -> PlantingAllowance
     /// The closest seed you could go and find, coarse on purpose, for the
-    /// empty map. Nil when there is none within 25 km.
+    /// empty map. Nil when there is none (035: any distance).
     func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed?
     /// Every ~150 m area with seeds outside your discovery radius, nearest
     /// first, for the multi-area rustle (`seed_areas`, 034). Throws on a

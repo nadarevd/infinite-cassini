@@ -836,11 +836,12 @@ final class AppModel {
         }
     }
 
-    /// The empty map's hint (021). Asked only when nothing is in range, and
+    /// The compass's server answer (021). Asked only when nothing on the map
+    /// is left to collect (`SeedCompass.needsHint`), and
     /// at most every `NearestSeedPolicy.minimumInterval`, which keeps the app
     /// inside the server's 20 an hour however much somebody walks.
     private func refreshNearestSeed(around coordinate: CLLocationCoordinate2D) async {
-        guard nearbySeeds.isEmpty else { return }
+        guard SeedCompass.needsHint(nearbySeeds, viewer: backend.currentUserID) else { return }
         guard NearestSeedPolicy.shouldAsk(lastAskedAt: nearestAskedAt) else { return }
         nearestAskedAt = .now
         do {
@@ -998,6 +999,7 @@ final class AppModel {
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
                 markCollected(seed.id)
+                await refreshNearestSeed(around: coordinate)
                 collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
                                              artist: seed.track.artistName, artworkURL: seed.track.artworkURL)
                 toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
@@ -1021,6 +1023,9 @@ final class AppModel {
             nearbySeeds[index].pickUpCount += 1
             nearbySeeds[index].collectedAt = .now
         }
+        // The last answer may be this very seed: ask again, not on the timer.
+        nearestSeed = .unknown
+        nearestAskedAt = nil
         // The open player holds its own copy. An auto-collect while it is up
         // otherwise leaves a Collect button that can no longer do anything.
         if seedPlayer.seed?.id == seedID, seedPlayer.seed?.isCollectedByMe == false {

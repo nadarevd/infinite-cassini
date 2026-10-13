@@ -11,7 +11,7 @@ enum SeedCompass {
         case pointing(NearestSeed)
         /// A seed is collectable where you stand: tap collects it.
         case inRange(Seed)
-        /// Nothing known within 25 km, or not asked yet. Tip rests north, dimmed.
+        /// No uncollected seed known anywhere, or not asked yet. Tip rests north, dimmed.
         case noSeeds
         /// Without a location there is nothing to point from. Tap opens Settings.
         case locationOff
@@ -36,6 +36,30 @@ enum SeedCompass {
         if let nearestOnMap { return .pointing(nearestOnMap) }
         if case .seed(let nearest) = hint { return .pointing(nearest) }
         return .noSeeds
+    }
+
+    /// What the map's own seeds give the compass. Only seeds you could still
+    /// go and collect count: collected, your own and expired seeds stay on
+    /// the map (collected ones at half opacity) but are skipped, the same
+    /// rule `nearest_seed` applies on the server, so both picks agree.
+    static func onMap(_ seeds: [Seed], from here: CLLocationCoordinate2D, viewer: UUID,
+                      now: Date = .now) -> (collectable: Seed?, nearest: NearestSeed?) {
+        let reaches = seeds.map { (seed: $0, reach: $0.reach(from: here, viewer: viewer, now: now)) }
+        let collectable = reaches.first { $0.reach.isCollectable }?.seed
+        let nearest = reaches
+            .compactMap { pair in pair.reach.distance.map { (seed: pair.seed, metres: $0) } }
+            .min { $0.metres < $1.metres }
+            .map { NearestSeed.coarsened(metres: $0.metres,
+                                         azimuth: CompassPoint.azimuth(from: here, to: $0.seed.coordinate)) }
+        return (collectable, nearest)
+    }
+
+    /// Whether the compass needs the server's answer: nothing on the map is
+    /// still worth walking to. Asking only when the map was *empty* left a
+    /// map of collected seeds with no answer, or with a stale one pointing
+    /// at a seed already collected.
+    static func needsHint(_ seeds: [Seed], viewer: UUID, now: Date = .now) -> Bool {
+        seeds.allSatisfy { $0.reach(from: nil, viewer: viewer, now: now).isSettled }
     }
 
     /// Degrees the needle turns on screen: the bearing measured from the
@@ -119,7 +143,8 @@ enum SeedCompass {
         let usableHeight = max(Double(viewSize.height - 2 * padding), 1)
         let neededPerPoint = max(across / usableWidth, down / usableHeight)
         let distance = currentDistance * neededPerPoint / max(metersPerPoint, 0.0001)
-        return (center, min(max(distance, 300), 60_000))
+        // Up to 2,000 km: the nearest seed can be any distance away (035).
+        return (center, min(max(distance, 300), 2_000_000))
     }
 }
 

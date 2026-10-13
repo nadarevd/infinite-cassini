@@ -515,7 +515,7 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     /// Rounded and coarse on the server (`nearest_seed`, 021). An empty
-    /// answer means nothing findable within 25 km.
+    /// answer means no uncollected seed anywhere (035).
     func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed? {
         let rows: [NearestSeed] = try await rpc("nearest_seed",
                                                 body: Position(lat: coordinate.latitude, lon: coordinate.longitude))

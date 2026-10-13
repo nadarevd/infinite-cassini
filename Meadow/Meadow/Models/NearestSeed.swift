@@ -39,11 +39,11 @@ struct NearestSeed: Equatable, Decodable {
         }
     }
 
-    /// The server's rounding: 100 m steps under 10 km, whole kilometres
-    /// beyond, never below 100 m.
+    /// The server's rounding (035): 100 m steps under 10 km, whole
+    /// kilometres to 100 km, 10 km steps beyond, never below 100 m.
     static func coarseDistance(_ metres: CLLocationDistance) -> Int {
-        let rounded = metres < 10_000 ? (metres / 100).rounded() * 100 : (metres / 1_000).rounded() * 1_000
-        return max(100, Int(rounded))
+        let step: Double = metres < 10_000 ? 100 : metres < 100_000 ? 1_000 : 10_000
+        return max(100, Int((metres / step).rounded() * step))
     }
 
     static func coarsened(metres: CLLocationDistance, azimuth degrees: Double) -> NearestSeed {
@@ -128,7 +128,7 @@ enum CompassPoint: String, CaseIterable, Decodable {
 enum NearestSeedHint: Equatable {
     /// Not asked yet: show nothing rather than a guess.
     case unknown
-    /// Nothing findable within 25 km.
+    /// No uncollected seed anywhere (035; 021 and 033 stopped at 25 km).
     case nothingNearby
     case seed(NearestSeed)
 

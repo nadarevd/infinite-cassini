@@ -405,7 +405,6 @@ final class MockBackend: MeadowBackend {
             .filter { $0.planterID != nil && $0.planterID != db.me.id && !$0.isExpired()
                       && db.myCollections[$0.id] == nil && !isHidden($0) }
             .map { (seed: $0, metres: $0.distance(from: coordinate)) }
-            .filter { $0.metres <= 25_000 }
             .min { $0.metres < $1.metres }
         return nearest.map {
             var answer = NearestSeed.coarsened(metres: $0.metres,
