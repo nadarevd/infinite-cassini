@@ -65,7 +65,7 @@ struct MyProfileView: View {
             }
             #if DEBUG
             .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("settings") == true
-                                                     || AppModel.debugScreen == "zone")) { SettingsView() }
+                                                     || AppModel.debugScreen?.hasPrefix("zone") == true)) { SettingsView() }
             #endif
             .navigationDestination(item: $followList) { route in
                 FollowListView(direction: route.direction, userID: route.userID)
