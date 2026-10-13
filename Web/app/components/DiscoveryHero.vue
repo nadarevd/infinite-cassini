@@ -166,7 +166,7 @@ h1 {
 
 /* ---- Stage: phones, pins, the toast and the Lock Screen card ---- */
 .hero-stage { position: relative; z-index: 1; width: min(1180px, 100%); height: 700px; margin: 56px auto 0; }
-.phones { position: absolute; inset: 0; }
+.phones { position: absolute; inset: 0; top: 40px; }
 .phone { position: absolute; top: 0; left: 50%; filter: drop-shadow(0 30px 40px #0b2a1c47); }
 /* Measured from the SpeakSilq reference: the centre phone upright and in
    front; the left one lower, turned -14deg and tucked behind; the right one
