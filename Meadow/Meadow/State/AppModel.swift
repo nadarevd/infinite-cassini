@@ -132,6 +132,10 @@ final class AppModel {
         /// Where auto-plant never plants. Nil until set; Meadow has no other
         /// idea of where home is (`homePlace` is a feed room, not a spot).
         var autoPlantHome: AutoPlantRule.HomeZone?
+        /// The multi-area rustle experiment (`RustlePatches`). On by default
+        /// in development builds only, so the owner can compare it with the
+        /// single patch from the map's tools menu.
+        var multiRustle = FeatureFlags.isDevelopment
 
         init() {}
 
@@ -166,6 +170,7 @@ final class AppModel {
             mapCamera            = value(.mapCamera, nil)
             autoPlant            = value(.autoPlant, false)
             autoPlantHome        = value(.autoPlantHome, nil)
+            multiRustle          = value(.multiRustle, FeatureFlags.isDevelopment)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
@@ -436,6 +441,10 @@ final class AppModel {
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
     private var nearestAskedAt: Date?
+    /// `seed_areas` (034): nil until it answers, and whenever it is missing
+    /// or fails, which leaves the rustle on the nearest area alone.
+    private(set) var seedAreas: [SeedArea]?
+    private var seedAreasAsked: (at: Date, from: CLLocationCoordinate2D)?
     /// The quest board, claims and celebrations. See there.
     private(set) var quests: QuestCenter
     private(set) var activity: [DailyActivity] = []
@@ -782,6 +791,34 @@ final class AppModel {
             return
         }
         await refreshNearestSeed(around: coordinate)
+        await refreshSeedAreas(around: coordinate)
+    }
+
+    /// Turns the multi-area rustle on or off, asking for its areas at once.
+    func setMultiRustle(_ on: Bool) {
+        settings.multiRustle = on
+        seedAreas = nil
+        seedAreasAsked = nil
+        guard on, let here = location.currentCoordinate else { return }
+        Task { await refreshSeedAreas(around: here) }
+    }
+
+    /// The multi-area rustle's areas, on the nearby fetch's cadence and
+    /// inside `seed_areas`' own limit (`RustlePatches.shouldAsk`). Decoration
+    /// nobody asked for, so never a toast: a server without 034 falls back
+    /// to the nearest area, and a refusal (MW429 slow down, MW430 location
+    /// jump) or a network error keeps the last good areas.
+    private func refreshSeedAreas(around coordinate: CLLocationCoordinate2D) async {
+        guard settings.multiRustle else { return }
+        guard RustlePatches.shouldAsk(last: seedAreasAsked, here: coordinate) else { return }
+        seedAreasAsked = (.now, coordinate)
+        do {
+            seedAreas = try await backend.seedAreas(around: coordinate, radius: RustlePatches.fetchRadius)
+        } catch MeadowBackendError.unsupported {
+            seedAreas = nil
+        } catch {
+            // Kept as they are.
+        }
     }
 
     /// A still phone sends no more fixes, so a refused fetch (the server's
@@ -1208,6 +1245,8 @@ final class AppModel {
         allowance = .standard
         nearestSeed = .unknown
         nearestAskedAt = nil
+        seedAreas = nil
+        seedAreasAsked = nil
         quests.clear()
         homePlace = nil
         UserDefaults.standard.removeObject(forKey: ActivityFeed.showsEveryoneKey)

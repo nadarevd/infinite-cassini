@@ -22,4 +22,11 @@ extension AppModel {
         guard case .pointing(let nearest) = seedCompass else { return nil }
         return nearest.area
     }
+
+    /// Every area to rustle: with the experiment on, each `seed_areas` cell
+    /// (plus the nearest seed's); off, or without 034, the nearest alone.
+    var rustleAreas: [SeedArea] {
+        guard settings.multiRustle else { return rustleArea.map { [$0] } ?? [] }
+        return RustlePatches.areas(fetched: seedAreas, nearest: rustleArea)
+    }
 }

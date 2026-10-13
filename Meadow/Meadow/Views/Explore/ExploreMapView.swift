@@ -49,6 +49,9 @@ struct ExploreMapView: View {
     @State private var liveCamera = MapLiveCamera()
     /// Bumped when the compass tap lands, so the area rustles once.
     @State private var rustleBurst = 0
+    /// The settled camera's region, for mounting only the rustle patches on
+    /// screen. Not updated mid-gesture, so a pan re-renders nothing.
+    @State private var settledRegion: MKCoordinateRegion?
 
     /// Marker size in points; seeds closer together than this on screen merge.
     private static let clusterRadiusPoints: Double = 46
@@ -92,11 +95,13 @@ struct ExploreMapView: View {
             }
 
             // Under the markers: decoration, never in the way of a tap.
-            if let area = model.rustleArea {
-                Annotation("", coordinate: area.center, anchor: .center) {
+            ForEach(rustlePatches) { patch in
+                Annotation("", coordinate: patch.area.center, anchor: .center) {
                     RustleAreaView(zoom: Rustle.Zoom(spanMeters: metersPerPoint * mapWidth),
-                                   radiusPoints: area.radiusMeters / max(metersPerPoint, 0.01),
-                                   isCovered: isMapCovered, camera: liveCamera, burst: rustleBurst)
+                                   radiusPoints: patch.area.radiusMeters / max(metersPerPoint, 0.01),
+                                   isCovered: isMapCovered, camera: liveCamera,
+                                   burst: patch.isNearest ? rustleBurst : 0,
+                                   animates: patch.animates, isNearest: patch.isNearest)
                 }
                 .annotationTitles(.hidden)
             }
@@ -169,6 +174,7 @@ struct ExploreMapView: View {
             // accurate enough to decide whether two markers would collide.
             let metresTall = context.region.span.latitudeDelta * 111_000
             metersPerPoint = mapHeight > 0 ? metresTall / mapHeight : 1
+            settledRegion = context.region
             guard hasPlacedCamera else { return }
             cameraDistance = context.camera.distance
             cameraPitch = context.camera.pitch
@@ -492,6 +498,9 @@ struct ExploreMapView: View {
 
             if FeatureFlags.simulateWalk {
             Divider()
+            Toggle(isOn: Binding(get: { model.settings.multiRustle }, set: { model.setMultiRustle($0) })) {
+                Label("Rustle every area", systemImage: "leaf")
+            }
             Button {
                 if model.location.isSimulating {
                     model.location.stopSimulation()
@@ -661,6 +670,14 @@ struct ExploreMapView: View {
         return SeedCompassButton(state: state, camera: liveCamera, action: compassTapped)
             .onChange(of: state) { _, new in showCompassIntroIfNeeded(new) }
             .onAppear { showCompassIntroIfNeeded(state) }
+    }
+
+    /// The rustle patches to mount: on screen, apart, at most
+    /// `RustlePatches.maxAnimating` gusting. One, the nearest, with the
+    /// experiment off.
+    private var rustlePatches: [RustlePatches.Patch] {
+        RustlePatches.patches(model.rustleAreas, nearest: model.rustleArea, region: settledRegion,
+                              metersPerPoint: metersPerPoint)
     }
 
     /// A sheet, the open player or a menu is over the map: the rustle waits.

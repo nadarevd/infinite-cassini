@@ -416,6 +416,14 @@ final class MockBackend: MeadowBackend {
         }
     }
 
+    /// What `seed_areas` answers (034), over the same seeds `nearest_seed`
+    /// would point at.
+    func seedAreas(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [SeedArea] {
+        let findable = db.seeds.filter { $0.planterID != nil && $0.planterID != db.me.id && !$0.isExpired()
+                                         && db.myCollections[$0.id] == nil && !isHidden($0) }
+        return RustlePatches.cells(of: findable.map(\.coordinate), around: coordinate, radius: radius)
+    }
+
     // MARK: - Social
 
     func setLiked(_ liked: Bool, seedID: UUID) async throws {

@@ -130,6 +130,12 @@ disagree, the code wins and you fix this file.
 - Ambient map motion draws in one `Canvas` per tuft inside a
   `TimelineView(.animation(paused:))` that is paused at rest, and does not
   take `MarkerMotionStage`, so it never stops a marker's select motion.
+- Which rustle patches mount and gust (on screen, merged when they would
+  overlap, at most `RustlePatches.maxAnimating` gusting) is decided in
+  `RustlePatches` from the settled camera region, never per frame.
+- An RPC the app can ship before (a decoration like `seed_areas`) maps
+  PostgREST's missing-function codes to `MeadowBackendError.unsupported`
+  and falls back silently; other refusals keep the last good answer.
 
 ## SQLSTATEs
 

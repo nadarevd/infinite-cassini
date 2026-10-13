@@ -27,6 +27,13 @@ enum Rustle {
     /// The first gust after Explore appears.
     static let firstDelay: Double = 1.2
 
+    /// With many patches (`RustlePatches`), each starts somewhere inside one
+    /// interval, so their 6–10 s cadences never gust in step. The nearest
+    /// patch keeps the single patch's first gust.
+    static func firstDelay<G: RandomNumberGenerator>(isNearest: Bool, using generator: inout G) -> Double {
+        isNearest ? firstDelay : firstDelay + Double.random(in: 0..<interval.upperBound, using: &generator)
+    }
+
     /// Tufts take turns: each cycle the next one leads.
     static func nextTurn(after turn: Int, tuftCount: Int) -> Int {
         tuftCount > 0 ? (turn + 1) % tuftCount : 0

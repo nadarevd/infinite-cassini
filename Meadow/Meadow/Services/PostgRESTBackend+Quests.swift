@@ -3,8 +3,9 @@ import Foundation
 // Quests through 028's RPCs. In their own file because PostgRESTBackend.swift
 // is already past the line limit.
 extension PostgRESTBackend {
-    /// PostgREST's answer for an RPC it has never heard of: 028 not applied.
-    private static let missingFunctionCodes: Set<String> = ["PGRST202", "42883"]
+    /// PostgREST's answer for an RPC it has never heard of: 028 (or 034's
+    /// `seed_areas`) not applied.
+    static let missingFunctionCodes: Set<String> = ["PGRST202", "42883"]
 
     /// Runs a quest request, turning "no such function" into `unsupported`
     /// so the app can ship before the migration does.

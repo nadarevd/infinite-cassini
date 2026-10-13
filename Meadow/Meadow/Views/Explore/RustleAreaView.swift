@@ -15,6 +15,11 @@ struct RustleAreaView: View {
     var camera: MapLiveCamera
     /// Bumped by the compass tap: every tuft gusts once, centre first.
     var burst: Int
+    /// Off for patches past `RustlePatches.maxAnimating`: drawn, never gusting.
+    var animates = true
+    /// The nearest area keeps the single patch's first gust; the others start
+    /// at random so their cadences do not line up.
+    var isNearest = true
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,6 +33,7 @@ struct RustleAreaView: View {
         var covered: Bool
         var phase: ScenePhase
         var count: Int
+        var animates: Bool
     }
 
     var body: some View {
@@ -47,7 +53,8 @@ struct RustleAreaView: View {
         // still long enough to be averaged into the seed's spot.
         .onAppear(perform: scatter)
         .onChange(of: zoom.tuftCount) { scatter() }
-        .task(id: Conditions(covered: isCovered, phase: scenePhase, count: zoom.tuftCount)) { await runCadence() }
+        .task(id: Conditions(covered: isCovered, phase: scenePhase, count: zoom.tuftCount,
+                                    animates: animates)) { await runCadence() }
         .onChange(of: burst) { playCycle() }
     }
 
@@ -88,8 +95,9 @@ struct RustleAreaView: View {
     }
 
     private func runCadence() async {
+        guard animates else { return }
         var generator = SystemRandomNumberGenerator()
-        var delay = Rustle.firstDelay
+        var delay = Rustle.firstDelay(isNearest: isNearest, using: &generator)
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(delay))
             delay = Rustle.nextDelay(using: &generator)

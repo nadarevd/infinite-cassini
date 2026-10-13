@@ -522,6 +522,23 @@ final class PostgRESTBackend: MeadowBackend {
         return rows.first
     }
 
+    private struct AreaQuery: Encodable {
+        var lat: Double
+        var lon: Double
+        var radius_m: Int
+    }
+
+    func seedAreas(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [SeedArea] {
+        do {
+            let rows: [SeedAreaRow] = try await rpc("seed_areas", body: AreaQuery(lat: coordinate.latitude,
+                                                                                 lon: coordinate.longitude,
+                                                                                 radius_m: Int(radius)))
+            return rows.compactMap(\.area)
+        } catch BackendError.constraint(let code, _) where Self.missingFunctionCodes.contains(code) {
+            throw MeadowBackendError.unsupported("seed_areas")
+        }
+    }
+
     /// The map and the seed sheet still speak in seed ids. A planted seed's
     /// activity id is that same id, so this is the same row — not a parallel
     /// one that would let the two counts drift apart.

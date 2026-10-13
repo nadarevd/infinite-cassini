@@ -38,6 +38,10 @@ protocol MeadowBackend: AnyObject {
     /// The closest seed you could go and find, coarse on purpose, for the
     /// empty map. Nil when there is none within 25 km.
     func nearestSeed(to coordinate: CLLocationCoordinate2D) async throws -> NearestSeed?
+    /// Every ~150 m area with seeds outside your discovery radius, nearest
+    /// first, for the multi-area rustle (`seed_areas`, 034). Throws on a
+    /// server without it; the map then rustles the nearest area only.
+    func seedAreas(around coordinate: CLLocationCoordinate2D, radius: CLLocationDistance) async throws -> [SeedArea]
     /// One seed by id. Needed wherever something refers to a seed it does not
     /// carry — a notification row holds an id and a song title, which is
     /// enough to describe the seed and not enough to open it.
