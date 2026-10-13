@@ -54,6 +54,8 @@ final class QuestCenter {
     private(set) var claimedThisOpen: Set<String> = []
     private(set) var claiming: Set<String> = []
     var celebration: QuestCelebration?
+    /// The quest whose claim opened `celebration`, shown with its mission art.
+    private(set) var celebratedQuest: Quest?
     var toast: QuestToast?
     /// Set by a toast tap: the sheet scrolls to this quest once it opens.
     var scrollTarget: String?
@@ -148,6 +150,7 @@ final class QuestCenter {
         self.board = board
         xpLanded += 1
         guard result.level > result.previousLevel else { return }
+        celebratedQuest = board.quests.first { $0.id == id }
         if let tier = result.newTier {
             celebration = .tierUp(tier, level: result.level)
         } else {
@@ -173,6 +176,7 @@ final class QuestCenter {
         load = .idle
         claimedThisOpen = []
         celebration = nil
+        celebratedQuest = nil
         toast = nil
         announced = []
         UserDefaults.standard.removeObject(forKey: Self.announcedKey)
@@ -181,11 +185,12 @@ final class QuestCenter {
     #if DEBUG
     /// Autopilot screenshots: a fixed board, as the Figma frames draw it.
     func showFixture(_ board: QuestBoard, load: Load = .loaded, keep: Set<String> = [],
-                     celebration: QuestCelebration? = nil) {
+                     celebration: QuestCelebration? = nil, celebratedQuest: Quest? = nil) {
         self.board = board
         self.load = load
         claimedThisOpen = keep
         self.celebration = celebration
+        self.celebratedQuest = celebratedQuest
         QuestFactory.rewardsAreGranted = board.grantsRewards
     }
     #endif

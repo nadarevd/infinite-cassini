@@ -1315,7 +1315,8 @@ final class AppModel {
         #if DEBUG
         if let frame = Autopilot.questsFrame {
             quests.showFixture(QuestFixtures.board(frame), load: frame == .offline ? .failed : .loaded,
-                               keep: QuestFixtures.keptClaims, celebration: QuestFixtures.celebration(frame))
+                               keep: QuestFixtures.keptClaims, celebration: QuestFixtures.celebration(frame),
+                               celebratedQuest: QuestFixtures.celebratedQuest(frame))
             if frame == .scrolled { quests.scrollTarget = "genres-3" }
             return
         }

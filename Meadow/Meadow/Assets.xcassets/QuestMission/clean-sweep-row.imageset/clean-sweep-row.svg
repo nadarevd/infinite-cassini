@@ -1,0 +1,29 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Clean Sweep, State=Active, Size=Row">
+<circle id="Badge Frame" cx="16" cy="16" r="16" fill="#FFC93C"/>
+<circle id="Rim Shade" cx="15.9993" cy="16" r="14.8333" fill="#C8901A"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="2.33398" y="2.33331" width="27.3333" height="27.3333" rx="13.6667" fill="#2A210A"/>
+<g id="Mission Scene">
+<ellipse id="Petal Walk" cx="16" cy="11.3334" rx="3" ry="4.66667" fill="#2EC4B6"/>
+<ellipse id="Petal Plant" cx="20.438" cy="14.5579" rx="3" ry="4.66667" transform="rotate(72 20.438 14.5579)" fill="#5BD05F"/>
+<ellipse id="Petal Collect" cx="18.7421" cy="19.7754" rx="3" ry="4.66667" transform="rotate(144 18.7421 19.7754)" fill="#F2A23A"/>
+<ellipse id="Petal Like" cx="13.2574" cy="19.7754" rx="3" ry="4.66667" transform="rotate(-144 13.2574 19.7754)" fill="#FF6F91"/>
+<ellipse id="Petal Listen" cx="11.5626" cy="14.5579" rx="3" ry="4.66667" transform="rotate(-72 11.5626 14.5579)" fill="#9B7BFF"/>
+<circle id="Centre" cx="15.9993" cy="16" r="3.33333" fill="#FFC93C"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M1.5918 10.7557C3.53096 5.4279 8.25186 1.60499 13.8664 0.815918" stroke="white" stroke-opacity="0.32" stroke-width="1.16667" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="2.33398" y="2.33331" width="27.3333" height="27.3333" rx="13.6667" fill="white"/>
+</clipPath>
+</defs>
+</svg>

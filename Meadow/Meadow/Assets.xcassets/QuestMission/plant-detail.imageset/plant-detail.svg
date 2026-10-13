@@ -1,0 +1,32 @@
+<svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Plant, State=Active, Size=Detail">
+<circle id="Badge Frame" cx="48" cy="48" r="48" fill="#5BD05F"/>
+<circle id="Rim Shade" cx="48" cy="48" r="44.5" fill="#2F9A3F"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="#0F2A18"/>
+<g id="Mission Scene">
+<path id="Soil" d="M10 74C28 62 68 62 86 74L96 96H0L10 74Z" fill="#6B4226" stroke="black"/>
+<path id="Soil Shade" d="M10 74C28 62 68 62 86 74C66 70 30 70 10 74Z" fill="#8A5A34" stroke="black"/>
+<path id="Stem" d="M47.9991 70C47.9991 62 46.9991 54 47.9991 46" stroke="#4FBF4A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Leaf Left" d="M48 54C40 42 28 41 22 45C28 55 40 58 48 54Z" fill="#7BE36A" stroke="black"/>
+<path id="Leaf Right" d="M48 49C54 36 66 33 74 37C70 48 58 53 48 49Z" fill="#56C94E" stroke="black"/>
+<path id="Vein Left" d="M46 53C38 49 31 47 26 46" stroke="#4FBF4A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Vein Right" d="M50 48C57 44 64 40 70 38" stroke="#3FA43C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse id="Note Head" cx="65.9991" cy="26" rx="3.4" ry="2.6" transform="rotate(20 65.9991 26)" fill="#D9F7C8"/>
+<path id="Note Stem" d="M69 25V15L74 17" stroke="#D9F7C8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M4.77344 32.2671C10.5909 16.2836 24.7536 4.81489 41.5973 2.44766" stroke="white" stroke-opacity="0.32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="white"/>
+</clipPath>
+</defs>
+</svg>

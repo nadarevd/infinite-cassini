@@ -19,6 +19,9 @@ struct QuestCelebrationView: View {
             }
             .frame(minHeight: 220, maxHeight: 400)
             copy.fixedSize(horizontal: false, vertical: true)
+            if let quest = model.quests.celebratedQuest {
+                ClaimedQuestRow(quest: quest, landed: landed).padding(.top, 24)
+            }
             Spacer(minLength: 16)
             footer
         }
@@ -108,6 +111,44 @@ struct QuestCelebrationView: View {
                     .foregroundStyle(Meadow.link)
             }
         }
+    }
+}
+
+/// The claim that crossed the level: its 96 pt mission art with the
+/// Completed check (Figma `Quest/Mission Art`, Detail), landing with the ring.
+private struct ClaimedQuestRow: View {
+    var quest: Quest
+    var landed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(QuestMissionFamily(questID: quest.id).assetName(detail: true))
+                .resizable()
+                .frame(width: 96, height: 96)
+                .overlay(alignment: .bottomTrailing) { check.offset(x: 2) }
+                .scaleEffect(landed || reduceMotion ? 1 : 0.8)
+                .opacity(landed ? 1 : 0)
+                .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.5), value: landed)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Quest complete").font(.footnote).foregroundStyle(.secondary)
+                Text(quest.title).font(.title3.weight(.semibold))
+                Text("+\(quest.xp) XP").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The Completed variant's state mark: 30 pt, a 3 pt rim in the sheet's colour.
+    private var check: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(Meadow.onBrand)
+            .frame(width: 30, height: 30)
+            .background(Meadow.accent, in: Circle())
+            .overlay(Circle().stroke(Meadow.Quest.sheet, lineWidth: 3))
     }
 }
 

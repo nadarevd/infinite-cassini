@@ -1,0 +1,32 @@
+<svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Collect, State=Active, Size=Detail">
+<circle id="Badge Frame" cx="48" cy="48" r="48" fill="#F2A23A"/>
+<circle id="Rim Shade" cx="48" cy="48" r="44.5" fill="#B86E1E"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="#2B1A0C"/>
+<g id="Mission Scene">
+<path id="Handle" d="M28 56C28 28 68 28 68 56" stroke="#A86A2A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse id="Seed 1" cx="37.0006" cy="51" rx="5" ry="7.5" transform="rotate(25 37.0006 51)" fill="#F7C46B"/>
+<ellipse id="Seed 2" cx="48" cy="47" rx="5" ry="7.5" fill="#F7C46B"/>
+<ellipse id="Seed 3" cx="59" cy="51" rx="5" ry="7.5" transform="rotate(-25 59 51)" fill="#F7C46B"/>
+<path id="Seed Seam" d="M48 41C46 45 46 49 48 53" stroke="#C98A3A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Basket Body" d="M22 58H74L67 83C66 86 64 87 61 87H35C32 87 30 86 29 83L22 58Z" fill="#D39248" stroke="black"/>
+<path id="Weave" d="M26 67H70M28 75H68" stroke="#A86A2A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Weave Ribs" d="M38 59L40 86M48 59V86M58 59L56 86" stroke="#B97A36" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Basket Rim" d="M22 54H74C76 54 77 55 77 57V59C77 61 76 62 74 62H22C20 62 19 61 19 59V57C19 55 20 54 22 54Z" fill="#9C6326" stroke="black"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M4.77344 32.2671C10.5909 16.2836 24.7536 4.81489 41.5973 2.44766" stroke="white" stroke-opacity="0.32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="7" y="7" width="82" height="82" rx="41" fill="white"/>
+</clipPath>
+</defs>
+</svg>

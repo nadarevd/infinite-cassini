@@ -1,0 +1,29 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Quest / Mission Art">
+<g id="Quest/Mission Art">
+<g id="Family=Collect, State=Active, Size=Row">
+<circle id="Badge Frame" cx="16" cy="16" r="16" fill="#F2A23A"/>
+<circle id="Rim Shade" cx="15.9993" cy="16" r="14.8333" fill="#B86E1E"/>
+<g id="Inner Surface">
+<g clip-path="url(#clip0_280_14)">
+<rect x="2.33398" y="2.33334" width="27.3333" height="27.3333" rx="13.6667" fill="#2B1A0C"/>
+<g id="Mission Scene">
+<path id="Handle" d="M9.33398 18.6667C9.33398 9.33332 22.6673 9.33332 22.6673 18.6667" stroke="#A86A2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse id="Seed 1" cx="12.3339" cy="17" rx="2" ry="2.83333" transform="rotate(25 12.3339 17)" fill="#F7C46B"/>
+<ellipse id="Seed 2" cx="16" cy="15.6667" rx="2" ry="2.83333" fill="#F7C46B"/>
+<ellipse id="Seed 3" cx="19.6663" cy="17" rx="2" ry="2.83333" transform="rotate(-25 19.6663 17)" fill="#F7C46B"/>
+<path id="Basket Body" d="M7.33398 19.3333H24.6673L22.334 27.6667C22.0007 28.6667 21.334 29 20.334 29H11.6673C10.6673 29 10.0007 28.6667 9.66732 27.6667L7.33398 19.3333Z" fill="#D39248" stroke="black" stroke-width="0.333333"/>
+<path id="Basket Rim" d="M7.33398 18H24.6673C25.334 18 25.6673 18.3333 25.6673 19V19.6667C25.6673 20.3333 25.334 20.6667 24.6673 20.6667H7.33398C6.66732 20.6667 6.33398 20.3333 6.33398 19.6667V19C6.33398 18.3333 6.66732 18 7.33398 18Z" fill="#9C6326" stroke="black" stroke-width="0.333333"/>
+</g>
+</g>
+</g>
+<path id="Highlight Detail" d="M1.5918 10.7557C3.53096 5.42787 8.25186 1.60496 13.8664 0.815887" stroke="white" stroke-opacity="0.32" stroke-width="1.16667" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_280_14">
+<rect x="2.33398" y="2.33334" width="27.3333" height="27.3333" rx="13.6667" fill="white"/>
+</clipPath>
+</defs>
+</svg>
