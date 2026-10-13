@@ -7,6 +7,10 @@ import CoreLocation
 /// The UI never knows which one it's talking to.
 @MainActor
 protocol MeadowBackend: AnyObject {
+    /// True when nearby seeds come from `nearby_seeds_v3` (036), so seeds out
+    /// to `GameRules.discoveryRadius` are drawn as mysteries.
+    var mapsMysteries: Bool { get }
+
     var currentUserID: UUID { get }
 
     /// Called once at startup (and when a first location fix arrives) so the
@@ -277,4 +281,8 @@ extension MeadowBackend {
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
         try await searchActivity(query, author: nil, limit: limit)
     }
+}
+
+extension MeadowBackend {
+    var mapsMysteries: Bool { true }
 }

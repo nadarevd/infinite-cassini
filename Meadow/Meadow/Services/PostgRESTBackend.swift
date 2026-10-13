@@ -20,6 +20,7 @@ final class PostgRESTBackend: MeadowBackend {
     /// Set once `nearby_seeds_v3` turned out to be missing (no 036), so the
     /// rest of the session goes straight to the old `nearby_seeds`.
     var lacksMysteryFunnel = false
+    var mapsMysteries: Bool { !lacksMysteryFunnel }
 
     /// Stand-in id while signed out. Nothing writable accepts it — RLS compares
     /// the JWT's `sub` claim, and an anonymous request carries none.

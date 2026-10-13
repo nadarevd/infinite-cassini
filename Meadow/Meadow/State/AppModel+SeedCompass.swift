@@ -19,7 +19,16 @@ extension AppModel {
     /// Every area to rustle: with the experiment on, each `seed_areas` cell
     /// (plus the nearest seed's); off, or without 034, the nearest alone.
     var rustleAreas: [SeedArea] {
-        guard settings.multiRustle else { return rustleArea.map { [$0] } ?? [] }
-        return RustlePatches.areas(fetched: seedAreas, nearest: rustleArea)
+        let areas = settings.multiRustle
+            ? RustlePatches.areas(fetched: seedAreas, nearest: rustleArea)
+            : rustleArea.map { [$0] } ?? []
+        // Inside the discovery radius seeds are drawn as mysteries, so a
+        // patch there (a stale answer from before the walk) would signal twice.
+        guard backend.mapsMysteries, let here = location.currentCoordinate else { return areas }
+        let mine = CLLocation(latitude: here.latitude, longitude: here.longitude)
+        return areas.filter {
+            mine.distance(from: CLLocation(latitude: $0.center.latitude, longitude: $0.center.longitude))
+                > GameRules.discoveryRadius
+        }
     }
 }
