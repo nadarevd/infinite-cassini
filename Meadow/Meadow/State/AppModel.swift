@@ -430,6 +430,10 @@ final class AppModel {
     private(set) var activity: [DailyActivity] = []
 
     private var lastFetchCoordinate: CLLocationCoordinate2D?
+    /// Fetches started, so only the newest answer lands. See `NearbyRefetch`.
+    private var nearbyFetchCount = 0
+    private var nearbyFailures = 0
+    private var nearbyRetry: Task<Void, Never>?
     private var bootstrapped = false
     private var communityTimer: Timer?
 
@@ -742,14 +746,44 @@ final class AppModel {
     func refreshNearby(force: Bool = false) async {
         guard let coordinate = location.currentCoordinate else { return }
         if !force, lastFetchCoordinate != nil { return }
+        nearbyFetchCount += 1
+        let fetch = nearbyFetchCount
         do {
-            nearbySeeds = try await backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius)
+            let seeds = try await backend.nearbySeeds(around: coordinate, radius: GameRules.discoveryRadius)
+            // A slower fetch from where you were must not overwrite this one.
+            guard NearbyRefetch.isCurrent(fetch: fetch, latestStarted: nearbyFetchCount) else { return }
+            nearbySeeds = seeds
             lastFetchCoordinate = coordinate
+            nearbyFailures = 0
+            nearbyRetry?.cancel()
+            nearbyRetry = nil
         } catch {
-            toasts.error(error.localizedDescription)
+            guard NearbyRefetch.isCurrent(fetch: fetch, latestStarted: nearbyFetchCount) else { return }
+            // Seeds from the last place that answered are not near you now.
+            if let here = location.currentCoordinate {
+                nearbySeeds = NearbyRefetch.keptAfterFailure(nearbySeeds, at: here)
+            }
+            if nearbyFailures == 0 { toasts.error(error.localizedDescription) }
+            nearbyFailures += 1
+            scheduleNearbyRetry()
             return
         }
         await refreshNearestSeed(around: coordinate)
+    }
+
+    /// A still phone sends no more fixes, so a refused fetch (the server's
+    /// location-jump check) would otherwise never be tried again.
+    private func scheduleNearbyRetry() {
+        nearbyRetry?.cancel()
+        guard let delay = NearbyRefetch.retryDelay(afterFailures: nearbyFailures) else {
+            nearbyRetry = nil
+            return
+        }
+        nearbyRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            await self.refreshNearby(force: true)
+        }
     }
 
     /// The empty map's hint (021). Asked only when nothing is in range, and
