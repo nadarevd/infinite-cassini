@@ -32,11 +32,12 @@ final class HomeZoneDraftTests: XCTestCase {
     // MARK: Points and metres
 
     func testScaleIsMetresBetweenTwoPointsOverTheirDistance() {
-        let a = CLLocationCoordinate2D(latitude: 45, longitude: -75)
-        let b = CLLocationCoordinate2D(latitude: 45, longitude: -74.99)
-        let metres = CLLocation(latitude: 45, longitude: -75).distance(from: CLLocation(latitude: 45, longitude: -74.99))
-        XCTAssertEqual(HomeZoneDraft.metresPerPoint(from: a, to: b, points: 100), metres / 100, accuracy: 0.0001)
-        XCTAssertEqual(HomeZoneDraft.metresPerPoint(from: a, to: b, points: 0), 0)
+        let start = CLLocationCoordinate2D(latitude: 45, longitude: -75)
+        let end = CLLocationCoordinate2D(latitude: 45, longitude: -74.99)
+        let metres = CLLocation(latitude: 45, longitude: -75)
+            .distance(from: CLLocation(latitude: 45, longitude: -74.99))
+        XCTAssertEqual(HomeZoneDraft.metresPerPoint(from: start, to: end, points: 100), metres / 100, accuracy: 0.0001)
+        XCTAssertEqual(HomeZoneDraft.metresPerPoint(from: start, to: end, points: 0), 0)
     }
 
     func testPointsAndMetresRoundTrip() {

@@ -94,9 +94,9 @@ struct HomeZoneEditor: View {
     /// Two points 100 pt apart at the pin give the map's scale wherever it is.
     private func measure(_ proxy: MapProxy, around centre: CGPoint) {
         let probe: CGFloat = 100
-        guard let a = proxy.convert(centre, from: .local),
-              let b = proxy.convert(CGPoint(x: centre.x + probe, y: centre.y), from: .local) else { return }
-        scale.metresPerPoint = HomeZoneDraft.metresPerPoint(from: a, to: b, points: probe)
+        guard let start = proxy.convert(centre, from: .local),
+              let end = proxy.convert(CGPoint(x: centre.x + probe, y: centre.y), from: .local) else { return }
+        scale.metresPerPoint = HomeZoneDraft.metresPerPoint(from: start, to: end, points: probe)
     }
 
     /// Home is wherever the pin is when the map comes to rest.

@@ -63,11 +63,11 @@ struct HomeZoneDraft: Equatable {
     /// The map's scale: metres per point, from two coordinates the map put
     /// `points` apart on screen. Measured from the map itself, so it holds at
     /// any zoom and latitude.
-    static func metresPerPoint(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D,
+    static func metresPerPoint(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D,
                                points: CGFloat) -> CLLocationDistance {
-        guard points > 0, CLLocationCoordinate2DIsValid(a), CLLocationCoordinate2DIsValid(b) else { return 0 }
-        let metres = CLLocation(latitude: a.latitude, longitude: a.longitude)
-            .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+        guard points > 0, CLLocationCoordinate2DIsValid(start), CLLocationCoordinate2DIsValid(end) else { return 0 }
+        let metres = CLLocation(latitude: start.latitude, longitude: start.longitude)
+            .distance(from: CLLocation(latitude: end.latitude, longitude: end.longitude))
         return metres / Double(points)
     }
 
