@@ -51,9 +51,13 @@ struct NearestSeed: Equatable, Decodable {
     }
 
     /// "400 m", "2.4 km", "12 km", through the app's one distance
-    /// formatter; the rounding already happened on the server.
+    /// formatter; the rounding already happened on the server. A whole
+    /// kilometre reads "1 km" as the compass does on board 03, not "1.0 km".
     func distanceText(locale: Locale = .current) -> String {
-        DistanceText.format(Double(distanceMeters), locale: locale)
+        guard distanceMeters >= 1_000, distanceMeters.isMultiple(of: 1_000) else {
+            return DistanceText.format(Double(distanceMeters), locale: locale)
+        }
+        return (distanceMeters / 1_000).formatted(.number.grouping(.automatic).locale(locale)) + " km"
     }
 
 }
