@@ -18,7 +18,9 @@ struct ExploreMapView: View {
     @State private var cameraPitch: Double = 0
     @State private var cameraHeading: Double = 0
     @State private var cameraCenter: CLLocationCoordinate2D?
-    @State private var isFollowing = true
+    @State private var follow = MapFollow()
+    private var isFollowing: Bool { follow.isFollowing }
+    @GestureState private var isTouchingMap = false
     /// False until the camera has been put on the person with the saved
     /// tilt, heading and zoom. Before that the map shows MapKit's flat
     /// `.automatic` world view, and adopting it would overwrite the saved
@@ -33,6 +35,8 @@ struct ExploreMapView: View {
     @State private var showQuests = false
     @State private var showAppleMusic = false
     @State private var showMapColours = false
+    @State private var showWalkPace = false
+    @State private var showNoPlantZone = false
     @State private var showInbox = false
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
@@ -183,10 +187,23 @@ struct ExploreMapView: View {
         // location fix jumped, so tapping the button often seemed to do
         // nothing. A real drag is the only signal that means "let me look
         // elsewhere"; pinches and rotations keep following.
+        //
+        // Distance zero so the touch is known from the first point: while a
+        // finger is down no fix moves the camera (`MapFollow`). Fixes used to
+        // animate it under the finger, which cancelled the pan before it
+        // reached the threshold, so during a simulated walk the map would
+        // not let go for seconds.
         .simultaneousGesture(
-            DragGesture(minimumDistance: 12).onChanged { _ in
-                if isFollowing { isFollowing = false }
-            })
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    follow.touchMoved(distance: hypot(drag.translation.width, drag.translation.height))
+                }
+                // `@GestureState` resets when MapKit cancels the touch too,
+                // which `onEnded` never hears about.
+                .updating($isTouchingMap) { _, touching, _ in touching = true })
+        .onChange(of: isTouchingMap) { _, touching in
+            if !touching { follow.touchEnded() }
+        }
         // The camera shape comes back from the last session; the centre is
         // always where the person is now (see `SavedMapCamera`).
         .onAppear {
@@ -205,8 +222,10 @@ struct ExploreMapView: View {
         }
         .onChange(of: model.location.currentCoordinate) { _, newValue in
             guard let coordinate = newValue else { return }
-            if isFollowing {
-                withAnimation(.easeInOut(duration: 0.4)) {
+            if follow.followsFix {
+                // Never longer than the gap between fixes, so one move ends
+                // before the next starts.
+                withAnimation(.easeInOut(duration: min(0.4, model.location.walkPace.interval))) {
                     camera = .camera(MapCamera(centerCoordinate: coordinate,
                                                distance: cameraDistance,
                                                heading: cameraHeading,
@@ -219,7 +238,7 @@ struct ExploreMapView: View {
         .onReceive(NotificationCenter.default.publisher(for: Autopilot.orbit)) { _ in
             guard Autopilot.scene == .reel, !model.settings.usesMeadowServer,
                   let center = model.location.currentCoordinate else { return }
-            isFollowing = false
+            follow.stop()
             withAnimation(.easeInOut(duration: 1.15)) {
                 camera = .camera(MapCamera(centerCoordinate: center, distance: 650, heading: 24, pitch: 38))
             }
@@ -463,6 +482,14 @@ struct ExploreMapView: View {
                 }
             }
 
+            // Here as well as in Settings: people looked for it on the map,
+            // not three screens deep in Profile.
+            if model.canAutoPlant {
+                Toggle(isOn: autoPlantSelection) {
+                    Label("Auto-plant", systemImage: "music.note")
+                }
+            }
+
             if FeatureFlags.simulateWalk {
             Divider()
             Button {
@@ -470,11 +497,17 @@ struct ExploreMapView: View {
                     model.location.stopSimulation()
                 } else {
                     model.location.startSimulation()
-                    isFollowing = true
+                    follow.locate()
                 }
             } label: {
                 Label(model.location.isSimulating ? "Stop simulated walk" : "Simulate a walk",
                       systemImage: model.location.isSimulating ? "figure.walk.motion" : "testtube.2")
+            }
+            if model.location.isSimulating {
+                Button { showWalkPace = true } label: {
+                    Label("Walk speed", systemImage: "speedometer")
+                    Text(WalkPaceSheet.speedText(model.location.walkPace))
+                }
             }
             }
         } label: {
@@ -489,6 +522,42 @@ struct ExploreMapView: View {
         .sheet(isPresented: $showMapColours) {
             MapColourSheet(selection: mapTintSelection)
                 .presentationDetents([.large])
+        }
+        .sheet(isPresented: $showWalkPace) {
+            WalkPaceSheet()
+                .presentationDetents([.medium])
+                .presentationBackgroundInteraction(.enabled)
+        }
+        .sheet(isPresented: $showNoPlantZone) {
+            NavigationStack {
+                NoPlantZoneView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showNoPlantZone = false }
+                        }
+                    }
+            }
+        }
+    }
+
+    /// The same switch as Settings → Auto-plant, with the same path on: the
+    /// Music app permission, notifications, then Home the first time.
+    private var autoPlantSelection: Binding<Bool> {
+        Binding {
+            model.settings.autoPlant && model.appleMusicInPlayerShown != .off
+        } set: { enabled in
+            Task {
+                // Settings greys the switch out while the player setting is
+                // Off; here there is no Apple Music section beside it, so
+                // turning it on asks for Music the way the map's card does.
+                if enabled, model.appleMusicInPlayerShown == .off {
+                    await model.setShowsAppleMusic(true)
+                    // Refused: the toast from that call says why; stay off.
+                    guard model.appleMusicInPlayerShown != .off else { return }
+                }
+                await model.setAutoPlant(enabled)
+                if enabled, model.settings.autoPlant, model.settings.autoPlantHome == nil { showNoPlantZone = true }
+            }
         }
     }
 
@@ -626,7 +695,7 @@ struct ExploreMapView: View {
         let framing = SeedCompass.framing(user: user, target: target, radius: nearest.area?.radiusMeters ?? 0,
                                           heading: cameraHeading, viewSize: CGSize(width: mapWidth, height: mapHeight),
                                           padding: 60, currentDistance: cameraDistance, metersPerPoint: metersPerPoint)
-        isFollowing = false
+        follow.stop()
         let camera = MapCamera(centerCoordinate: framing.center, distance: framing.distance,
                                heading: cameraHeading, pitch: cameraPitch)
         if reduceMotion {
@@ -650,9 +719,10 @@ struct ExploreMapView: View {
         model.toasts.show(SeedCompassIntro.text, symbol: "location.north.line")
     }
 
+    /// Follows wherever the app thinks you are, the simulated walk included.
+    /// It used to stop the simulator and jump to the real fix.
     private func locateTapped() {
-        model.location.stopSimulation()
-        isFollowing = true
+        follow.locate()
         // Keeps the zoom, tilt and heading the person chose; it used to
         // reset the zoom to 900m on every tap.
         if let user = model.location.currentCoordinate {
