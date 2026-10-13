@@ -340,6 +340,9 @@ struct ExploreMapView: View {
                 questToast
             }
             .animation(.bouncy, value: model.quests.toast)
+            // The slot has no height, so its toasts hang over the cards below;
+            // without this the Apple Music card, a later sibling, drew over them.
+            .zIndex(1)
 
             // Was bottom-leading, where the seed player kept covering it.
             if let remaining = model.remainingDropsThisWeek {
