@@ -74,7 +74,7 @@ const { root, running, reduced } = useSceneLoop(0.3)
           </div>
 
           <img v-if="step.key === 'plant'" class="sheet plant-card" src="/images/app/scene/plant-card.webp" alt="" width="600" height="607" loading="lazy" />
-          <img v-if="step.key === 'hear'" class="sheet player" src="/images/app/scene/player-panel.webp" alt="" width="600" height="314" loading="lazy" />
+          <img v-if="step.key === 'hear'" class="sheet player" src="/images/app/scene/player-panel.webp" alt="" width="600" height="303" loading="lazy" />
         </div>
         <p class="step-reach"><span class="step-number">{{ index + 1 }}</span>{{ step.reach }}</p>
         <h3>{{ step.title }}</h3>
@@ -137,7 +137,8 @@ const { root, running, reduced } = useSceneLoop(0.3)
 @keyframes reach { 0%, 6% { transform: scale(1); opacity: 0; } 12% { opacity: 1; } 36% { transform: scale(1.75); opacity: 1; } 46%, 100% { transform: scale(1.75); opacity: 0; } }
 .revealed { clip-path: circle(0% at 77% 35%); animation-name: reveal; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes reveal { 0%, 34% { clip-path: circle(0% at 77% 35%); } 44%, 92% { clip-path: circle(9% at 77% 35%); } 100% { clip-path: circle(0% at 77% 35%); } }
-.player { border-radius: 22px; bottom: 14px; animation-name: player; }
+/* The panel's own glass corner is in the image; no frame of our own. */
+.player { left: 4%; width: 92%; bottom: 12px; border-radius: 0; box-shadow: none; filter: drop-shadow(0 8px 18px #00000040); animation-name: player; }
 @keyframes player { 0%, 46% { transform: translateY(130%); } 56%, 90% { transform: translateY(0); } 100% { transform: translateY(130%); } }
 
 /* Reduced motion: each scene's finished frame. */
