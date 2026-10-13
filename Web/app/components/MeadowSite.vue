@@ -115,7 +115,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
   --accent: #34c759;
   --accent-hover: #2fb552;
   --on-accent: #06210f;
-  --background: #fcfaf6;
+  --background: #ffffff;
   --foreground: #0e130f;
   --muted-foreground: #5d655f;
   --border: #e0e2dd;
@@ -212,7 +212,7 @@ input:focus-visible {
   overflow-x: clip;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(#1e8e4e09 .7px, transparent .7px) 0 0 / 7px 7px, var(--background);
+  background: var(--background);
 }
 
 /* The floating pill is the header, on every page. It was only ever applied on

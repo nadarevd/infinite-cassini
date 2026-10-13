@@ -30,7 +30,7 @@ const pins = [
 </template>
 
 <style scoped>
-.meadow-footer { margin-top: auto; background: #f5f6f3; border-top: 1px solid #e5e9e1; }
+.meadow-footer { margin-top: auto; background: #fff; border-top: 1px solid #e5e9e1; }
 .footer-invitation { position: relative; isolation: isolate; min-height: 420px; display: grid; place-items: center; overflow: hidden; padding: 72px 24px; text-align: center; color: #fff;
   /* The app's welcome backdrop (WelcomeField) redrawn in its own greens, so it
      stays sharp at any width: heroGreen #009E28, accent #34C759, a pale glow. */
