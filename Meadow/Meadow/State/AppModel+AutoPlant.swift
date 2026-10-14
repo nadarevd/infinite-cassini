@@ -7,7 +7,8 @@ extension AppModel {
 
     /// Whether this account may use auto-plant. The server's word on the
     /// account, not `isPremium`, which is hard false for the whole free beta.
-    /// Every account made before 2026-11-04 is premium on the server (026).
+    /// Every account made before paid launch is premium on the server (026,
+    /// 038: `meadow_paid_launch_date()`, unset until the owner names the day).
     var canAutoPlant: Bool {
         #if DEBUG
         if settings.devPremiumOverride { return true }

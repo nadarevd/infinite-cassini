@@ -36,8 +36,8 @@ Last updated: [DATE]
 
 ## Notes for the owner (do not publish)
 
-- The server today grants Meadow+ only to accounts created before **2026-11-04** (`meadow_tester_grant_window_end()` in sheepjet `026_unlimited_planting_and_tester_pro.sql`). For this promise to be true, move that date to the paid launch date, and keep moving it until then. Otherwise people who join between 2026-11-04 and paid launch would not get what was promised.
-- 026 records each grant in `meadow_tester_grants` with a `review_by` date and its notes include queries for ending the grant. Under this promise those must never be run for qualifying accounts while Meadow+ is offered. Consider changing the note in 026 so nobody runs them by mistake.
+- Sheepjet 038 keeps the grant open with no end date until the owner sets `meadow_paid_launch_date()` (one function, changed in a later migration once the date is announced). Until 038 is deployed, production still closes the grant on 2026-11-04.
+- 038 clears the `review_by` dates (they never expired anything) and its notes say the grants are permanent. 026's "Ending the grant" queries must never be run for qualifying accounts while Meadow+ is offered.
 - The 14-day and 30-day notice periods are suggestions. Pick numbers you can keep.
 - Canadian Competition Act and US FTC rules make vague "free for life" claims risky. This page exists so every post can link to the exact terms. Posts use only the one-sentence promise and link here.
 - Meadow is run by an individual, not a registered business (`Meadow/Meadow/App/BetaMode.swift`). A lawyer should check who "we" is and whether the promise survives a change of owner (e.g. if Meadow is sold).
