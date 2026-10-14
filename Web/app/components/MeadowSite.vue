@@ -28,15 +28,41 @@ function closeOnOutsidePointer(event: PointerEvent) {
 }
 onMounted(() => document.addEventListener('pointerdown', closeOnOutsidePointer))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutsidePointer))
+
+/*
+ * The pill adapts to what is under it, as iOS glass does: while the home
+ * hero's sky is behind it, its content goes white over a deep navy frost; once
+ * the hero has scrolled past, it is dark ink on light glass again. Over the
+ * sky, dark 13px links measured 2.9 to 3.3:1, under the 4.5:1 small text needs.
+ *
+ * Anyone who asked for less transparency gets a solid white pill instead.
+ */
+const overSky = ref(false)
+const solid = ref(false)
+let frame = 0
+function measureSky() {
+  frame = 0
+  const hero = route.path === '/' ? document.querySelector('.discovery-hero') : null
+  overSky.value = !solid.value && !!hero && hero.getBoundingClientRect().bottom > 76
+}
+function onScroll() { if (!frame) frame = requestAnimationFrame(measureSky) }
+onMounted(() => {
+  solid.value = window.matchMedia('(prefers-reduced-transparency: reduce)').matches
+  measureSky()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onScroll, { passive: true })
+})
+onBeforeUnmount(() => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(frame) })
+watch(() => route.path, () => nextTick(measureSky))
 </script>
 
 <template>
   <div class="landing" :class="{ 'immersive-home': route.path === '/', 'immersive-demo': route.path === '/demo' }"
     @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
-    <div ref="headerShell" class="header-shell">
-      <BaseLiquidGlass class="site-header" :radius="999" :displacement="51" :blur="0.7" :saturation="150" :aberration="0"
-        >
+    <div ref="headerShell" class="header-shell" :class="{ 'over-sky': overSky, 'solid-header': solid }">
+      <BaseLiquidGlass class="site-header" :radius="999" :displacement="22" :blur="0.7" :saturation="overSky ? 105 : 130" :aberration="0"
+        :tint="overSky ? 'rgb(6 26 64 / 0.26)' : ''">
         <nav class="navigation" aria-label="Main navigation">
           <NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154"
               height="36" /></NuxtLink>
@@ -391,7 +417,42 @@ input:focus-visible {
   padding: 10px 15px;
   border-radius: 100px;
   color: white;
+  font-weight: 600;
   height: 100%;
+}
+
+/* Over the hero sky: white content on a deep frost (see overSky in the script). */
+.header-shell .nav-link,
+.header-shell .brand img,
+.header-shell .discord-icon,
+.header-shell .mobile-toggle {
+  transition: color 200ms, filter 200ms, background 200ms, border-color 200ms;
+}
+.over-sky .site-header .nav-link:not(.router-link-exact-active) {
+  color: #fff;
+  text-shadow: 0 1px 10px rgb(0 18 56 / 0.35) !important;
+}
+.over-sky .site-header .nav-link:not(.router-link-exact-active):hover {
+  color: #c9f7d6;
+}
+.over-sky .site-header .brand img {
+  filter: brightness(0) invert(1);
+  opacity: 1;
+}
+.over-sky .discord-icon {
+  background: #ffffff24;
+  border-color: #ffffff59;
+  color: #fff;
+}
+.over-sky .mobile-toggle {
+  color: #fff;
+}
+
+/* Reduce Transparency: a plain white pill, no glass. */
+.solid-header .navigation {
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--border), 0 6px 20px #0e130f14;
 }
 
 .desktop-actions,

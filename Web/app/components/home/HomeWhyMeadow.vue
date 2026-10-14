@@ -134,16 +134,30 @@ h3 span { color: var(--primary); }
 .quests-art { flex: 1; display: grid; align-content: center; gap: 18px; padding: 22px 20px 0; }
 .ranks { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
 .ranks li { margin-inline: -9px; }
-.ranks img { display: block; width: calc(44px + var(--i) * 6px); height: auto; filter: grayscale(1) opacity(0.35); animation-name: earn; animation-delay: calc(var(--loop) * var(--i) * 0.1); }
-@keyframes earn {
-  0% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); }
-  4% { filter: grayscale(0) opacity(1); transform: scale(1.18); }
-  9%, 88% { filter: grayscale(0) opacity(1); transform: scale(1); }
-  96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); }
-}
+.ranks img { display: block; width: calc(44px + var(--i) * 6px); height: auto; filter: grayscale(1) opacity(0.35); }
+/*
+ * One timeline for the whole ladder: badge n earns at 6 + 10n % of the loop,
+ * so everything to its right is still grey, and all seven reset together.
+ * (Per-badge delays drifted: a later badge was still in last loop's earned
+ * state when the ladder restarted.)
+ */
+.ranks li:nth-child(1) img { animation-name: earn-0; }
+.ranks li:nth-child(2) img { animation-name: earn-1; }
+.ranks li:nth-child(3) img { animation-name: earn-2; }
+.ranks li:nth-child(4) img { animation-name: earn-3; }
+.ranks li:nth-child(5) img { animation-name: earn-4; }
+.ranks li:nth-child(6) img { animation-name: earn-5; }
+.ranks li:nth-child(7) img { animation-name: earn-6; }
+@keyframes earn-0 { 0%, 6% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 9% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 13%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
+@keyframes earn-1 { 0%, 16% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 19% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 23%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
+@keyframes earn-2 { 0%, 26% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 29% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 33%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
+@keyframes earn-3 { 0%, 36% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 39% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 43%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
+@keyframes earn-4 { 0%, 46% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 49% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 53%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
+@keyframes earn-5 { 0%, 56% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 59% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 63%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
+@keyframes earn-6 { 0%, 66% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } 69% { filter: grayscale(0) opacity(1); transform: scale(1.18); } 73%, 90% { filter: grayscale(0) opacity(1); transform: scale(1); } 96%, 100% { filter: grayscale(1) opacity(0.35); transform: scale(0.9); } }
 .xp { justify-self: center; width: 70%; height: 6px; border-radius: 3px; background: #e2e4df; overflow: hidden; }
 .xp i { display: block; height: 100%; width: 100%; background: #34c759; transform-origin: left; animation-name: xp; animation-timing-function: linear; }
-@keyframes xp { 0% { transform: scaleX(0); } 70%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes xp { 0%, 6% { transform: scaleX(0); } 69%, 90% { transform: scaleX(1); } 96%, 100% { transform: scaleX(0); } }
 
 /* Skins: one seed, six skins, each with its name. */
 .tile-skins { background: linear-gradient(180deg, #e7efe4, #f0f2ec 70%); }
