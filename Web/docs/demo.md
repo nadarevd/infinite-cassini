@@ -84,7 +84,7 @@ uppercase grey street names in light; slate blue with teal parks in dark,
 matching the app's MapKit screenshots. Apple's own tiles are not an option on
 the web without MapKit JS, which needs a paid developer account's signed token.
 
-**MapLibre's worker must be pointed at explicitly** (`setWorkerUrl`). It looks
+**MapLibre's worker is bundled and pointed at explicitly** (`?worker&url`, `setWorkerUrl`). It looks
 for its worker next to its own module, which Vite moves; without it the worker
 never starts and nothing vector ever draws (this is what made the old GeoJSON
 rings "silently never load").

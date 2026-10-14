@@ -171,9 +171,10 @@ onMounted(async () => {
   // v6 is ESM with named exports and no default export.
   const [{ Map: MapLibre, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
     import("maplibre-gl"),
-    // MapLibre finds its worker next to its own module, which Vite's bundling
-    // moves; without this the worker never starts and vector tiles never draw.
-    import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
+    // Bundled as a worker of its own: MapLibre otherwise looks for it (and the
+    // chunk it imports) next to its own module, which Vite moves, and vector
+    // tiles never draw.
+    import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
   ]);
   setWorkerUrl(workerUrl);
   await import("maplibre-gl/dist/maplibre-gl.css");
@@ -200,7 +201,6 @@ onMounted(async () => {
   });
 
   map.touchZoomRotate.disableRotation();
-  if (import.meta.dev) (window as unknown as { __demoMap?: MapLibreMap }).__demoMap = map;
   map.on("error", (event) => console.warn("[demo map]", event.error?.message ?? event));
 
   map.on("load", () => {
