@@ -3,16 +3,19 @@
 Beta link: https://testflight.apple.com/join/YaWctb12
 Website: https://www.plantasong.com
 
-Facts these posts lean on. Keep them true.
-- iPhone only, through TestFlight. Not on the App Store yet.
-- A seed shows up on your map within 150 m, you hear a 30 second preview within 80 m, you can collect it within 50 m.
-- Collecting is free and unlimited. Free accounts plant up to 10 songs a week. Seeds last 7 days.
-- Garden of collected songs, a feed, comments on seeds. Optional auto-collect (with "Always" location) picks up seeds you walk past with the app closed.
-- If you connect Apple Music, collected songs can go into a "My Meadow" playlist.
-- Most seeds are in downtown Toronto (Yonge/Bloor to Union Station). Almost everywhere else the map is empty.
+Facts these posts lean on. Keep them true. The full list, with code and SQL evidence, is in `docs/marketing/facts.md` (updated 2026-10-14 for 0.3.0). If this list and facts.md disagree, facts.md wins.
+- iPhone only (iOS 26.2 or later), through TestFlight. Not on the App Store yet.
+- Within 500 m a seed shows on your map as a mystery (a question mark). Within 50 m it reveals the song for good, you can hear its 30 second preview and collect it. Further away, rustling grass hints where seeds are, and the seed compass points to the nearest one at any distance.
+- Collecting is free and unlimited. Planting is unlimited during the beta. Seeds expire, so the map keeps changing (don't quote a number of days until the owner confirms it, see facts.md).
+- Garden of collected songs, a feed, comments on seeds, quests and levels with rank badges, marker skins. Optional auto-collect (with "Always" location) picks up seeds you walk past with the app closed.
+- Push notifications for likes, comments, follows and more.
+- The app plays 30 second previews. The full song is one tap away in Apple Music.
+- It works anywhere, but most seeds are in downtown Toronto (Yonge/Bloor to Union Station). Almost everywhere else the map is empty.
 - Nothing to buy in the beta.
 
-Don't claim push notifications, full-song playback, or that it works well outside Toronto yet. The honest version ("your city is empty, go fix that") is the better pitch anyway.
+Don't claim full-song playback inside Meadow, or that the map is full outside Toronto. The honest version ("your city is empty, go fix that") is the better pitch anyway.
+
+Links: once plantasong.com/beta exists, use https://www.plantasong.com/beta?utm_source=<channel>&utm_medium=social&utm_campaign=<post-slug> instead of the raw TestFlight link.
 
 How to sound like a person: write in first person, describe one moment, say one true thing that's a bit awkward (it's empty, it's buggy, it's just me). Edit these into your own words before posting. If a line doesn't sound like something you'd say out loud to a friend, cut it.
 
@@ -62,7 +65,7 @@ Lead with the image. The caption is a short line, not an explanation. Link in bi
 
 **Option B: carousel of 4 places where you planted.** Use as a follow-up. Each slide is a street photo with the song name in small text.
 
-> 4 songs I left around downtown this week. they're gone in 7 days, so go find them
+> 4 songs I left around downtown this week. they won't be there forever, so go find them
 >
 > link in bio for the beta
 
@@ -102,7 +105,7 @@ Use as the second post, flips the angle from finding to leaving.
 |---|---|---|
 | 0 to 2s | Close-up of a specific spot (bench, mural, subway exit) | "I left a song here for a stranger" |
 | 2 to 5s | Screen recording, searching the song, typing a short note | "with a note" |
-| 5 to 7s | Seed lands on the map at that spot | "it's here for 7 days" |
+| 5 to 7s | Seed lands on the map at that spot | "it stays right here" |
 | 7 to 10s | Wide shot of the spot, people walking past | "if you walk by, it's yours. beta in bio" |
 
 ### Video 3: "my city has zero songs" (8s)
@@ -129,7 +132,7 @@ Title: I built an iPhone app where songs are left at real places and you have to
 
 > I've been building this on my own for a while. The idea came from wanting music recommendations that felt like they came from a person and a place, instead of an algorithm.
 >
-> How it works. You plant a song where you're standing, with a note if you want. Other people only see it once they're within 150 m, hear a 30 second preview within 80 m, and can keep it within 50 m. There's no way to browse seeds from far away. That one rule is the whole app.
+> How it works. You plant a song where you're standing, with a note if you want. Other people see a mystery seed once they're within 500 m, and only when they walk within 50 m does it reveal the song, play a 30 second preview and let them keep it. There's no way to browse songs from far away. That one rule is the whole app.
 >
 > Where it's at honestly. Most seeds are in downtown Toronto because that's where I live and walk. Anywhere else the map is basically empty, so if you try it outside Toronto you'd be planting the first ones.
 >
@@ -214,7 +217,7 @@ Title: What song would you leave on a street corner for a stranger?
 
 - [ ] Instagram and TikTok bio link points to the TestFlight link (or plantasong.com if it links there).
 - [ ] Every "moment" line is true. Swap in your real spot, song and note.
-- [ ] Plant a few fresh seeds downtown the day before, so anyone who walks there finds something. They expire after 7 days.
+- [ ] Plant a few fresh seeds downtown the day before, so anyone who walks there finds something. Seeds expire.
 - [ ] Check self-promo rules for each subreddit. r/toronto may need the weekly thread.
 - [ ] Assets ready: 15s and 10s screen-plus-street videos, an empty-map screenshot, a full-garden screenshot, 3 or 4 street photos of planted spots.
 - [ ] Test the beta link on a phone that isn't yours, including the TestFlight install step.
