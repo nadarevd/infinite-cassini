@@ -26,8 +26,13 @@ export interface DemoTrack {
   previewUrl: string | null;
 }
 
+/** Marker skins drawn from Figma `Meadow/Markers` (383:138), circle shape. */
+export type MarkerSkin = "matte" | "glossy" | "metallic-gold" | "frosted-glass" | "cherry-blossom";
+
 export interface DemoPerson {
   id: string;
+  /** The planter's marker skin: every seed they plant wears it. */
+  skin: MarkerSkin;
   displayName: string;
   handle: string;
   /** Two initials; the demo draws avatars rather than shipping face photos. */
@@ -57,16 +62,20 @@ export const DEMO_CENTRE = { lat: 43.6465, lng: -79.4133 };
 export const DEMO_PLACE_NAME = "Trinity Bellwoods";
 
 /**
- * Mirrors `GameRules` in the iOS app: a seed appears at 150 m, shows its song
- * at 80 m, and can be taken at 50 m.
- *
- * One deliberate difference: the app hides seeds beyond 150 m entirely, while
- * the demo keeps them as unopened dots so a visitor can see where to walk.
+ * Mirrors `GameRules` and `MysteryFunnel` in the iOS app (0.3.0): a seed
+ * appears as a mystery "?" marker within 500 m, reveals its song within 50 m
+ * and stays revealed for good, and can be collected at the same 50 m: one
+ * ring. Beyond 500 m only the rustle (grass in the seed's area) says a seed is
+ * there; a mystery goes back to the rustle only past 550 m, so walking along
+ * the edge does not flicker.
  */
 export const GAME_RULES = {
-  discoveryRadius: 150,
-  revealRadius: 80,
+  discoveryRadius: 500,
+  hideRadius: 550,
+  revealRadius: 50,
   collectRadius: 50,
+  /** `Rustle.placementFraction` of the seed's area, and the area's radius. */
+  rustleAreaRadius: 110,
   freeWeeklyDropLimit: 10,
   freeSeedLifetimeHours: 7 * 24,
 } as const;
@@ -155,21 +164,22 @@ export const CATALOGUE: DemoTrack[] = [
 ];
 
 export const PEOPLE: DemoPerson[] = [
-  { id: "you", displayName: "You", handle: "you", initials: "YO", tint: "#3fd968" },
-  { id: "joanne", displayName: "Joanne Xue", handle: "joannex", initials: "JX", tint: "#c86bd4" },
-  { id: "marcus", displayName: "Marcus Bell", handle: "marcusb", initials: "MB", tint: "#4aa3ff" },
-  { id: "priya", displayName: "Priya Raman", handle: "priyar", initials: "PR", tint: "#ff9d4a" },
-  { id: "sam", displayName: "Sam Okafor", handle: "samo", initials: "SO", tint: "#ffd24a" },
-  { id: "noor", displayName: "Noor Haddad", handle: "noorh", initials: "NH", tint: "#5ad0c0" },
+  { id: "you", skin: "matte", displayName: "You", handle: "you", initials: "YO", tint: "#3fd968" },
+  { id: "joanne", skin: "cherry-blossom", displayName: "Joanne Xue", handle: "joannex", initials: "JX", tint: "#c86bd4" },
+  { id: "marcus", skin: "glossy", displayName: "Marcus Bell", handle: "marcusb", initials: "MB", tint: "#4aa3ff" },
+  { id: "priya", skin: "frosted-glass", displayName: "Priya Raman", handle: "priyar", initials: "PR", tint: "#ff9d4a" },
+  { id: "sam", skin: "matte", displayName: "Sam Okafor", handle: "samo", initials: "SO", tint: "#ffd24a" },
+  { id: "noor", skin: "metallic-gold", displayName: "Noor Haddad", handle: "noorh", initials: "NH", tint: "#5ad0c0" },
 ];
 
 /**
- * Seven seeds, placed so the walk is the point.
+ * Nine seeds across the three bands, placed so the walk is the point.
  *
- * Exactly one sits inside the opening 80 m reveal radius (71 m away), so the map is never empty
- * and the first payoff is a few seconds away. Every other seed is beyond it —
- * visible as an anonymous dot, resolvable only by walking. If they all started
- * resolved the demo would have nothing to teach.
+ * Six sit inside the 500 m discovery radius as mysteries, the nearest 71 m
+ * away, so the first reveal is one short walk. Three sit beyond it, where the
+ * map shows only their rustle; walking toward the grass brings them in. None
+ * starts inside the 50 m ring: if they started revealed the demo would have
+ * nothing to teach.
  */
 export const PLANTED_SEEDS: DemoSeedSeed[] = [
   {
@@ -178,7 +188,7 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     planterId: "joanne",
     message:
       "I stayed up until 5am for this album to come out. Still the best night I've had with headphones on.",
-    offset: [42, 58],
+    offset: [40, 58],
     pickUpCount: 12,
     likeCount: 1284,
     plantedHoursAgo: 96,
@@ -192,7 +202,7 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     trackId: "seaofcloud",
     planterId: "marcus",
     message: "For whoever's walking through here at golden hour. You're welcome.",
-    offset: [-196, -142],
+    offset: [-170, -120],
     pickUpCount: 6,
     likeCount: 312,
     plantedHoursAgo: 30,
@@ -205,7 +215,7 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     trackId: "pinkwhite",
     planterId: "priya",
     message: "My sister and I used to sit on this hill and play this on one earbud each.",
-    offset: [274, -168],
+    offset: [225, -150],
     pickUpCount: 21,
     likeCount: 2140,
     plantedHoursAgo: 52,
@@ -219,7 +229,7 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     trackId: "volumealpha",
     planterId: "sam",
     message: "Left this by the trees because it sounds like being eleven years old.",
-    offset: [-288, 206],
+    offset: [-255, 190],
     pickUpCount: 2,
     likeCount: 88,
     plantedHoursAgo: 8,
@@ -230,7 +240,7 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     trackId: "nightjob",
     planterId: "noor",
     message: "Walked home to this after a closing shift. The city was completely empty.",
-    offset: [352, 96],
+    offset: [320, 90],
     pickUpCount: 9,
     likeCount: 604,
     plantedHoursAgo: 18,
@@ -243,7 +253,7 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     trackId: "sos",
     planterId: "joanne",
     message: "Planted on a good day, for a good day.",
-    offset: [-150, -330],
+    offset: [-110, -380],
     pickUpCount: 15,
     likeCount: 1760,
     plantedHoursAgo: 64,
@@ -254,10 +264,32 @@ export const PLANTED_SEEDS: DemoSeedSeed[] = [
     trackId: "crazyform",
     planterId: "priya",
     message: "Ran the whole park to this. Twice.",
-    offset: [96, 376],
+    offset: [-200, -510],
     pickUpCount: 4,
     likeCount: 246,
     plantedHoursAgo: 12,
+    comments: [],
+  },
+  {
+    id: "seed-iceman",
+    trackId: "iceman",
+    planterId: "marcus",
+    message: "Late walk, cold hands, this on repeat.",
+    offset: [-160, 520],
+    pickUpCount: 7,
+    likeCount: 431,
+    plantedHoursAgo: 22,
+    comments: [],
+  },
+  {
+    id: "seed-thankmelater",
+    trackId: "thankmelater",
+    planterId: "noor",
+    message: "First song I ever bought. Leaving it where I first heard it.",
+    offset: [120, -560],
+    pickUpCount: 3,
+    likeCount: 157,
+    plantedHoursAgo: 40,
     comments: [],
   },
 ];

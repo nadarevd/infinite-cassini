@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Crosshair, Minus, Plus, RotateCcw } from "@lucide/vue";
 import { GAME_RULES } from "~/data/demoWorld";
 import { useDemoStore } from "~/stores/demo";
 import { distanceLabel, type DemoSeed } from "~/stores/demo";
@@ -12,6 +11,9 @@ import { distanceLabel, type DemoSeed } from "~/stores/demo";
  * pixel lives in a child, so this file stays readable as the demo grows.
  */
 const demo = useDemoStore();
+const appearance = useDemoAppearance();
+/** Locate is tinted while the map follows you; dragging the map ends it. */
+const following = ref(true);
 
 const tab = ref<"map" | "garden">("map");
 const selected = ref<DemoSeed | null>(null);
@@ -22,6 +24,7 @@ const map = ref<{
   walkTo: (lat: number, lng: number) => void;
   centreOnYou: () => void;
   zoomBy: (delta: number) => void;
+  frame: (seed: DemoSeed) => void;
   zoom: number;
   minZoom: number;
   maxZoom: number;
@@ -58,24 +61,21 @@ const coach = computed(() => {
   const nearest = demo.nearestCollectable;
   if (!demo.garden.length && nearest) {
     if (nearest.metres <= GAME_RULES.collectRadius) {
-      return { text: "You're on top of a seed. Tap it to see what someone left here." };
-    }
-    if (demo.isRevealed(nearest.seed)) {
-      return {
-        text: `Nearest seed is ${distanceLabel(nearest.metres)} away. Tap the map to walk.`,
-        action: "Walk there",
-      };
+      return { text: "You're on top of a seed. Tap it, or the green compass, to take it." };
     }
     return {
-      text: `Tap the map to walk. Seeds only open up once you're within ${GAME_RULES.revealRadius} m of them.`,
+      text: `Every "?" is a song someone left. Walk within ${GAME_RULES.revealRadius} m to reveal it. Tap the map to walk.`,
       action: "Walk there",
     };
   }
   if (demo.garden.length && !demo.myPlantedSeeds.length) {
     return { text: "That one's yours now. Leave one of your own where you're standing.", action: "Plant" };
   }
+  if (demo.rustleAreas.length && nearest && nearest.metres > GAME_RULES.discoveryRadius) {
+    return { text: "Past 500 m, only the grass rustles where a seed is. Walk toward it." };
+  }
   if (nearest) {
-    return { text: `${demo.seeds.length} seeds around here. Nearest is ${distanceLabel(nearest.metres)} away.` };
+    return { text: `Nearest seed is ${distanceLabel(nearest.metres)} away. The compass points to it.` };
   }
   return { text: "You've collected everything nearby. Plant one for whoever comes next." };
 });
@@ -104,40 +104,48 @@ function walkToSeed(seed: DemoSeed) {
 }
 
 function onSelect(seed: DemoSeed) {
-  // An unresolved seed has nothing to show yet — walking is the only move.
-  if (!demo.isRevealed(seed)) {
-    say("Too far to make out. Walk closer.");
+  // A mystery has nothing to show yet: walking is the only move.
+  if (demo.visibility(seed) !== "revealed") {
+    say("Something's planted here. Get closer to see what.");
     walkToSeed(seed);
     return;
   }
   selected.value = seed;
+  demo.play(seed.id);
 }
 
 function onCollect(seed: DemoSeed) {
   const verdict = demo.collect(seed.id);
   if (verdict === ("collected" as typeof verdict)) {
+    demo.play(seed.id);
     say(`Collected “${demo.track(seed.trackId).title}”. It's yours for good.`);
   } else {
     say(demo.reachLabel(seed));
   }
 }
 
-/*
- * Walk far enough away and the seed you had open closes.
- *
- * Discovery runs on distance in both directions now, so a sheet left open
- * after you have left the radius would be showing the title, artist and note
- * of a seed the map has gone back to drawing as an anonymous dot. The sheet is
- * the detail view of something you can no longer make out, so it goes.
- */
-watch(
-  () => (selected.value ? demo.isRevealed(selected.value) : true),
-  (stillThere) => {
-    if (stillThere) return;
-    selected.value = null;
-    say("Out of range. It's just a dot again.");
-  },
-);
+function onCompassFrame() {
+  const state = demo.compass;
+  if (state.kind === "pointing") {
+    following.value = false;
+    map.value?.frame(state.seed);
+  }
+}
+
+function onCompassCollect() {
+  const state = demo.compass;
+  if (state.kind === "inRange") onCollect(state.seed);
+}
+
+function locate() {
+  following.value = true;
+  map.value?.centreOnYou();
+}
+
+function openPlaying(seedId: string) {
+  const seed = demo.seeds.find((entry) => entry.id === seedId);
+  if (seed) selected.value = seed;
+}
 
 function onWalkToSelected(seed: DemoSeed) {
   selected.value = null;
@@ -164,58 +172,50 @@ function restart() {
   selected.value = null;
   plantOpen.value = false;
   tab.value = "map";
-  map.value?.centreOnYou();
+  locate();
   say("Session reset.");
 }
 </script>
 
 <template>
-  <div class="app meadow-demo">
+  <div class="app meadow-demo demo-app" :data-appearance="appearance">
     <DemoStatusBar />
 
     <!-- Explore -->
     <div v-show="tab === 'map'" class="screen">
       <ClientOnly>
-        <DemoMap ref="map" @select="onSelect" />
+        <DemoMap
+          ref="map"
+          :appearance="appearance"
+          :selected-id="selected?.id"
+          @select="onSelect"
+          @user-moved="following = false"
+        />
         <template #fallback>
           <div class="map-loading">Loading map…</div>
         </template>
       </ClientOnly>
 
       <div class="top-stack">
+        <DemoMapControls
+          :following="following"
+          :can-zoom-in="canZoomIn"
+          :can-zoom-out="canZoomOut"
+          @locate="locate"
+          @zoom="(delta) => map?.zoomBy(delta)"
+          @reset="restart"
+          @frame="onCompassFrame"
+          @collect="onCompassCollect"
+          @unavailable="(name) => say(`${name} is in the app. The demo is the map.`)"
+        />
+
         <DemoCoach
           v-if="coach"
+          class="coach-line"
           :text="coach.text"
           :action="coach.action"
           @act="runCoachAction"
         />
-
-        <div class="map-controls">
-          <!-- A pair, joined into one pill the way the app draws them: two
-               separate round buttons at this size read as two unrelated tools. -->
-          <div class="zoom-pair m-glass">
-            <button aria-label="Zoom in" :disabled="!canZoomIn" @click="map?.zoomBy(1)">
-              <Plus :size="16" />
-            </button>
-            <span class="zoom-split" aria-hidden="true" />
-            <button aria-label="Zoom out" :disabled="!canZoomOut" @click="map?.zoomBy(-1)">
-              <Minus :size="16" />
-            </button>
-          </div>
-
-          <button class="control m-glass" aria-label="Centre on me" @click="map?.centreOnYou()">
-            <Crosshair :size="16" />
-          </button>
-          <button class="control m-glass" aria-label="Reset the demo" @click="restart">
-            <RotateCcw :size="15" />
-          </button>
-        </div>
-      </div>
-
-      <div class="radius-key m-glass">
-        <span class="key-row"><i class="swatch collect" />{{ GAME_RULES.collectRadius }} m · take it</span>
-        <span class="key-row"><i class="swatch reveal" />{{ GAME_RULES.revealRadius }} m · hear it</span>
-        <span class="key-row"><i class="swatch discover" />{{ GAME_RULES.discoveryRadius }} m · see it</span>
       </div>
     </div>
 
@@ -224,11 +224,14 @@ function restart() {
       <DemoGarden @select="onSelect" @explore="tab = 'map'" />
     </div>
 
+    <DemoNowPlaying v-if="!selected && !plantOpen" @open="openPlaying" />
+
     <DemoTabBar
       v-model="tab"
       :garden-count="demo.garden.length"
       :can-plant="demo.plantsLeft > 0"
       @plant="plantOpen = true"
+      @unavailable="(name) => say(`${name} is in the app. The demo is the map.`)"
     />
 
     <DemoSeedSheet
@@ -269,120 +272,25 @@ function restart() {
 .top-stack {
   position: absolute;
   z-index: 34;
-  inset: 62px 12px auto;
+  inset: 62px 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
 }
 
-/* The stack itself is click-through so the map underneath stays draggable;
-   its children take their own clicks back. */
-.top-stack > * {
+/* The app's explainer card sits under the button row (and the compass
+   hanging under Locate), inset 16 pt. */
+.coach-line {
+  margin: 0 16px;
   pointer-events: auto;
 }
 
-.map-controls {
-  display: flex;
-  align-self: flex-end;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/*
- * The zoom pair.
- *
- * One rounded column with a hairline between the halves, rather than two
- * pills: it is a single control with two directions, and spacing them apart
- * made the map look like it had four unrelated buttons stacked down its edge.
- */
-.zoom-pair {
-  display: flex;
-  flex-direction: column;
-  border-radius: 19px;
-  overflow: hidden;
-}
-
-.zoom-pair button {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 36px;
-  background: transparent;
-  border: 0;
-  color: var(--m-ink);
-  cursor: pointer;
-}
-
-.zoom-pair button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.zoom-split {
-  height: 1px;
-  margin-inline: 8px;
-  background: rgb(246 248 245 / 0.14);
-}
-
-.control {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  color: var(--m-ink);
-  cursor: pointer;
-}
-
-.radius-key {
-  position: absolute;
-  z-index: 33;
-  left: 12px;
-  bottom: 106px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 11px;
-  border-radius: 13px;
-  font-size: 9.5px;
-  color: var(--m-ink-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.key-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.swatch {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1px solid var(--m-accent);
-}
-
-.swatch.collect {
-  background: rgb(63 217 104 / 0.4);
-}
-
-.swatch.reveal {
-  border-style: dashed;
-  background: transparent;
-}
-
-.swatch.discover {
-  background: rgb(63 217 104 / 0.08);
-  opacity: 0.6;
-}
-
 /* Bare mode: no status bar above, but the site's own header floats over the
-   map here, so the stack clears that instead — 10px of offset plus a 56px pill
-   plus the same 12px breathing room the rest of the stack uses. */
+   map here, so the stack clears that instead. */
 @media (max-width: 760px) {
   .top-stack {
-    inset: 78px 12px auto;
+    inset: 78px 0 auto;
   }
 }
 </style>
