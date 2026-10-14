@@ -5,6 +5,8 @@ import HomeHowItWorks from "~/components/home/HomeHowItWorks.vue";
 import HomeWhyMeadow from "~/components/home/HomeWhyMeadow.vue";
 import { HOME_FAQ } from "~/data/homeFaq";
 
+const dots = useDotTexture();
+
 /**
  * Everything on the home page below the hero, in the order a visitor needs
  * it: how the walk works, what people have planted, what it is like to use,
@@ -18,7 +20,7 @@ import { HOME_FAQ } from "~/data/homeFaq";
 </script>
 
 <template>
-  <div class="home-sections">
+  <div class="home-sections" :class="`dots-${dots}`">
     <HomeHowItWorks />
 
     <section class="song-showcase section-inner" aria-labelledby="showcase-title">
@@ -56,7 +58,37 @@ import { HOME_FAQ } from "~/data/homeFaq";
 
 <style scoped>
 .home-sections {
+  position: relative;
+  isolation: isolate;
   text-align: left;
+}
+/*
+ * The dot grid: 1px dots on 24px, in the app's ink at 9%. It fades in and out
+ * over 160px at the top and bottom so it never meets the hero or the footer
+ * as a band. In `gutters` a second mask keeps it out of the content column.
+ */
+.home-sections::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(14 19 15 / 0.09) 1.1px, transparent 1.5px) 0 0 / 24px 24px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent);
+}
+.dots-off::before {
+  display: none;
+}
+.dots-gutters::before {
+  -webkit-mask-image:
+    linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent),
+    linear-gradient(90deg, #000 0, #000 calc(50% - 680px), transparent calc(50% - 560px), transparent calc(50% + 560px), #000 calc(50% + 680px), #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent),
+    linear-gradient(90deg, #000 0, #000 calc(50% - 680px), transparent calc(50% - 560px), transparent calc(50% + 560px), #000 calc(50% + 680px), #000 100%);
+  mask-composite: intersect;
 }
 .section-inner {
   width: 100%;
