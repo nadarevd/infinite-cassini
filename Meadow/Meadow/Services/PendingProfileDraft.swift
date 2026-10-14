@@ -21,6 +21,8 @@ struct PendingProfileDraft: Codable, Sendable {
     var displayName: String
     var favoriteTrack: MusicTrack?
     var provider: MusicProviderKind
+    /// Optional, so drafts saved by older builds still decode.
+    var attribution: SignupAttribution?
     /// Filenames, not paths. The container directory moves between installs
     /// and an absolute path recorded today can be wrong tomorrow.
     var avatarFile: String?
@@ -56,6 +58,7 @@ struct PendingProfileDraft: Codable, Sendable {
                      displayName: String,
                      favoriteTrack: MusicTrack?,
                      provider: MusicProviderKind,
+                     attribution: SignupAttribution? = nil,
                      avatar: UIImage?,
                      banner: UIImage?) {
         do {
@@ -72,6 +75,7 @@ struct PendingProfileDraft: Codable, Sendable {
                 displayName: displayName,
                 favoriteTrack: favoriteTrack,
                 provider: provider,
+                attribution: attribution,
                 avatarFile: write(avatar, "avatar"),
                 bannerFile: write(banner, "banner"),
                 savedAt: .now)

@@ -153,3 +153,14 @@ disagree, the code wins and you fix this file.
   letter (`MWS01` for marker skins) rather than the next `MW0xx`, so two
   branches cannot hand out the same code.
 
+## Growth attribution (037)
+
+- Where people came from is three server facts, all written through RPCs
+  only: `set_signup_source` (the optional sign-up answer, `HeardFrom` raw
+  values are 037's check list), `my_referral_code` and
+  `redeem_referral_code` (one per account, refusals `MWG0x`). The code rules
+  live once in `SignupAttribution.normalizedCode`, mirroring 037's SQL.
+- Attribution never blocks sign-up: it is sent after the profile is saved
+  (or from `PendingProfileDraft` after email confirmation), the answer
+  silently, the invite code with a toast.
+

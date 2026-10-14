@@ -216,6 +216,17 @@ protocol MeadowBackend: AnyObject {
     /// Today's metres walked, measured on the device. Only ever grows.
     func recordWalk(meters: Int) async throws
     func setQuestBadgeVisible(_ visible: Bool) async throws
+
+    // Growth attribution (037). Each throws `MeadowBackendError.unsupported`
+    // on a server without it.
+    /// The "How did you hear about Meadow?" answer. Answering again replaces it.
+    func setSignupSource(_ source: HeardFrom, detail: String?) async throws
+    /// This account's invite code, made on first ask and the same ever after.
+    func myReferralCode() async throws -> String
+    /// Attributes this account to the code's owner. Returns their handle, or
+    /// nil when the code matches nobody. Refuses your own code (MWG02), a
+    /// second code (MWG03) and accounts past their first 30 days (MWG04).
+    func redeemReferralCode(_ code: String) async throws -> String?
 }
 
 /// Which side of the follow graph a list is showing.

@@ -2,8 +2,9 @@ import Foundation
 
 /// The funnel, described as data.
 ///
-/// Six steps, each one idea: credentials, profile, catalog, song, permissions,
-/// and the hand-off into the app itself.
+/// Seven steps, each one idea: credentials, profile, catalog, song, how you
+/// heard about Meadow (optional), permissions, and the hand-off into the app
+/// itself.
 ///
 /// The catalog is chosen before the song because the song step searches it.
 /// The other way round, somebody could pin a song from the preview catalog and
@@ -24,13 +25,14 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
     case profile
     case song
     case catalog
+    case heard
     case permissions
     case launch
 
     var id: String { rawValue }
 
     /// Reorder, delete, or insert here — progress, next and back all follow.
-    static let order: [OnboardingStep] = [.account, .profile, .catalog, .song, .permissions, .launch]
+    static let order: [OnboardingStep] = [.account, .profile, .catalog, .song, .heard, .permissions, .launch]
 
     var title: String {
         switch self {
@@ -38,6 +40,7 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
         case .profile:     return "Let's get to know you."
         case .song:        return "What's on repeat?"
         case .catalog:     return "Where should we listen?"
+        case .heard:       return "How did you hear about Meadow?"
         case .permissions: return "A little closer to your next favorite."
         case .launch:      return "The world is\nalready playing."
         }
@@ -49,6 +52,7 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
         case .profile:     return nil
         case .song:        return "One song for your profile. It's the first thing anyone hears."
         case .catalog:     return "Meadow searches here when you pick a song."
+        case .heard:       return "Optional. It helps us find more people like you."
         case .permissions: return "Location is how Meadow finds seeds near you."
         case .launch:      return "Seeds are planted in every city on the map. Yours starts under your feet."
         }
@@ -62,6 +66,7 @@ enum OnboardingStep: String, CaseIterable, Identifiable {
         case .profile:     return "That's me"
         case .song:        return "That's the one"
         case .catalog:     return "Continue"
+        case .heard:       return "Continue"
         case .permissions: return "Continue"
         case .launch:      return "Start wandering"
         }
