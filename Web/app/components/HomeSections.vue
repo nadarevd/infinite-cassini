@@ -63,7 +63,7 @@ const dots = useDotTexture();
   text-align: left;
 }
 /*
- * The dot grid: 1px dots on 24px, in the app's ink at 9%. It fades in and out
+ * The dot grid: 1px dots on 24px, in the app's ink at 14%. It fades in and out
  * over 160px at the top and bottom so it never meets the hero or the footer
  * as a band. In `gutters` a second mask keeps it out of the content column.
  */
@@ -73,7 +73,7 @@ const dots = useDotTexture();
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(circle, rgb(14 19 15 / 0.09) 1.1px, transparent 1.5px) 0 0 / 24px 24px;
+  background: radial-gradient(circle, rgb(14 19 15 / 0.14) 1.25px, transparent 1.75px) 0 0 / 24px 24px;
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent);
   mask-image: linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent);
 }

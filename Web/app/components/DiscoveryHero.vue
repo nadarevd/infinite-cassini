@@ -111,12 +111,15 @@ onMounted(() => {
       :aria-label="paused ? 'Play the sky' : 'Pause the sky'" @click="paused = !paused">
       <Play v-if="paused" :size="16" /><Pause v-else :size="16" />
     </button>
-    <div v-if="isDev" class="dev-sky" role="group" aria-label="Hero sky and dot texture (development only)">
+    <!-- Teleported: inside the hero it shares the hero's stacking context, so later sections covered it. -->
+    <Teleport v-if="isDev" to="body">
+    <div class="dev-sky" role="group" aria-label="Hero sky and dot texture (development only)">
       <span>Sky</span>
       <button v-for="s in HERO_SKIES" :key="s.id" :aria-pressed="sky === s.id" @click="pickSky(s.id)">{{ s.name }}</button>
       <span>Dots</span>
       <button v-for="d in DOT_MODES" :key="d.id" :aria-pressed="dots === d.id" @click="pickDots(d.id)">{{ d.name }}</button>
     </div>
+    </Teleport>
   </section>
 </template>
 
@@ -192,7 +195,7 @@ h1 {
   background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--background) 75%, transparent) 60%, var(--background) 100%);
 }
 .dev-sky {
-  position: fixed; left: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 4px;
+  position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; align-items: center; gap: 4px;
   padding: 5px; border-radius: 999px; background: #0e130fe6; color: #fff; font-size: 12px; box-shadow: 0 8px 24px #0003;
 }
 .dev-sky span { padding: 0 8px; opacity: .6; }
