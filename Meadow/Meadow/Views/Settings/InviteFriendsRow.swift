@@ -1,41 +1,45 @@
 import SwiftUI
 
-/// Settings › Invite friends: the share sheet with this account's invite link.
+/// Settings › Invite friends: opens `InviteSheet` with this account's code.
 ///
 /// The code is asked for when the row appears (the server makes it on first
-/// ask), and the row is a plain `ShareLink` once it has one. A server without
-/// 037 hides the row rather than offering a share that cannot attribute.
+/// ask). The row shows no code: it belongs on the card (Figma 511:410 states:
+/// ready, loading, failed, and hidden on a server without 037, rather than
+/// offering a share that cannot attribute).
 struct InviteFriendsRow: View {
     @Environment(AppModel.self) private var model
     private enum Phase { case loading, ready(String), failed, unsupported }
     @State private var phase = Phase.loading
+    @State private var isPresenting = false
+
+    private var label: some View { Label("Invite friends", systemImage: "person.badge.plus") }
 
     var body: some View {
         Group {
             switch phase {
             case .ready(let code):
-                ShareLink(item: SignupAttribution.inviteLink(for: code),
-                          subject: Text("Meadow"),
-                          message: Text("Come find songs on the map with me in Meadow. My invite code is \(code).")) {
+                Button { isPresenting = true } label: {
                     HStack {
-                        Label("Invite friends", systemImage: "person.badge.plus")
+                        label
                         Spacer()
-                        Text(verbatim: code)
-                            .font(.subheadline.monospaced())
-                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
                     }
                 }
+                .foregroundStyle(Meadow.ink)
                 .accessibilityIdentifier("settings.invite")
+                .sheet(isPresented: $isPresenting) { InviteSheet(code: code) }
             case .loading:
                 HStack {
-                    Label("Invite friends", systemImage: "person.badge.plus")
+                    label
                     Spacer()
                     ProgressView()
                 }
             case .failed:
                 Button { Task { await load() } } label: {
                     HStack {
-                        Label("Invite friends", systemImage: "person.badge.plus")
+                        label
                         Spacer()
                         Text("Try again").foregroundStyle(Meadow.link)
                     }

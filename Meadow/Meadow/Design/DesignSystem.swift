@@ -146,6 +146,12 @@ enum Meadow {
         static let track = adaptive(light: (0.886, 0.894, 0.875), dark: (0.173, 0.173, 0.180))
     }
 
+    /// The invite card (Figma `Meadow/Growth` S3): its sky is `Quest.hero`.
+    enum Invite {
+        static let hill = adaptive(light: (0.659, 0.871, 0.718), dark: (0.110, 0.302, 0.180))
+        static let ground = adaptive(light: (0.776, 0.855, 0.800), dark: (0.075, 0.165, 0.110))
+    }
+
     // MARK: - Type
     //
     // Sizes are relative to a text style so Dynamic Type still scales them,

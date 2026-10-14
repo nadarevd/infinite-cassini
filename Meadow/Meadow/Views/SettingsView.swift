@@ -13,6 +13,10 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
     @State private var showTour = false
+    #if DEBUG
+    /// `MEADOW_SCREEN=settings-invite`: the invite sheet, for screenshots.
+    @State private var debugInviteCode: String?
+    #endif
 
     private let genreOptions = [
         "Alternative", "Hip-Hop/Rap", "R&B/Soul", "Pop", "Rock", "Electronic",
@@ -310,6 +314,13 @@ struct SettingsView: View {
         .toastSlotUnderBar()
         #if DEBUG
         .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
+        .task {
+            guard AppModel.debugScreen == "settings-invite" else { return }
+            debugInviteCode = try? await model.referralCode()
+        }
+        .sheet(isPresented: .init(get: { debugInviteCode != nil }, set: { if !$0 { debugInviteCode = nil } })) {
+            InviteSheet(code: debugInviteCode ?? "")
+        }
         #endif
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
