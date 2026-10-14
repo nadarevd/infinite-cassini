@@ -76,16 +76,18 @@ the filename *is* the component name.
 
 ### Decisions worth arguing with
 
-**MapLibre + MapTiler, with a keyless fallback.** Street names and footpaths
-can only be removed from *vector* tiles — a raster tile has the type burned
-into the image — so the map is MapLibre against MapTiler's `streets-v4-dark`,
-and `simplify()` in `DemoMap.vue` drops every symbol layer plus anything whose
-id matches path/pedestrian/footway/track/cycle.
+**MapLibre + OpenFreeMap, in our own Apple Maps style.** The basemap is
+OpenStreetMap data from OpenFreeMap's vector tiles (no key, no signup,
+commercial use allowed, attribution required and shown), drawn by the style in
+`utils/demoMapStyle.ts`: warm ground, white roads, beige blocks, green parks and
+uppercase grey street names in light; slate blue with teal parks in dark,
+matching the app's MapKit screenshots. Apple's own tiles are not an option on
+the web without MapKit JS, which needs a paid developer account's signed token.
 
-**MapTiler needs a key**: put one in `NUXT_PUBLIC_MAPTILER_KEY` (free tier,
-cloud.maptiler.com). Without it the map falls back to Esri's Dark Gray Canvas
-raster — dark, nearly label-free, no signup — so a checkout with no environment
-still gets a working demo, just with a few street names on it.
+**MapLibre's worker must be pointed at explicitly** (`setWorkerUrl`). It looks
+for its worker next to its own module, which Vite moves; without it the worker
+never starts and nothing vector ever draws (this is what made the old GeoJSON
+rings "silently never load").
 
 Two tile sources were tried and rejected: CARTO's dark basemap now stamps
 "API KEY REQUIRED" across every tile, and OpenStreetMap's own tiles returned
@@ -125,14 +127,18 @@ displacement filter on each costs more than it shows. The pane clips its own
 contents, so anything that hangs outside it — the header's mobile drawer —
 lives beside the glass, not inside it.
 
-**Rules are mirrored, not reinvented.** 150 m to see, 80 m to hear, 50 m to take, growth by
+**Rules are mirrored, not reinvented.** `GameRules` and `MysteryFunnel`: a
+mystery "?" within 500 m (hidden again only past 550 m), revealed for good and
+collectable within 50 m (one blue ring), the rustle beyond 500 m, the compass
+pointing at the nearest seed you could still collect; growth by
 pickup count, ten free plants a week, seven-day lifetime, and the settled-vs-
 unsettled `SeedReach` distinction all come from the Swift source. The store is
 the only place they are written down.
 
 **The walk is the product.** Tapping the map walks you there over up to 1.6s;
-seeds resolve from anonymous dots into album art as they enter 80 m, and
-close again when you walk away, as `isRevealed` in the store does.
+a mystery flips to its album art as it enters the 50 m ring and stays
+revealed, as `applyFunnel` in the store does. The map opens at ~2.4 m per
+pixel so all three bands (ring, mysteries, rustle) fit on one screen.
 
 ### Watch out for
 
