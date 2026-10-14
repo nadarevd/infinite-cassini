@@ -3,41 +3,39 @@ import { Pause, Play } from '@lucide/vue'
 import HomePhone from '~/components/home/HomePhone.vue'
 import HomeSeedPin from '~/components/home/HomeSeedPin.vue'
 
-/** Every skin in 0.3.0, plus the Liked and Your seed badges. */
+/**
+ * Five markers in the lower band beside the phones, as vector exports from
+ * Figma Meadow/Markers: Cherry Blossom, Eldertree, Glossy, Vinyl and Liked.
+ */
 const pins = [
-  { skin: 'cherry', w: 118 }, { skin: 'sparkle', w: 84 }, { skin: 'eldertree', w: 124 },
-  { skin: 'state-liked', w: 70 }, { skin: 'liquid', w: 60 }, { skin: 'vinyl', w: 112 },
-  { skin: 'metallic', w: 80 }, { skin: 'glossy', w: 104 }, { skin: 'state-yours', w: 74 }, { skin: 'square', w: 64 },
+  { skin: 'cherry', w: 125 }, { skin: 'eldertree', w: 115 }, { skin: 'state-liked', w: 82 },
+  { skin: 'glossy', w: 112 }, { skin: 'vinyl', w: 118 },
 ]
 import HomeLiveActivity from '~/components/home/HomeLiveActivity.vue'
 
-const video = ref<HTMLVideoElement | null>(null)
-const paused = ref(true)
-const source = ref<string>()
-const videoURL = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260602_150901_c45b90ec-18d7-42ff-90e2-b95d7109e330.mp4'
-let motionQuery: MediaQueryList | undefined
-async function playVideo() {
-  source.value = videoURL
-  await nextTick()
-  try { await video.value?.play() } catch { paused.value = true }
-}
-function updateMotion() {
-  if (motionQuery?.matches) video.value?.pause()
-  else void playVideo()
-}
-function togglePlayback() { if (paused.value) void playVideo(); else video.value?.pause() }
+import HeroSky from '~/components/home/HeroSky.vue'
+import { HERO_SKIES, HERO_SKY_DEFAULT, type HeroSky as Sky } from '~/data/heroSkies'
+
+/** The pause button stops the sky's drifting clouds. */
+const paused = ref(false)
+
 /*
- * The video waits for the page's load event. Started on mount, its first
- * megabytes shared a slow phone connection with the hero still, which is the
- * Largest Contentful Paint; the still is what people see until then anyway.
+ * Development only: switch between the four skies to compare them in place.
+ * Production always shows HERO_SKY_DEFAULT; the switcher is not rendered.
  */
-function startMotion() { updateMotion(); motionQuery?.addEventListener('change', updateMotion) }
+const isDev = import.meta.dev
+const sky = ref<Sky['id']>(HERO_SKY_DEFAULT)
+function pickSky(id: Sky['id']) {
+  sky.value = id
+  try { localStorage.setItem('meadow.dev.heroSky', id) } catch {}
+}
 onMounted(() => {
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  if (document.readyState === 'complete') startMotion()
-  else window.addEventListener('load', startMotion, { once: true })
+  if (!isDev) return
+  try {
+    const saved = localStorage.getItem('meadow.dev.heroSky') as Sky['id'] | null
+    if (saved && HERO_SKIES.some(s => s.id === saved)) sky.value = saved
+  } catch {}
 })
-onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQuery?.removeEventListener('change', updateMotion) })
 </script>
 
 <template>
@@ -50,24 +48,7 @@ onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQ
   -->
   <section class="discovery-hero" aria-labelledby="hero-title">
     <div class="hero-scene" aria-hidden="true">
-      <!--
-        The still is its own <img>, not the video's `poster`, so it can carry a
-        srcset: a phone takes the 41KB portrait crop, a desktop 203KB. The
-        media query must match the preload in pages/index.vue exactly, or the
-        browser fetches two images. The video sits on top and is transparent
-        until its first frame.
-      -->
-      <picture>
-        <source media="(max-width: 600px)" type="image/webp" srcset="/images/meadow-hero-mobile.webp" />
-        <source media="(min-width: 601px)" type="image/webp"
-          srcset="/images/meadow-hero-800.webp 800w, /images/meadow-hero-1280.webp 1280w, /images/meadow-hero-1920.webp 1920w"
-          sizes="100vw" />
-        <img class="hero-backdrop hero-still" src="/images/meadow-hero-1280.jpg"
-          srcset="/images/meadow-hero-800.jpg 800w, /images/meadow-hero-1280.jpg 1280w, /images/meadow-hero-1920.jpg 1920w"
-          sizes="100vw" width="1920" height="1085" alt="" fetchpriority="high" decoding="async" />
-      </picture>
-      <video ref="video" class="hero-backdrop hero-motion" :src="source" muted autoplay loop playsinline preload="metadata"
-        disablepictureinpicture @play="paused = false" @pause="paused = true" @error="paused = true" />
+      <HeroSky :sky="sky" :paused="paused" />
       <div class="scene-wash" />
     </div>
 
@@ -90,7 +71,7 @@ onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQ
       <div class="pins" aria-hidden="true">
         <span v-for="(pin, index) in pins" :key="pin.skin" class="pin" :class="`pin-${pin.skin}`"
           :style="{ '--d': `${index * 90 + 250}ms`, '--w': `${pin.w}px` }">
-          <img :src="`/images/app/markers/marker-${pin.skin}-${pin.w > 90 ? 'lg' : 'sm'}.webp`" alt="" />
+          <img :src="`/images/app/markers/marker-${pin.skin}.svg`" alt="" width="197" height="251" />
         </span>
       </div>
       <div class="phones">
@@ -117,10 +98,14 @@ onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQ
     </div>
 
     <div class="hero-fade" aria-hidden="true" />
-    <button class="motion-toggle" :title="paused ? 'Play background video' : 'Pause background video'"
-      :aria-label="paused ? 'Play background video' : 'Pause background video'" @click="togglePlayback">
+    <button class="motion-toggle" :title="paused ? 'Play the sky' : 'Pause the sky'"
+      :aria-label="paused ? 'Play the sky' : 'Pause the sky'" @click="paused = !paused">
       <Play v-if="paused" :size="16" /><Pause v-else :size="16" />
     </button>
+    <div v-if="isDev" class="dev-sky" role="group" aria-label="Hero sky (development only)">
+      <span>Sky</span>
+      <button v-for="s in HERO_SKIES" :key="s.id" :aria-pressed="sky === s.id" @click="pickSky(s.id)">{{ s.name }}</button>
+    </div>
   </section>
 </template>
 
@@ -136,11 +121,9 @@ onBeforeUnmount(() => { window.removeEventListener('load', startMotion); motionQ
 
 /* The meadow fills the hero; the phones stand in its lower half. */
 .hero-scene { position: absolute; inset: 0; z-index: -2; }
-.hero-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
-.hero-still { z-index: -1; }
 .scene-wash {
   position: absolute; inset: 0;
-  background: linear-gradient(180deg, #0f3552a6 0%, #17405a70 28%, #18384b26 50%, transparent 66%);
+  background: linear-gradient(180deg, #0a2a5a59 0%, #0a2a5a26 30%, transparent 55%);
 }
 
 .hero-copy { position: relative; z-index: 3; display: grid; justify-items: center; text-align: center; padding: 0 24px; }
@@ -178,16 +161,11 @@ h1 {
 .pins { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .pin { position: absolute; width: var(--w); animation: sprout 620ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) both; transform-origin: 50% 100%; }
 .pin img { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 18px #0b2a1c40); animation: idle 5.5s ease-in-out calc(var(--d) + 700ms) infinite alternate; }
-.pin-cherry { left: 1%; top: 30px; }
-.pin-sparkle { left: 15%; top: -30px; }
-.pin-eldertree { left: 3%; top: 380px; }
-.pin-state-liked { left: 21%; top: 470px; }
-.pin-liquid { left: 31%; top: -50px; }
-.pin-vinyl { right: 2%; top: 0; }
-.pin-metallic { right: 17%; top: -40px; }
-.pin-glossy { right: 3%; top: 420px; }
-.pin-state-yours { right: 22%; top: 470px; }
-.pin-square { right: 30%; top: -60px; }
+.pin-cherry { left: 0; top: 330px; }
+.pin-eldertree { left: 10%; top: 455px; }
+.pin-state-liked { left: 2%; top: 545px; }
+.pin-glossy { right: 1%; top: 420px; }
+.pin-vinyl { right: 11%; top: 520px; }
 @keyframes sprout { from { transform: translateY(24px) scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes idle { from { transform: translateY(0) rotate(-1.5deg); } to { transform: translateY(-8px) rotate(1.5deg); } }
 @media (prefers-reduced-motion: reduce) { .pin, .pin img { animation: none; } }
@@ -202,6 +180,13 @@ h1 {
   position: absolute; left: 0; right: 0; bottom: 0; height: 110px; z-index: 5; pointer-events: none;
   background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--background) 75%, transparent) 60%, var(--background) 100%);
 }
+.dev-sky {
+  position: fixed; left: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 4px;
+  padding: 5px; border-radius: 999px; background: #0e130fe6; color: #fff; font-size: 12px; box-shadow: 0 8px 24px #0003;
+}
+.dev-sky span { padding: 0 8px; opacity: .6; }
+.dev-sky button { border: 0; border-radius: 999px; padding: 6px 11px; background: transparent; color: #fff; font-size: 12px; }
+.dev-sky button[aria-pressed="true"] { background: #fff; color: #000; }
 .motion-toggle {
   position: absolute; right: 28px; bottom: 130px; z-index: 6;
   width: 36px; height: 36px; display: grid; place-items: center;
@@ -211,7 +196,7 @@ h1 {
 @media (max-width: 1080px) {
   .hero-toast { left: 2%; top: 420px; }
   .hero-activity { left: auto; right: 1%; top: 380px; }
-  .pin-liquid, .pin-square, .pin-state-liked, .pin-state-yours { display: none; }
+  .pin-state-liked { display: none; }
 }
 
 @media (max-width: 767px) {
@@ -226,8 +211,8 @@ h1 {
   .phone-right { width: 46vw; max-width: 200px; margin-left: 12vw; top: 56px; transform: rotate(12deg); }
   .hero-toast { display: none; }
   .pin { width: calc(var(--w) * 0.55); }
-  .pin-sparkle, .pin-metallic, .pin-eldertree, .pin-glossy { display: none; }
-  .pin-cherry { left: -2%; top: 150px; } .pin-vinyl { right: -2%; top: 0; }
+  .pin-eldertree, .pin-glossy { display: none; }
+  .pin-cherry { left: -2%; top: 150px; } .pin-vinyl { right: -2%; top: 20px; }
   .hero-activity { left: 50%; right: auto; top: 330px; transform: translateX(-50%) rotate(-2deg) scale(0.86); transform-origin: top center; }
   .hero-fade { height: 90px; }
   .motion-toggle { right: 16px; bottom: auto; top: 76px; }
