@@ -47,7 +47,7 @@ import { HOME_FAQ } from "~/data/homeFaq";
         <SectionBadge :icon="MessageCircle">Before you head out</SectionBadge>
         <h2 id="faq-title">A few good<br /><span>questions.</span></h2>
         <p>Something else on your mind?</p>
-        <a class="inline-link" href="mailto:admin@plantasong.com">Say hello <ArrowRight :size="16" /></a>
+        <a class="inline-link" href="mailto:support@plantasong.com">Say hello <ArrowRight :size="16" /></a>
       </div>
       <BaseFAQAccordion :items="HOME_FAQ" />
     </section>

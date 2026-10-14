@@ -36,7 +36,7 @@ useHead({
             name: 'Meadow',
             url: homeUrl,
             logo: `${SITE_URL}/apple-touch-icon.png`,
-            email: 'admin@plantasong.com',
+            email: 'support@plantasong.com',
           },
           {
             '@type': 'WebSite',

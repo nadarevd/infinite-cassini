@@ -20,11 +20,11 @@ const pins = [
     </section>
     <div class="footer-content">
       <div class="footer-columns">
-        <div class="footer-about"><NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink><p>An iOS app for leaving songs<br />in real places.</p><a href="mailto:admin@plantasong.com" class="contact-link"><Mail :size="16" /> Say hello</a></div>
+        <div class="footer-about"><NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink><p>An iOS app for leaving songs<br />in real places.</p><a href="mailto:support@plantasong.com" class="contact-link"><Mail :size="16" /> Say hello</a></div>
         <nav aria-label="Footer company links"><h3>Meadow</h3><NuxtLink to="/">Home</NuxtLink><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/pricing">Pricing</NuxtLink><NuxtLink to="/team">Team</NuxtLink><NuxtLink to="/resources">Contact</NuxtLink></nav>
         <nav aria-label="Footer product links"><h3>Explore</h3><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/examples">Ways to wander</NuxtLink><NuxtLink to="/resources">Questions & answers</NuxtLink><AppStoreLink>Join the beta on TestFlight</AppStoreLink><a class="discord-link" v-bind="DISCORD_LINK_ATTRS"><BaseDiscordIcon :size="15" /> Discord community</a></nav>
       </div>
-      <div class="footer-legal"><span>Meadow</span><div><NuxtLink to="/privacy">Privacy Policy</NuxtLink><NuxtLink to="/terms">Terms of Use</NuxtLink><a href="mailto:admin@plantasong.com">Contact</a></div></div>
+      <div class="footer-legal"><span>Meadow</span><div><NuxtLink to="/privacy">Privacy Policy</NuxtLink><NuxtLink to="/terms">Terms of Use</NuxtLink><a href="mailto:support@plantasong.com">Contact</a></div></div>
     </div>
   </footer>
 </template>

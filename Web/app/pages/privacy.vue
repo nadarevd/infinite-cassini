@@ -26,7 +26,7 @@ useMeadowSeo({
 /** OWNER: confirm the operator's legal name and status. */
 const OPERATOR = "Denis Nadarevic";
 const OPERATOR_BASIS = "an individual based in Toronto, Ontario, Canada";
-/** OWNER: confirm this mailbox is monitored (terms and login also use admin@). */
+/** OWNER: confirm this mailbox is monitored (used on every user-facing page). */
 const CONTACT = "support@plantasong.com";
 /** OWNER: no age gate exists in the app. */
 const MIN_AGE = "13";

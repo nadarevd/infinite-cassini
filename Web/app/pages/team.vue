@@ -40,7 +40,7 @@ useMeadowSeo({
         Meadow is early, and there is more to make than there are hands. If the
         idea appeals to you, say hello.
       </p>
-      <a class="button button-primary" href="mailto:admin@plantasong.com">
+      <a class="button button-primary" href="mailto:support@plantasong.com">
         Get in touch <ArrowRight :size="16" />
       </a>
     </section>
