@@ -3,17 +3,10 @@ import DiscoveryHero from '~/components/DiscoveryHero.vue'
 import HomeSections from '~/components/HomeSections.vue'
 import { HOME_FAQ } from '~/data/homeFaq'
 import { TESTFLIGHT_URL } from '~/utils/appStore'
-import { HERO_SKY_DEFAULT } from '~/data/heroSkies'
+import { HERO_SKY_PICK_SCRIPT } from '~/data/heroSkies'
 useMeadowSeo({ title: 'Meadow — Songs left in real places', description: 'Meadow is an iOS app for leaving songs in real places. Seeds show up as mysteries within 500 m; walk within 50 m to hear one and keep it.' })
-// The hero sky's still is the page's largest image: fetch it first. The
-// media queries must match HeroSky.vue's <picture> exactly, or the browser
-// fetches two images.
-useHead({
-  link: [
-    { rel: 'preload', as: 'image', type: 'image/webp', href: `/images/sky/${HERO_SKY_DEFAULT}-800.webp`, media: '(max-width: 600px)', fetchpriority: 'high' },
-    { rel: 'preload', as: 'image', type: 'image/webp', href: `/images/sky/${HERO_SKY_DEFAULT}-1920.webp`, media: '(min-width: 601px)', fetchpriority: 'high' },
-  ],
-})
+// Pick the hero sky before first paint (see app/data/heroSkies.ts).
+useHead({ script: [{ key: 'hero-sky', innerHTML: HERO_SKY_PICK_SCRIPT, tagPosition: 'head', tagPriority: 'critical' }] })
 
 /**
  * Structured data, so a search result for "plantasong" says Meadow.

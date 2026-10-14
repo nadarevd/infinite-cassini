@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HERO_SKIES, type HeroSky } from '~/data/heroSkies'
+import { HERO_SKIES, HERO_SKY_FALLBACK, type HeroSky } from '~/data/heroSkies'
 
 /**
  * The hero's fisheye sky, drawn live in WebGL (see app/data/heroSkies.ts).
@@ -13,8 +13,14 @@ import { HERO_SKIES, type HeroSky } from '~/data/heroSkies'
  * and nothing in it needs more, and it is the one thing on the page that
  * redraws continuously.
  */
-const props = defineProps<{ sky: HeroSky['id']; paused?: boolean }>()
-const current = computed(() => HERO_SKIES.find(s => s.id === props.sky) ?? HERO_SKIES[0]!)
+const props = defineProps<{ paused?: boolean }>()
+/*
+ * Which sky this load shows: set on <html data-sky> by the head script in
+ * pages/index.vue. A client-side visit to the home page from another page
+ * never ran that script, so pick one here in that case.
+ */
+const skyId = ref<HeroSky['id']>(HERO_SKY_FALLBACK)
+const current = computed(() => HERO_SKIES.find(s => s.id === skyId.value) ?? HERO_SKIES[0]!)
 
 const FRAG = `
 precision highp float;
@@ -118,8 +124,10 @@ function start() {
   frame = requestAnimationFrame(tick)
 }
 
-watch(current, () => { setSky(); draw() })
 onMounted(() => {
+  const root = document.documentElement
+  if (root.dataset.sky !== 'noon' && root.dataset.sky !== 'golden') root.dataset.sky = Math.random() < 0.5 ? 'noon' : 'golden'
+  skyId.value = root.dataset.sky as HeroSky['id']
   if (document.readyState === 'complete') start()
   else window.addEventListener('load', start, { once: true })
 })
@@ -128,10 +136,9 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); observer?.disconnect(); win
 
 <template>
   <div class="hero-sky" aria-hidden="true">
-    <picture>
-      <source media="(max-width: 600px)" type="image/webp" :srcset="`/images/sky/${current.id}-800.webp`" />
-      <img class="sky-still" :src="`/images/sky/${current.id}-1920.webp`" width="1920" height="1300" alt="" fetchpriority="high" decoding="async" />
-    </picture>
+    <!-- The still is a CSS background chosen by <html data-sky>, so only the
+         picked sky is downloaded and it is right from the first paint. -->
+    <div class="sky-still" />
     <canvas ref="canvas" class="sky-live" :class="{ live }" />
   </div>
 </template>
@@ -139,7 +146,17 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); observer?.disconnect(); win
 <style scoped>
 .hero-sky { position: absolute; inset: 0; background: #2f7fe0; }
 .sky-still, .sky-live { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.sky-still { object-fit: cover; object-position: center bottom; }
+
 .sky-live { opacity: 0; transition: opacity 600ms ease; }
 .sky-live.live { opacity: 1; }
+</style>
+
+<style>
+/* Unscoped: these key off <html data-sky>, which scoped CSS cannot reach. */
+.hero-sky .sky-still { background: center bottom / cover no-repeat url('/images/sky/noon-1920.webp'); }
+html[data-sky='golden'] .hero-sky .sky-still { background-image: url('/images/sky/golden-1920.webp'); }
+@media (max-width: 600px) {
+  .hero-sky .sky-still { background-image: url('/images/sky/noon-800.webp'); }
+  html[data-sky='golden'] .hero-sky .sky-still { background-image: url('/images/sky/golden-800.webp'); }
+}
 </style>

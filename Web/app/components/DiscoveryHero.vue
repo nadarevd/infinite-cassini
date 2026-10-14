@@ -14,37 +14,9 @@ const pins = [
 import HomeLiveActivity from '~/components/home/HomeLiveActivity.vue'
 
 import HeroSky from '~/components/home/HeroSky.vue'
-import { HERO_SKIES, HERO_SKY_DEFAULT, type HeroSky as Sky } from '~/data/heroSkies'
-import type { DotTexture } from '~/composables/useDotTexture'
 
 /** The pause button stops the sky's drifting clouds. */
 const paused = ref(false)
-
-/*
- * Development only: switch between the four skies to compare them in place.
- * Production always shows HERO_SKY_DEFAULT; the switcher is not rendered.
- */
-const isDev = import.meta.dev
-const dots = useDotTexture()
-const DOT_MODES: { id: DotTexture; name: string }[] = [{ id: 'off', name: 'Off' }, { id: 'gutters', name: 'Margins' }, { id: 'full', name: 'Full' }]
-function pickDots(id: DotTexture) {
-  dots.value = id
-  try { localStorage.setItem('meadow.dev.dots', id) } catch {}
-}
-const sky = ref<Sky['id']>(HERO_SKY_DEFAULT)
-function pickSky(id: Sky['id']) {
-  sky.value = id
-  try { localStorage.setItem('meadow.dev.heroSky', id) } catch {}
-}
-onMounted(() => {
-  if (!isDev) return
-  try {
-    const saved = localStorage.getItem('meadow.dev.heroSky') as Sky['id'] | null
-    if (saved && HERO_SKIES.some(s => s.id === saved)) sky.value = saved
-    const savedDots = localStorage.getItem('meadow.dev.dots') as DotTexture | null
-    if (savedDots && DOT_MODES.some(d => d.id === savedDots)) dots.value = savedDots
-  } catch {}
-})
 </script>
 
 <template>
@@ -57,7 +29,7 @@ onMounted(() => {
   -->
   <section class="discovery-hero" aria-labelledby="hero-title">
     <div class="hero-scene" aria-hidden="true">
-      <HeroSky :sky="sky" :paused="paused" />
+      <HeroSky :paused="paused" />
       <div class="scene-wash" />
     </div>
 
@@ -111,15 +83,6 @@ onMounted(() => {
       :aria-label="paused ? 'Play the sky' : 'Pause the sky'" @click="paused = !paused">
       <Play v-if="paused" :size="16" /><Pause v-else :size="16" />
     </button>
-    <!-- Teleported: inside the hero it shares the hero's stacking context, so later sections covered it. -->
-    <Teleport v-if="isDev" to="body">
-    <div class="dev-sky" role="group" aria-label="Hero sky and dot texture (development only)">
-      <span>Sky</span>
-      <button v-for="s in HERO_SKIES" :key="s.id" :aria-pressed="sky === s.id" @click="pickSky(s.id)">{{ s.name }}</button>
-      <span>Dots</span>
-      <button v-for="d in DOT_MODES" :key="d.id" :aria-pressed="dots === d.id" @click="pickDots(d.id)">{{ d.name }}</button>
-    </div>
-    </Teleport>
   </section>
 </template>
 
@@ -194,14 +157,6 @@ h1 {
   position: absolute; left: 0; right: 0; bottom: 0; height: 110px; z-index: 5; pointer-events: none;
   background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--background) 75%, transparent) 60%, var(--background) 100%);
 }
-.dev-sky {
-  position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; align-items: center; gap: 4px;
-  padding: 5px; border-radius: 999px; background: #0e130fe6; color: #fff; font-size: 12px; box-shadow: 0 8px 24px #0003;
-}
-.dev-sky span { padding: 0 8px; opacity: .6; }
-.dev-sky span:not(:first-child) { margin-left: 6px; border-left: 1px solid #ffffff33; padding-left: 12px; }
-.dev-sky button { border: 0; border-radius: 999px; padding: 6px 11px; background: transparent; color: #fff; font-size: 12px; }
-.dev-sky button[aria-pressed="true"] { background: #fff; color: #000; }
 .motion-toggle {
   position: absolute; right: 28px; bottom: 130px; z-index: 6;
   width: 36px; height: 36px; display: grid; place-items: center;

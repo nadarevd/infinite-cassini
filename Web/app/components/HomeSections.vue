@@ -5,8 +5,6 @@ import HomeHowItWorks from "~/components/home/HomeHowItWorks.vue";
 import HomeWhyMeadow from "~/components/home/HomeWhyMeadow.vue";
 import { HOME_FAQ } from "~/data/homeFaq";
 
-const dots = useDotTexture();
-
 /**
  * Everything on the home page below the hero, in the order a visitor needs
  * it: how the walk works, what people have planted, what it is like to use,
@@ -20,7 +18,7 @@ const dots = useDotTexture();
 </script>
 
 <template>
-  <div class="home-sections" :class="`dots-${dots}`">
+  <div class="home-sections">
     <HomeHowItWorks />
 
     <section class="song-showcase section-inner" aria-labelledby="showcase-title">
@@ -65,7 +63,8 @@ const dots = useDotTexture();
 /*
  * The dot grid: 1px dots on 24px, in the app's ink at 14%. It fades in and out
  * over 160px at the top and bottom so it never meets the hero or the footer
- * as a band. In `gutters` a second mask keeps it out of the content column.
+ * as a band. A second mask keeps it out of the 1180px content column, so it
+ * only shows in the margins of wide screens.
  */
 .home-sections::before {
   content: "";
@@ -77,10 +76,7 @@ const dots = useDotTexture();
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent);
   mask-image: linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent);
 }
-.dots-off::before {
-  display: none;
-}
-.dots-gutters::before {
+.home-sections::before {
   -webkit-mask-image:
     linear-gradient(180deg, transparent, #000 160px, #000 calc(100% - 160px), transparent),
     linear-gradient(90deg, #000 0, #000 calc(50% - 680px), transparent calc(50% - 560px), transparent calc(50% + 560px), #000 calc(50% + 680px), #000 100%);
