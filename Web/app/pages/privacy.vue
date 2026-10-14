@@ -316,6 +316,23 @@ const sections: LegalSection[] = [
         Usage records are deleted automatically by a nightly job once they are
         <strong>180 days</strong> old. Deleting your account deletes yours straight away.
       </p>
+      <h3>The beta page, sign-up answers and invite codes</h3>
+      <p>
+        <strong>plantasong.com/beta</strong> counts visits and taps on its
+        TestFlight button, with the campaign tags in the link that brought you
+        (such as <code>utm_source=tiktok</code>) and an invite code if the link
+        had one. It sets no cookie, stores nothing in your browser, and sends
+        nothing if your browser has Do Not Track or Global Privacy Control
+        switched on. Meadow's server does not keep your IP address with these
+        counts, and records the time only to the hour. Counts are deleted after
+        a year.
+      </p>
+      <p>
+        When you sign up, the app may ask how you heard about Meadow, and you
+        can enter a friend's invite code. Both are optional. Your answer, your
+        own invite code, and who invited you are kept with your account, seen
+        only by the operator of Meadow, and deleted with your account.
+      </p>
     </template>
 
     <template #what-we-dont-do>
