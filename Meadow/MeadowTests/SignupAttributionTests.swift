@@ -14,6 +14,29 @@ final class SignupAttributionTests: XCTestCase {
         XCTAssertEqual(HeardFrom.allCases.map(\.title).last, "Other")
     }
 
+    func testChipsOfferEverythingButPress() {
+        XCTAssertEqual(HeardFrom.choices.map(\.title),
+                       ["TikTok", "Instagram", "X", "LinkedIn", "Reddit", "Product Hunt",
+                        "A friend", "Saw a seed", "Other"])
+        XCTAssertEqual(HeardFrom(rawValue: "press"), .press, "an old draft with Press still decodes")
+    }
+
+    func testCodeFormatIsShapeOnly() {
+        XCTAssertEqual(SignupAttribution().codeFormat, .empty)
+        XCTAssertEqual(SignupAttribution(inviteCode: "   ").codeFormat, .empty)
+        XCTAssertEqual(SignupAttribution(inviteCode: "k7qm-2xpa").codeFormat, .wellFormed)
+        XCTAssertEqual(SignupAttribution(inviteCode: "ZZZZZZZZ").codeFormat, .wellFormed,
+                       "a code nobody owns still looks right: existence is never checked")
+        XCTAssertEqual(SignupAttribution(inviteCode: "K7QM2XP").codeFormat, .malformed)
+        XCTAssertEqual(SignupAttribution(inviteCode: "K7QM2XPU").codeFormat, .malformed)
+    }
+
+    func testCodesAreShownInTwoGroups() {
+        XCTAssertEqual(SignupAttribution.grouped("K7QM2XPA"), "K7QM 2XPA")
+        XCTAssertEqual(SignupAttribution.grouped("k7qm-2xpa"), "K7QM 2XPA")
+        XCTAssertEqual(SignupAttribution.grouped("nope"), "nope")
+    }
+
     func testCodesNormaliseAsTheServerDoes() {
         XCTAssertEqual(SignupAttribution.normalizedCode("abcd-efgh"), "ABCDEFGH")
         XCTAssertEqual(SignupAttribution.normalizedCode(" ab cd ef gh "), "ABCDEFGH")
