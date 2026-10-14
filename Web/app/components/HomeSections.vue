@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, MessageCircle, Sprout } from "@lucide/vue";
-import SongBubbleCarousel from "~/components/SongBubbleCarousel.vue";
+import SongRing from "~/components/SongRing.vue";
 import HomeHowItWorks from "~/components/home/HomeHowItWorks.vue";
 import HomeWhyMeadow from "~/components/home/HomeWhyMeadow.vue";
 import { HOME_FAQ } from "~/data/homeFaq";
@@ -27,7 +27,7 @@ import { HOME_FAQ } from "~/data/homeFaq";
         <h2 id="showcase-title">Songs you would not<br /><span>have searched for.</span></h2>
         <p>Each seed is a song someone planted at a spot in Toronto, sometimes with a note about why.</p>
       </div>
-      <SongBubbleCarousel />
+      <SongRing />
     </section>
 
     <HomeWhyMeadow />
