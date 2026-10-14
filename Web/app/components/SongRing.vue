@@ -44,26 +44,28 @@ const { root, running, reduced } = useSceneLoop(0.2)
 
 <style scoped>
 .song-ring {
-  --w: 300px;
-  --h: 380px;
-  /* Radius from the card width: ten cards and a small gap around the circle. */
-  --r: 545px;
-  --shift: 430px;
-  --spin: 48s;
   position: relative;
-  height: calc(var(--h) + 120px);
+  /* Lives inside .section-inner like How it works; the ring is sized from
+     this box (container query units) instead of breaking out to 100vw. */
+  container-type: inline-size;
   margin-top: 40px;
-  /* Full bleed, like the carousel it replaces. */
-  width: 100vw;
-  left: 50%;
-  translate: -50% 0;
   overflow: hidden;
   outline: none;
+  /* Soft fade where the ring meets the container edges. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
 .ring-stage {
-  position: absolute;
-  inset: 0;
-  perspective: 1300px;
+  /* Everything scales from the card width so the geometry keeps its shape. */
+  --w: clamp(140px, 24cqi, 280px);
+  --h: calc(var(--w) * 1.267);
+  /* Radius: ten cards and a small gap around the circle. */
+  --r: calc(var(--w) * 1.82);
+  --shift: calc(var(--w) * 1.43);
+  --spin: 48s;
+  position: relative;
+  height: calc(var(--h) + 160px);
+  perspective: calc(var(--w) * 4.33);
   perspective-origin: 50% 50%;
 }
 .ring {
@@ -104,9 +106,4 @@ const { root, running, reduced } = useSceneLoop(0.2)
 .cover img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
 .reduced .ring { animation: none; }
 .song-ring:focus-visible { outline: 2px solid var(--primary); outline-offset: -6px; }
-
-@media (max-width: 767px) {
-  .song-ring { --w: 180px; --h: 228px; --r: 330px; --shift: 250px; }
-  .ring-stage { perspective: 800px; }
-}
 </style>
