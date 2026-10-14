@@ -10,7 +10,8 @@ struct InviteFriendsRow: View {
     @Environment(AppModel.self) private var model
     private enum Phase { case loading, ready(String), failed, unsupported }
     @State private var phase = Phase.loading
-    @State private var isPresenting = false
+    /// Opens the invite sheet with this code; the screen presents it.
+    var open: (String) -> Void
 
     private var label: some View { Label("Invite friends", systemImage: "person.badge.plus") }
 
@@ -18,7 +19,7 @@ struct InviteFriendsRow: View {
         Group {
             switch phase {
             case .ready(let code):
-                Button { isPresenting = true } label: {
+                Button { open(code) } label: {
                     HStack {
                         label
                         Spacer()
@@ -29,7 +30,6 @@ struct InviteFriendsRow: View {
                 }
                 .foregroundStyle(Meadow.ink)
                 .accessibilityIdentifier("settings.invite")
-                .sheet(isPresented: $isPresenting) { InviteSheet(code: code) }
             case .loading:
                 HStack {
                     label

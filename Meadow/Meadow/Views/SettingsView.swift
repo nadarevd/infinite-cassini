@@ -13,10 +13,9 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
     @State private var showTour = false
-    #if DEBUG
-    /// `MEADOW_SCREEN=settings-invite`: the invite sheet, for screenshots.
-    @State private var debugInviteCode: String?
-    #endif
+    /// The invite sheet's code while it is open. Presented here, not from the
+    /// row: a sheet on a list row is ignored when the screen has its own.
+    @State private var inviteCode: String?
 
     private let genreOptions = [
         "Alternative", "Hip-Hop/Rap", "R&B/Soul", "Pop", "Rock", "Electronic",
@@ -177,7 +176,7 @@ struct SettingsView: View {
             }
 
             Section {
-                InviteFriendsRow()
+                InviteFriendsRow { inviteCode = $0 }
             }
 
             // During the beta this section says what the build is instead of
@@ -315,13 +314,14 @@ struct SettingsView: View {
         #if DEBUG
         .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
         .task {
+            // `MEADOW_SCREEN=settings-invite`: the invite sheet, for screenshots.
             guard AppModel.debugScreen == "settings-invite" else { return }
-            debugInviteCode = try? await model.referralCode()
-        }
-        .sheet(isPresented: .init(get: { debugInviteCode != nil }, set: { if !$0 { debugInviteCode = nil } })) {
-            InviteSheet(code: debugInviteCode ?? "")
+            inviteCode = try? await model.referralCode()
         }
         #endif
+        .sheet(isPresented: .init(get: { inviteCode != nil }, set: { if !$0 { inviteCode = nil } })) {
+            InviteSheet(code: inviteCode ?? "")
+        }
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
             OnboardingTourView(onFinish: { showTour = false }, onSignIn: {}, finishTitle: "Done")
