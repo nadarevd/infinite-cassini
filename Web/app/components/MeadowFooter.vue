@@ -16,7 +16,7 @@ const pins = [
     <section class="footer-invitation" aria-labelledby="footer-invitation-title">
       <img v-for="pin in pins" :key="pin.skin" class="invitation-pin" :class="`pin-${pin.skin}`" :style="{ width: `${pin.w}px` }"
         :src="`/images/app/markers/marker-${pin.skin}-sm.webp`" alt="" loading="lazy" aria-hidden="true" />
-      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />Every song you plant stays on the map for seven days.</p><AppStoreLink class="button-app button-app-light invitation-button"><Play :size="17" fill="currentColor" aria-hidden="true" />Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
+      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Collecting is free and unlimited.<br />During the beta, every song you plant stays on the map for 30 days.</p><AppStoreLink class="button-app button-app-light invitation-button"><Play :size="17" fill="currentColor" aria-hidden="true" />Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
     </section>
     <div class="footer-content">
       <div class="footer-columns">

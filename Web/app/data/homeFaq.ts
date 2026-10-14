@@ -19,7 +19,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "Is collecting really free?",
     answer:
-      "Yes. There is no collecting limit and no garden cap, and the beta costs nothing. Every seed stays on the map for seven days, and anyone who collects it keeps it.",
+      "Yes. There is no collecting limit and no garden cap, and the beta costs nothing. During the beta every seed stays on the map for 30 days, and anyone who collects it keeps it.",
   },
   {
     question: "Can I browse songs in another city?",
@@ -29,7 +29,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "What happens when a seed expires?",
     answer:
-      "After seven days it disappears from the map, but anyone who collected it keeps it in their garden.",
+      "It disappears from the map (after 30 days during the beta), but anyone who collected it keeps it in their garden.",
   },
   {
     question: "When can I get Meadow?",
