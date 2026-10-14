@@ -94,8 +94,9 @@ extension AppModel {
     }
 
     #if DEBUG
-    /// `MEADOW_SCREEN=settings|settings-bottom|zone` opens Settings (and the
-    /// no-plant zone) from Profile, `garden` opens the Garden, and `MEADOW_TOAST=autoplant|cover|first|denied` raises
+    /// `MEADOW_SCREEN=settings|settings-bottom|settings-invite|zone` opens Settings
+    /// (and the invite sheet or the no-plant zone) from Profile, `signup-<step>`
+    /// starts the onboarding scene on that step, `garden` opens the Garden, and `MEADOW_TOAST=autoplant|cover|first|denied` raises
     /// that toast every 7 s, for screenshots. Debug builds only.
     static let debugScreen = ProcessInfo.processInfo.environment["MEADOW_SCREEN"]
 

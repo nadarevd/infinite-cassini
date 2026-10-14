@@ -13,16 +13,59 @@ struct SignupConsent: View {
     @Binding var isAccepted: Bool
 
     var body: some View {
+        SignupCheck(isOn: $isAccepted,
+                    accessibilityLabel: "I agree to the Terms and Privacy Policy",
+                    identifier: "signup.consent") {
+            Text(Self.copy)
+        }
+    }
+
+    /// Built as an `AttributedString` because `Text` does not parse a markdown
+    /// link whose URL arrives through string interpolation.
+    static var copy: AttributedString {
+        let markdown = "I agree to the [Terms](\(APIConfig.webURL)/terms) and "
+            + "[Privacy Policy](\(APIConfig.webURL)/privacy), including Meadow's rules "
+            + "on abuse and objectionable content."
+        return (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+    }
+}
+
+/// "I'm 13 or older", on the account step beside the terms.
+///
+/// The terms already say Meadow is for people 13 and up; this asks once,
+/// plainly, rather than for a birth date nobody needs to keep. A tick is the
+/// whole answer, and when it was given is kept by `AgeConfirmation`.
+struct SignupAgeCheck: View {
+    @Binding var isConfirmed: Bool
+
+    var body: some View {
+        SignupCheck(isOn: $isConfirmed,
+                    accessibilityLabel: "I'm 13 or older",
+                    identifier: "signup.age") {
+            Text("I'm 13 or older.")
+        }
+    }
+}
+
+/// The round tick the account step's confirmations share. The circle is the
+/// target, padded to 44pt; the sentence is not, so a link in it opens.
+struct SignupCheck<Label: View>: View {
+    @Binding var isOn: Bool
+    let accessibilityLabel: String
+    let identifier: String
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
         HStack(alignment: .top, spacing: Meadow.Space.xs) {
             Button {
-                isAccepted.toggle()
+                isOn.toggle()
             } label: {
                 ZStack {
                     Circle()
-                        .fill(isAccepted ? Meadow.accent : .clear)
+                        .fill(isOn ? Meadow.accent : .clear)
                     Circle()
-                        .strokeBorder(isAccepted ? .clear : Meadow.inkSecondary, lineWidth: 1.5)
-                    if isAccepted {
+                        .strokeBorder(isOn ? .clear : Meadow.inkSecondary, lineWidth: 1.5)
+                    if isOn {
                         Image(systemName: "checkmark")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Meadow.onBrand)
@@ -34,12 +77,12 @@ struct SignupConsent: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .animation(Meadow.Motion.enter(0.18), value: isAccepted)
-            .accessibilityLabel("I agree to the Terms and Privacy Policy")
-            .accessibilityAddTraits(isAccepted ? [.isSelected, .isButton] : .isButton)
-            .accessibilityIdentifier("signup.consent")
+            .animation(Meadow.Motion.enter(0.18), value: isOn)
+            .accessibilityLabel(accessibilityLabel)
+            .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
+            .accessibilityIdentifier(identifier)
 
-            Text(Self.copy)
+            label()
                 .font(.footnote)
                 .foregroundStyle(Meadow.inkSecondary)
                 .tint(Meadow.accent)
@@ -48,14 +91,5 @@ struct SignupConsent: View {
                 .padding(.top, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    /// Built as an `AttributedString` because `Text` does not parse a markdown
-    /// link whose URL arrives through string interpolation.
-    static var copy: AttributedString {
-        let markdown = "I agree to the [Terms](\(APIConfig.webURL)/terms) and "
-            + "[Privacy Policy](\(APIConfig.webURL)/privacy), including Meadow's rules "
-            + "on abuse and objectionable content."
-        return (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
     }
 }

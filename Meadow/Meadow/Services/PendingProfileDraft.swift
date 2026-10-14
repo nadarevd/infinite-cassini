@@ -64,7 +64,7 @@ struct PendingProfileDraft: Codable, Sendable {
         do {
             let directory = try directory()
             func write(_ image: UIImage?, _ name: String) -> String? {
-                guard let data = image?.jpegData(compressionQuality: 0.9) else { return nil }
+                guard let data = image?.strippedJPEG(quality: 0.9) else { return nil }
                 let file = "\(name)-\(UUID().uuidString).jpg"
                 try? data.write(to: directory.appending(path: file), options: .atomic)
                 return file

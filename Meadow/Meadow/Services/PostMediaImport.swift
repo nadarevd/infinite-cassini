@@ -72,7 +72,7 @@ enum PostMediaImport {
         if isVideo(item) { return try await prepareVideo(item) }
 
         let image = try await SignupPhotoImport.load(item)
-        guard let data = image.jpegData(compressionQuality: 0.9) else { throw Failure.unreadable }
+        guard let data = image.strippedJPEG(quality: 0.9) else { throw Failure.unreadable }
         return Prepared(kind: .photo,
                         posterData: data,
                         videoData: nil,
@@ -143,7 +143,7 @@ enum PostMediaImport {
         let time = CMTime(seconds: 0.33, preferredTimescale: 600)
         let (cgImage, _) = try await generator.image(at: time)
         let image = UIImage(cgImage: cgImage)
-        guard let data = image.jpegData(compressionQuality: 0.85) else { throw Failure.unreadable }
+        guard let data = image.strippedJPEG(quality: 0.85) else { throw Failure.unreadable }
         return (data, image.size.width / max(image.size.height, 1))
     }
 }

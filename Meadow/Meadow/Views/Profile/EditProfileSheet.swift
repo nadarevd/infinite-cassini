@@ -279,7 +279,7 @@ struct EditProfileSheet: View {
 
     private func store(_ cropped: UIImage, kind: ProfileMediaKind) async {
         guard let userID = model.me?.id,
-              let data = cropped.jpegData(compressionQuality: 0.95) else {
+              let data = cropped.strippedJPEG(quality: 0.95) else {
             model.toasts.error(ProfileMediaError.unreadableImage.localizedDescription)
             return
         }

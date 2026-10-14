@@ -8,9 +8,13 @@ import SwiftUI
 /// the beta reaches people through TestFlight, which drops the link's query,
 /// and reading the clipboard uninvited is a privacy prompt for one field.
 ///
-/// Chips, not the catalog step's rows: ten short answers as rows would be a
-/// long scroll for a question somebody may not want to answer at all. Built
-/// from the same tokens; a Figma pass is still owed (see the 0.3.1 log).
+/// Chips, not the catalog step's rows: nine short answers as rows would be a
+/// long scroll for a question somebody may not want to answer at all. Figma
+/// `Meadow/Onboarding` row y=4800 (510:19637–510:20765), chip 510:1224.
+///
+/// A well-formed code gets "Looks right." The check is the format only and
+/// never asks the server: saying whether a code exists would let anyone
+/// enumerate them.
 struct SignupHeardView: View {
     @Binding var attribution: SignupAttribution
     let onBack: () -> Void
@@ -20,10 +24,8 @@ struct SignupHeardView: View {
     private enum Field { case detail, code }
     @FocusState private var focus: Field?
 
-    private var codeIsMalformed: Bool {
-        let typed = attribution.inviteCode.trimmingCharacters(in: .whitespaces)
-        return !typed.isEmpty && SignupAttribution.normalizedCode(typed) == nil
-    }
+    private var codeFormat: SignupAttribution.CodeFormat { attribution.codeFormat }
+    private var codeIsMalformed: Bool { codeFormat == .malformed }
 
     var body: some View {
         OnboardingScaffold(
@@ -38,7 +40,7 @@ struct SignupHeardView: View {
             onContinue: onContinue
         ) {
             FlowLayout(spacing: Meadow.Space.s, lineSpacing: Meadow.Space.s) {
-                ForEach(HeardFrom.allCases) { choice in chip(choice) }
+                ForEach(HeardFrom.choices) { choice in chip(choice) }
             }
 
             if attribution.heardFrom == .other {
@@ -61,9 +63,8 @@ struct SignupHeardView: View {
             }
 
             MeadowField(label: "Invite code",
-                        helper: codeIsMalformed ? "Invite codes are 8 letters and numbers."
-                                                : "Got one from a friend? Optional.",
-                        status: codeIsMalformed && focus != .code ? .error : .neutral,
+                        helper: codeHelper,
+                        status: codeStatus,
                         accessory: .clear { attribution.inviteCode = "" },
                         hasText: !attribution.inviteCode.isEmpty, isFocused: focus == .code,
                         onActivate: { focus = .code }) {
@@ -79,6 +80,23 @@ struct SignupHeardView: View {
         }
     }
 
+    private var codeHelper: String {
+        switch codeFormat {
+        case .malformed: return "Invite codes are 8 letters and numbers."
+        case .wellFormed: return "Looks right."
+        case .empty: return "Got one from a friend? Optional."
+        }
+    }
+
+    private var codeStatus: MeadowFieldStatus {
+        switch codeFormat {
+        case .wellFormed: return .valid
+        // Not while typing: half a code is not a mistake yet.
+        case .malformed: return focus == .code ? .neutral : .error
+        case .empty: return .neutral
+        }
+    }
+
     private func chip(_ choice: HeardFrom) -> some View {
         let selected = attribution.heardFrom == choice
         return Button {
@@ -86,12 +104,18 @@ struct SignupHeardView: View {
                 // A second tap takes the answer back, so a mis-tap never forces one.
                 attribution.heardFrom = selected ? nil : choice
             }
-            if attribution.heardFrom == .other { focus = .detail }
+            switch attribution.heardFrom {
+            case .other:  focus = .detail
+            // A friend usually means a code: put the cursor where it goes.
+            case .friend: focus = .code
+            default:      break
+            }
         } label: {
             Text(choice.title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(selected ? Meadow.onBrand : Meadow.ink)
-                .padding(.horizontal, Meadow.Space.l)
+                // Figma Choice Chip: 20pt sides, 44pt tall.
+                .padding(.horizontal, 20)
                 .frame(minHeight: 44)
                 .background(selected ? AnyShapeStyle(Meadow.accent) : AnyShapeStyle(Color(.tertiarySystemFill)),
                             in: Capsule())

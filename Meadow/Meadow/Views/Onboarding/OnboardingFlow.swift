@@ -49,6 +49,8 @@ struct OnboardingFlow: View {
     /// Guideline 1.2: an app with user content must have people accept terms
     /// that forbid objectionable content before they can post any.
     @State private var acceptedTerms = false
+    /// "I'm 13 or older". Required to make an account, by email or by Apple.
+    @State private var confirmedAge = AgeConfirmation.confirmedAt() != nil
 
     /// The server's last word on an address, and which address it was about.
     /// Kept as a pair so an answer for "bosdenis@hotmail.co" is never read as
@@ -116,7 +118,13 @@ struct OnboardingFlow: View {
                     SignupProfileView(
                         displayName: $displayName, handle: $handle, handleEdited: $handleEdited,
                         avatarImage: $avatarImage, bannerImage: $bannerImage,
-                        onBack: back, onContinue: { advance(from: step) })
+                        // An Apple account skipped the account step, so it is
+                        // asked here, before anything else is set up.
+                        ageConfirmation: AgeConfirmation.confirmedAt() == nil ? $confirmedAge : nil,
+                        onBack: back, onContinue: {
+                            if confirmedAge, AgeConfirmation.confirmedAt() == nil { AgeConfirmation.record() }
+                            advance(from: step)
+                        })
                 case .song:
                     SignupSongView(track: $favoriteTrack, provider: catalogProvider,
                                    onBack: back, onContinue: { advance(from: step) })
@@ -146,6 +154,16 @@ struct OnboardingFlow: View {
             insertion: .move(edge: goingForward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: goingForward ? .leading : .trailing).combined(with: .opacity)))
         .animation(reduceMotion ? nil : Meadow.Motion.move(0.3), value: stage)
+        #if DEBUG
+        .onAppear {
+            // `MEADOW_SCREEN=signup-heard` (any step's raw name): opens that
+            // step directly, for screenshots against Figma.
+            guard Autopilot.scene == .onboarding, stage == .hero,
+                  let name = AppModel.debugScreen, name.hasPrefix("signup-"),
+                  let step = OnboardingStep.order.first(where: { "signup-\($0)" == name }) else { return }
+            stage = .step(step)
+        }
+        #endif
         .alert("Something went wrong", isPresented: .init(
             get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }
@@ -191,8 +209,10 @@ struct OnboardingFlow: View {
     private func isSatisfied(_ step: OnboardingStep) -> Bool {
         switch step {
         case .account:
-            if case .taken = currentEmailStatus { return false }
-            return isEmailValid && password.count >= 8 && acceptedTerms
+            let taken = if case .taken = currentEmailStatus { true } else { false }
+            return AgeConfirmation.accountStepIsComplete(
+                emailIsValid: isEmailValid, emailIsTaken: taken, passwordLength: password.count,
+                acceptedTerms: acceptedTerms, confirmedAge: confirmedAge)
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
         case .song, .catalog, .heard, .permissions, .launch:
@@ -292,9 +312,12 @@ struct OnboardingFlow: View {
             }
             .staggered(1)
         }
-        SignupConsent(isAccepted: $acceptedTerms)
-            .padding(.top, -Meadow.Space.s)
-            .staggered(2)
+        VStack(spacing: 0) {
+            SignupAgeCheck(isConfirmed: $confirmedAge)
+            SignupConsent(isAccepted: $acceptedTerms)
+        }
+        .padding(.top, -Meadow.Space.s)
+        .staggered(2)
     }
 
     /// Swapping `SecureField` for `TextField` drops focus, so it is handed
@@ -378,6 +401,7 @@ struct OnboardingFlow: View {
             accountFocus = .email
             return
         }
+        AgeConfirmation.record()
         advance(from: .account)
     }
 
@@ -498,13 +522,13 @@ struct OnboardingFlow: View {
         me.handle = handle
         me.displayName = SignupIdentity.cleanName(displayName)
         if let avatarImage {
-            guard let data = avatarImage.jpegData(compressionQuality: 0.9) else {
+            guard let data = avatarImage.strippedJPEG(quality: 0.9) else {
                 throw SignupSaveError.photoUnavailable
             }
             me.avatarURL = try await model.media.store(data, kind: .avatar, for: me.id)
         }
         if let bannerImage {
-            guard let data = bannerImage.jpegData(compressionQuality: 0.9) else {
+            guard let data = bannerImage.strippedJPEG(quality: 0.9) else {
                 throw SignupSaveError.photoUnavailable
             }
             me.bannerURL = try await model.media.store(data, kind: .banner, for: me.id)

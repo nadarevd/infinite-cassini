@@ -13,6 +13,11 @@ enum HeardFrom: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
 
+    /// The chips the sign-up step offers, in order. "Press" stays a case so
+    /// a draft saved with it still decodes and 037's check is unchanged, but
+    /// it is no longer offered: in the beta nobody has written about Meadow.
+    static let choices = allCases.filter { $0 != .press }
+
     var title: String {
         switch self {
         case .tiktok:      return "TikTok"
@@ -42,6 +47,16 @@ struct SignupAttribution: Codable, Equatable {
 
     var isEmpty: Bool { heardFrom == nil && inviteCode.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    enum CodeFormat { case empty, wellFormed, malformed }
+
+    /// The typed code's shape, for the field's check. Format only: whether a
+    /// code belongs to anyone is the server's to say, after sign-up.
+    var codeFormat: CodeFormat {
+        let typed = inviteCode.trimmingCharacters(in: .whitespaces)
+        if typed.isEmpty { return .empty }
+        return Self.normalizedCode(typed) == nil ? .malformed : .wellFormed
+    }
+
     /// What `set_signup_source` gets: nil detail unless "Other" with words.
     var sourceDetail: String? {
         guard heardFrom == .other else { return nil }
@@ -57,6 +72,13 @@ struct SignupAttribution: Codable, Equatable {
             .map { $0 == "O" ? "0" : ($0 == "I" || $0 == "L") ? "1" : $0 })
         let alphabet = Set("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
         return code.count == 8 && code.allSatisfy(alphabet.contains) ? code : nil
+    }
+
+    /// A code as people read it aloud: two groups of four ("K7QM 2XPA").
+    /// Anything that is not a well-formed code is returned as it came.
+    static func grouped(_ code: String) -> String {
+        guard let code = normalizedCode(code) else { return code }
+        return "\(code.prefix(4)) \(code.suffix(4))"
     }
 
     /// The link a code is shared as. The tags let the web page's counts tell

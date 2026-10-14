@@ -43,6 +43,13 @@ disagree, the code wins and you fix this file.
   slot-to-skin mapping lives in one table on the server
   (`quest_skin_slots`); the app never maps slots to skins itself.
 
+## Uploads
+
+- A photo leaves the device only as `UIImage.strippedJPEG(quality:)`
+  (`Services/StrippedJPEG.swift`): no GPS, camera or capture time. Never
+  upload `jpegData` or the picker's original bytes. Video goes through
+  `metadataItemFilter = .forSharing()`.
+
 ## Comments
 
 - Comments explain **why**, in full sentences, in the voice of the existing
