@@ -35,6 +35,14 @@ export type SeedReach =
   | "ownSeed"
   | "alreadyCollected";
 
+/** Mirrors `SeedVisibility` plus the funnel's hidden band. */
+export type SeedVisibility = "revealed" | "mystery" | "hidden";
+
+export type CompassState =
+  | { kind: "pointing"; seed: DemoSeed; metres: number; bearing: number }
+  | { kind: "inRange"; seed: DemoSeed }
+  | { kind: "noSeeds" };
+
 export interface DemoComment {
   id: string;
   authorId: string;
@@ -82,6 +90,25 @@ export function metresBetween(
   const dLat = (a.lat - b.lat) * M_PER_DEG_LAT;
   const dLng = (a.lng - b.lng) * mPerDegLng(a.lat);
   return Math.sqrt(dLat * dLat + dLng * dLng);
+}
+
+/** `NearestSeed.coarseDistance`: 100 m steps under 10 km, never under 100 m. */
+export function coarseDistance(metres: number) {
+  const step = metres < 10_000 ? 100 : metres < 100_000 ? 1000 : 10_000;
+  return Math.max(100, Math.round(metres / step) * step);
+}
+
+/** The compass's centre text: "400 m", "1.2 km", a whole kilometre as "1 km". */
+export function compassLabel(metres: number) {
+  if (metres < 1000) return `${metres} m`;
+  return metres % 1000 === 0 ? `${metres / 1000} km` : `${(metres / 1000).toFixed(1)} km`;
+}
+
+/** A small stable hash, so a seed's rustle patch sits in the same place every session. */
+function hashOf(text: string) {
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash;
 }
 
 /** "180 m", "1.2 km" — the app's `walkLabel`. */
@@ -146,6 +173,7 @@ export const useDemoStore = defineStore("demo", () => {
    */
   const alwaysKnown = ref(new Set<string>());
   const plantsUsedThisWeek = ref(0);
+  const nowPlaying = ref<{ seedId: string; isPlaying: boolean } | null>(null);
 
   const people = new Map<string, DemoPerson>(PEOPLE.map((p) => [p.id, p]));
   const tracks = new Map<string, DemoTrack>(CATALOGUE.map((t) => [t.id, t]));
@@ -183,8 +211,12 @@ export const useDemoStore = defineStore("demo", () => {
     });
     you.value = { ...DEMO_CENTRE };
     alwaysKnown.value = new Set();
+    justRevealed.value = new Set();
+    hidden.value = new Set();
     plantsUsedThisWeek.value = 0;
+    nowPlaying.value = null;
     started.value = true;
+    applyFunnel();
   }
 
   function reset() {
@@ -197,22 +229,103 @@ export const useDemoStore = defineStore("demo", () => {
   const distanceTo = (seed: DemoSeed) => metresBetween(you.value, seed);
 
   /**
-   * Discovery follows the radius in both directions.
+   * The app's `MysteryFunnel`, as three bands.
    *
-   * A seed resolves when you are inside the 80 m reveal radius and goes back to being an
-   * anonymous dot when you leave. The radius is the whole mechanic, and a map
-   * that accumulated permanently-open seeds stopped demonstrating it after the
-   * first minute of walking. It also made the radius look decorative:
-   * everything inside it and everything you had ever passed looked the same.
-   *
-   * Two exceptions, both because the knowledge is yours rather than the map's:
-   * a seed you planted and a seed you have collected stay resolved anywhere.
+   * - **revealed**: you planted it, collected it, or once stood within the
+   *   50 m reveal ring. It stays revealed for good, at any distance.
+   * - **mystery**: within 500 m, at its real spot, as a "?" marker.
+   * - **hidden**: past 550 m, or past 500 m if it was hidden already. Only
+   *   the rustle says it is there.
    */
   const isRevealed = (seed: DemoSeed) =>
-    seed.planterId === "you" ||
-    seed.isCollectedByMe ||
-    alwaysKnown.value.has(seed.id) ||
-    distanceTo(seed) <= GAME_RULES.revealRadius;
+    seed.planterId === "you" || seed.isCollectedByMe || alwaysKnown.value.has(seed.id);
+
+  const hidden = ref(new Set<string>());
+  /** Seeds that crossed the ring this session: the marker flips once for each. */
+  const justRevealed = ref(new Set<string>());
+
+  function visibility(seed: DemoSeed): SeedVisibility {
+    if (isRevealed(seed)) return "revealed";
+    return hidden.value.has(seed.id) ? "hidden" : "mystery";
+  }
+
+  /** Re-run after every step: hide, unhide and reveal from where you stand. */
+  function applyFunnel() {
+    const nextHidden = new Set<string>();
+    let revealedAny = false;
+    const known = new Set(alwaysKnown.value);
+    const flips = new Set(justRevealed.value);
+    for (const seed of seeds.value) {
+      if (isRevealed(seed)) continue;
+      const metres = distanceTo(seed);
+      if (metres <= GAME_RULES.revealRadius) {
+        known.add(seed.id);
+        flips.add(seed.id);
+        revealedAny = true;
+        continue;
+      }
+      if (
+        metres > GAME_RULES.hideRadius ||
+        (metres > GAME_RULES.discoveryRadius && hidden.value.has(seed.id))
+      ) {
+        nextHidden.add(seed.id);
+      }
+    }
+    if (revealedAny) {
+      alwaysKnown.value = known;
+      justRevealed.value = flips;
+    }
+    const same =
+      nextHidden.size === hidden.value.size && [...nextHidden].every((id) => hidden.value.has(id));
+    if (!same) hidden.value = nextHidden;
+  }
+
+  /**
+   * The rustle's areas (`RustlePatches`): one ~110 m patch per hidden seed,
+   * offset from the seed by a fixed amount so the grass never marks its spot.
+   */
+  const rustleAreas = computed(() =>
+    seeds.value
+      .filter((seed) => visibility(seed) === "hidden")
+      .map((seed, index) => {
+        const angle = (hashOf(seed.id) % 360) * (Math.PI / 180);
+        const shift = GAME_RULES.rustleAreaRadius * 0.45;
+        const north = Math.cos(angle) * shift;
+        const east = Math.sin(angle) * shift;
+        return {
+          id: seed.id,
+          lat: seed.lat + north / M_PER_DEG_LAT,
+          lng: seed.lng + east / mPerDegLng(seed.lat),
+          radius: GAME_RULES.rustleAreaRadius,
+          index,
+        };
+      }),
+  );
+
+  /**
+   * The seed compass (`SeedCompass.state`): in range when something can be
+   * collected where you stand, otherwise pointing at the nearest seed you
+   * could still collect, coarsened the way the server does it (100 m steps,
+   * eight compass points).
+   */
+  const compass = computed<CompassState>(() => {
+    const candidates = seeds.value
+      .filter((seed) => reach(seed) === "collectable" || reach(seed) === "tooFar")
+      .map((seed) => ({ seed, metres: distanceTo(seed) }))
+      .sort((a, b) => a.metres - b.metres);
+    const nearest = candidates[0];
+    if (!nearest) return { kind: "noSeeds" };
+    if (nearest.metres <= GAME_RULES.collectRadius) return { kind: "inRange", seed: nearest.seed };
+    const north = (nearest.seed.lat - you.value.lat) * M_PER_DEG_LAT;
+    const east = (nearest.seed.lng - you.value.lng) * mPerDegLng(you.value.lat);
+    const azimuth = ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+    return {
+      kind: "pointing",
+      seed: nearest.seed,
+      metres: coarseDistance(nearest.metres),
+      bearing: (Math.round(azimuth / 45) * 45) % 360,
+    };
+  });
 
   /** The single source of truth for what you may do with a seed. */
   function reach(seed: DemoSeed): SeedReach {
@@ -277,6 +390,17 @@ export const useDemoStore = defineStore("demo", () => {
 
   function moveTo(lat: number, lng: number) {
     you.value = { lat, lng };
+    applyFunnel();
+  }
+
+  /** What the Now Playing pill shows: the last seed you opened. Silent: the
+   *  demo has no licence for previews, so play only toggles the glyph. */
+  function play(seedId: string) {
+    nowPlaying.value = { seedId, isPlaying: true };
+  }
+
+  function togglePlaying() {
+    if (nowPlaying.value) nowPlaying.value = { ...nowPlaying.value, isPlaying: !nowPlaying.value.isPlaying };
   }
 
   function toggleLike(seedId: string) {
@@ -356,6 +480,11 @@ export const useDemoStore = defineStore("demo", () => {
     plantableTracks,
     distanceTo,
     isRevealed,
+    visibility,
+    justRevealed,
+    rustleAreas,
+    compass,
+    nowPlaying,
     reach,
     reachLabel,
     isSettled,
@@ -363,6 +492,8 @@ export const useDemoStore = defineStore("demo", () => {
     start,
     reset,
     moveTo,
+    play,
+    togglePlaying,
     toggleLike,
     addComment,
     collect,

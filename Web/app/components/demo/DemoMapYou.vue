@@ -2,42 +2,26 @@
 import { useDemoStore } from "~/stores/demo";
 
 /**
- * The "you are here" puck, and the two radii around it.
+ * You, and the one ring: `UserDotView` and the app's `MapCircle`.
  *
- * The rings are the rules made visible: the wide one is how far seeds show up
- * (150 m), the middle one is where a seed shows its song (80 m), the tight one
- * is how close you have to be to take something (50 m).
- * Both are sized in pixels by the map's current scale, so they stay true
- * distances as it zooms.
+ * Since 0.3.0 the app draws a single circle, because revealing and collecting
+ * share the 50 m radius: inside it a seed shows its song and can be taken.
+ * The 500 m discovery band is not drawn; the mystery markers inside it, and
+ * the rustle beyond it, are how you see where it ends.
+ *
+ * The ring is sized from the map's scale every frame, so it stays a true
+ * 50 m as you zoom.
  */
-defineProps<{
-  x: number;
-  y: number;
-  discoveryRadius: number;
-  revealRadius: number;
-  collectRadius: number;
-}>();
+defineProps<{ x: number; y: number; revealRadius: number }>();
 
 const demo = useDemoStore();
 </script>
 
 <template>
-  <div
-    class="you"
-    :class="{ walking: demo.isWalking }"
-    :style="{ left: `${x}px`, top: `${y}px` }"
-  >
+  <div class="you" :class="{ walking: demo.isWalking }" :style="{ left: `${x}px`, top: `${y}px` }">
     <span
-      class="ring discovery"
-      :style="{ width: `${discoveryRadius * 2}px`, height: `${discoveryRadius * 2}px` }"
-    />
-    <span
-      class="ring reveal"
+      class="ring"
       :style="{ width: `${revealRadius * 2}px`, height: `${revealRadius * 2}px` }"
-    />
-    <span
-      class="ring collect"
-      :style="{ width: `${collectRadius * 2}px`, height: `${collectRadius * 2}px` }"
     />
     <span class="halo" />
     <span class="dot" />
@@ -54,25 +38,22 @@ const demo = useDemoStore();
   pointer-events: none;
 }
 
+/* `accentColor.opacity(0.06)` fill, 0.35 stroke at 1.5 pt: the app's tint is
+   system blue on the map. No transition: it is redrawn every frame of a walk. */
 .ring {
   position: absolute;
   border-radius: 50%;
-  /* No transition: these are redrawn every frame of a walk, and a transition
-     would make them lag behind the puck they belong to. */
+  border: 1.5px solid rgb(10 132 255 / 0.45);
+  background: rgb(10 132 255 / 0.08);
 }
 
-.discovery {
-  border: 1px solid rgb(63 217 104 / 0.32);
-  background: rgb(63 217 104 / 0.035);
-}
-
-.reveal {
-  border: 1px dashed rgb(63 217 104 / 0.55);
-}
-
-.collect {
-  border: 1.5px solid rgb(63 217 104 / 0.85);
-  background: rgb(63 217 104 / 0.16);
+.halo {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(10 132 255 / 0.25);
+  animation: pulse 1.4s ease-in-out infinite alternate;
 }
 
 .dot {
@@ -80,38 +61,26 @@ const demo = useDemoStore();
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  border: 3px solid var(--m-accent);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
-  transition: transform 160ms var(--m-enter);
+  background: #0a84ff;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 1px 4px 3px rgb(0 0 0 / 0.22);
 }
 
-.walking .dot {
-  transform: scale(1.15);
-}
-
-.halo {
-  position: absolute;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgb(63 217 104 / 0.22);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-
-.walking .halo {
-  animation-duration: 0.9s;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(0.75);
-    opacity: 0.85;
+@keyframes pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 0.6;
   }
-  50% {
+  to {
     transform: scale(1.25);
-    opacity: 0.35;
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo {
+    animation: none;
   }
 }
 </style>
