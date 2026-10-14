@@ -1227,6 +1227,7 @@ final class AppModel {
             try await backend.updateProfile(profile)
             me = profile
             PendingProfileDraft.clear()
+            if let attribution = draft.attribution { await applySignupAttribution(attribution) }
         } catch {
             // Kept for the next launch. A handle collision is the likely cause
             // and it is recoverable in Edit Profile, so this must not become a

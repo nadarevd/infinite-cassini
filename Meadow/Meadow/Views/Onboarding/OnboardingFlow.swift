@@ -43,6 +43,8 @@ struct OnboardingFlow: View {
     /// Starts on whatever the app already uses, so the step confirms a default
     /// rather than demanding a decision.
     @State private var catalogProvider: MusicProviderKind = .previewCatalog
+    /// "How did you hear about Meadow?" and an invite code. Both optional.
+    @State private var attribution = SignupAttribution()
     @State private var failure: String?
     /// Guideline 1.2: an app with user content must have people accept terms
     /// that forbid objectionable content before they can post any.
@@ -121,6 +123,9 @@ struct OnboardingFlow: View {
                 case .catalog:
                     SignupCatalogView(provider: $catalogProvider,
                                       onBack: back, onContinue: { advance(from: step) })
+                case .heard:
+                    SignupHeardView(attribution: $attribution,
+                                    onBack: back, onContinue: { advance(from: step) })
                 case .permissions:
                     SignupPermissionsView(
                         displayName: displayName, avatarImage: avatarImage,
@@ -190,7 +195,7 @@ struct OnboardingFlow: View {
             return isEmailValid && password.count >= 8 && acceptedTerms
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
-        case .song, .catalog, .permissions, .launch:
+        case .song, .catalog, .heard, .permissions, .launch:
             return true
         }
     }
@@ -440,6 +445,7 @@ struct OnboardingFlow: View {
                             displayName: SignupIdentity.cleanName(displayName),
                             favoriteTrack: favoriteTrack,
                             provider: catalogProvider,
+                            attribution: attribution,
                             avatar: avatarImage,
                             banner: bannerImage)
                         stage = .confirmEmail
@@ -453,6 +459,10 @@ struct OnboardingFlow: View {
             try await applyProfileDetails()
             PendingProfileDraft.clear()
             model.finishOnboarding()
+            // After the profile, because it needs the account to exist; and
+            // in the background, because nothing about it should hold the map.
+            let attribution = attribution
+            Task { await model.applySignupAttribution(attribution) }
         } catch {
             if case AuthError.emailBlocked = error {
                 // Shown on the email field like the check's own answer, which

@@ -172,6 +172,10 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                InviteFriendsRow()
+            }
+
             // During the beta this section says what the build is instead of
             // offering a plan. Leaving a "Subscription — Free" row in place
             // would imply there is a paid row it could become.

@@ -47,6 +47,9 @@ final class MockBackend: MeadowBackend {
         var myMarkerSkins: Set<MarkerSkin> = []
         /// Seeds you revealed (036's `seed_reveals`): they keep their song at any distance.
         var myReveals: Set<UUID> = []
+        // Growth attribution (037), kept the way the server does.
+        var signupSource: HeardFrom?
+        var referredBy: UUID?
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
             self.me = me
@@ -86,6 +89,8 @@ final class MockBackend: MeadowBackend {
             worldSeeded   = value(.worldSeeded, false)
             myMarkerSkins = value(.myMarkerSkins, [])
             myReveals     = value(.myReveals, [])
+            signupSource  = value(.signupSource, nil)
+            referredBy    = value(.referredBy, nil)
         }
     }
 
@@ -1104,6 +1109,33 @@ final class MockBackend: MeadowBackend {
     func setQuestBadgeVisible(_ visible: Bool) async throws {
         db.questLedger.showBadge = visible
         save()
+    }
+
+    // MARK: - Growth attribution (037)
+
+    /// The demo account's code. Any other well-formed code belongs to the
+    /// first other person in the demo world, so the whole flow can be walked.
+    static let demoReferralCode = "DEM0C0DE"
+
+    func setSignupSource(_ source: HeardFrom, detail: String?) async throws {
+        db.signupSource = source
+        save()
+    }
+
+    func myReferralCode() async throws -> String { Self.demoReferralCode }
+
+    func redeemReferralCode(_ code: String) async throws -> String? {
+        if db.referredBy != nil {
+            throw BackendError.constraint(code: "MWG03", message: "You've already used an invite code.")
+        }
+        guard let code = SignupAttribution.normalizedCode(code) else { return nil }
+        if code == Self.demoReferralCode {
+            throw BackendError.constraint(code: "MWG02", message: "That's your own invite code.")
+        }
+        guard let friend = db.profiles.first(where: { $0.id != db.me.id }) else { return nil }
+        db.referredBy = friend.id
+        save()
+        return friend.handle
     }
 
     // MARK: - Notifications
