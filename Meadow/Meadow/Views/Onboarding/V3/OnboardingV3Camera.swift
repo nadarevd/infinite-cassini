@@ -61,7 +61,12 @@ struct OnboardingV3Shot: Equatable {
 /// One move of the camera: either a flight through eased samples, or (with
 /// Reduce Motion) a cut hidden behind a cross-fade.
 struct OnboardingV3Flight: Equatable {
-    enum Style: Equatable { case fly, crossfade }
+    enum Style: Equatable {
+        case fly, crossfade
+        /// The welcome's slow turn of the globe: linear, and long enough
+        /// that it never visibly ends.
+        case drift
+    }
 
     var style: Style
     var duration: Double
@@ -70,6 +75,13 @@ struct OnboardingV3Flight: Equatable {
     var end: OnboardingV3Pose
 
     static let crossfadeDuration = 0.5
+
+    /// The welcome globe turns eastward 40 degrees in ten minutes.
+    static func drift(from start: OnboardingV3Pose) -> Self {
+        var end = start
+        end.longitude += 40
+        return Self(style: .drift, duration: 600, waypoints: [], end: end)
+    }
 
     /// Plans the move from wherever the camera is now.
     ///
@@ -107,25 +119,28 @@ struct OnboardingV3Flight: Equatable {
     func samples(from start: OnboardingV3Pose, count: Int = 30) -> [OnboardingV3Pose] {
         let legs = [start] + waypoints + [end]
         return (1...count).map { index in
-            let t = Self.ease(Double(index) / Double(count))
-            let scaled = t * Double(legs.count - 1)
+            let eased = style == .drift ? Double(index) / Double(count) : Self.ease(Double(index) / Double(count))
+            let scaled = eased * Double(legs.count - 1)
             let leg = min(Int(scaled), legs.count - 2)
             return Self.mix(legs[leg], legs[leg + 1], scaled - Double(leg))
         }
     }
 
-    static func ease(_ t: Double) -> Double { t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }
+    /// Cubic ease in and out.
+    static func ease(_ time: Double) -> Double {
+        time < 0.5 ? 4 * time * time * time : 1 - pow(-2 * time + 2, 3) / 2
+    }
 
-    static func mix(_ a: OnboardingV3Pose, _ b: OnboardingV3Pose, _ t: Double) -> OnboardingV3Pose {
-        func lerp(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+    static func mix(_ from: OnboardingV3Pose, _ end: OnboardingV3Pose, _ amount: Double) -> OnboardingV3Pose {
+        func lerp(_ start: Double, _ end: Double) -> Double { start + (end - start) * amount }
         // The short way round, so a heading of 350 to 10 turns 20 degrees.
-        let turn = (b.heading - a.heading + 540).truncatingRemainder(dividingBy: 360) - 180
-        return OnboardingV3Pose(latitude: lerp(a.latitude, b.latitude),
-                                longitude: lerp(a.longitude, b.longitude),
-                                distance: exp(lerp(log(max(a.distance, 1)), log(max(b.distance, 1)))),
-                                pitch: lerp(a.pitch, b.pitch),
+        let turn = (end.heading - from.heading + 540).truncatingRemainder(dividingBy: 360) - 180
+        return OnboardingV3Pose(latitude: lerp(from.latitude, end.latitude),
+                                longitude: lerp(from.longitude, end.longitude),
+                                distance: exp(lerp(log(max(from.distance, 1)), log(max(end.distance, 1)))),
+                                pitch: lerp(from.pitch, end.pitch),
                                 // Unwrapped: keyframes between 359 and 1 would spin the long way.
-                                heading: a.heading + turn * t)
+                                heading: from.heading + turn * amount)
     }
 }
 
@@ -160,13 +175,13 @@ final class OnboardingV3CameraDirector {
     /// Moves to `kind`. Asking for the shot already held does nothing.
     func go(to kind: OnboardingV3Shot.Kind, reduceMotion: Bool) {
         let next = target(for: kind)
-        guard next != shot else { return }
+        guard next != shot || flight?.style == .drift else { return }
         let plan = OnboardingV3Flight.plan(from: shot.pose, to: next, reduceMotion: reduceMotion)
         shot = next
         flight = plan
         flightID += 1
         switch plan.style {
-        case .fly: break
+        case .fly, .drift: break
         case .crossfade:
             let id = flightID
             isVeiled = true
@@ -177,6 +192,59 @@ final class OnboardingV3CameraDirector {
                 self.isVeiled = false
             }
         }
+    }
+
+    /// True once the city and street tiles have been fetched (or the wait
+    /// for them gave up).
+    private(set) var isWarm = false
+
+    /// Fetches the tiles of the first dive's city and street while the
+    /// welcome is up, through snapshots the same size and style as the map,
+    /// so the dive lands on a drawn city and not on MapKit's loading grid.
+    func warmUp(size: CGSize) async {
+        guard !isWarm else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for pose in [OnboardingV3Shot.city.pose, OnboardingV3Shot.street.pose] {
+                group.addTask { await Self.snapshot(pose, size: size) }
+            }
+        }
+        isWarm = true
+    }
+
+    /// Waits for `warmUp`, at most `timeout`: a slow network delays the dive
+    /// a moment, never blocks it.
+    func waitUntilWarm(timeout: Duration) async {
+        let deadline = ContinuousClock.now + timeout
+        while !isWarm, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    private nonisolated static func snapshot(_ pose: OnboardingV3Pose, size: CGSize) async {
+        let options = MKMapSnapshotter.Options()
+        options.camera = MKMapCamera(lookingAtCenter: pose.coordinate, fromDistance: pose.distance,
+                                     pitch: pose.pitch, heading: pose.heading)
+        options.size = size
+        let configuration = MKStandardMapConfiguration(elevationStyle: .realistic)
+        configuration.pointOfInterestFilter = .excludingAll
+        options.preferredConfiguration = configuration
+        _ = try? await MKMapSnapshotter(options: options).start()
+    }
+
+    /// Starts the welcome globe's slow turn. A later move starts from
+    /// wherever the turn has got to.
+    func drift() {
+        guard shot.kind == .globe else { return }
+        flight = .drift(from: shot.pose)
+        flightID += 1
+    }
+
+    /// Puts the camera at `pose` at once, for moves driven frame by frame
+    /// (the held walk), without a flight.
+    func follow(_ pose: OnboardingV3Pose, kind: OnboardingV3Shot.Kind) {
+        shot = OnboardingV3Shot(kind: kind, pose: pose)
+        flight = nil
+        position = .camera(pose.camera)
     }
 
     /// Called when a flight's last keyframe lands, so the resting position

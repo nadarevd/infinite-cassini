@@ -88,7 +88,10 @@ final class FisheyeSkyRenderer: NSObject, MTKViewDelegate {
     static let device = MTLCreateSystemDefaultDevice()
 
     private struct Uniforms {
+        // Named as the shader's `Sky` struct reads them.
+        // swiftlint:disable:next identifier_name
         var a: SIMD4<Float>, zen: SIMD4<Float>, hor: SIMD4<Float>, haze: SIMD4<Float>
+        // swiftlint:disable:next identifier_name
         var mist: SIMD4<Float>, b: SIMD4<Float>, c: SIMD4<Float>
     }
 
@@ -116,12 +119,12 @@ final class FisheyeSkyRenderer: NSObject, MTKViewDelegate {
         var red: CGFloat = 1, green: CGFloat = 1, blue: CGFloat = 1, alpha: CGFloat = 1
         mist.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         let size = view.drawableSize
-        let p = palette
+        let sky = palette
         var uniforms = Uniforms(
-            a: [Float(size.width), Float(size.height), Float(CACurrentMediaTime() - start), p.rainbow],
-            zen: SIMD4(p.zenith, 0), hor: SIMD4(p.horizon, 0), haze: SIMD4(p.haze, 0),
+            a: [Float(size.width), Float(size.height), Float(CACurrentMediaTime() - start), sky.rainbow],
+            zen: SIMD4(sky.zenith, 0), hor: SIMD4(sky.horizon, 0), haze: SIMD4(sky.haze, 0),
             mist: [Float(red), Float(green), Float(blue), 1],
-            b: [p.sun.x, p.sun.y, p.cover, p.warm], c: [p.night, 1.9, 0, 0])
+            b: [sky.sun.x, sky.sun.y, sky.cover, sky.warm], c: [sky.night, 1.9, 0, 0])
         encoder.setRenderPipelineState(pipeline)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

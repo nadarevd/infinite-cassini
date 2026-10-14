@@ -64,8 +64,10 @@ final class OnboardingV3Tests: XCTestCase {
 
     func testCameraShotsPerBeat() {
         XCTAssertEqual(OnboardingV3Step.welcome.shot, .globe)
-        XCTAssertEqual([OnboardingV3Step.flyIn, .walk, .collect, .song].map(\.shot), Array(repeating: OnboardingV3Shot.Kind.street, count: 4))
-        XCTAssertEqual([OnboardingV3Step.plant, .account, .notifications, .land].map(\.shot), Array(repeating: OnboardingV3Shot.Kind.user, count: 4))
+        let street: [OnboardingV3Step] = [.flyIn, .walk, .collect, .song]
+        let user: [OnboardingV3Step] = [.plant, .account, .notifications, .land]
+        XCTAssertTrue(street.allSatisfy { $0.shot == .street })
+        XCTAssertTrue(user.allSatisfy { $0.shot == .user })
     }
 
     // MARK: - Flights
@@ -110,9 +112,11 @@ final class OnboardingV3Tests: XCTestCase {
     }
 
     func testHeadingTurnsTheShortWay() {
-        var a = OnboardingV3Shot.street.pose; a.heading = 350
-        var b = a; b.heading = 10
-        XCTAssertEqual(OnboardingV3Flight.mix(a, b, 0.5).heading, 360, accuracy: 0.001)
+        var start = OnboardingV3Shot.street.pose
+        start.heading = 350
+        var end = start
+        end.heading = 10
+        XCTAssertEqual(OnboardingV3Flight.mix(start, end, 0.5).heading, 360, accuracy: 0.001)
     }
 
     // MARK: - Director
@@ -158,5 +162,87 @@ final class OnboardingV3Tests: XCTestCase {
         try await Task.sleep(for: .seconds(OnboardingV3Flight.crossfadeDuration))
         XCTAssertFalse(director.isVeiled)
         XCTAssertEqual(director.position.camera?.distance, OnboardingV3Shot.street.pose.distance)
+    }
+
+    // MARK: - Demo world (beats 2 to 5)
+
+    func testWalkNeedsATargetAndCountsDown() {
+        var demo = OnboardingV3Demo()
+        XCTAssertFalse(demo.walk(seconds: 1), "nothing targeted, nothing to walk to")
+        XCTAssertEqual(demo.remaining, OnboardingV3Demo.walkStart)
+        demo.targetNearest()
+        XCTAssertEqual(demo.targetID, demo.seeds.first?.id)
+        demo.walk(seconds: 1)
+        XCTAssertEqual(demo.remaining, 500 - OnboardingV3Demo.walkSpeed, accuracy: 0.001)
+        XCTAssertEqual(demo.walkProgress, OnboardingV3Demo.walkSpeed / 450, accuracy: 0.001)
+        XCTAssertNotNil(demo.walker(), "a target gives the walker a place")
+    }
+
+    func testTargetHoldsOnceWalkingBegins() {
+        var demo = OnboardingV3Demo()
+        let first = demo.seeds[0].id, second = demo.seeds[1].id
+        demo.target(second)
+        XCTAssertEqual(demo.targetID, second)
+        demo.walk(seconds: 0.5)
+        demo.target(first)
+        XCTAssertEqual(demo.targetID, second)
+        demo.target(UUID())
+        XCTAssertEqual(demo.targetID, second)
+    }
+
+    func testRevealFiresOnceAtFiftyMetres() {
+        var demo = OnboardingV3Demo()
+        demo.targetNearest()
+        var reveals = 0
+        for _ in 0..<200 where demo.walk(seconds: 1.0 / 15) { reveals += 1 }
+        XCTAssertEqual(reveals, 1)
+        XCTAssertTrue(demo.isRevealed)
+        XCTAssertEqual(demo.remaining, OnboardingV3Demo.revealRadius)
+        XCTAssertEqual(demo.walkProgress, 1, accuracy: 0.001)
+        // Just outside the radius it is still a mystery.
+        var near = OnboardingV3Demo()
+        near.targetNearest()
+        near.walk(seconds: (500 - 51) / OnboardingV3Demo.walkSpeed)
+        XCTAssertFalse(near.isRevealed)
+    }
+
+    func testCollectOnlyAfterTheReveal() {
+        var demo = OnboardingV3Demo()
+        demo.targetNearest()
+        XCTAssertFalse(demo.collect())
+        demo.walk(seconds: 10)
+        XCTAssertTrue(demo.collect())
+        XCTAssertTrue(demo.isCollected)
+        XCTAssertFalse(demo.collect(), "collected once")
+    }
+
+    func testSongSelectionIsKeptAndReplaceable() {
+        var demo = OnboardingV3Demo()
+        XCTAssertNil(demo.chosenTrack)
+        let first = demo.seeds[0].track, second = demo.seeds[1].track
+        demo.choose(first)
+        XCTAssertEqual(demo.chosenTrack, first)
+        demo.choose(second)
+        XCTAssertEqual(demo.chosenTrack, second)
+        demo.choose(nil)
+        XCTAssertNil(demo.chosenTrack, "Choose later leaves the seed empty")
+    }
+
+    func testDemoSongReplacesTheFirstSeedsTrack() {
+        var demo = OnboardingV3Demo()
+        let song = demo.seeds[2].track
+        demo.useTrack(song)
+        XCTAssertEqual(demo.seeds[0].track, song)
+        XCTAssertEqual(demo.seeds.count, 4)
+    }
+
+    func testDriftNeverLandsAndAMoveStartsFromIt() {
+        let director = OnboardingV3CameraDirector()
+        director.drift()
+        XCTAssertEqual(director.flight?.style, .drift)
+        director.land(director.flightID)
+        XCTAssertEqual(director.position.camera?.centerCoordinate.longitude, OnboardingV3Shot.globe.pose.longitude)
+        director.go(to: .street, reduceMotion: false)
+        XCTAssertEqual(director.flight?.style, .fly)
     }
 }
