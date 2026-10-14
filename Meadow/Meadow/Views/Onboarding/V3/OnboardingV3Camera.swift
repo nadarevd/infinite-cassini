@@ -1,0 +1,188 @@
+import CoreLocation
+import MapKit
+import SwiftUI
+
+/// A camera pose as plain numbers, so flights are planned and tested without
+/// MapKit.
+struct OnboardingV3Pose: Equatable {
+    var latitude: Double
+    var longitude: Double
+    var distance: Double
+    var pitch: Double
+    var heading: Double
+
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+    var camera: MapCamera {
+        MapCamera(centerCoordinate: coordinate, distance: distance, heading: heading, pitch: pitch)
+    }
+
+    init(latitude: Double, longitude: Double, distance: Double, pitch: Double, heading: Double) {
+        self.latitude = latitude; self.longitude = longitude
+        self.distance = distance; self.pitch = pitch; self.heading = heading
+    }
+
+    init(_ camera: MapCamera) {
+        self.init(latitude: camera.centerCoordinate.latitude, longitude: camera.centerCoordinate.longitude,
+                  distance: camera.distance, pitch: camera.pitch, heading: camera.heading)
+    }
+
+    /// Metres between two centres.
+    func metres(to other: Self) -> Double {
+        CLLocation(latitude: latitude, longitude: longitude)
+            .distance(from: CLLocation(latitude: other.latitude, longitude: other.longitude))
+    }
+}
+
+/// The places the onboarding camera can be.
+struct OnboardingV3Shot: Equatable {
+    enum Kind: Equatable { case globe, city, street, user }
+
+    var kind: Kind
+    var pose: OnboardingV3Pose
+
+    /// The whole Earth, tilted toward the Americas so Toronto is on the near
+    /// side. At this distance MapKit with realistic elevation draws a globe.
+    static let globe = Self(kind: .globe, pose: .init(latitude: 32, longitude: -62,
+                                                     distance: 26_000_000, pitch: 0, heading: 0))
+    /// Toronto from the lake, the downtown towers in the frame.
+    static let city = Self(kind: .city, pose: .init(latitude: 43.640, longitude: -79.385,
+                                                   distance: 9_000, pitch: 50, heading: 340))
+    /// Yonge and Bloor at street height, looking down Yonge.
+    static let street = Self(kind: .street, pose: .init(latitude: 43.6709, longitude: -79.3857,
+                                                       distance: 650, pitch: 62, heading: 160))
+
+    static func user(_ coordinate: CLLocationCoordinate2D) -> Self {
+        Self(kind: .user, pose: .init(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                                      distance: 600, pitch: 58, heading: 20))
+    }
+}
+
+/// One move of the camera: either a flight through eased samples, or (with
+/// Reduce Motion) a cut hidden behind a cross-fade.
+struct OnboardingV3Flight: Equatable {
+    enum Style: Equatable { case fly, crossfade }
+
+    var style: Style
+    var duration: Double
+    /// Poses the flight passes through between start and end.
+    var waypoints: [OnboardingV3Pose]
+    var end: OnboardingV3Pose
+
+    static let crossfadeDuration = 0.5
+
+    /// Plans the move from wherever the camera is now.
+    ///
+    /// A flight that leaves or reaches the globe passes over the city, so the
+    /// dive reads globe, Toronto, street; a flight between two far-apart
+    /// streets climbs halfway, so the land below is seen to pass. Short hops
+    /// fly straight.
+    static func plan(from start: OnboardingV3Pose, to target: OnboardingV3Shot,
+                     reduceMotion: Bool) -> Self {
+        guard !reduceMotion else {
+            return Self(style: .crossfade, duration: crossfadeDuration, waypoints: [], end: target.pose)
+        }
+        let span = start.metres(to: target.pose)
+        let fromGlobe = start.distance > 1_000_000
+        let toGlobe = target.kind == .globe
+        if (fromGlobe && target.kind == .street) || (toGlobe && start.distance < 2_000) {
+            return Self(style: .fly, duration: 3.0, waypoints: [OnboardingV3Shot.city.pose], end: target.pose)
+        }
+        if fromGlobe || toGlobe {
+            return Self(style: .fly, duration: 2.4, waypoints: [], end: target.pose)
+        }
+        if span > 20_000 {
+            let apex = OnboardingV3Pose(latitude: (start.latitude + target.pose.latitude) / 2,
+                                        longitude: (start.longitude + target.pose.longitude) / 2,
+                                        distance: min(span * 2.2, 8_000_000), pitch: 20,
+                                        heading: target.pose.heading)
+            return Self(style: .fly, duration: 2.8, waypoints: [apex], end: target.pose)
+        }
+        return Self(style: .fly, duration: span > 2_000 ? 2.0 : 1.4, waypoints: [], end: target.pose)
+    }
+
+    /// The flight as evenly timed poses, eased in and out, with distance
+    /// interpolated in log space so a zoom of four orders of magnitude feels
+    /// even rather than all happening in the last frame.
+    func samples(from start: OnboardingV3Pose, count: Int = 30) -> [OnboardingV3Pose] {
+        let legs = [start] + waypoints + [end]
+        return (1...count).map { index in
+            let t = Self.ease(Double(index) / Double(count))
+            let scaled = t * Double(legs.count - 1)
+            let leg = min(Int(scaled), legs.count - 2)
+            return Self.mix(legs[leg], legs[leg + 1], scaled - Double(leg))
+        }
+    }
+
+    static func ease(_ t: Double) -> Double { t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }
+
+    static func mix(_ a: OnboardingV3Pose, _ b: OnboardingV3Pose, _ t: Double) -> OnboardingV3Pose {
+        func lerp(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+        // The short way round, so a heading of 350 to 10 turns 20 degrees.
+        let turn = (b.heading - a.heading + 540).truncatingRemainder(dividingBy: 360) - 180
+        return OnboardingV3Pose(latitude: lerp(a.latitude, b.latitude),
+                                longitude: lerp(a.longitude, b.longitude),
+                                distance: exp(lerp(log(max(a.distance, 1)), log(max(b.distance, 1)))),
+                                pitch: lerp(a.pitch, b.pitch),
+                                // Unwrapped: keyframes between 359 and 1 would spin the long way.
+                                heading: a.heading + turn * t)
+    }
+}
+
+/// Drives the one map camera of onboarding v3.
+///
+/// The map plays `flight` through `mapCameraKeyframeAnimator`, keyed on
+/// `flightID`. A new move during a flight starts from the camera where it is,
+/// so every flight can be interrupted.
+@MainActor
+@Observable
+final class OnboardingV3CameraDirector {
+    private(set) var shot: OnboardingV3Shot = .globe
+    private(set) var flight: OnboardingV3Flight?
+    private(set) var flightID = 0
+    /// The pose the map rests at between flights.
+    var position: MapCameraPosition = .camera(OnboardingV3Shot.globe.pose.camera)
+    /// True while a Reduce Motion cut is hidden behind the veil.
+    private(set) var isVeiled = false
+    /// Where "your location" is. Until the location beat has an answer, the
+    /// street stands in for it.
+    var userCoordinate: CLLocationCoordinate2D?
+
+    func target(for kind: OnboardingV3Shot.Kind) -> OnboardingV3Shot {
+        switch kind {
+        case .globe: .globe
+        case .city: .city
+        case .street: .street
+        case .user: userCoordinate.map(OnboardingV3Shot.user) ?? .street
+        }
+    }
+
+    /// Moves to `kind`. Asking for the shot already held does nothing.
+    func go(to kind: OnboardingV3Shot.Kind, reduceMotion: Bool) {
+        let next = target(for: kind)
+        guard next != shot else { return }
+        let plan = OnboardingV3Flight.plan(from: shot.pose, to: next, reduceMotion: reduceMotion)
+        shot = next
+        flight = plan
+        flightID += 1
+        switch plan.style {
+        case .fly: break
+        case .crossfade:
+            let id = flightID
+            isVeiled = true
+            Task {
+                try? await Task.sleep(for: .seconds(plan.duration / 2))
+                guard id == self.flightID else { return }
+                self.position = .camera(next.pose.camera)
+                self.isVeiled = false
+            }
+        }
+    }
+
+    /// Called when a flight's last keyframe lands, so the resting position
+    /// matches where the animator left the camera.
+    func land(_ id: Int) {
+        guard id == flightID, flight?.style == .fly else { return }
+        position = .camera(shot.pose.camera)
+    }
+}

@@ -486,7 +486,7 @@ final class AppModel {
         }
         #if DEBUG
         // Testers walk signup here; on the server its last step creates a real account.
-        if Autopilot.scene == .onboarding {
+        if Autopilot.scene == .onboarding || Autopilot.scene == .onboardingV3 {
             loadedSettings.hasOnboarded = false
             loadedSettings.usesMeadowServer = false
         }
