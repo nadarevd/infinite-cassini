@@ -30,8 +30,8 @@ const betaTruths = [
   },
   {
     icon: Hammer,
-    title: "Free-tier limits apply",
-    body: "Ten seeds a week, each living seven days. Collecting stays unlimited. The paid extras are not switched on for anyone yet, including us.",
+    title: "No planting limit in the beta",
+    body: "Plant as many seeds as you like while the beta runs, and collecting stays unlimited. Nothing is for sale, and there is no paywall anywhere in the app.",
   },
   {
     icon: Clock,
