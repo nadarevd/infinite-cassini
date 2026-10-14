@@ -40,7 +40,7 @@ const paused = ref(false)
         <AppStoreLink class="button-app button-app-light"><Play :size="17" fill="currentColor" aria-hidden="true" />Join the beta</AppStoreLink>
         <NuxtLink to="/demo" class="button-app button-app-dark">Try it in your browser</NuxtLink>
       </div>
-      <p class="hero-note">Free public beta on TestFlight · iPhone with iOS 26.2 or later</p>
+      <p class="hero-note">Free public beta on TestFlight<span class="note-sep"> · </span><span class="note-device">iPhone with iOS 26.2 or later</span></p>
     </div>
 
     <div class="hero-stage">
@@ -58,9 +58,9 @@ const paused = ref(false)
       <div class="phones">
         <HomePhone class="phone phone-left" screen="seed" sizes="(max-width: 767px) 0px, 260px"
           alt="A seed opened in Meadow: Harvest Moon by Neil Young, 22 pickups, 126 m away, with a note pinned by Meadow and two comments." />
-        <HomePhone class="phone phone-right" screen="garden" sizes="(max-width: 767px) 46vw, 260px"
+        <HomePhone class="phone phone-right" screen="garden" sizes="(max-width: 767px) 0px, 260px"
           alt="The Garden in Meadow: a grid of album covers for every song collected on walks." />
-        <HomePhone class="phone phone-center" screen="map" sizes="(max-width: 767px) 62vw, 300px" eager
+        <HomePhone class="phone phone-center" screen="map" sizes="(max-width: 767px) 68vw, 330px" eager
           alt="Meadow's map in Toronto: seed markers wearing album covers around your position, with the 50 metre ring drawn around you." />
       </div>
 
@@ -172,17 +172,20 @@ h1 {
 @media (max-width: 767px) {
   .discovery-hero { padding-top: 112px; }
   .wide-break { display: none; }
+  .note-sep { display: none; }
+  .note-device { display: block; }
   .hero-summary { max-width: 30ch; }
   .hero-actions { display: grid; grid-template-columns: 1fr; width: 100%; max-width: 360px; }
   .hero-actions .button-app { width: 100%; }
   .hero-stage { height: 520px; margin-top: 40px; }
   .phone-left { display: none; }
-  .phone-center { width: 62vw; max-width: 270px; margin-left: calc(-31vw - 8vw); }
-  .phone-right { width: 46vw; max-width: 200px; margin-left: 12vw; top: 56px; transform: rotate(12deg); }
+  /* One phone, centred: two at this width crowded each other and the edge. */
+  .phone-right { display: none; }
+  .phone-center { width: min(68vw, 280px); margin-left: calc(min(68vw, 280px) / -2); }
   .hero-toast { display: none; }
   .pin { width: calc(var(--w) * 0.55); }
   .pin-eldertree, .pin-glossy { display: none; }
-  .pin-cherry { left: -2%; top: 150px; } .pin-vinyl { right: -2%; top: 20px; }
+  .pin-cherry { left: -2%; top: 110px; } .pin-vinyl { right: -2%; top: 110px; }
   .hero-activity { left: 50%; right: auto; top: 330px; transform: translateX(-50%) rotate(-2deg) scale(0.86); transform-origin: top center; }
   .hero-fade { height: 90px; }
   .motion-toggle { right: 16px; bottom: auto; top: 76px; }
