@@ -183,9 +183,9 @@ h1 {
   .phone-right { display: none; }
   .phone-center { width: min(68vw, 280px); margin-left: calc(min(68vw, 280px) / -2); }
   .hero-toast { display: none; }
-  .pin { width: calc(var(--w) * 0.55); }
+  .pin { width: calc(var(--w) * 0.78); }
   .pin-eldertree, .pin-glossy { display: none; }
-  .pin-cherry { left: -2%; top: 110px; } .pin-vinyl { right: -2%; top: 110px; }
+  .pin-cherry { left: -4%; top: 170px; } .pin-vinyl { right: -4%; top: 40px; }
   .hero-activity { left: 50%; right: auto; top: 330px; transform: translateX(-50%) rotate(-2deg) scale(0.86); transform-origin: top center; }
   .hero-fade { height: 90px; }
   .motion-toggle { right: 16px; bottom: auto; top: 76px; }
