@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Sparkles } from '@lucide/vue'
+import { ArrowRight, Check, Copy, Sparkles } from '@lucide/vue'
 import { logBetaEvent, readBetaAttribution, type BetaAttribution } from '~/utils/betaAttribution'
 
 /**
@@ -33,6 +33,22 @@ onNuxtReady(() => {
   logBetaEvent(api, 'visit', attribution.value)
 })
 
+// The invite block only renders once the tags are read in the browser, so
+// the button always has JavaScript behind it; the code itself stays plain,
+// selectable text for anyone who copies it by hand.
+const copyStatus = ref('')
+async function copyCode() {
+  const code = attribution.value?.ref
+  if (!code) return
+  try {
+    await navigator.clipboard.writeText(code)
+    copyStatus.value = 'Copied'
+  } catch {
+    copyStatus.value = 'Select the code to copy it'
+  }
+  setTimeout(() => { copyStatus.value = '' }, 2500)
+}
+
 function joined() {
   logBetaEvent(api, 'testflight_click', attribution.value ?? fromAddress())
 }
@@ -62,11 +78,16 @@ function joined() {
 
     <p v-if="attribution?.ref" class="beta-invite body-copy">
       A friend sent you. When you sign up, enter their invite code <strong class="beta-code">{{ attribution.ref }}</strong>
+      <button type="button" class="beta-copy" :aria-label="`Copy invite code ${attribution.ref}`" @click="copyCode">
+        <Check v-if="copyStatus === 'Copied'" :size="14" aria-hidden="true" /><Copy v-else :size="14" aria-hidden="true" />
+        {{ copyStatus === 'Copied' ? 'Copied' : 'Copy code' }}
+      </button>
+      <span class="visually-hidden" role="status" aria-live="polite">{{ copyStatus }}</span>
     </p>
 
     <AppStoreLink class="button button-primary page-cta" @click="joined">Join on TestFlight <ArrowRight :size="16" /></AppStoreLink>
     <p class="form-note">iPhone only for now. Collecting is free, and the beta has nothing to buy.</p>
-    <p class="form-note">This page counts visits and taps on the button, with the link's campaign tags. No cookies, no IP address, nothing about you, and nothing at all if your browser asks not to be tracked. <NuxtLink to="/privacy#usage-data" class="text-link">Privacy</NuxtLink></p>
+    <p class="form-note">This page counts visits and taps on the button, with the link's campaign tags. No cookies, no IP address, nothing about you, and nothing at all if your browser asks not to be tracked. <NuxtLink to="/privacy#website" class="text-link">Privacy</NuxtLink></p>
   </main>
 </template>
 
@@ -87,6 +108,15 @@ function joined() {
 .beta-steps { max-width: 560px; padding-left: 1.25em; margin: 0 0 28px; display: flex; flex-direction: column; gap: 10px; }
 .beta-invite { max-width: 560px; margin: 0 0 20px; }
 .beta-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; }
+.beta-copy {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); border-radius: 999px;
+  background: transparent; color: var(--primary); font: inherit; font-size: 0.875rem; cursor: pointer;
+  vertical-align: middle;
+}
+.beta-copy:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.beta-copy:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .page-cta { margin-bottom: 14px; }
 .form-note { max-width: 560px; margin: 0 0 16px; }
 </style>

@@ -58,7 +58,7 @@ native README claims about auth and subscriptions are stale. Do not market
 production notifications as an available feature.
 
 Early-access requests open the visitor's email app addressed to
-**admin@plantasong.com**. This site does not store email addresses or provide
+**support@plantasong.com**. This site does not store email addresses or provide
 web authentication. Login directs visitors to the iOS app.
 
 ---
@@ -148,7 +148,7 @@ dark. It ships a wordmark and a glyph — the mark is a music note *and* a leaf 
 in `../Meadow/Meadow/Assets.xcassets`. Reuse them; do not redraw them.
 
 Support address, already published in the app and the legal pages:
-**admin@plantasong.com**
+**support@plantasong.com**
 
 ---
 
