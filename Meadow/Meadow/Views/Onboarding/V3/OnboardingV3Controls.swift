@@ -38,65 +38,6 @@ struct OnboardingV3CTA: View {
     }
 }
 
-/// The walk and the plant: the dark pill, pressed and held, its fill growing
-/// with the progress. With Reduce Motion it is a plain tap, and VoiceOver and
-/// Switch Control get an action that completes it at once.
-struct OnboardingV3HoldButton: View {
-    var title: String
-    var systemImage = "figure.walk"
-    var detail: String
-    var progress: Double
-    @Binding var isHolding: Bool
-    /// Does the whole thing at once: the tap, and the accessibility action.
-    var complete: () -> Void
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let ink: Color = scheme == .dark ? .black : .white
-        HStack(spacing: Meadow.Space.s) {
-            Image(systemName: systemImage)
-            Text(reduceMotion ? title.replacingOccurrences(of: "Hold to ", with: "Tap to ") : title)
-            if !detail.isEmpty { Text(detail).monospacedDigit().opacity(0.7) }
-        }
-        .font(.headline)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .foregroundStyle(ink)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
-        .background {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    scheme == .dark ? Color.white : Color.black
-                    Meadow.accent.opacity(0.85).frame(width: proxy.size.width * progress)
-                }
-            }
-        }
-        .clipShape(Meadow.buttonShape)
-        .scaleEffect(isHolding ? 0.97 : 1)
-        .animation(Meadow.Motion.press, value: isHolding)
-        .contentShape(Meadow.buttonShape)
-        .gesture(press)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityValue(detail)
-        .accessibilityHint(reduceMotion ? "" : "Press and hold, or use the action to do it at once.")
-        .accessibilityAction { complete() }
-    }
-
-    private var press: some Gesture {
-        if reduceMotion {
-            return AnyGesture(TapGesture().onEnded { complete() }.map { _ in () })
-        }
-        return AnyGesture(DragGesture(minimumDistance: 0)
-            .onChanged { _ in if !isHolding { isHolding = true } }
-            .onEnded { _ in isHolding = false }
-            .map { _ in () })
-    }
-}
-
 /// The bar that stays put across beats: back, the stem, Skip.
 struct OnboardingV3Chrome: View {
     var step: OnboardingV3Step

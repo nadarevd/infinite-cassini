@@ -16,11 +16,11 @@ struct OnboardingV3Flow: View {
     /// Lifecycle beats playing on the demo markers, by seed.
     @State var beats: [UUID: MarkerBeat] = [:]
     @State var liveCamera = MapLiveCamera()
-    @State var isHolding = false
+    /// True while "Walk there" plays.
+    @State var isWalking = false
     /// "Log in" opens the existing sign-in page; there is no tour on it.
     @State var showsLogIn = false
     @State var session = OnboardingV3Session()
-    @State var isPlantHolding = false
     @Namespace var thread
 
     var body: some View {
@@ -53,19 +53,27 @@ struct OnboardingV3Flow: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .id(step)
                     .transition(stageTransition)
-                caption(step)
-                    .id(step)
-                    .transition(stepTransition)
-                callToAction(step)
-                    .padding(.horizontal, Meadow.margin)
+                // The song beat says all this in its sheet.
+                if step != .song {
+                    caption(step)
+                        .id(step)
+                        .transition(stepTransition)
+                    callToAction(step)
+                        .padding(.horizontal, Meadow.margin)
+                        .id(step)
+                        .transition(stepTransition)
+                }
                 if step == .welcome {
-                    welcomeActions.transition(.opacity)
+                    welcomeActions.transition(Self.leaveFirst)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
             }
             .padding(.bottom, Meadow.Space.s)
         }
         .gesture(backSwipe, including: step.allowsBack ? .all : .subviews)
+        .sheet(isPresented: Binding(get: { step == .song }, set: { _ in })) {
+            OnboardingV3SongSheet(chosen: demo.chosenTrack, choose: choose) { machine.advance() }
+        }
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : .smooth(duration: 0.5), value: machine)
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : .bouncy(duration: 0.5, extraBounce: 0.1), value: demo)
         .sensoryFeedback(.impact(weight: .light), trigger: machine.step)
@@ -73,9 +81,6 @@ struct OnboardingV3Flow: View {
         .sensoryFeedback(.success, trigger: demo.isCollected) { _, new in new }
         .sensoryFeedback(.increase, trigger: Int(demo.remaining / 50))
         .onChange(of: step) { old, new in moved(from: old, to: new) }
-        .task(id: isHolding) { await walk() }
-        .task(id: isPlantHolding) { await holdToPlant() }
-        .sensoryFeedback(.increase, trigger: Int(session.planting.holdProgress * 8))
         .sensoryFeedback(.success, trigger: session.planting.isPlanted) { _, new in new }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.failure != nil }, set: { if !$0 { session.failure = nil } })) {
@@ -108,7 +113,8 @@ struct OnboardingV3Flow: View {
                 if step == .collect, let target = demo.target {
                     OnboardingV3FoundSeed(seed: target, isCollected: demo.isCollected, thread: thread)
                 }
-                if model.playingTrack != nil {
+                // On the walk only: once collected, the garden shows the song.
+                if step == .walk, model.playingTrack != nil {
                     NowPlayingPill(isInline: false)
                         .padding(.horizontal, Meadow.Space.l)
                         .frame(height: 60)
@@ -116,10 +122,6 @@ struct OnboardingV3Flow: View {
                         .padding(.horizontal, Meadow.margin)
                         .transition(.blurReplace.combined(with: .scale(0.6, anchor: .top)))
                 }
-            }
-        case .song:
-            OnboardingV3SongStep(chosen: demo.chosenTrack, choose: choose) {
-                OnboardingV3MySeed(track: demo.chosenTrack).matchedGeometryEffect(id: "mine", in: thread)
             }
         case .plant, .account, .notifications, .land:
             lateStage(step)
@@ -164,10 +166,11 @@ struct OnboardingV3Flow: View {
         if step >= .plant {
             lateCallToAction(step)
         } else if step == .walk && !demo.isRevealed {
-            OnboardingV3HoldButton(title: "Hold to walk", detail: NearestSeed.coarsened(
-                metres: demo.remaining, azimuth: OnboardingV3Demo.walkBearing).distanceText(),
-                progress: demo.walkProgress,
-                isHolding: $isHolding) { walkAtOnce() }
+            let distance = NearestSeed.coarsened(metres: demo.remaining,
+                                                 azimuth: OnboardingV3Demo.walkBearing).distanceText()
+            OnboardingV3CTA(title: isWalking ? "Walking · \(distance)" : "Walk there · \(distance)") {
+                walkThere()
+            }
         } else {
             OnboardingV3CTA(title: title(for: step)) { act(step) }
         }
@@ -194,12 +197,20 @@ struct OnboardingV3Flow: View {
         .padding(.top, Meadow.Space.s)
     }
 
+    /// Text never overlaps: the old caption and button leave quickly, and
+    /// the new ones come in once they have gone.
     private var stepTransition: AnyTransition {
-        guard !reduceMotion else { return .opacity }
+        guard !reduceMotion else { return Self.leaveFirst }
         let edge: CGFloat = machine.direction == .forward ? 24 : -24
-        return .asymmetric(insertion: AnyTransition(.blurReplace).combined(with: .offset(x: edge, y: 12)),
-                           removal: AnyTransition(.blurReplace).combined(with: .offset(x: -edge, y: -12)))
+        return .asymmetric(
+            insertion: AnyTransition(.blurReplace).combined(with: .offset(x: edge, y: 12))
+                .animation(.smooth(duration: 0.4).delay(0.2)),
+            removal: AnyTransition.opacity.animation(.easeOut(duration: 0.16)))
     }
+
+    static let leaveFirst = AnyTransition.asymmetric(
+        insertion: AnyTransition.opacity.animation(.easeInOut(duration: 0.25).delay(0.2)),
+        removal: AnyTransition.opacity.animation(.easeOut(duration: 0.16)))
 
     /// The thing above the caption leaves quickly and the next one rises
     /// after it, so the garden tray never sits over the song search.
@@ -239,7 +250,6 @@ struct OnboardingV3Flow: View {
     }
 
     private func moved(from old: OnboardingV3Step, to new: OnboardingV3Step) {
-        if new == .song || new < .walk { isHolding = false }
         if new >= .plant {
             lateMoved(to: new)
             return
@@ -254,8 +264,8 @@ struct OnboardingV3Flow: View {
         }
         // A map moved by hand drifts back to the beat's view.
         if director.isOffShot { director.recentre() }
-        if new == .walk, !demo.isRevealed, let walker = demo.walker() {
-            director.follow(walkPose(walker), kind: .street)
+        if new == .walk, !demo.isRevealed {
+            withAnimation(.smooth(duration: 1.4)) { director.follow(walkFrame(), kind: .street) }
             return
         }
         director.go(to: new.shot, reduceMotion: reduceMotion)
@@ -298,7 +308,7 @@ extension OnboardingV3Flow {
         await wait(6.5)
         if let seed = demo.seeds.first { tapSeed(seed.id) }
         await wait(2.5)
-        isHolding = true
+        walkThere()
         await wait(6.5)
         await wait(4)
         machine.advance()
@@ -306,7 +316,7 @@ extension OnboardingV3Flow {
         collect()
         await wait(2.5)
         machine.advance()
-        // The song step types and picks on its own (`OnboardingV3SongStep`).
+        // The song step types and picks on its own (`OnboardingV3SongSheet`).
         await wait(10)
         machine.back()
         await wait(2.5)

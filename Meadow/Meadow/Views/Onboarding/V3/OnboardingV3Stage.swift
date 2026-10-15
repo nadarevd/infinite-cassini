@@ -19,30 +19,41 @@ struct OnboardingV3MySeed: View {
     }
 }
 
-/// The found seed on the collect beat, and once collected, the garden tray
-/// it flies into (matched geometry), with the collect's reward sprout.
+/// The found seed on the collect beat, and once collected, the garden it
+/// lands in: the Garden tab's cover grid (square covers, 2 pt gutters, three
+/// across), with a few seeds already in it so it reads as a collection, and
+/// the found one flying into its first cell (matched geometry) as the newest.
 struct OnboardingV3FoundSeed: View {
     var seed: Seed
     var isCollected: Bool
     var thread: Namespace.ID
 
+    /// What the guest's garden already holds in the demo.
+    private static let earlier = Array(TourFixtures.seeds.dropFirst(4).prefix(5))
+
     var body: some View {
         if isCollected {
-            HStack(spacing: Meadow.Space.m) {
-                ArtworkView(url: seed.track.artworkURL, size: 44, cornerRadius: 10)
-                    .matchedGeometryEffect(id: "found", in: thread)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Your garden").font(.subheadline.weight(.semibold))
-                    Text(seed.track.title).font(.footnote).foregroundStyle(Meadow.inkSecondary)
+            VStack(alignment: .leading, spacing: Meadow.Space.m) {
+                HStack(spacing: Meadow.Space.s) {
+                    Text("Your garden").font(.headline)
+                    Text("\(Self.earlier.count + 1) songs").font(.subheadline).foregroundStyle(Meadow.inkSecondary)
+                    Spacer(minLength: 0)
+                    RewardSprout().fill(Meadow.accent).frame(width: 22, height: 22)
+                        .transition(.scale(0, anchor: .bottom))
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
-                RewardSprout().fill(Meadow.accent).frame(width: 22, height: 22)
-                    .transition(.scale(0, anchor: .bottom))
+                .padding(.horizontal, Meadow.Space.l)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+                    cover(seed.track.artworkURL).matchedGeometryEffect(id: "found", in: thread)
+                    ForEach(Self.earlier) { cover($0.track.artworkURL) }
+                }
+                .clipShape(.rect(cornerRadius: 14))
+                .padding(.horizontal, Meadow.Space.m)
             }
-            .padding(Meadow.Space.m)
-            .glassEffect(.regular, in: .rect(cornerRadius: 22))
-            .padding(.horizontal, Meadow.margin)
+            .padding(.vertical, Meadow.Space.l)
+            .glassEffect(.regular, in: .rect(cornerRadius: 32))
+            .padding(.horizontal, Meadow.Space.s)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Your garden: \(seed.track.title) and \(Self.earlier.count) more")
         } else {
             SeedMarkerView(seed: seed)
                 .scaleEffect(1.6)
@@ -50,25 +61,46 @@ struct OnboardingV3FoundSeed: View {
                 .frame(height: 120)
         }
     }
+
+    private func cover(_ url: URL?) -> some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { ArtworkView(url: url, size: 130, cornerRadius: 0) }
+            .clipped()
+    }
 }
 
 /// Beat 5: the real song search (`SongSearchModel`, the plant search's
-/// shelves and rows) under the guest's empty seed, with the catalog as a
-/// quiet toggle. Apple Music asks for its permission on its first search,
-/// so only when somebody switches to it.
-struct OnboardingV3SongStep<Seed: View>: View {
+/// field, shelves and rows) in a sheet over the map, with the detents of the
+/// app's own song search: half height to browse, full height to type. The
+/// guest's empty seed heads it and fills with the chosen song's cover.
+struct OnboardingV3SongSheet: View {
     var chosen: MusicTrack?
     var choose: (MusicTrack) -> Void
-    @ViewBuilder var seed: () -> Seed
+    var onDone: () -> Void
 
     @Environment(AppModel.self) private var model
     @State private var provider: MusicProviderKind = .previewCatalog
     @State private var search: SongSearchModel?
+    @State private var detent: PresentationDetent = .medium
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         VStack(spacing: Meadow.Space.m) {
-            seed().scaleEffect(1.2).padding(.top, Meadow.Space.s)
+            HStack(spacing: Meadow.Space.m) {
+                OnboardingV3MySeed(track: chosen)
+                    .contentTransition(.opacity)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(OnboardingV3Step.song.headline).font(.title3.weight(.semibold))
+                    Text(chosen.map { "\($0.title) · \($0.artistName)" } ?? OnboardingV3Step.song.subline)
+                        .font(.subheadline).foregroundStyle(Meadow.inkSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Meadow.Space.l)
+            .padding(.top, Meadow.Space.l)
+            OnboardingV3CTA(title: chosen == nil ? "Choose later" : "Plant this song", action: onDone)
+                .padding(.horizontal, Meadow.Space.l)
             Picker("Catalog", selection: $provider) {
                 Text("Song previews").tag(MusicProviderKind.previewCatalog)
                 Text("Apple Music").tag(MusicProviderKind.appleMusic)
@@ -81,13 +113,15 @@ struct OnboardingV3SongStep<Seed: View>: View {
                     .padding(.horizontal, Meadow.Space.l)
                 SongSearchContent(search: search, onSelect: pick) { EmptyView() }
                     .environment(\.listInset, Meadow.Space.l)
-                    .scrollDismissesKeyboard(.immediately)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
-        .padding(.vertical, Meadow.Space.m)
-        .frame(maxHeight: 460)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
-        .padding(.horizontal, Meadow.Space.m)
+        .scrollDismissesKeyboard(.immediately)
+        .onChange(of: isSearchFocused) { _, focused in if focused { detent = .large } }
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDragIndicator(.visible)
+        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .interactiveDismissDisabled()
         .task(id: provider) { await start() }
         #if DEBUG
         .task { await autopilot() }
@@ -97,6 +131,7 @@ struct OnboardingV3SongStep<Seed: View>: View {
     private func pick(_ track: MusicTrack) {
         isSearchFocused = false
         search?.clear()
+        detent = .medium
         choose(track)
     }
 
@@ -112,6 +147,7 @@ struct OnboardingV3SongStep<Seed: View>: View {
     private func autopilot() async {
         guard Autopilot.scene == .onboardingV3, chosen == nil else { return }
         try? await Task.sleep(for: .seconds(2))
+        isSearchFocused = true
         search?.query = "Dancing Queen"
         try? await Task.sleep(for: .seconds(3.5))
         if case .results(let found)? = search?.phase { pick(found.top) }

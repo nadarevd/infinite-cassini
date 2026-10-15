@@ -109,7 +109,7 @@ struct OnboardingV3World: View {
     }
 
     /// The beats where the map is theirs to explore.
-    private var explores: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.song).contains(step) }
+    private var explores: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.plant).contains(step) }
 
     private var showsDemo: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.collect).contains(step) }
 

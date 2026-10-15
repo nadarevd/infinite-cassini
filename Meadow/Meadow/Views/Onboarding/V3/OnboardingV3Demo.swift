@@ -56,6 +56,18 @@ struct OnboardingV3Demo: Equatable {
         return true
     }
 
+    /// The one-tap walk: puts the walker `remaining` metres from the seed
+    /// (the flow eases it there frame by frame). True exactly once: the
+    /// step that crosses into the reveal radius.
+    @discardableResult
+    mutating func walk(toRemaining metres: Double) -> Bool {
+        guard targetID != nil, !isRevealed else { return false }
+        remaining = max(Self.revealRadius, min(remaining, metres))
+        guard remaining <= Self.revealRadius else { return false }
+        isRevealed = true
+        return true
+    }
+
     /// Collects the revealed seed. False if there is nothing to collect yet.
     @discardableResult
     mutating func collect() -> Bool {
@@ -98,11 +110,13 @@ struct OnboardingV3Demo: Equatable {
     }
 
     private static let layout = [
-        // Spread along the garden, which follows the shore east-north-east.
-        Place(east: 0, north: 0, skin: "glossy"),
-        Place(east: -80, north: -29, skin: "cherry-blossom"),
-        Place(east: 75, north: 27, skin: "liquid-glass"),
-        Place(east: 37, north: 1, skin: "vinyl")
+        // Spread along the garden, which follows the shore east-north-east,
+        // 70 m apart: at the fly-in's camera that is a clear gap between
+        // markers, so each one can be tapped, and all four stay on screen.
+        Place(east: -33, north: -12, skin: "glossy"),
+        Place(east: -99, north: -36, skin: "cherry-blossom"),
+        Place(east: 33, north: 12, skin: "liquid-glass"),
+        Place(east: 99, north: 36, skin: "vinyl")
     ]
 
     static let fixtureSeeds: [Seed] = layout.enumerated().map { index, place in

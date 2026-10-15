@@ -6,7 +6,8 @@ extension OnboardingV3Flow {
     /// Under the bar: the seed compass while walking, and a way back to
     /// the beat's view once the map has been moved by hand.
     @ViewBuilder func accessory(_ step: OnboardingV3Step) -> some View {
-        let recentres = director.isOffShot && (OnboardingV3Step.flyIn...OnboardingV3Step.song).contains(step)
+        let recentres = director.isOffShot && (OnboardingV3Step.flyIn...OnboardingV3Step.plant).contains(step)
+            && !session.planting.isMovingPin
         HStack(spacing: Meadow.Space.s) {
             Spacer()
             if recentres {
@@ -50,44 +51,67 @@ extension OnboardingV3Flow {
         }
     }
 
-    func walkPose(_ walker: CLLocationCoordinate2D) -> OnboardingV3Pose {
-        walkPose(walker, gap: demo.remaining)
+    /// The walk's one camera: from over the harbour, across the shore, with
+    /// the whole walk in frame, so the walker and the seed are both seen the
+    /// whole way and the camera never has to chase anyone.
+    func walkFrame() -> OnboardingV3Pose {
+        guard let target = demo.target else { return OnboardingV3Shot.street.pose }
+        let middle = OnboardingV3Demo.alongWalk(target.coordinate, metres: -OnboardingV3Demo.walkStart * 0.42)
+        let centre = MockFixtures.offset(middle, east: 0, north: 60)
+        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 2_100,
+                                pitch: 50, heading: OnboardingV3Demo.walkBearing - 90)
     }
 
-    func walkPose(_ walker: CLLocationCoordinate2D, gap: Double) -> OnboardingV3Pose {
-        // Looking along the waterfront from behind the walker, with the
-        // walker and the seed both in frame: the view closes in as the gap does.
-        let centre = OnboardingV3Demo.alongWalk(walker, metres: gap * 0.55)
-        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude,
-                                distance: max(380, gap * 1.7), pitch: 58, heading: OnboardingV3Demo.walkBearing)
+    /// Close on the found seed once it opens.
+    func foundFrame() -> OnboardingV3Pose {
+        guard let target = demo.target else { return OnboardingV3Shot.street.pose }
+        let centre = MockFixtures.offset(target.coordinate, east: 0, north: 40)
+        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 520,
+                                pitch: 58, heading: OnboardingV3Demo.walkBearing - 90)
     }
 
-    /// While the walk is held. The camera is sent once, to where the walk
-    /// ends, over the time the rest of the walk takes; letting go stops it
-    /// where the walker is. Setting it every tick (as before) cost the main
-    /// thread about 60 ms a second inside MapKit.
-    func walk() async {
-        guard isHolding, let target = demo.target else {
-            if let walker = demo.walker(), !demo.isRevealed {
-                withAnimation(.easeOut(duration: 0.25)) { director.follow(walkPose(walker), kind: .street) }
-            }
+    /// How long the walk takes, start to reveal.
+    static var walkDuration: Double { 4.2 }
+
+    /// "Walk there": one tap, one continuous walk. The walker's dot is eased
+    /// along the shore every frame under a fixed camera; the distance counts
+    /// down with it, and the seed opens at 50 m. The frame updates go
+    /// through a transaction without animation, so the flow's springs on
+    /// `demo` never try to animate the dot between frames (that was the
+    /// stepping and jitter).
+    func walkThere() {
+        guard !isWalking, demo.target != nil, !demo.isRevealed else { return }
+        guard !reduceMotion else {
+            if demo.walk(toRemaining: OnboardingV3Demo.revealRadius) { reveal() }
             return
         }
-        let left = (demo.remaining - OnboardingV3Demo.revealRadius) / OnboardingV3Demo.walkSpeed
-        let end = OnboardingV3Demo.alongWalk(target.coordinate, metres: -OnboardingV3Demo.revealRadius)
-        withAnimation(.linear(duration: left)) {
-            director.follow(walkPose(end, gap: OnboardingV3Demo.revealRadius), kind: .street)
-        }
-        let tick = 1.0 / 15
-        while isHolding, !Task.isCancelled {
-            let revealed = demo.walk(seconds: tick)
-            if revealed {
-                isHolding = false
-                reveal()
-                return
+        isWalking = true
+        let from = demo.remaining
+        Task {
+            let start = ContinuousClock.now
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            while !Task.isCancelled {
+                let time = min(1, (ContinuousClock.now - start) / .seconds(Self.walkDuration))
+                let metres = from + (OnboardingV3Demo.revealRadius - from) * Self.stride(time)
+                var revealed = false
+                withTransaction(quiet) { revealed = demo.walk(toRemaining: metres) }
+                if revealed || time >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(16))
             }
-            try? await Task.sleep(for: .seconds(tick))
+            isWalking = false
+            guard machine.step == .walk else { return }
+            if !demo.isRevealed { demo.walk(toRemaining: OnboardingV3Demo.revealRadius) }
+            reveal()
+            withAnimation(.smooth(duration: 1.4)) { director.follow(foundFrame(), kind: .street) }
         }
+    }
+
+    /// A walker's pace: eases in from standing and slows only a little at
+    /// the end, where the reveal takes over.
+    static func stride(_ time: Double) -> Double {
+        let ease = time < 0.5 ? 2 * time * time : 1 - pow(-2 * time + 2, 2) / 2
+        return min(1, ease * 0.6 + time * 0.4)
     }
 
     func reveal() {
@@ -99,13 +123,5 @@ extension OnboardingV3Flow {
     func collect() {
         guard let id = demo.targetID, demo.collect() else { return }
         play(MarkerBeat(kind: .collected, isReduced: reduceMotion), on: id)
-    }
-
-    /// Reduce Motion's tap and the accessibility action: the whole walk.
-    func walkAtOnce() {
-        isHolding = false
-        guard demo.walk(seconds: OnboardingV3Demo.walkStart / OnboardingV3Demo.walkSpeed) else { return }
-        if let walker = demo.walker() { director.follow(walkPose(walker), kind: .street) }
-        reveal()
     }
 }

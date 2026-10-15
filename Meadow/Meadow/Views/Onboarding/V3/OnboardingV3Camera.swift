@@ -52,9 +52,11 @@ struct OnboardingV3Shot: Equatable {
                                               distance: 26_000_000, pitch: 0, heading: 0))
     }
 
-    /// Toronto from the lake, the downtown towers in the frame.
-    static let city = Self(kind: .city, pose: .init(latitude: 43.640, longitude: -79.385,
-                                                   distance: 9_000, pitch: 50, heading: 340))
+    /// Toronto from the lake, the downtown towers in the frame. Close
+    /// enough (under about 3 km) that MapKit draws the buildings in 3D; from
+    /// 9 km, as before, the city was a flat map.
+    static let city = Self(kind: .city, pose: .init(latitude: 43.6475, longitude: -79.3835,
+                                                   distance: 2_800, pitch: 55, heading: 340))
     /// The Toronto Music Garden from over the harbour, looking north across
     /// it to the towers: the garden runs across the frame along the shore,
     /// open ground, so no building stands between the camera and a seed.
