@@ -12,7 +12,7 @@ struct SettingsView: View {
     }()
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
-    @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = false
+    @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = OnboardingV3Flag.isOn
     @AppStorage(OnboardingV3Flag.serifKey) private var onboardingV3Serif = false
     @State private var showTour = false
     /// The invite sheet's code while it is open. Presented here, not from the

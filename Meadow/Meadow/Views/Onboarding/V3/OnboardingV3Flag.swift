@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Development switch for onboarding v3 while it is built. The existing
-/// onboarding stays the default; release builds never see v3.
+/// Development switch for onboarding v3 while it is built. Release builds
+/// never see v3; Xcode debug builds show it by default so the owner can try
+/// it on a phone, and the Settings Developer toggle turns it off.
 ///
-/// On with `MEADOW_ONBOARDING=v3` at launch, the `onboarding-v3` autopilot
-/// scene, or the Settings Developer toggle (read when onboarding next shows).
+/// Also on with `MEADOW_ONBOARDING=v3` at launch or the `onboarding-v3`
+/// autopilot scene.
 enum OnboardingV3Flag {
     static let defaultsKey = "meadow.dev.onboardingV3"
     /// The owner is choosing the headline face; both are kept until then.
@@ -17,8 +18,13 @@ enum OnboardingV3Flag {
         #if DEBUG
         if Autopilot.scene == .onboardingV3 { return true }
         #endif
-        return ProcessInfo.processInfo.environment["MEADOW_ONBOARDING"] == "v3"
-            || UserDefaults.standard.bool(forKey: defaultsKey)
+        if ProcessInfo.processInfo.environment["MEADOW_ONBOARDING"] == "v3" { return true }
+        #if DEBUG
+        // On unless the Developer toggle was turned off.
+        return UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true
+        #else
+        return UserDefaults.standard.bool(forKey: defaultsKey)
+        #endif
     }
 
     /// Replays v3 for the signed-in account: nothing is deleted. Only the
