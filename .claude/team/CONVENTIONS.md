@@ -208,3 +208,13 @@ disagree, the code wins and you fix this file.
 - Onboarding steps go through `OnboardingFunnel` (both flows), the plant
   flow through `AppModel+Activation`. Props are enum strings, counts and
   flags only, as the privacy policy's "Usage data" describes.
+
+## Celebrations (Meadow+ · 04 Bloom)
+
+- A one-off celebration is a pure timeline (`PlusCelebration`: beats, skip
+  rule, poses as functions of time, unit-tested) drawn by one view in a
+  `TimelineView(.animation(paused:))` that pauses when it ends. Haptics fire
+  from a `.task` at the beat times, never from the frame. Reduce Motion is a
+  cross-fade to the final frame, no particles.
+- It reuses Meadow's art (`RustleTuftArt`, `MarkerView`, the marker
+  particles); `MEADOW_PLUS_AT` freezes a frame for screenshots.

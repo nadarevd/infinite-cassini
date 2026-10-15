@@ -10,6 +10,8 @@ struct RootView: View {
         return Group {
             if Self.showsMarkerGallery {
                 markerGallery
+            } else if Self.showsPlusCelebration {
+                plusCelebration
             } else if model.isRestoringSession {
                 // Neither screen is correct yet. Showing one and swapping it
                 // is worse than showing neither for a frame.
@@ -48,7 +50,7 @@ struct RootView: View {
         }
         .task {
             // The gallery is a static page; it needs no session or location.
-            guard !Self.showsMarkerGallery else { return }
+            guard !Self.showsMarkerGallery, !Self.showsPlusCelebration else { return }
             await model.start()
         }
         // One source for your own tier wherever your name appears.
@@ -61,13 +63,22 @@ struct RootView: View {
 extension RootView {
     #if DEBUG
     static let showsMarkerGallery = Autopilot.scene == .markers
+    static let showsPlusCelebration = Autopilot.scene == .plusCelebration
     #else
+    static let showsPlusCelebration = false
     static let showsMarkerGallery = false
     #endif
 
     @ViewBuilder fileprivate var markerGallery: some View {
         #if DEBUG
         MarkerGallery()
+        #endif
+    }
+
+    @ViewBuilder fileprivate var plusCelebration: some View {
+        #if DEBUG
+        PlusCelebrationView(variant: Autopilot.plusVariant, profile: Autopilot.plusProfile,
+                            frozenAt: Autopilot.plusFrozenAt)
         #endif
     }
 }
@@ -249,7 +260,7 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .quests, .compass: break
+        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .quests, .compass, .plusCelebration: break
         case .lifecycle: await LifecycleAutopilot.run(model)
         case .funnel: await FunnelAutopilot.run(model)
         case .collect:
