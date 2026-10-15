@@ -11,14 +11,27 @@ extension OnboardingV3Flow {
                 OnboardingV3PlantPanel(planting: session.planting, track: demo.chosenTrack,
                                        onMovePin: { session.planting.startMovingPin() },
                                        onPinPlaced: { session.planting.finishMovingPin() })
-            case .account:
-                OnboardingV3AccountPanel(session: session, hasAccount: machine.hasAccount,
-                                         onApple: appleFinished) { mySeed(scale: 1.1) }
             case .notifications:
-                mySeed(scale: 1.3)
+                // The planted seed is already on the map behind; a second
+                // copy floating over it read as two seeds.
+                EmptyView()
             default:
                 OnboardingV3LandPanel()
             }
+        }
+    }
+
+    /// Beat 7 fills the screen: the form scrolls, and "Create account" is
+    /// pinned under it, above the keyboard when it is up.
+    var accountScreen: some View {
+        OnboardingV3AccountPanel(session: session, hasAccount: machine.hasAccount, onApple: appleFinished) {
+            OnboardingV3MySeed(track: demo.chosenTrack).matchedGeometryEffect(id: "mine", in: thread)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            lateCallToAction(.account)
+                .padding(.horizontal, Meadow.margin)
+                .padding(.vertical, Meadow.Space.s)
+                .background(.bar)
         }
     }
 
@@ -37,11 +50,7 @@ extension OnboardingV3Flow {
         case .plant where planting.location == .asking:
             OnboardingV3CTA(title: "Use my location", isLoading: true) {}
         case .plant where planting.canPlant && demo.chosenTrack != nil:
-            OnboardingV3HoldButton(title: "Hold to plant", systemImage: "leaf.fill", detail: "",
-                                   progress: planting.holdProgress, isHolding: $isPlantHolding) {
-                _ = session.holdToPlant(seconds: OnboardingV3Planting.holdDuration, track: demo.chosenTrack,
-                                        reduceMotion: reduceMotion)
-            }
+            OnboardingV3CTA(title: "Plant here") { plantHere() }
         case .account:
             OnboardingV3CTA(title: machine.hasAccount ? "Continue" : "Create account",
                             isLoading: session.isWorking,
@@ -67,7 +76,6 @@ extension OnboardingV3Flow {
     }
 
     func lateMoved(to step: OnboardingV3Step) {
-        isHolding = false
         if model.player.nowPlaying != nil, step >= .account { model.player.stop() }
         // Before a location is known the camera pulls back over the city.
         director.go(to: director.userCoordinate == nil ? .city : step.shot, reduceMotion: reduceMotion)
@@ -82,16 +90,10 @@ extension OnboardingV3Flow {
         director.go(to: .user, reduceMotion: reduceMotion)
     }
 
-    func holdToPlant() async {
-        let tick = 1.0 / 30
-        while isPlantHolding, !Task.isCancelled {
-            if session.holdToPlant(seconds: tick, track: demo.chosenTrack, reduceMotion: reduceMotion) {
-                isPlantHolding = false
-                return
-            }
-            try? await Task.sleep(for: .seconds(tick))
-        }
-        session.planting.release()
+    /// "Plant here": one tap, then the real Planted beat on the map.
+    func plantHere() {
+        _ = session.holdToPlant(seconds: OnboardingV3Planting.holdDuration, track: demo.chosenTrack,
+                                reduceMotion: reduceMotion)
     }
 
     func createAccount() async {
@@ -138,7 +140,7 @@ extension OnboardingV3Flow {
         await wait(2)
         await locate()
         await wait(4)
-        isPlantHolding = true
+        plantHere()
         await wait(3)
         machine.advance()
         await wait(1.5)

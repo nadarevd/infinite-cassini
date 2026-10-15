@@ -1,8 +1,8 @@
 import CoreLocation
 import Foundation
 
-/// The guest's demo world for beats 2 to 5: the mystery seeds at Yonge and
-/// Bloor, the simulated walk to one, its reveal and collect, and the song the
+/// The guest's demo world for beats 2 to 5: the mystery seeds in the
+/// Toronto Music Garden, the simulated walk to one, its reveal and collect, and the song the
 /// guest picks for their own seed. Pure, so every rule is tested without a
 /// view; nothing here writes to a server.
 struct OnboardingV3Demo: Equatable {
@@ -13,8 +13,10 @@ struct OnboardingV3Demo: Equatable {
     /// Held down, the walk covers 500 m to 50 m in five seconds.
     static let walkSpeed: Double = 90
 
-    /// Where the demo seeds grow: just north of Yonge and Bloor.
-    static let centre = CLLocationCoordinate2D(latitude: 43.6716, longitude: -79.3863)
+    /// Where the demo seeds grow: the Toronto Music Garden on Queens Quay
+    /// West. Open, low and by the water, so no tower hides a marker (Yonge
+    /// and Bloor's did), and a garden laid out to a Bach suite suits Meadow.
+    static let centre = CLLocationCoordinate2D(latitude: 43.6370, longitude: -79.3940)
 
     /// The mysteries, real seeds from the tour fixtures moved to the street.
     private(set) var seeds: [Seed]
@@ -54,6 +56,18 @@ struct OnboardingV3Demo: Equatable {
         return true
     }
 
+    /// The one-tap walk: puts the walker `remaining` metres from the seed
+    /// (the flow eases it there frame by frame). True exactly once: the
+    /// step that crosses into the reveal radius.
+    @discardableResult
+    mutating func walk(toRemaining metres: Double) -> Bool {
+        guard targetID != nil, !isRevealed else { return false }
+        remaining = max(Self.revealRadius, min(remaining, metres))
+        guard remaining <= Self.revealRadius else { return false }
+        isRevealed = true
+        return true
+    }
+
     /// Collects the revealed seed. False if there is nothing to collect yet.
     @discardableResult
     mutating func collect() -> Bool {
@@ -70,11 +84,21 @@ struct OnboardingV3Demo: Equatable {
         seeds[0].track = track
     }
 
-    /// Where the walker stands: on the line from the start (due south of the
-    /// seed, up Yonge) to the seed, `remaining` metres out.
+    /// The bearing of the walk: along the shore, which runs east-north-east
+    /// past the garden, so the walker never crosses water.
+    static let walkBearing: Double = 70
+
+    /// Where the walker stands: on the line from the start (down the shore,
+    /// west-south-west of the seed) to the seed, `remaining` metres out.
     func walker() -> CLLocationCoordinate2D? {
         guard let target else { return nil }
-        return MockFixtures.offset(target.coordinate, east: 0, north: -remaining)
+        return Self.alongWalk(target.coordinate, metres: -remaining)
+    }
+
+    /// `metres` from `point` along the walk's bearing (negative: back down it).
+    static func alongWalk(_ point: CLLocationCoordinate2D, metres: Double) -> CLLocationCoordinate2D {
+        let angle = walkBearing * .pi / 180
+        return MockFixtures.offset(point, east: metres * sin(angle), north: metres * cos(angle))
     }
 
     // MARK: - Fixtures
@@ -86,10 +110,13 @@ struct OnboardingV3Demo: Equatable {
     }
 
     private static let layout = [
-        Place(east: 0, north: 0, skin: "glossy"),
-        Place(east: -110, north: 70, skin: "cherry-blossom"),
-        Place(east: 95, north: 120, skin: "liquid-glass"),
-        Place(east: 60, north: -90, skin: "vinyl")
+        // Spread along the garden, which follows the shore east-north-east,
+        // 70 m apart: at the fly-in's camera that is a clear gap between
+        // markers, so each one can be tapped, and all four stay on screen.
+        Place(east: -33, north: -12, skin: "glossy"),
+        Place(east: -99, north: -36, skin: "cherry-blossom"),
+        Place(east: 33, north: 12, skin: "liquid-glass"),
+        Place(east: 99, north: 36, skin: "vinyl")
     ]
 
     static let fixtureSeeds: [Seed] = layout.enumerated().map { index, place in
@@ -109,6 +136,6 @@ struct OnboardingV3Demo: Equatable {
 }
 
 extension OnboardingV3Demo {
-    /// The rustle patch beyond the demo seeds, north-east up the street.
-    static let rustleCentre = MockFixtures.offset(centre, east: 230, north: 320)
+    /// The rustle patch beyond the demo seeds, at the garden's east end.
+    static let rustleCentre = MockFixtures.offset(centre, east: 170, north: 40)
 }
