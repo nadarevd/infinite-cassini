@@ -54,7 +54,7 @@ struct MeadowUpsell: View {
                 Spacer(minLength: 0)
                 Image(systemName: "sparkles")
                     .font(.subheadline)
-                    .foregroundStyle(Meadow.plus)
+                    .foregroundStyle(Meadow.Pollen.ink)
             }
 
             VStack(alignment: .leading, spacing: 5) {
@@ -72,7 +72,7 @@ struct MeadowUpsell: View {
                 Text(actionLabel).font(.subheadline.weight(.semibold))
                 Image(systemName: "arrow.right").font(.caption.weight(.bold))
             }
-            .foregroundStyle(Meadow.plus)
+            .foregroundStyle(Meadow.Pollen.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
@@ -80,7 +80,7 @@ struct MeadowUpsell: View {
         .overlay(sheen)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .strokeBorder(Meadow.plus.opacity(0.35), lineWidth: 1))
+            .strokeBorder(Meadow.Pollen.ink.opacity(0.35), lineWidth: 1))
         .onAppear { shine = true }
     }
 
@@ -99,7 +99,7 @@ struct MeadowUpsell: View {
     private var sheen: some View {
         if !reduceMotion {
             GeometryReader { geometry in
-                LinearGradient(colors: [.clear, Meadow.plus.opacity(0.18), .clear],
+                LinearGradient(colors: [.clear, Meadow.Pollen.ink.opacity(0.18), .clear],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                     .frame(width: geometry.size.width * 0.5)
                     .offset(x: shine ? geometry.size.width * 1.2 : -geometry.size.width * 0.7)
@@ -125,11 +125,11 @@ struct MeadowUpsell: View {
             Text(title)
                 .font(.caption2.weight(.bold))
         }
-        .foregroundStyle(Meadow.plus)
+        .foregroundStyle(Meadow.Pollen.ink)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Meadow.plus.opacity(0.14), in: Capsule())
-        .overlay(Capsule().strokeBorder(Meadow.plus.opacity(0.35), lineWidth: 1))
+        .background(Meadow.Pollen.ink.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(Meadow.Pollen.ink.opacity(0.35), lineWidth: 1))
         .fixedSize()
     }
 
@@ -139,9 +139,9 @@ struct MeadowUpsell: View {
         HStack(spacing: 12) {
             Image(systemName: "lock.fill")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(Meadow.plus)
+                .foregroundStyle(Meadow.Pollen.ink)
                 .frame(width: 34, height: 34)
-                .background(Meadow.plus.opacity(0.15), in: Circle())
+                .background(Meadow.Pollen.ink.opacity(0.15), in: Circle())
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -157,10 +157,10 @@ struct MeadowUpsell: View {
 
             Text(actionLabel)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Meadow.plus)
+                .foregroundStyle(Meadow.Pollen.ink)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Meadow.plus.opacity(0.15), in: Capsule())
+                .background(Meadow.Pollen.ink.opacity(0.15), in: Capsule())
         }
         .padding(12)
         .background(Color(.secondarySystemBackground),

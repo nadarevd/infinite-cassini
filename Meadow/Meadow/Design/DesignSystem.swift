@@ -71,9 +71,33 @@ enum Meadow {
     /// The hairline that gives an `onGlass` panel an edge without a fill.
     static let onGlassEdge = Color.primary.opacity(0.07)
 
-    /// Meadow+. The paid tier's own colour, so the upsell never has to borrow
-    /// the accent and read like an ordinary action.
-    static let plus = adaptive(light: (0.78, 0.60, 0.16), dark: (0.95, 0.78, 0.30))
+    /// Meadow+ "Pollen" (Figma `Meadow/Meadow+` · 00 Identity). Gold marks
+    /// membership, never an action: green stays the only button colour, and
+    /// gold never sits edge to edge with green (they share a lightness, 1.5:1).
+    enum Pollen {
+        /// The fill: badges, the trial tag, the hero. 1.4:1 on paper, so never
+        /// text or a thin line in light mode.
+        static let fill = Color(red: 0.961, green: 0.827, blue: 0.361)
+        /// Gold text and the wordmark's "+": #7A5800 on paper (6.3:1), the
+        /// fill itself on black (14:1).
+        static let ink = adaptive(light: (0.478, 0.345, 0.0), dark: (0.961, 0.827, 0.361))
+        /// A label set on the fill (9.5:1).
+        static let onFill = Color(red: 0.227, green: 0.165, blue: 0.0)
+        /// The quiet tint behind gold content.
+        static let soft = adaptive(light: (0.984, 0.945, 0.800), dark: (0.169, 0.141, 0.063))
+
+        /// The paywall's page and its plan cards (`background/paper`,
+        /// `surface/raised` in the Meadow+ frames).
+        static let paper = adaptive(light: (0.965, 0.969, 0.957), dark: (0.043, 0.059, 0.047))
+        static let card = adaptive(light: (1.0, 1.0, 1.0), dark: (0.078, 0.102, 0.086))
+        /// The hero's two hills, back and front (552:1531).
+        static let hillBack = adaptive(light: (0.827, 0.925, 0.843), dark: (0.114, 0.231, 0.161))
+        static let hillFront = adaptive(light: (0.663, 0.867, 0.702), dark: (0.141, 0.337, 0.227))
+        /// The mini paywalls' little map (`map/land` and friends).
+        static let mapLand = adaptive(light: (0.949, 0.941, 0.918), dark: (0.122, 0.153, 0.133))
+        static let mapRoad = adaptive(light: (1.0, 1.0, 1.0), dark: (0.200, 0.235, 0.212))
+        static let mapPark = adaptive(light: (0.827, 0.918, 0.784), dark: (0.149, 0.231, 0.180))
+    }
 
     /// The one accent. Meadow green in both appearances, lifted slightly in
     /// dark so it holds contrast against near-black.
