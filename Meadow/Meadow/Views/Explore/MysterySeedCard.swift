@@ -5,6 +5,9 @@ import SwiftUI
 /// playable: the song is not on the phone to show.
 struct MysterySeedCard: View {
     var seed: Seed
+    /// False for a copy from the feed or a profile, whose spot is rounded to
+    /// about a kilometre: "120 m north-east" would be made up.
+    var hasExactSpot = true
     @Environment(AppModel.self) private var model
     @State private var planter: UserProfile?
 
@@ -52,8 +55,15 @@ struct MysterySeedCard: View {
 
     /// "120 m north-east", from where you stand now.
     private var whereabouts: String? {
-        guard let here = model.location.currentCoordinate else { return nil }
+        guard hasExactSpot, let here = model.location.currentCoordinate else { return nil }
         let bearing = CompassPoint(degrees: CompassPoint.azimuth(from: here, to: seed.coordinate))
         return "\(seed.distance(from: here).walkLabel) \(bearing.name)"
     }
+}
+
+/// A mystery seed to present, and whether its spot is exact.
+struct MysteryOpening: Identifiable {
+    var seed: Seed
+    var hasExactSpot: Bool
+    var id: UUID { seed.id }
 }

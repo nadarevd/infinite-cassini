@@ -223,6 +223,11 @@ final class AppModel {
     /// the paywall is wired up.
     var paywall: PaywallReason?
 
+    /// A seed opened from the feed, a profile or the inbox that has not been
+    /// revealed to you: the server sent it without its song (040), so it opens
+    /// as its mystery card rather than the player. RootView presents it.
+    var mysterySeed: MysteryOpening?
+
     /// Opens a seed in the player. Every surface calls this rather than
     /// presenting its own sheet, which is what makes the container feel like
     /// one place rather than seven.
@@ -232,10 +237,22 @@ final class AppModel {
         // has it nearby, take the map's exact point, so reach and collecting
         // are judged from where the seed really is, and its reveal.
         var seed = seed
-        if let near = nearbySeeds.first(where: { $0.id == seed.id }) {
+        let near = nearbySeeds.first(where: { $0.id == seed.id })
+        if let near {
             seed.latitude = near.latitude
             seed.longitude = near.longitude
             seed.isRevealedToMe = seed.isRevealedToMe || near.isRevealedToMe
+            // The map may have revealed it since this copy was fetched.
+            if seed.isTrackWithheld && !near.isTrackWithheld {
+                seed.track = near.track
+                seed.message = near.message
+            }
+        }
+        // No song to play: the mystery card, with directions only when the
+        // spot is the map's exact one (seed_cards rounds a stranger's).
+        guard !seed.isTrackWithheld else {
+            mysterySeed = MysteryOpening(seed: seed, hasExactSpot: near != nil)
+            return
         }
         seedPlayer.open(seed)
     }

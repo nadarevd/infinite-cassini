@@ -57,13 +57,13 @@ struct SeedCard: View {
     /// Cover, title and artist.
     private var identity: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: track.artworkURL, size: Self.coverSize, cornerRadius: 11)
+            cover
                 .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.title)
+                Text(title)
                     .font(.subheadline.weight(.semibold))
-                Text(track.artistName)
+                Text(subtitle)
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.72))
             }
@@ -73,7 +73,24 @@ struct SeedCard: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(track.title) by \(track.artistName)")
+        .accessibilityLabel(track.isWithheld ? "\(title). \(subtitle)." : "\(track.title) by \(track.artistName)")
+    }
+
+    /// A seed you have not revealed arrives without its song (040): the
+    /// mystery face and the funnel's words, never a placeholder title.
+    @ViewBuilder private var cover: some View {
+        if track.isWithheld {
+            MysteryFace()
+                .frame(width: Self.coverSize, height: Self.coverSize)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        } else {
+            ArtworkView(url: track.artworkURL, size: Self.coverSize, cornerRadius: 11)
+        }
+    }
+
+    private var title: String { track.isWithheld ? "Something's planted here" : track.title }
+    private var subtitle: String {
+        track.isWithheld ? "Get within \(Int(GameRules.revealRadius)) m to hear it" : track.artistName
     }
 
     private var playButton: some View {
