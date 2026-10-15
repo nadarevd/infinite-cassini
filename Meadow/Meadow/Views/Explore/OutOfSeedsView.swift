@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What the confirm step shows once the week's seeds are all planted.
+/// What the confirm step shows once the allowance is all planted.
 ///
 /// Takes over the whole step: no note field and no plant button, because
-/// neither can do anything until Monday. The chosen song floats over the
+/// neither can do anything until seeds grow back. The chosen song floats over the
 /// meadow, the seed that is waiting, and the sprouts below are the allowance,
 /// all of it in the ground. One line says when more arrive.
 struct OutOfSeedsView: View {
@@ -33,7 +33,7 @@ struct OutOfSeedsView: View {
                 Text("You’re out of seeds to plant!")
                     .font(.system(size: 24, weight: .bold))
                     .tracking(-0.3)
-                Text("New ones arrive every Monday.")
+                Text("More grow back soon.")
                     .font(.body)
                     .foregroundStyle(.secondary)
             }

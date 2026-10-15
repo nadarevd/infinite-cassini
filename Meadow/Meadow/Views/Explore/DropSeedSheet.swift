@@ -115,7 +115,8 @@ struct DropSeedSheet: View {
 
             if let remaining = model.remainingDropsThisWeek {
                 // Only ever positive here: none left shows `OutOfSeedsView`.
-                Label("\(remaining) of \(model.allowance.weeklyLimit ?? remaining) weekly drops remaining",
+                // No "weekly": a daily limit is planned beside the weekly one.
+                Label(remaining == 1 ? "1 seed left to plant" : "\(remaining) seeds left to plant",
                       systemImage: "leaf.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

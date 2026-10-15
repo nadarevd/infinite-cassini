@@ -22,6 +22,11 @@ struct PlantingAllowance: Equatable, Decodable {
 
     static let standard = PlantingAllowance(used: 0, weeklyLimit: GameRules.freeWeeklyDropLimit)
 
+    /// Said wherever planting is refused for the allowance. No day and no
+    /// number: the free limits are planned as 3 a day and 10 a week, so
+    /// "They come back Monday" would be wrong for the daily one.
+    static let outOfSeedsMessage = "You've planted all your seeds for now. More grow back soon."
+
     /// Seeds left this week, or `nil` when there is no limit.
     var remaining: Int? { remaining(enforcing: GameRules.weeklyPlantingLimitEnabled) }
 
