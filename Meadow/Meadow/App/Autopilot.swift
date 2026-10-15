@@ -59,7 +59,19 @@ enum Autopilot {
         /// the demo world, so seeds sprout as mysteries at 500 m and turn
         /// over one by one inside the 50 m ring (`FunnelAutopilot`).
         case funnel
+        /// The Meadow+ subscribe moment on its own (`PlusCelebrationView`).
+        /// `MEADOW_PLUS_VARIANT` (`member`, `founding`) picks the badge;
+        /// `MEADOW_PLUS_AT` freezes it at that many seconds, for frame sheets.
+        case plusCelebration = "plus-celebration"
     }
+
+    static let plusVariant = ProcessInfo.processInfo.environment["MEADOW_PLUS_VARIANT"]
+        .flatMap(PlusCelebration.Variant.init) ?? .member
+    static let plusFrozenAt = ProcessInfo.processInfo.environment["MEADOW_PLUS_AT"].flatMap(Double.init)
+
+    /// A demo you, for the celebration's avatar and name row.
+    static let plusProfile = UserProfile(id: UUID(), handle: "denis", displayName: "Denis N.",
+                                         markerSkin: .metallicGold)
 
     /// The compass scene's nearest seed, from where you stand.
     static func compassNearest(from here: CLLocationCoordinate2D) -> NearestSeed? {

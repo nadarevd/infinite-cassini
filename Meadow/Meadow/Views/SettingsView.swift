@@ -12,6 +12,7 @@ struct SettingsView: View {
     }()
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
+    @State private var celebration: PlusCelebration.Variant?
     @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = OnboardingV3Flag.isOn
     @AppStorage(OnboardingV3Flag.serifKey) private var onboardingV3Serif = false
     @State private var showTour = false
@@ -263,6 +264,19 @@ struct SettingsView: View {
                 } label: {
                     Label("Replay onboarding v3", systemImage: "play.circle")
                 }
+                #if DEBUG
+                Menu {
+                    ForEach(PlusCelebration.Variant.allCases) { variant in
+                        Button(variant.title) { celebration = variant }
+                    }
+                } label: {
+                    Label("Play Meadow+ celebration", systemImage: "rosette")
+                }
+                // Debug preview only: not wired to purchases yet.
+                .fullScreenCover(item: $celebration) { variant in
+                    PlusCelebrationView(variant: variant, profile: model.me) { celebration = nil }
+                }
+                #endif
                 Button {
                     Task { await model.rescatterDemoSeeds() }
                 } label: {
