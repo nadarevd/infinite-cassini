@@ -96,6 +96,14 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
+            if let held = model.heldSeed {
+                Annotation("", coordinate: held.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
+                    HeldSeedMarker(held: held) { Task { await model.plantHeldSeed() } }
+                        .padding(MarkerGeometry.mapOverhang)
+                }
+                .annotationTitles(.hidden)
+            }
+
             // Under the markers: decoration, never in the way of a tap.
             ForEach(rustlePatches) { patch in
                 Annotation("", coordinate: patch.area.center, anchor: .center) {

@@ -429,6 +429,9 @@ final class AppModel {
     // MARK: - State
 
     private(set) var me: UserProfile?
+    /// Onboarding v3's seed that a plant could not send yet: shown on the
+    /// map as waiting, with a tap to try again (`AppModel+HeldSeed`).
+    var heldSeed: OnboardingV3HeldSeed?
     /// Every change reaches `markerBeats`, which plays it on the map.
     private(set) var nearbySeeds: [Seed] = [] {
         didSet {
@@ -486,7 +489,7 @@ final class AppModel {
         }
         #if DEBUG
         // Testers walk signup here; on the server its last step creates a real account.
-        if Autopilot.scene == .onboarding {
+        if Autopilot.scene == .onboarding || Autopilot.scene == .onboardingV3 {
             loadedSettings.hasOnboarded = false
             loadedSettings.usesMeadowServer = false
         }
@@ -926,6 +929,14 @@ final class AppModel {
             }
             return .failed("Waiting for an accurate location fix. Try again in a moment.")
         }
+        return await plantSeed(track: track, message: message, at: coordinate, announce: announce)
+    }
+
+    /// Plants at a chosen spot rather than the current fix: onboarding v3's
+    /// held seed, planted where the guest stood (or moved the pin to) once
+    /// the account exists.
+    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D,
+                   announce: Bool = true) async -> PlantOutcome {
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
             return .failed("That's all \(allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.")
@@ -1182,6 +1193,8 @@ final class AppModel {
         }
         await reloadProfile()
         await applyPendingDraft()
+        // A guest's seed from onboarding v3, held through email confirmation.
+        await plantHeldSeed()
         await loadGarden()
         await refreshWeeklyCounters()
         await refreshNearby(force: true)

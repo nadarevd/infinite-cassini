@@ -28,6 +28,9 @@ enum Autopilot {
         /// settings say, so the whole funnel, account creation included, can
         /// be walked without creating an account on the real server.
         case onboarding
+        /// Onboarding v3's shell through every beat and camera
+        /// (`OnboardingV3Autopilot`), on the demo world.
+        case onboardingV3 = "onboarding-v3"
         /// A nearby seed's song "playing" in the Music app, with the seed held
         /// behind the pill, for the Now Playing accessory. `MEADOW_PILL_ARTWORK`
         /// replaces the cover with a URL, for cover checks; `MEADOW_PILL_TITLE`

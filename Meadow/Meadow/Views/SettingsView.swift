@@ -12,6 +12,8 @@ struct SettingsView: View {
     }()
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
+    @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = false
+    @AppStorage(OnboardingV3Flag.serifKey) private var onboardingV3Serif = false
     @State private var showTour = false
     /// The invite sheet's code while it is open. Presented here, not from the
     /// row: a sheet on a list row is ignored when the screen has its own.
@@ -251,6 +253,14 @@ struct SettingsView: View {
 
             if FeatureFlags.developerTools {
             Section("Developer") {
+                // Read when onboarding next shows (sign out to see it).
+                Toggle("Onboarding v3", isOn: $onboardingV3)
+                Toggle("Onboarding v3: serif headlines", isOn: $onboardingV3Serif)
+                Button {
+                    OnboardingV3Flag.replay(model)
+                } label: {
+                    Label("Replay onboarding v3", systemImage: "play.circle")
+                }
                 Button {
                     Task { await model.rescatterDemoSeeds() }
                 } label: {

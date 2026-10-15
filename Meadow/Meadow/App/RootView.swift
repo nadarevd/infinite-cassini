@@ -17,7 +17,7 @@ struct RootView: View {
             } else if isOnboarding {
                 // One flow covers both cases: a first run and a signed-out
                 // return land in the same place, at different stages.
-                OnboardingFlow()
+                if OnboardingV3Flag.isOn { OnboardingV3Flow() } else { OnboardingFlow() }
             } else {
                 MainTabView()
             }
@@ -241,7 +241,7 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore, .inbox, .onboarding, .markers, .quests, .compass: break
+        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .quests, .compass: break
         case .lifecycle: await LifecycleAutopilot.run(model)
         case .funnel: await FunnelAutopilot.run(model)
         case .collect:
