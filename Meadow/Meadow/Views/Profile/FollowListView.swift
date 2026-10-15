@@ -66,11 +66,7 @@ struct FollowListView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if profile.isPremium, BetaMode.showsPaidFeatures {
-                        Image(systemName: "sparkles")
-                            .font(.caption2)
-                            .foregroundStyle(Meadow.plus)
-                    }
+                    UserBadges(profile, size: 15)
                 }
 
                 HStack(spacing: 6) {

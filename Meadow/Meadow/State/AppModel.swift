@@ -129,6 +129,9 @@ final class AppModel {
         /// Plant the Music app's song where you hear it. Off until asked for,
         /// and only acted on with `showsAppleMusic` on. See `AutoPlantRule`.
         var autoPlant = false
+        /// Meadow+: auto-plant keeps going with Meadow closed, during an
+        /// auto-collect walk. On by default, as the beta always did.
+        var backgroundAutoPlant = true
         /// Where auto-plant never plants. Nil until set; Meadow has no other
         /// idea of where home is (`homePlace` is a feed room, not a spot).
         var autoPlantHome: AutoPlantRule.HomeZone?
@@ -169,6 +172,7 @@ final class AppModel {
             lastBufferExportAt   = value(.lastBufferExportAt, nil)
             mapCamera            = value(.mapCamera, nil)
             autoPlant            = value(.autoPlant, false)
+            backgroundAutoPlant  = value(.backgroundAutoPlant, true)
             autoPlantHome        = value(.autoPlantHome, nil)
             multiRustle          = value(.multiRustle, FeatureFlags.isDevelopment)
             // Reads the old key too, but defaults to the server either way:
@@ -222,6 +226,21 @@ final class AppModel {
     /// and RootView presents it — so a blocked action never has to know how
     /// the paywall is wired up.
     var paywall: PaywallReason?
+    /// The contextual mini paywalls (Figma 553:*), presented by RootView.
+    var miniPaywall: MiniPaywall?
+    /// The plant-limit card, shown before song picking.
+    var plantLimitCard: PlantLimit?
+    /// Your Meadow+ membership from the server (`my_plus()`); nil until it
+    /// answers, or on a server without it.
+    var plus: PlusMembership?
+    /// The one-off celebration on screen (`PlusCelebrationView`).
+    var plusCelebration: PlusCelebration.Variant?
+    /// Settings › Developer › Preview paywalls: lets the paywalls open
+    /// before paid launch, for the owner and testers who are asked to look.
+    var previewingPaywalls = false
+    /// Developer: read your membership as free (or `MEADOW_PLUS_STATE`'s
+    /// state), to see the free and paid screens on a founding account.
+    var simulatedPlus: PlusMembership? = PlusMembership.simulated(ProcessInfo.processInfo.environment["MEADOW_PLUS_STATE"])
 
     /// A seed opened from the feed, a profile or the inbox that has not been
     /// revealed to you: the server sent it without its song (040), so it opens
@@ -380,64 +399,37 @@ final class AppModel {
         }
     }
 
-    /// The single entitlement check. Reads the live StoreKit entitlement, with
-    /// a debug override so premium paths stay testable before enrolment.
-    ///
-    /// Hard `false` for the whole of the free beta. Everyone is on the free
-    /// tier, which means the free limits are the real limits and the beta
-    /// actually measures them. See `BetaMode`.
+    /// The single entitlement check: the server's `my_plus()`, with StoreKit
+    /// as the fast local hint while a purchase is on its way to the server
+    /// (`PlusEntitlement`). Every beta account is a founding member there.
     var isPremium: Bool {
-        guard BetaMode.plusEnabled else { return false }
         #if DEBUG
-        return subscriptions.isSubscribed || settings.devPremiumOverride
-        #else
-        return subscriptions.isSubscribed
+        if settings.devPremiumOverride { return true }
         #endif
+        return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed)
     }
 
-    /// Writes the entitlement onto the account, so everybody else's copy of
-    /// this profile knows about it.
-    ///
-    /// Without this the server believed every account was free: `is_premium`
-    /// existed in the schema and was read by the client, but nothing ever wrote
-    /// it. The visible symptom was that the Meadow+ badge never appeared on
-    /// anybody's profile or posts — including a subscriber's own, as seen by
-    /// everyone else — because those copies are drawn from the server.
-    private func mirrorEntitlement(_ entitled: Bool) async {
-        // Nothing to mirror while the tier does not exist, and no reason to
-        // write a column the beta never reads.
-        guard BetaMode.plusEnabled else { return }
-        guard auth?.isSignedIn == true else { return }
-        // Nothing to say if the account already agrees. Skips a write on every
-        // launch, which is the common case.
-        guard me?.isPremium != entitled else { return }
-        do {
-            try await backend.setPremium(entitled)
-            me?.isPremium = entitled
-        } catch {
-            // Silent on purpose: this is bookkeeping the person did not ask
-            // for, and it retries on the next launch or entitlement change.
-            // A toast here would blame them for a network failure.
-        }
-    }
+    /// Whether the paywalls may open: after paid launch, or in a preview.
+    var sellsPlus: Bool { BetaMode.sellsSubscription || previewingPaywalls }
 
     func presentPaywall(_ reason: PaywallReason) {
         // The backstop. Paid surfaces are removed from the UI one by one, but
         // this is the only door onto the paywall, so closing it here means a
         // call site missed anywhere else still cannot put it on screen.
-        guard BetaMode.sellsSubscription else { return }
+        guard sellsPlus else { return }
         paywall = reason
+    }
+
+    /// The same door for the contextual sheets.
+    func presentMiniPaywall(_ kind: MiniPaywall) {
+        guard sellsPlus else { return }
+        miniPaywall = kind
     }
 
     /// Gate for a premium action: returns false and shows the paywall when the
     /// user isn't entitled.
     @discardableResult
     func requirePremium(_ reason: PaywallReason) -> Bool {
-        // In the beta the answer is always no, silently: the feature behind
-        // this gate is not in the build, so the action simply does not happen.
-        // Deliberately not an `assertionFailure` — a missed call site should
-        // decline, not crash the app it is meant to be protecting.
-        guard BetaMode.plusEnabled else { return false }
         guard isPremium else {
             presentPaywall(reason)
             return false
@@ -690,6 +682,7 @@ final class AppModel {
         simulateAutoPlantIfAsked()
         showDebugToastsIfAsked()
         if let screen = Self.debugScreen { selectedTab = screen == "garden" ? .garden : .profile }
+        openDebugPaywallIfAsked()
         #endif
 
         location.onPrompt = { [weak self] level, granted in
@@ -714,19 +707,9 @@ final class AppModel {
         // single frame rather than a visible wait.
         isRestoringSession = false
 
-        // Every later entitlement change — a renewal, a lapse, a purchase made
-        // on another device — arrives through the StoreKit listener and lands
-        // here, so the account follows the subscription without the person
-        // having to open the paywall again.
-        //
-        // Skipped entirely for the free beta: no product fetch, no entitlement
-        // listener, no purchase path anywhere in the process.
-        if BetaMode.plusEnabled {
-            subscriptions.onEntitlementChange = { [weak self] entitled in
-                Task { await self?.mirrorEntitlement(entitled) }
-            }
-            await subscriptions.load()
-        }
+        // StoreKit only starts once Meadow+ is on sale: before that a build
+        // fetches no products and holds no transaction listener.
+        if BetaMode.sellsSubscription { startStore() }
 
         // Don't ask for location over the sign-in screen: a permission prompt
         // with no context behind it is the one most people decline. It's
@@ -737,11 +720,7 @@ final class AppModel {
         }
         await reloadProfile()
         await refreshPushRegistration()
-        // After the profile, not before: `load()` only fires the callback on a
-        // *change*, and a relaunch starts from `false`, so a subscriber who was
-        // already entitled would never write it. Reconciled explicitly — and it
-        // needs `me` loaded to know whether the account already agrees.
-        await mirrorEntitlement(isPremium)
+        await refreshPlus()
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
@@ -767,7 +746,9 @@ final class AppModel {
     func didBecomeActive() async {
         guard let auth, auth.isSignedIn else { return }
         await auth.restore()
-        if !auth.isSignedIn { forgetAccount() }
+        if !auth.isSignedIn { forgetAccount(); return }
+        // A renewal, lapse or refund may have reached the server meanwhile.
+        await refreshPlus()
     }
 
     /// Called whenever the user's position changes (GPS or simulator). One
@@ -977,21 +958,21 @@ final class AppModel {
 
     /// `announce: false` skips the planted toast, for a caller with its own
     /// (auto-plant's, which carries Undo).
-    func plantSeed(track: MusicTrack, message: String?, announce: Bool = true) async -> PlantOutcome {
+    func plantSeed(track: MusicTrack, message: String?, announce: Bool = true, auto: Bool = false) async -> PlantOutcome {
         guard let coordinate = location.actionableCoordinate else {
             if location.currentCoordinate != nil && !location.isPrecise {
                 return .failed("Turn on Precise Location for Meadow in Settings to plant right where you are.")
             }
             return .failed("Waiting for an accurate location fix. Try again in a moment.")
         }
-        return await plantSeed(track: track, message: message, at: coordinate, announce: announce)
+        return await plantSeed(track: track, message: message, at: coordinate, announce: announce, auto: auto)
     }
 
     /// Plants at a chosen spot rather than the current fix: onboarding v3's
     /// held seed, planted where the guest stood (or moved the pin to) once
     /// the account exists.
     func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D,
-                   announce: Bool = true) async -> PlantOutcome {
+                   announce: Bool = true, auto: Bool = false) async -> PlantOutcome {
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
             return .failed(PlantingAllowance.outOfSeedsMessage)
@@ -999,12 +980,12 @@ final class AppModel {
         let wasFirst = isFirstPlant
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
-            let seed = try await backend.plantSeed(
-                track: track, message: message,
-                at: WriteLocation(latitude: coordinate.latitude,
-                                  longitude: coordinate.longitude,
-                                  places: placeChain),
-                lifetime: lifetime)
+            let spot = WriteLocation(latitude: coordinate.latitude,
+                                     longitude: coordinate.longitude,
+                                     places: placeChain)
+            let seed = auto
+                ? try await backend.autoPlantSeed(track: track, at: spot, lifetime: lifetime)
+                : try await backend.plantSeed(track: track, message: message, at: spot, lifetime: lifetime)
             // Your own plant lands with a haptic; auto-plant's (`announce` off) quietly.
             markerBeats.expectPlant(seed.id, haptic: announce)
             nearbySeeds.append(seed)
@@ -1014,6 +995,12 @@ final class AppModel {
             if announce { toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill") }
             refreshQuests()
             return .planted
+        } catch BackendError.constraint(let code, let message)
+                    where code == MeadowPlusContract.weeklyLimitCode || code == MeadowPlusContract.dailyLimitCode {
+            // The server counted differently (another device, auto-plant):
+            // take its numbers, so the next tap shows the limit card first.
+            await refreshWeeklyCounters()
+            return .failed(message)
         } catch {
             return .failed(error.localizedDescription)
         }
@@ -1378,6 +1365,12 @@ final class AppModel {
     }
 
     // MARK: - Profile
+
+    /// Your membership, and the badge your own profile row carries with it.
+    func applyPlus(_ membership: PlusMembership) {
+        plus = membership
+        me?.plusBadge = membership.badge()
+    }
 
     func reloadProfile() async {
         // Only overwrite on success. This used to be `me = try?`, which meant a

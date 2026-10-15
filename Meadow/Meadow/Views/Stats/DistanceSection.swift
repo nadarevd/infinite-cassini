@@ -52,7 +52,7 @@ struct DistanceSection: View {
 
                 Button {
                     if locked {
-                        model.presentPaywall(.statsHistory(option.shortLabel))
+                        model.presentMiniPaywall(.stats)
                     } else {
                         withAnimation(motion) { timeframe = option }
                     }

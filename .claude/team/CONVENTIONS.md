@@ -220,3 +220,24 @@ disagree, the code wins and you fix this file.
   cross-fade to the final frame, no particles.
 - It reuses Meadow's art (`RustleTuftArt`, `MarkerView`, the marker
   particles); `MEADOW_PLUS_AT` freezes a frame for screenshots.
+
+## Meadow+ (042)
+
+- The server is the entitlement: `my_plus()` (`AppModel.plus`). StoreKit is
+  the fast local hint between paying and the server agreeing
+  (`PlusEntitlement.isMember`). Every verified transaction's JWS goes to
+  meadow-auth `POST /plus/sync` (purchase, restore, `Transaction.updates`)
+  before it is finished; purchases carry `appAccountToken` = the account id.
+- Names the app shares with the server live in `MeadowPlusContract`.
+- Badges: others' come only from the server's `badge_kind` (null for free
+  accounts and hidden badges; never `is_premium`). Your own come from
+  `MyRankBadge` in the environment. Which badges a name shows is
+  `NameBadgeRules`, nowhere else; free or hidden means no badge and no rank
+  by your name, with the rank shown privately on your own profile.
+- Selling waits for `BetaMode.paidLaunch`. Every paywall opens through
+  `presentPaywall` / `presentMiniPaywall` / `plantLimitCard`, gated by
+  `AppModel.sellsPlus` (paid launch, or Settings › Developer › Preview
+  paywalls). Prices and trial words come from StoreKit through
+  `PlusOfferCopy`, never typed.
+- Pollen gold (`Meadow.Pollen`) marks membership only: green is the only
+  action colour, and gold never fills a button.

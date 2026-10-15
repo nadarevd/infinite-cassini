@@ -21,6 +21,17 @@ final class AutoPlanter {
     /// one folds the notifications into one.
     private(set) var walkPlants: [Planted] = []
     private var walk: Date?
+    /// Background plants per day, for `AutoPlantRule.backgroundDailyCap`.
+    private var backgroundDay: (day: Date, count: Int)?
+
+    func backgroundPlants(on now: Date = .now) -> Int {
+        guard let backgroundDay, Calendar.current.isDate(backgroundDay.day, inSameDayAs: now) else { return 0 }
+        return backgroundDay.count
+    }
+
+    func countBackgroundPlant(on now: Date = .now) {
+        backgroundDay = (now, backgroundPlants(on: now) + 1)
+    }
 
     private var handled: AutoPlantRule.Play?
     private var sighting: AutoPlantRule.Sighting?
