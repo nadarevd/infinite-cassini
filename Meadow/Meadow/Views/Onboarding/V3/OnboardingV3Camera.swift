@@ -60,9 +60,9 @@ struct OnboardingV3Shot: Equatable {
     /// The Toronto Music Garden from over the harbour, looking north across
     /// it to the towers: the garden runs across the frame along the shore,
     /// open ground, so no building stands between the camera and a seed.
-    static let street = Self(kind: .street, pose: .init(latitude: OnboardingV3Demo.centre.latitude + 0.0004,
-                                                       longitude: OnboardingV3Demo.centre.longitude - 0.0001,
-                                                       distance: 650, pitch: 58, heading: 345))
+    static let street = Self(kind: .street, pose: .init(latitude: OnboardingV3Demo.centre.latitude + 0.0003,
+                                                       longitude: OnboardingV3Demo.centre.longitude + 0.0002,
+                                                       distance: 760, pitch: 58, heading: 352))
 
     static func user(_ coordinate: CLLocationCoordinate2D) -> Self {
         Self(kind: .user, pose: .init(latitude: coordinate.latitude, longitude: coordinate.longitude,

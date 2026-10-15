@@ -65,23 +65,29 @@ extension OnboardingV3Flow {
     }
 
     /// The walk's one camera: from over the harbour, looking inland
-    /// across the promenade, with the whole route in frame, so the walker
-    /// and the seed are both seen the whole way and the camera never has to
-    /// chase anyone. The route runs across the screen; the centre sits a
-    /// little inland of it, above the caption.
+    /// square to the shore, framing the whole walk (its start, the route
+    /// and the target), so the walker and the seed are both seen the whole
+    /// way and the camera never has to chase anyone.
     func walkFrame() -> OnboardingV3Pose {
-        guard let target = demo.target else { return OnboardingV3Shot.street.pose }
-        let route = OnboardingV3Demo.route(to: target.coordinate)
-        let middle = OnboardingV3Demo.point(on: route, metres: (OnboardingV3Demo.walkStart
-                                                                - OnboardingV3Demo.revealRadius) / 2)
+        guard let target = demo.target, let route = demo.route,
+              let start = demo.walkStartPoint else { return OnboardingV3Shot.street.pose }
+        let total = OnboardingV3Demo.length(route)
+        let walked = Swift.stride(from: total - (OnboardingV3Demo.walkStart - OnboardingV3Demo.revealRadius),
+                                  through: total, by: 10)
+            .map { OnboardingV3Demo.point(on: route, metres: $0) } + [start, target.coordinate]
+        let lats = walked.map(\.latitude), lons = walked.map(\.longitude)
+        let middle = CLLocationCoordinate2D(latitude: ((lats.min() ?? 0) + (lats.max() ?? 0)) / 2,
+                                            longitude: ((lons.min() ?? 0) + (lons.max() ?? 0)) / 2)
+        let span = CLLocation(latitude: lats.min() ?? 0, longitude: lons.min() ?? 0)
+            .distance(from: CLLocation(latitude: lats.max() ?? 0, longitude: lons.max() ?? 0))
         let heading = Self.lookingUpTheWalk
-        let centre = OnboardingV3Demo.offset(middle, bearing: heading, metres: 70)
-        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 1_500,
-                                pitch: 50, heading: heading)
+        let centre = OnboardingV3Demo.offset(middle, bearing: heading, metres: 40)
+        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude,
+                                distance: max(1_100, span * 4.6), pitch: 45, heading: heading)
     }
 
     /// Looking inland from the water, square to the shore.
-    static var lookingUpTheWalk: Double { OnboardingV3Demo.shoreBearing - 90 + 360 }
+    static var lookingUpTheWalk: Double { OnboardingV3Demo.inlandBearing }
 
     /// Close on the found seed once it opens.
     func foundFrame() -> OnboardingV3Pose {

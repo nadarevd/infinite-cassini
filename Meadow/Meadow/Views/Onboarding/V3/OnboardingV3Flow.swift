@@ -1,3 +1,4 @@
+import MapKit
 import CoreLocation
 import SwiftUI
 
@@ -295,6 +296,7 @@ struct OnboardingV3Flow: View {
     /// Warms the dive's tiles and finds the demo seed's real song.
     private func prepare() async {
         async let warm: Void = director.warmUp(size: CGSize(width: 402, height: 874))
+        async let routes: Void = findWalkingRoutes()
         let catalog = MusicCatalogFactory.catalog(for: .previewCatalog)
         // A demo without its song still walks and reveals; it only stays silent.
         if let found = try? await catalog.search(OnboardingV3Demo.demoQuery, limit: 5)
@@ -302,6 +304,40 @@ struct OnboardingV3Flow: View {
             demo.useTrack(found)
         }
         await warm
+        await routes
+    }
+
+    /// Asks MapKit for a real walking route to each demo seed while the
+    /// welcome and the clouds are up. A route is kept only if it is honest
+    /// (`OnboardingV3Demo.useRoute`); otherwise, or offline, the walk
+    /// follows the hand-made route along Queens Quay.
+    private func findWalkingRoutes() async {
+        for seed in demo.seeds {
+            let legs = OnboardingV3Demo.legs(to: seed.coordinate)
+            var route: [CLLocationCoordinate2D] = []
+            for (from, to) in zip(legs, legs.dropFirst()) {
+                guard let leg = await Self.walkingRoute(from: from, to: to) else { route = []; break }
+                route += route.isEmpty ? leg : Array(leg.dropFirst())
+            }
+            guard !route.isEmpty else { continue }
+            demo.useRoute(route + [OnboardingV3Demo.end(at: seed.coordinate)], for: seed.id)
+        }
+    }
+
+    private static func walkingRoute(from: CLLocationCoordinate2D,
+                                     to: CLLocationCoordinate2D) async -> [CLLocationCoordinate2D]? {
+        let request = MKDirections.Request()
+        request.source = MKMapItem(location: CLLocation(latitude: from.latitude, longitude: from.longitude),
+                                   address: nil)
+        request.destination = MKMapItem(location: CLLocation(latitude: to.latitude, longitude: to.longitude),
+                                        address: nil)
+        request.transportType = .walking
+        guard let line = try? await MKDirections(request: request).calculate().routes.first?.polyline else {
+            return nil
+        }
+        var points = [CLLocationCoordinate2D](repeating: .init(), count: line.pointCount)
+        line.getCoordinates(&points, range: NSRange(location: 0, length: line.pointCount))
+        return points
     }
 
     private static var defaultSerif: Bool {
