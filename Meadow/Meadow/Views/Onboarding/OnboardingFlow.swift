@@ -9,7 +9,9 @@ import SwiftUI
 struct OnboardingFlow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @Namespace private var signupArtwork
+    private let funnel = OnboardingFunnel(flow: .classic)
 
     enum Stage: Equatable {
         case hero
@@ -20,6 +22,18 @@ struct OnboardingFlow: View {
         case creating
         /// The account exists and is waiting on a confirmed email address.
         case confirmEmail
+
+        /// The funnel's name for this stage (`OnboardingFunnel`).
+        var analyticsName: String {
+            switch self {
+            case .hero: "hero"
+            case .tour: "tour"
+            case .signIn: "sign_in"
+            case .step(let step): step.rawValue
+            case .creating: "creating"
+            case .confirmEmail: "confirm_email"
+            }
+        }
     }
 
     @State private var stage: Stage = .hero
@@ -84,7 +98,10 @@ struct OnboardingFlow: View {
                     onSignedIn: { finishAppleSignIn() })
 
             case .tour:
-                OnboardingTourView(onFinish: { startFunnel() }, onSignIn: { go(.signIn) })
+                OnboardingTourView(onFinish: {
+                    model.analytics.log(.onboardingTourDone, ["flow": .string("v1")])
+                    startFunnel()
+                }, onSignIn: { go(.signIn) })
 
             case .signIn:
                 SignInStep(onBack: back, initialEmail: normalizedEmail,
@@ -154,6 +171,14 @@ struct OnboardingFlow: View {
             insertion: .move(edge: goingForward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: goingForward ? .leading : .trailing).combined(with: .opacity)))
         .animation(reduceMotion ? nil : Meadow.Motion.move(0.3), value: stage)
+        .onAppear { model.analytics.log(.onboardingStarted, ["flow": .string("v1")]) }
+        .onChange(of: stage, initial: true) { old, new in
+            model.analytics.log(funnel.moved(from: old == new ? nil : old.analyticsName,
+                                             to: new.analyticsName, forward: goingForward))
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { model.analytics.log([funnel.entry(.onboardingAbandoned, step: stage.analyticsName)]) }
+        }
         #if DEBUG
         .onAppear {
             // `MEADOW_SCREEN=signup-heard` (any step's raw name): opens that
@@ -197,6 +222,7 @@ struct OnboardingFlow: View {
             model.finishOnboarding()
             return
         }
+        model.logAccountCreated(method: "apple", flow: .classic)
         // An Apple account, so whatever the email step decided about the
         // address it held is moot.
         emailVerdict = nil
@@ -449,6 +475,7 @@ struct OnboardingFlow: View {
                         email: email.trimmingCharacters(in: .whitespacesAndNewlines),
                         password: password,
                         displayName: SignupIdentity.cleanName(displayName))
+                    model.logAccountCreated(method: "email", flow: .classic)
 
                     // The account exists but has no session until the address
                     // is confirmed, so there is nothing to write a profile

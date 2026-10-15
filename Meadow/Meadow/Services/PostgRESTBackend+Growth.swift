@@ -33,6 +33,16 @@ extension PostgRESTBackend {
         }
     }
 
+    /// A scalar function (041). A server without it has nothing to say.
+    func latestAppVersion() async throws -> String? {
+        do {
+            let data = try await request("rpc/latest_app_version", method: "POST", body: Data("{}".utf8))
+            return try decoder.decode(String?.self, from: data)
+        } catch BackendError.constraint(let code, _) where Self.missingFunctionCodes.contains(code) {
+            return nil
+        }
+    }
+
     func redeemReferralCode(_ code: String) async throws -> String? {
         try await growth {
             let data = try await growthCall("redeem_referral_code", CodeParams(code: code))

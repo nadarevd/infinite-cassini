@@ -86,6 +86,8 @@ struct SettingsView: View {
                         Task {
                             if enabled {
                                 let granted = await NotificationService.requestPermission()
+                                model.analytics.log(.notificationsResult,
+                                                    ["granted": .bool(granted), "surface": .string("settings")])
                                 if !granted { model.settings.notificationsEnabled = false }
                             }
                             // Registers, or takes this phone off the server when off.

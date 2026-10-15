@@ -1131,6 +1131,9 @@ final class MockBackend: MeadowBackend {
 
     func myReferralCode() async throws -> String { Self.demoReferralCode }
 
+    /// The demo world has no TestFlight to be behind.
+    func latestAppVersion() async throws -> String? { nil }
+
     func redeemReferralCode(_ code: String) async throws -> String? {
         if db.referredBy != nil {
             throw BackendError.constraint(code: "MWG03", message: "You've already used an invite code.")

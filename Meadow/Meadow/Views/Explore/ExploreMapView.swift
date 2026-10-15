@@ -415,6 +415,7 @@ struct ExploreMapView: View {
             Button("Not now", systemImage: "xmark") {
                 appleMusicPrompt.dismiss()
                 appleMusicPrompt.save()
+                model.analytics.log(.appleMusicResult, ["choice": .string("not_now")])
             }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)

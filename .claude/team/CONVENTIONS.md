@@ -182,3 +182,29 @@ disagree, the code wins and you fix this file.
 - The welcome globe moves only through `OnboardingV3Spin` (a velocity that
   relaxes toward the slow turn), driven once a frame; never keyframe a motion
   a finger can interrupt.
+
+## Talking to the server (0.3.1 fixes)
+
+- Every PostgREST request goes through `PostgRESTBackend.send`, which uses
+  `AuthorizedRequest`: signed in, a request never goes out anonymous, and a
+  401 mints a new token (`MeadowAuth.invalidateToken`) and retries once.
+  Token mints are single-flight in `BetterAuthClient`. Returning from the
+  background re-validates the session (`AppModel.didBecomeActive`).
+- RPCs that run `meadow_check_position` (nearby, reveal, nearest, areas,
+  collect) spend `PositionBudget`, keyed by path, under the server's 30 a
+  minute; a new one is a case in `PositionBudget.Use(path:)`. Past the
+  budget the call throws the server's own MW429, so callers handle one
+  refusal. Pace refusals (`PositionBudget.isPaceRefusal`) never toast for
+  something the app asked by itself. Location fixes are handled one pass at
+  a time (`FixCoalescer`).
+- The profile row has one writer: the auth service at sign-up. The app only
+  PATCHes it.
+
+## Analytics
+
+- A new event name is a case in `Analytics.Event` and a row in a numbered
+  migration's `analytics_event_names` (018, 041), deployed before the build
+  that sends it: the server refuses a whole batch with an unknown name.
+- Onboarding steps go through `OnboardingFunnel` (both flows), the plant
+  flow through `AppModel+Activation`. Props are enum strings, counts and
+  flags only, as the privacy policy's "Usage data" describes.

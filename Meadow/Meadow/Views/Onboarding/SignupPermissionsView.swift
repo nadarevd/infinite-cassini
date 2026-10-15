@@ -266,6 +266,7 @@ struct SignupPermissionsView: View {
             let granted = try await UNUserNotificationCenter.current()
                 .requestAuthorization(options: [.alert, .sound, .badge])
             model.settings.notificationsEnabled = granted
+            model.analytics.log(.notificationsResult, ["granted": .bool(granted), "surface": .string("onboarding")])
             await refreshPermissions()
             await model.refreshPushRegistration()
         } catch {

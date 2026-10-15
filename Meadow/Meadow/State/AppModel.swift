@@ -297,7 +297,9 @@ final class AppModel {
     /// The Settings picker. Any option but Off asks for permission first.
     func setAppleMusicInPlayer(_ mode: AppleMusicInPlayer) async {
         guard mode != .off else { settings.appleMusicInPlayer = .off; return }
-        guard await SystemMusicNowPlaying.requestAuthorization() else {
+        let granted = await SystemMusicNowPlaying.requestAuthorization()
+        analytics.log(.appleMusicResult, ["granted": .bool(granted)])
+        guard granted else {
             settings.appleMusicInPlayer = .off
             toasts.error("Meadow can't see Apple Music. Allow Media & Apple Music for Meadow in iOS Settings.")
             return
@@ -491,6 +493,9 @@ final class AppModel {
     private var nearbyFetchCount = 0
     private var nearbyFailures = 0
     private var nearbyRetry: Task<Void, Never>?
+    @ObservationIgnored private var fixes = FixCoalescer<CLLocationCoordinate2D>()
+    /// The plant sheet open now, for the funnel. See `AppModel+Activation`.
+    @ObservationIgnored var plantFlow: PlantFlowVisit?
     private var bootstrapped = false
     private var communityTimer: Timer?
 
@@ -687,13 +692,23 @@ final class AppModel {
         if let screen = Self.debugScreen { selectedTab = screen == "garden" ? .garden : .profile }
         #endif
 
-        analytics.startSession()
-        analytics.log(.appOpened)
-        analytics.start()
+        location.onPrompt = { [weak self] level, granted in
+            guard let self else { return }
+            if let granted {
+                analytics.log(.locationResult, ["level": .string(level), "granted": .bool(granted)])
+            } else {
+                analytics.log(.locationPromptShown, ["level": .string(level)])
+            }
+        }
 
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
+        // After the restore, so the launch's own events carry the account
+        // (they arrived with no user id before, and could not be joined).
         analytics.userID = auth?.userID
+        analytics.startSession()
+        analytics.log(.appOpened)
+        analytics.start()
         // Only now does the app know which of the two screens is right. On a
         // fresh install `restore()` returns immediately, so this costs a
         // single frame rather than a visible wait.
@@ -730,6 +745,7 @@ final class AppModel {
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
+        Task { await nudgeIfOutdated() }
 
         // The demo world is planted around the *first GPS fix* (see
         // handleLocationChange). If no fix arrives — permission denied,
@@ -744,8 +760,28 @@ final class AppModel {
         }
     }
 
-    /// Called whenever the user's position changes (GPS or simulator).
+    /// The app came back to the foreground. A token that lapsed while it was
+    /// away is replaced before the first request rather than by its 401, and
+    /// a session the server has ended signs the person out here, once,
+    /// instead of failing every screen with an error.
+    func didBecomeActive() async {
+        guard let auth, auth.isSignedIn else { return }
+        await auth.restore()
+        if !auth.isSignedIn { forgetAccount() }
+    }
+
+    /// Called whenever the user's position changes (GPS or simulator). One
+    /// pass at a time, from the newest fix (`FixCoalescer`).
     func handleLocationChange(_ coordinate: CLLocationCoordinate2D) async {
+        guard fixes.arrive(coordinate) else { return }
+        var fix: CLLocationCoordinate2D? = coordinate
+        while let next = fix {
+            await handleFix(next)
+            fix = fixes.finished()
+        }
+    }
+
+    private func handleFix(_ coordinate: CLLocationCoordinate2D) async {
         // First, so a session past its end time never collects one more seed.
         collectSession.checkExpiry()
         if !bootstrapped {
@@ -824,7 +860,9 @@ final class AppModel {
             if let here = location.currentCoordinate {
                 nearbySeeds = NearbyRefetch.keptAfterFailure(nearbySeeds, at: here)
             }
-            if nearbyFailures == 0 { toasts.error(error.localizedDescription) }
+            // Pace refusals (MW429, MW430) are the app asking too fast, not
+            // something the person can act on: retried quietly.
+            if nearbyFailures == 0, !PositionBudget.isPaceRefusal(error) { toasts.error(error.localizedDescription) }
             nearbyFailures += 1
             scheduleNearbyRetry()
             return
@@ -956,8 +994,9 @@ final class AppModel {
                    announce: Bool = true) async -> PlantOutcome {
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
-            return .failed("That's all \(allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.")
+            return .failed(PlantingAllowance.outOfSeedsMessage)
         }
+        let wasFirst = isFirstPlant
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
             let seed = try await backend.plantSeed(
@@ -971,6 +1010,7 @@ final class AppModel {
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
             allowance.used += 1
+            logPlanted(wasFirst: wasFirst, announce: announce)
             if announce { toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill") }
             refreshQuests()
             return .planted
@@ -1042,11 +1082,12 @@ final class AppModel {
         }
     }
 
-    private func performCollect(_ seed: Seed) async -> CollectResult {
+    private func performCollect(_ seed: Seed, auto: Bool = false) async -> CollectResult {
         do {
             guard let coordinate = location.actionableCoordinate else { return .locationUnknown }
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
+                analytics.log(.seedCollected, ["auto": .bool(auto)])
                 markCollected(seed.id)
                 await refreshNearestSeed(around: coordinate)
                 collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
@@ -1061,7 +1102,9 @@ final class AppModel {
             // `.failed`, not `.tooFar`: the write broke, which says nothing
             // about where the person is standing.
             markerBeats.collectFailed(seed.id)
-            toasts.error(error.localizedDescription)
+            // Auto-collect asks again on the next fix; a pace refusal there
+            // is not news to anyone.
+            if !(auto && PositionBudget.isPaceRefusal(error)) { toasts.error(error.localizedDescription) }
             return .failed
         }
     }
@@ -1096,7 +1139,7 @@ final class AppModel {
             $0.visibility(viewer: viewer) == .revealed && $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
         for seed in candidates {
-            _ = await performCollect(seed)
+            _ = await performCollect(seed, auto: true)
         }
     }
 
