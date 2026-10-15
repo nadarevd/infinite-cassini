@@ -82,8 +82,13 @@ struct OnboardingV3Flow: View {
             Button("OK") { session.failure = nil }
         } message: { Text(session.failure ?? "") }
         .task { await prepare() }
-        .onAppear {
+        .task {
+            // Started from `onAppear` the spin's first trigger reached the map
+            // before its animator was attached, and the globe stood still.
+            try? await Task.sleep(for: .seconds(0.4))
             if !reduceMotion { director.drift() }
+        }
+        .onAppear {
             if OnboardingV3Flag.takeReplay(), model.me != nil { machine.replaying() }
         }
         #if DEBUG
@@ -92,25 +97,6 @@ struct OnboardingV3Flow: View {
     }
 
     // MARK: - Chrome (fixed across beats)
-
-    /// Under the bar: the seed compass while walking.
-    @ViewBuilder private func accessory(_ step: OnboardingV3Step) -> some View {
-        if step == .walk, let target = demo.target {
-            HStack {
-                Spacer()
-                SeedCompassButton(state: compassState(target), camera: liveCamera) {}
-                    .transition(.scale.combined(with: .opacity))
-            }
-            .padding(.horizontal, Meadow.Space.l)
-            .padding(.top, Meadow.Space.m)
-        }
-    }
-
-    private func compassState(_ target: Seed) -> SeedCompass.State {
-        guard !demo.isRevealed else { return .inRange(target) }
-        // Due north: the walk goes up Yonge toward the seed.
-        return .pointing(NearestSeed.coarsened(metres: demo.remaining, azimuth: 0))
-    }
 
     // MARK: - Foreground (the only thing that changes)
 
@@ -179,7 +165,8 @@ struct OnboardingV3Flow: View {
             lateCallToAction(step)
         } else if step == .walk && !demo.isRevealed {
             OnboardingV3HoldButton(title: "Hold to walk", detail: NearestSeed.coarsened(
-                metres: demo.remaining, azimuth: 0).distanceText(), progress: demo.walkProgress,
+                metres: demo.remaining, azimuth: OnboardingV3Demo.walkBearing).distanceText(),
+                progress: demo.walkProgress,
                 isHolding: $isHolding) { walkAtOnce() }
         } else {
             OnboardingV3CTA(title: title(for: step)) { act(step) }
@@ -259,12 +246,14 @@ struct OnboardingV3Flow: View {
         }
         if old == .welcome && new == .flyIn {
             Task {
-                await director.waitUntilWarm(timeout: .seconds(2.5))
-                director.go(to: .street, reduceMotion: reduceMotion)
-                popSeeds(after: reduceMotion ? 0.4 : 2.9)
+                await director.dive(to: .street, reduceMotion: reduceMotion) {
+                    popSeeds(after: reduceMotion ? 0.1 : 0.35)
+                }
             }
             return
         }
+        // A map moved by hand drifts back to the beat's view.
+        if director.isOffShot { director.recentre() }
         if new == .walk, !demo.isRevealed, let walker = demo.walker() {
             director.follow(walkPose(walker), kind: .street)
             return

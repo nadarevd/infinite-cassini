@@ -55,9 +55,12 @@ struct OnboardingV3Shot: Equatable {
     /// Toronto from the lake, the downtown towers in the frame.
     static let city = Self(kind: .city, pose: .init(latitude: 43.640, longitude: -79.385,
                                                    distance: 9_000, pitch: 50, heading: 340))
-    /// Yonge and Bloor at street height, looking down Yonge.
-    static let street = Self(kind: .street, pose: .init(latitude: 43.6709, longitude: -79.3857,
-                                                       distance: 650, pitch: 62, heading: 160))
+    /// The Toronto Music Garden from over the harbour, looking north across
+    /// it to the towers: the garden runs across the frame along the shore,
+    /// open ground, so no building stands between the camera and a seed.
+    static let street = Self(kind: .street, pose: .init(latitude: OnboardingV3Demo.centre.latitude + 0.0004,
+                                                       longitude: OnboardingV3Demo.centre.longitude - 0.0001,
+                                                       distance: 650, pitch: 58, heading: 345))
 
     static func user(_ coordinate: CLLocationCoordinate2D) -> Self {
         Self(kind: .user, pose: .init(latitude: coordinate.latitude, longitude: coordinate.longitude,
@@ -83,12 +86,22 @@ struct OnboardingV3Flight: Equatable {
 
     static let crossfadeDuration = 0.5
 
-    /// The welcome globe turns westward 20 degrees in ten minutes, with the
-    /// sun, so it never turns into the night.
+    /// The welcome globe's spin: degrees a second, so the whole Earth (and
+    /// every seed on it) comes round in a minute and a half.
+    static let spinSpeed = 4.0
+    /// One leg of the spin. The globe turns in legs that never cross the
+    /// antimeridian, because keyframes between 179 and -179 interpolate the
+    /// long way round and would whip the globe backwards.
+    static let spinLeg = 30.0
+
+    /// The next leg of the welcome globe's spin, westward (the globe turns
+    /// the way the Earth does), ending at -180 at the latest.
     static func drift(from start: OnboardingV3Pose) -> Self {
-        var end = start
-        end.longitude -= 20
-        return Self(style: .drift, duration: 600, waypoints: [], end: end)
+        var begin = start
+        if begin.longitude <= -179.999 { begin.longitude = 180 }
+        var end = begin
+        end.longitude = max(begin.longitude - spinLeg, -180)
+        return Self(style: .drift, duration: (begin.longitude - end.longitude) / spinSpeed, waypoints: [], end: end)
     }
 
     /// Plans the move from wherever the camera is now.
@@ -125,6 +138,10 @@ struct OnboardingV3Flight: Equatable {
     /// interpolated in log space so a zoom of four orders of magnitude feels
     /// even rather than all happening in the last frame.
     func samples(from start: OnboardingV3Pose, count: Int = 30) -> [OnboardingV3Pose] {
+        var start = start
+        // MapKit reports the antimeridian as either sign; a leg starts on the
+        // side it is heading away from.
+        if style == .drift, start.longitude <= -179.999, end.longitude > 0 { start.longitude = 180 }
         let legs = [start] + waypoints + [end]
         return (1...count).map { index in
             let eased = style == .drift ? Double(index) / Double(count) : Self.ease(Double(index) / Double(count))
@@ -250,12 +267,76 @@ final class OnboardingV3CameraDirector {
         _ = try? await MKMapSnapshotter(options: options).start()
     }
 
-    /// Starts the welcome globe's slow turn. A later move starts from
-    /// wherever the turn has got to.
+    /// Starts the welcome globe's spin. A later move starts from wherever
+    /// the spin has got to.
     func drift() {
         guard shot.kind == .globe else { return }
         flight = .drift(from: shot.pose)
         flightID += 1
+    }
+
+    /// Called when a spin leg ends: the next one starts where it stopped,
+    /// so the globe turns for as long as the welcome is up.
+    func continueDrift(_ id: Int) {
+        guard id == flightID, let flight, flight.style == .drift, shot.kind == .globe else { return }
+        var end = flight.end
+        if end.longitude <= -180 { end.longitude = 180 }
+        shot.pose = end
+        position = .camera(end.camera)
+        drift()
+    }
+
+    // MARK: - The dive
+
+    /// The designed move from the welcome globe to the street. The live map
+    /// cannot fly from orbit to a street over the network without drawing
+    /// its loading grid, so the move happens behind a veil: clouds close
+    /// over the globe, the camera is put down at the street, its tiles are
+    /// waited for, and the clouds part over a city that is already drawn.
+    enum Dive: Equatable { case idle, covering, revealing }
+    private(set) var dive = Dive.idle
+
+    /// How long the clouds take to close, and to part.
+    static let coverDuration = 0.8
+    static let revealDuration = 1.0
+
+    /// `onReveal` runs as the clouds begin to part.
+    func dive(to kind: OnboardingV3Shot.Kind, reduceMotion: Bool, onReveal: () -> Void) async {
+        dive = .covering
+        let started = ContinuousClock.now
+        try? await Task.sleep(for: .seconds(Self.coverDuration))
+        follow(target(for: kind).pose, kind: kind)
+        await waitUntilWarm(timeout: .seconds(3))
+        // The style change and the new camera need a moment to draw from the
+        // warmed cache; the falling seed needs time to land either way.
+        let least: Duration = .seconds(reduceMotion ? 1.2 : 2.1)
+        let elapsed = ContinuousClock.now - started
+        if elapsed < least { try? await Task.sleep(for: least - elapsed) }
+        dive = .revealing
+        onReveal()
+        try? await Task.sleep(for: .seconds(Self.revealDuration))
+        dive = .idle
+    }
+
+    // MARK: - Exploring
+
+    /// True when someone has panned, pinched or turned the map away from
+    /// the beat's shot. The flow offers to recentre, and recentres on its
+    /// own at the next beat.
+    private(set) var isOffShot = false
+
+    /// The camera came to rest at `pose`, by a gesture or a flight.
+    func settled(at pose: OnboardingV3Pose) {
+        guard dive == .idle, shot.kind != .globe else { return }
+        let turn = abs((pose.heading - shot.pose.heading + 540).truncatingRemainder(dividingBy: 360) - 180)
+        isOffShot = pose.metres(to: shot.pose) > 40 || abs(log(pose.distance / shot.pose.distance)) > 0.25
+            || turn > 12
+    }
+
+    /// A gentle return to the beat's shot.
+    func recentre() {
+        isOffShot = false
+        withAnimation(.smooth(duration: 0.9)) { position = .camera(shot.pose.camera) }
     }
 
     /// Puts the camera at `pose` at once, for moves driven frame by frame

@@ -1,14 +1,15 @@
 import MapKit
 import SwiftUI
 
-/// The world behind every beat: the fisheye sky, and one long-lived map seen
-/// through it. Only the foreground changes between beats; this view is never
-/// rebuilt, so the map never reloads and the camera never cuts.
+/// The world behind every beat: a calm sky, and one long-lived map. Only the
+/// foreground changes between beats; this view is never rebuilt, so the map
+/// never reloads.
 ///
-/// On the welcome the map is a small globe held in a disc of the sky, whole,
-/// with its edge showing. From the fly-in on, the disc opens to the whole
-/// screen and the sky stays as a band at the top, fading into the map; a mist
-/// at the bottom carries the caption.
+/// On the welcome the map is a small spinning globe held in the sky. "Take
+/// a quick tour" closes clouds over it (`OnboardingV3DiveVeil`) while the
+/// camera is put down at the street behind them; they part over a city that
+/// has already drawn. From then on the map is the whole screen, and on the
+/// map beats it can be panned, pinched and turned.
 struct OnboardingV3World: View {
     var director: OnboardingV3CameraDirector
     var step: OnboardingV3Step
@@ -27,24 +28,18 @@ struct OnboardingV3World: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Where the spinning globe faces, for fading its seeds at the limb.
+    @State private var globeFace = OnboardingV3GlobeFace()
 
     /// The welcome's globe is the satellite style: only it draws the whole
-    /// Earth as a sphere in space at MapKit's furthest zoom (the standard
-    /// style stays a flat map there). The disc is cut just inside its limb,
-    /// so the sky meets the atmosphere and space never shows.
-    static let discShare: CGFloat = 0.76
+    /// Earth as a sphere at MapKit's furthest zoom (the standard style stays
+    /// a flat map there). The disc is cut at its limb, so the sky meets the
+    /// atmosphere and space never shows; the seeds fade before the edge.
+    static let discShare: CGFloat = 0.775
 
-    private var showsGlobe: Bool { step == .welcome }
-
-    /// The satellite globe stays on through the first half of the dive and
-    /// hands over to Meadow's standard map over the city, whose tiles were
-    /// warmed while the welcome was up. Swapped at the start, the standard
-    /// map drew its empty loading grid at orbit height.
-    @State private var usesImagery = true
-    /// 0 to 1: the haze the camera passes through while the satellite globe
-    /// hands over to the standard map, which hides the new style's first
-    /// paint (it drew its empty loading grid for a second or two).
-    @State private var haze: Double = 0
+    /// The globe holds until the camera is put down behind the veil, so the
+    /// map's frame, mask and style change only where nobody can see them.
+    private var showsGlobe: Bool { director.shot.kind == .globe }
 
     /// On landing the sky dissolves and the map is the whole world.
     private var skyFades: Bool { step == .land }
@@ -55,30 +50,29 @@ struct OnboardingV3World: View {
             let disc = size.width * Self.discShare
             let lift = -size.height * 0.13
             ZStack {
-                FisheyeSkyView()
-                // A square the phone's width on the welcome: MapKit fits its
-                // most distant globe to the view, and in a tall view that
-                // globe is wider than the screen.
+                OnboardingV3Sky()
                 map
+                    // A square the phone's width on the welcome: MapKit fits its
+                    // most distant globe to the view, and in a tall view that
+                    // globe is wider than the screen.
                     .frame(width: size.width, height: showsGlobe ? size.width : size.height)
                     .frame(width: size.width, height: size.height)
                     .offset(y: showsGlobe ? lift : 0)
                     .mask {
-                        Circle()
-                            .fill(RadialGradient(stops: [.init(color: .black, location: 0.9),
-                                                         .init(color: .clear, location: 1)],
-                                                 center: .center, startRadius: 0, endRadius: disc / 2))
-                            .frame(width: disc, height: disc)
-                            .scaleEffect(showsGlobe ? 1 : 5)
-                            .offset(y: showsGlobe ? lift : 0)
-                            .frame(width: size.width, height: size.height)
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
-                                                         .init(color: .black,
-                                                               location: showsGlobe || skyFades ? 0 : 0.2)],
-                                                 startPoint: .top, endPoint: .bottom))
+                        if showsGlobe {
+                            Circle()
+                                .fill(RadialGradient(stops: [.init(color: .black, location: 0.94),
+                                                             .init(color: .clear, location: 1)],
+                                                     center: .center, startRadius: 0, endRadius: disc / 2))
+                                .frame(width: disc, height: disc)
+                                .offset(y: lift)
+                                .frame(width: size.width, height: size.height)
+                        } else {
+                            Rectangle()
+                        }
                     }
+                    .scaleEffect(diveScale, anchor: UnitPoint(x: 0.5, y: 0.5 + lift / size.height))
                     .ignoresSafeArea()
-                Meadow.paper.opacity(haze * 0.85).allowsHitTesting(false)
                 if mine.planting.isMovingPin {
                     // The map moves under a fixed pin, as in Maps.
                     OnboardingV3MySeed(track: mine.track)
@@ -86,12 +80,16 @@ struct OnboardingV3World: View {
                         .allowsHitTesting(false)
                         .transition(.scale.combined(with: .opacity))
                 }
-                // The mist the caption sits in, as on the site's hero.
-                LinearGradient(stops: [.init(color: Meadow.paper.opacity(0), location: 0.55),
+                // A little paper at the top for the bar, and the mist the
+                // caption sits in at the bottom, as on the site's hero.
+                LinearGradient(stops: [.init(color: Meadow.paper.opacity(0.7), location: 0),
+                                       .init(color: Meadow.paper.opacity(0), location: 0.14),
+                                       .init(color: Meadow.paper.opacity(0), location: 0.55),
                                        .init(color: Meadow.paper.opacity(0.92), location: 0.88)],
                                startPoint: .top, endPoint: .bottom)
-                    .opacity(showsGlobe ? 0 : 1)
+                    .opacity(showsGlobe || skyFades ? 0 : 1)
                     .allowsHitTesting(false)
+                OnboardingV3DiveVeil(dive: director.dive)
                 // The Reduce Motion cut happens behind this.
                 Meadow.paper
                     .opacity(director.isVeiled ? 1 : 0)
@@ -99,23 +97,31 @@ struct OnboardingV3World: View {
                                value: director.isVeiled)
                     .allowsHitTesting(false)
             }
-            .animation(reduceMotion ? .easeInOut(duration: 0.3) : .smooth(duration: 1.1), value: showsGlobe)
             .animation(.easeInOut(duration: 1.2), value: skyFades)
         }
         .ignoresSafeArea()
     }
 
+    /// The globe swells toward the camera as the clouds close over it.
+    private var diveScale: CGFloat {
+        guard showsGlobe, director.dive == .covering, !reduceMotion else { return 1 }
+        return 1.5
+    }
+
+    /// The beats where the map is theirs to explore.
+    private var explores: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.song).contains(step) }
+
     private var showsDemo: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.collect).contains(step) }
 
     private var map: some View {
         @Bindable var director = director
-        let modes: MapInteractionModes = mine.planting.isMovingPin ? [.pan] : []
+        let modes: MapInteractionModes = mine.planting.isMovingPin ? [.pan]
+            : explores && director.dive == .idle ? [.pan, .zoom, .rotate] : []
         return Map(position: $director.position, interactionModes: modes) {
             if showsGlobe {
-                ForEach(Array(TourFixtures.worldCities.prefix(12).enumerated()), id: \.offset) { index, city in
-                    Annotation("", coordinate: city, anchor: .bottom) {
-                        OnboardingV3Seed(cover: TourFixtures.globeCovers[index % TourFixtures.globeCovers.count])
-                            .scaleEffect(0.8, anchor: .bottom)
+                ForEach(TourFixtures.worldSeeds) { seed in
+                    Annotation("", coordinate: seed.coordinate, anchor: .bottom) {
+                        OnboardingV3GlobeSeed(cover: seed.cover, coordinate: seed.coordinate, face: globeFace)
                     }
                     .annotationTitles(.hidden)
                 }
@@ -150,12 +156,17 @@ struct OnboardingV3World: View {
                 }
             }
         }
-        .mapStyle(usesImagery ? .imagery(elevation: .realistic)
+        .mapStyle(showsGlobe ? .imagery(elevation: .realistic)
                                 : .standard(elevation: .realistic, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { context in
             liveCamera.cameraSettled(heading: context.camera.heading)
+            director.settled(at: OnboardingV3Pose(context.camera))
             if mine.planting.isMovingPin { onPinMoved(context.camera.centerCoordinate) }
+        }
+        .onMapCameraChange(frequency: .continuous) { context in
+            // Only the globe's seeds read this, and only on the welcome.
+            if showsGlobe { globeFace.centre = context.camera.centerCoordinate }
         }
         .mapCameraKeyframeAnimator(trigger: director.flightID) { initial in
             let start = OnboardingV3Pose(initial)
@@ -175,32 +186,14 @@ struct OnboardingV3World: View {
                 for pose in poses { LinearKeyframe(pose.heading, duration: step) }
             }
         }
-        .task(id: director.flightID) { await handOver() }
         .task(id: director.flightID) {
-            guard let flight = director.flight, flight.style == .fly else { return }
+            guard let flight = director.flight, flight.style != .crossfade else { return }
             let id = director.flightID
-            try? await Task.sleep(for: .seconds(flight.duration + 0.05))
-            director.land(id)
+            // A spin leg hands straight on to the next; a little early, so
+            // the globe never comes to rest between legs.
+            try? await Task.sleep(for: .seconds(flight.duration + (flight.style == .drift ? -0.02 : 0.05)))
+            if flight.style == .drift { director.continueDrift(id) } else { director.land(id) }
         }
-    }
-
-    /// Satellite to standard, inside a haze: in at a third of the dive, the
-    /// style changes at half, and the haze clears only after the camera has
-    /// landed and the street has had a moment to draw.
-    private func handOver() async {
-        guard !showsGlobe, usesImagery, let flight = director.flight, flight.style != .drift else { return }
-        guard flight.style == .fly else {
-            // Reduce Motion: the veil already covers the cut.
-            try? await Task.sleep(for: .seconds(flight.duration / 2))
-            usesImagery = false
-            return
-        }
-        try? await Task.sleep(for: .seconds(flight.duration * 0.3))
-        withAnimation(.easeIn(duration: flight.duration * 0.2)) { haze = 1 }
-        try? await Task.sleep(for: .seconds(flight.duration * 0.2))
-        usesImagery = false
-        try? await Task.sleep(for: .seconds(flight.duration * 0.5 + 0.9))
-        withAnimation(.easeOut(duration: 0.9)) { haze = 0 }
     }
 
     /// A collected seed leaves the map once its pluck has played.
@@ -217,6 +210,38 @@ struct OnboardingV3World: View {
         }
         .padding(MarkerGeometry.mapOverhang)
         .onTapGesture { onTapSeed(seed.id) }
+    }
+}
+
+/// Where the welcome globe faces. Its own object so that, while the globe
+/// spins, only the seeds that read it redraw.
+@Observable
+final class OnboardingV3GlobeFace {
+    var centre = OnboardingV3Shot.globe.pose.coordinate
+}
+
+/// A seed on the spinning globe. It fades and sinks as it turns toward the
+/// limb, so no marker is ever cut by the edge of the sphere or the disc; it
+/// rises again as it comes round.
+struct OnboardingV3GlobeSeed: View {
+    var cover: String
+    var coordinate: CLLocationCoordinate2D
+    var face: OnboardingV3GlobeFace
+
+    var body: some View {
+        let shown = Self.visibility(of: coordinate, facing: face.centre)
+        OnboardingV3Seed(cover: cover)
+            .scaleEffect(0.7 * (0.6 + 0.4 * shown), anchor: .bottom)
+            .opacity(shown)
+    }
+
+    /// 1 facing the camera, 0 from 72 degrees round the sphere: the marker
+    /// stands up off the surface, so it must be gone well before the limb.
+    static func visibility(of point: CLLocationCoordinate2D, facing centre: CLLocationCoordinate2D) -> Double {
+        let angle = CLLocation(latitude: point.latitude, longitude: point.longitude)
+            .distance(from: CLLocation(latitude: centre.latitude, longitude: centre.longitude)) / 6_371_000
+        let degrees = angle * 180 / .pi
+        return min(1, max(0, (72 - degrees) / 22))
     }
 }
 

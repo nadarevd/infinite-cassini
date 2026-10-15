@@ -47,7 +47,7 @@ enum OnboardingV3Step: Int, CaseIterable, Comparable, Identifiable {
     var subline: String {
         switch self {
         case .welcome: "Plant music on the map. Find what others left behind."
-        case .flyIn: "Songs are planted in real places. This one is in Toronto."
+        case .flyIn: "Songs are planted in real places. This one is in Toronto’s Music Garden."
         case .walk: "Get within 50 metres and it opens."
         case .collect: "Every song you find stays with you."
         case .song: "Search for something that belongs here."
