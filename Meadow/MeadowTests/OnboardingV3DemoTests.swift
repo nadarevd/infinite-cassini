@@ -99,6 +99,35 @@ final class OnboardingV3DemoTests: XCTestCase {
         }
     }
 
+    func testWalkFollowsThePromenadeAndOpensNothingOnTheWay() {
+        for seed in OnboardingV3Demo.fixtureSeeds {
+            let route = OnboardingV3Demo.route(to: seed.coordinate)
+            let legs = zip(route, route.dropFirst()).map { Self.metres($0, $1) }
+            XCTAssertEqual(route.count, 3, "along the promenade, then a few steps toward the garden")
+            XCTAssertEqual(legs[0], 440, accuracy: 1, "440 m along the water's edge")
+            XCTAssertEqual(legs[1], 10, accuracy: 0.5, "then 10 m off it")
+            XCTAssertEqual(legs.reduce(0, +), OnboardingV3Demo.walkStart - OnboardingV3Demo.revealRadius,
+                           accuracy: 1)
+            XCTAssertEqual(Self.metres(route[0], seed.coordinate), 444, accuracy: 2, "starts well away")
+            // Every step before the end stays outside every seed's 50 m.
+            var demo = OnboardingV3Demo()
+            demo.target(seed.id)
+            for metres in stride(from: OnboardingV3Demo.walkStart, to: 51, by: -5) {
+                demo.walk(toRemaining: metres)
+                guard let here = demo.walker() else { return XCTFail("a target gives the walker a place") }
+                for other in demo.seeds {
+                    XCTAssertGreaterThan(Self.metres(here, other.coordinate), 50.5,
+                                         "\(Int(metres)) m out, a seed would already open")
+                }
+            }
+        }
+    }
+
+    private static func metres(_ from: CLLocationCoordinate2D, _ end: CLLocationCoordinate2D) -> Double {
+        CLLocation(latitude: from.latitude, longitude: from.longitude)
+            .distance(from: CLLocation(latitude: end.latitude, longitude: end.longitude))
+    }
+
     // MARK: - Back
 
     func testRewindUndoesOnlyWhatLaterBeatsDid() {

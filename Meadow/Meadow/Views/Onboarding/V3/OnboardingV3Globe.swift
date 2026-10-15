@@ -20,9 +20,10 @@ struct OnboardingV3Spin: Equatable {
     static let settleTime = 0.9
     /// A flick faster than this would only blur.
     static let maxSpeed = 360.0
-    /// The camera never looks past these latitudes; MapKit's globe gets
-    /// unsteady over the poles.
-    static let latitudes = -70.0...75.0
+    /// The camera never looks past these latitudes: toward a pole MapKit's
+    /// globe swung in close, as if zooming on the pole. A drag only ever
+    /// turns the globe; its distance changes only on a pinch (`zoom`).
+    static let latitudes = -65.0...65.0
     /// How far a pinch may zoom, as camera distances in metres: no closer
     /// than keeps the whole atmosphere inside the welcome's fade.
     static let distances = 24_000_000.0...36_000_000.0

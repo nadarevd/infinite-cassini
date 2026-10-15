@@ -178,7 +178,7 @@ struct OnboardingV3Flow: View {
             lateCallToAction(step)
         } else if step == .walk && !demo.isRevealed {
             let distance = NearestSeed.coarsened(metres: demo.remaining,
-                                                 azimuth: OnboardingV3Demo.walkBearing).distanceText()
+                                                 azimuth: demo.bearingToTarget).distanceText()
             OnboardingV3CTA(title: isWalking ? "Walking · \(distance)" : "Walk there · \(distance)") {
                 walkThere()
             }
@@ -272,7 +272,7 @@ struct OnboardingV3Flow: View {
         if old == .welcome && new == .flyIn {
             Task {
                 await director.dive(to: .street, reduceMotion: reduceMotion) {
-                    popSeeds(after: reduceMotion ? 0.1 : 0.35)
+                    popSeeds(after: reduceMotion ? 0.1 : 0.35, except: demo.seeds.first?.id)
                 }
             }
             return

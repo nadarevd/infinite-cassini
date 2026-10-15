@@ -45,12 +45,13 @@ extension OnboardingV3Flow {
     private func compassState(_ target: Seed) -> SeedCompass.State {
         guard !demo.isRevealed else { return .inRange(target) }
         // The walk goes along the waterfront toward the seed.
-        return .pointing(NearestSeed.coarsened(metres: demo.remaining, azimuth: OnboardingV3Demo.walkBearing))
+        return .pointing(NearestSeed.coarsened(metres: demo.remaining, azimuth: demo.bearingToTarget))
     }
 
     /// The mysteries pop in one after another as the camera lands.
-    func popSeeds(after delay: Double) {
-        for (index, seed) in demo.seeds.enumerated() {
+    /// `landed` is already standing: the seed that fell through the clouds.
+    func popSeeds(after delay: Double, except landed: UUID? = nil) {
+        for (index, seed) in demo.seeds.enumerated() where seed.id != landed {
             play(MarkerBeat(kind: .enter, delay: delay + Double(index) * 0.14, isReduced: reduceMotion), on: seed.id)
         }
     }
@@ -63,23 +64,24 @@ extension OnboardingV3Flow {
         }
     }
 
-    /// The walk's one camera: from over the harbour, up the walk, with
-    /// the whole walk in frame, so the walker and the seed are both seen the
-    /// whole way and the camera never has to chase anyone.
+    /// The walk's one camera: from over the harbour, looking inland
+    /// across the promenade, with the whole route in frame, so the walker
+    /// and the seed are both seen the whole way and the camera never has to
+    /// chase anyone. The route runs across the screen; the centre sits a
+    /// little inland of it, above the caption.
     func walkFrame() -> OnboardingV3Pose {
         guard let target = demo.target else { return OnboardingV3Shot.street.pose }
-        let middle = OnboardingV3Demo.alongWalk(target.coordinate, metres: -OnboardingV3Demo.walkStart * 0.5)
-        // From the water, looking back up the walk: the seeds' line runs
-        // across the screen, so none hides another, and the walker comes
-        // down toward the camera. The centre sits a little ahead, above the
-        // caption.
+        let route = OnboardingV3Demo.route(to: target.coordinate)
+        let middle = OnboardingV3Demo.point(on: route, metres: (OnboardingV3Demo.walkStart
+                                                                - OnboardingV3Demo.revealRadius) / 2)
         let heading = Self.lookingUpTheWalk
-        let centre = OnboardingV3Demo.offset(middle, bearing: heading, metres: 60)
-        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 2_800,
+        let centre = OnboardingV3Demo.offset(middle, bearing: heading, metres: 70)
+        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 1_500,
                                 pitch: 50, heading: heading)
     }
 
-    static var lookingUpTheWalk: Double { (OnboardingV3Demo.walkBearing + 180).truncatingRemainder(dividingBy: 360) }
+    /// Looking inland from the water, square to the shore.
+    static var lookingUpTheWalk: Double { OnboardingV3Demo.shoreBearing - 90 + 360 }
 
     /// Close on the found seed once it opens.
     func foundFrame() -> OnboardingV3Pose {
