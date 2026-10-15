@@ -39,9 +39,20 @@ struct OnboardingV3World: View {
     /// it and the camera has left the city for the street.
     private var showsWelcome: Bool { step == .welcome || (step == .flyIn && director.shot.kind == .city) }
 
+    /// The map holds the welcome's frame (a square, lifted, as the globe
+    /// had) until the camera is put down at the street behind the clouds:
+    /// the tour after the welcome is drawn exactly as it was then, and its
+    /// frame changes only where nobody can see it.
+    private var holdsWelcomeFrame: Bool { director.shot.kind == .city && step <= .flyIn }
+
     var body: some View {
+        GeometryReader { proxy in
+        let size = proxy.size
         ZStack {
             map
+                .frame(width: size.width, height: holdsWelcomeFrame ? size.width : size.height)
+                .frame(width: size.width, height: size.height)
+                .offset(y: holdsWelcomeFrame ? -size.height * 0.13 : 0)
                 .ignoresSafeArea()
             if showsWelcome {
                 OnboardingV3WelcomeSky(isLeaving: step != .welcome)
@@ -72,6 +83,7 @@ struct OnboardingV3World: View {
                 .allowsHitTesting(false)
         }
         .animation(.easeInOut(duration: 1.2), value: skyFades)
+        }
         .ignoresSafeArea()
     }
 
@@ -83,7 +95,7 @@ struct OnboardingV3World: View {
     /// Where the falling seed lands: the map's own projection of the
     /// first demo seed, once the street camera is down behind the clouds.
     private func projectLanding(_ proxy: MapProxy) {
-        guard director.dive != .idle, let seed = demo.seeds.first else { return }
+        guard director.dive != .idle, !holdsWelcomeFrame, let seed = demo.seeds.first else { return }
         landing = proxy.convert(seed.coordinate, to: .local)
     }
 
