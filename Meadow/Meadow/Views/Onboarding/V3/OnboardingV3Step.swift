@@ -90,14 +90,25 @@ struct OnboardingV3Machine: Equatable {
     private(set) var direction: Direction = .forward
     private(set) var entry: Entry = .tour
 
-    var hasAccount: Bool { entry == .apple }
+    /// True from "Continue with Apple" on the welcome, or once Apple or
+    /// email made the account on the account beat.
+    private(set) var hasAccount = false
+    /// "Start wandering" was tapped: the app takes over.
+    private(set) var isFinished = false
 
     /// Begins the tour from the welcome, as a guest or with an Apple account.
     mutating func start(_ entry: Entry) {
         guard step == .welcome else { return }
         self.entry = entry
+        hasAccount = entry == .apple
         advance()
     }
+
+    /// Apple on the account beat made the account; the form shrinks.
+    mutating func accountMade() { hasAccount = true }
+
+    /// Ends onboarding from the last beat.
+    mutating func finish() { if step == .land { isFinished = true } }
 
     mutating func advance() {
         guard let next = OnboardingV3Step(rawValue: step.rawValue + 1) else { return }

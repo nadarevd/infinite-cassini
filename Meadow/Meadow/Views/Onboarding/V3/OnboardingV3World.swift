@@ -16,6 +16,15 @@ struct OnboardingV3World: View {
     var beats: [UUID: MarkerBeat]
     var liveCamera: MapLiveCamera
     var onTapSeed: (UUID) -> Void
+    var mine: Mine
+    var onPinMoved: (CLLocationCoordinate2D) -> Void
+
+    /// The guest's own seed on the map from beat 6.
+    struct Mine {
+        var track: MusicTrack?
+        var planting: OnboardingV3Planting
+        var beat: MarkerBeat?
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -32,6 +41,13 @@ struct OnboardingV3World: View {
     /// warmed while the welcome was up. Swapped at the start, the standard
     /// map drew its empty loading grid at orbit height.
     @State private var usesImagery = true
+    /// 0 to 1: the haze the camera passes through while the satellite globe
+    /// hands over to the standard map, which hides the new style's first
+    /// paint (it drew its empty loading grid for a second or two).
+    @State private var haze: Double = 0
+
+    /// On landing the sky dissolves and the map is the whole world.
+    private var skyFades: Bool { step == .land }
 
     var body: some View {
         GeometryReader { proxy in
@@ -57,10 +73,19 @@ struct OnboardingV3World: View {
                             .offset(y: showsGlobe ? lift : 0)
                             .frame(width: size.width, height: size.height)
                             .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
-                                                         .init(color: .black, location: showsGlobe ? 0 : 0.2)],
+                                                         .init(color: .black,
+                                                               location: showsGlobe || skyFades ? 0 : 0.2)],
                                                  startPoint: .top, endPoint: .bottom))
                     }
                     .ignoresSafeArea()
+                Meadow.paper.opacity(haze * 0.85).allowsHitTesting(false)
+                if mine.planting.isMovingPin {
+                    // The map moves under a fixed pin, as in Maps.
+                    OnboardingV3MySeed(track: mine.track)
+                        .offset(y: -MarkerGeometry.size.height / 2)
+                        .allowsHitTesting(false)
+                        .transition(.scale.combined(with: .opacity))
+                }
                 // The mist the caption sits in, as on the site's hero.
                 LinearGradient(stops: [.init(color: Meadow.paper.opacity(0), location: 0.55),
                                        .init(color: Meadow.paper.opacity(0.92), location: 0.88)],
@@ -75,6 +100,7 @@ struct OnboardingV3World: View {
                     .allowsHitTesting(false)
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.3) : .smooth(duration: 1.1), value: showsGlobe)
+            .animation(.easeInOut(duration: 1.2), value: skyFades)
         }
         .ignoresSafeArea()
     }
@@ -83,7 +109,8 @@ struct OnboardingV3World: View {
 
     private var map: some View {
         @Bindable var director = director
-        return Map(position: $director.position, interactionModes: []) {
+        let modes: MapInteractionModes = mine.planting.isMovingPin ? [.pan] : []
+        return Map(position: $director.position, interactionModes: modes) {
             if showsGlobe {
                 ForEach(Array(TourFixtures.worldCities.prefix(12).enumerated()), id: \.offset) { index, city in
                     Annotation("", coordinate: city, anchor: .bottom) {
@@ -92,6 +119,17 @@ struct OnboardingV3World: View {
                     }
                     .annotationTitles(.hidden)
                 }
+            }
+            if step >= .plant, let spot = mine.planting.spot, !mine.planting.isMovingPin {
+                Annotation("", coordinate: spot, anchor: MarkerGeometry.mapAnchorUnit) {
+                    if mine.planting.isPlanted {
+                        MarkerBeatPlayer(beat: mine.beat) { _ in OnboardingV3MySeed(track: mine.track) }
+                            .padding(MarkerGeometry.mapOverhang)
+                    } else {
+                        UserDotView()
+                    }
+                }
+                .annotationTitles(.hidden)
             }
             if showsDemo {
                 // Beyond the seeds: another area with something in it.
@@ -117,6 +155,7 @@ struct OnboardingV3World: View {
         .mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { context in
             liveCamera.cameraSettled(heading: context.camera.heading)
+            if mine.planting.isMovingPin { onPinMoved(context.camera.centerCoordinate) }
         }
         .mapCameraKeyframeAnimator(trigger: director.flightID) { initial in
             let start = OnboardingV3Pose(initial)
@@ -136,17 +175,32 @@ struct OnboardingV3World: View {
                 for pose in poses { LinearKeyframe(pose.heading, duration: step) }
             }
         }
-        .task(id: director.flightID) {
-            guard !showsGlobe, usesImagery, let flight = director.flight, flight.style != .drift else { return }
-            try? await Task.sleep(for: .seconds(flight.duration * (flight.style == .fly ? 0.6 : 0.5)))
-            usesImagery = false
-        }
+        .task(id: director.flightID) { await handOver() }
         .task(id: director.flightID) {
             guard let flight = director.flight, flight.style == .fly else { return }
             let id = director.flightID
             try? await Task.sleep(for: .seconds(flight.duration + 0.05))
             director.land(id)
         }
+    }
+
+    /// Satellite to standard, inside a haze: in at a third of the dive, the
+    /// style changes at half, and the haze clears only after the camera has
+    /// landed and the street has had a moment to draw.
+    private func handOver() async {
+        guard !showsGlobe, usesImagery, let flight = director.flight, flight.style != .drift else { return }
+        guard flight.style == .fly else {
+            // Reduce Motion: the veil already covers the cut.
+            try? await Task.sleep(for: .seconds(flight.duration / 2))
+            usesImagery = false
+            return
+        }
+        try? await Task.sleep(for: .seconds(flight.duration * 0.3))
+        withAnimation(.easeIn(duration: flight.duration * 0.2)) { haze = 1 }
+        try? await Task.sleep(for: .seconds(flight.duration * 0.2))
+        usesImagery = false
+        try? await Task.sleep(for: .seconds(flight.duration * 0.5 + 0.9))
+        withAnimation(.easeOut(duration: 0.9)) { haze = 0 }
     }
 
     /// A collected seed leaves the map once its pluck has played.

@@ -41,10 +41,17 @@ struct OnboardingV3Shot: Equatable {
     var kind: Kind
     var pose: OnboardingV3Pose
 
-    /// The whole Earth, tilted toward the Americas so Toronto is on the near
-    /// side. At this distance MapKit with realistic elevation draws a globe.
-    static let globe = Self(kind: .globe, pose: .init(latitude: 32, longitude: -62,
-                                                     distance: 26_000_000, pitch: 0, heading: 0))
+    /// The whole Earth, facing the sun: centred on the longitude where it is
+    /// noon, so the globe is in daylight at any hour (MapKit lights it by
+    /// the real time). Tilted north, where most of the seeds are.
+    static var globe: Self { globe(at: .now) }
+
+    static func globe(at date: Date) -> Self {
+        let sun = OnboardingV3Sun.subsolarPoint(at: date)
+        return Self(kind: .globe, pose: .init(latitude: 25, longitude: sun.longitude,
+                                              distance: 26_000_000, pitch: 0, heading: 0))
+    }
+
     /// Toronto from the lake, the downtown towers in the frame.
     static let city = Self(kind: .city, pose: .init(latitude: 43.640, longitude: -79.385,
                                                    distance: 9_000, pitch: 50, heading: 340))
@@ -76,10 +83,11 @@ struct OnboardingV3Flight: Equatable {
 
     static let crossfadeDuration = 0.5
 
-    /// The welcome globe turns eastward 40 degrees in ten minutes.
+    /// The welcome globe turns westward 20 degrees in ten minutes, with the
+    /// sun, so it never turns into the night.
     static func drift(from start: OnboardingV3Pose) -> Self {
         var end = start
-        end.longitude += 40
+        end.longitude -= 20
         return Self(style: .drift, duration: 600, waypoints: [], end: end)
     }
 
@@ -152,16 +160,22 @@ struct OnboardingV3Flight: Equatable {
 @MainActor
 @Observable
 final class OnboardingV3CameraDirector {
-    private(set) var shot: OnboardingV3Shot = .globe
+    private(set) var shot: OnboardingV3Shot
     private(set) var flight: OnboardingV3Flight?
     private(set) var flightID = 0
     /// The pose the map rests at between flights.
-    var position: MapCameraPosition = .camera(OnboardingV3Shot.globe.pose.camera)
+    var position: MapCameraPosition
     /// True while a Reduce Motion cut is hidden behind the veil.
     private(set) var isVeiled = false
     /// Where "your location" is. Until the location beat has an answer, the
     /// street stands in for it.
     var userCoordinate: CLLocationCoordinate2D?
+
+    init() {
+        let globe = OnboardingV3Shot.globe
+        shot = globe
+        position = .camera(globe.pose.camera)
+    }
 
     func target(for kind: OnboardingV3Shot.Kind) -> OnboardingV3Shot {
         switch kind {
@@ -203,12 +217,17 @@ final class OnboardingV3CameraDirector {
     /// so the dive lands on a drawn city and not on MapKit's loading grid.
     func warmUp(size: CGSize) async {
         guard !isWarm else { return }
+        await Self.warm([OnboardingV3Shot.city.pose, OnboardingV3Shot.street.pose], size: size)
+        isWarm = true
+    }
+
+    /// Fetches the tiles around `poses` (your street, before flying there).
+    static func warm(_ poses: [OnboardingV3Pose], size: CGSize) async {
         await withTaskGroup(of: Void.self) { group in
-            for pose in [OnboardingV3Shot.city.pose, OnboardingV3Shot.street.pose] {
+            for pose in poses {
                 group.addTask { await Self.snapshot(pose, size: size) }
             }
         }
-        isWarm = true
     }
 
     /// Waits for `warmUp`, at most `timeout`: a slow network delays the dive

@@ -25,6 +25,22 @@ enum NotificationService {
         UNUserNotificationCenter.current().add(request)
     }
 
+    /// Marks onboarding's example, which shows even while Meadow is open.
+    static let exampleKey = "meadow.example"
+
+    /// Onboarding v3's example of a collect notification, a few seconds
+    /// after notifications are allowed.
+    static func notifyExample(trackTitle: String?) {
+        let content = UNMutableNotificationContent()
+        content.title = "Mia collected your seed"
+        content.body = trackTitle.map { "“\($0)” found someone new. 🌱" } ?? "Your song found someone new. 🌱"
+        content.sound = .default
+        content.userInfo = [exampleKey: true]
+        let request = UNNotificationRequest(identifier: "meadow.onboarding.example", content: content,
+                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false))
+        UNUserNotificationCenter.current().add(request)
+    }
+
     static func notifySeedPickedUp(_ message: String) {
         notify(title: "Your seed was picked up! 🌱", body: message)
     }

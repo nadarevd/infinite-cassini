@@ -22,12 +22,16 @@ struct OnboardingV3Stem: View {
 /// The one dark pill call to action, inverted in dark mode.
 struct OnboardingV3CTA: View {
     var title: String
+    var isLoading = false
+    var isEnabled = true
     var action: () -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        MeadowDarkButton(title: title, inverted: scheme == .dark, action: action)
+        MeadowDarkButton(title: title, isLoading: isLoading, inverted: scheme == .dark, action: action)
             .contentTransition(.opacity)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 
@@ -35,6 +39,7 @@ struct OnboardingV3CTA: View {
 /// VoiceOver and Switch Control get a plain action that walks the rest.
 struct OnboardingV3HoldButton: View {
     var title: String
+    var systemImage = "figure.walk"
     var detail: String
     var progress: Double
     @Binding var isHolding: Bool
@@ -43,7 +48,7 @@ struct OnboardingV3HoldButton: View {
     var body: some View {
         let ink: Color = scheme == .dark ? .black : .white
         HStack(spacing: Meadow.Space.s) {
-            Image(systemName: "figure.walk")
+            Image(systemName: systemImage)
             Text(title)
             Text(detail).monospacedDigit().opacity(0.7)
         }
@@ -67,7 +72,7 @@ struct OnboardingV3HoldButton: View {
             .onEnded { _ in isHolding = false })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Press and hold to walk toward the seed.")
+        .accessibilityHint("Press and hold.")
         .accessibilityAction { isHolding = true }
     }
 }

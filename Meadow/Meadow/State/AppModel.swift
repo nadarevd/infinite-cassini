@@ -926,6 +926,14 @@ final class AppModel {
             }
             return .failed("Waiting for an accurate location fix. Try again in a moment.")
         }
+        return await plantSeed(track: track, message: message, at: coordinate, announce: announce)
+    }
+
+    /// Plants at a chosen spot rather than the current fix: onboarding v3's
+    /// held seed, planted where the guest stood (or moved the pin to) once
+    /// the account exists.
+    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D,
+                   announce: Bool = true) async -> PlantOutcome {
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
             return .failed("That's all \(allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.")

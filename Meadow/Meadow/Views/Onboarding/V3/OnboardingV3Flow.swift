@@ -3,25 +3,32 @@ import SwiftUI
 
 /// Onboarding v3: tour and account setup as one continuous flow over a
 /// persistent world (`OnboardingV3World`). Beats 1 to 5 are interactive on
-/// the demo world as a guest; 6 to 9 are still the shell.
+/// the demo world as a guest; 6 to 9 plant for real, make the account,
+/// ask for notifications and land on the map.
 struct OnboardingV3Flow: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // Internal, not private: beats 6 to 9 live in `OnboardingV3Flow+Late`.
+    @Environment(AppModel.self) var model
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @AppStorage(OnboardingV3Flag.serifKey) private var serif = OnboardingV3Flow.defaultSerif
-    @State private var machine = OnboardingV3Machine()
-    @State private var director = OnboardingV3CameraDirector()
-    @State private var demo = OnboardingV3Demo()
+    @State var machine = OnboardingV3Machine()
+    @State var director = OnboardingV3CameraDirector()
+    @State var demo = OnboardingV3Demo()
     /// Lifecycle beats playing on the demo markers, by seed.
-    @State private var beats: [UUID: MarkerBeat] = [:]
-    @State private var liveCamera = MapLiveCamera()
-    @State private var isHolding = false
-    /// "Log in" leaves v3 for the existing sign-in, which has no tour.
-    @State private var showsLogIn = false
-    @Namespace private var thread
+    @State var beats: [UUID: MarkerBeat] = [:]
+    @State var liveCamera = MapLiveCamera()
+    @State var isHolding = false
+    /// "Log in" opens the existing sign-in page; there is no tour on it.
+    @State var showsLogIn = false
+    @State var session = OnboardingV3Session()
+    @State var isPlantHolding = false
+    @Namespace var thread
 
     var body: some View {
         if showsLogIn {
-            OnboardingFlow()
+            SignInStep(onBack: { showsLogIn = false }, onAppleSignedIn: appleFinished)
+        } else if session.needsEmailConfirmation {
+            ConfirmEmailStep(email: session.draft.email.trimmingCharacters(in: .whitespacesAndNewlines),
+                             onSignIn: { showsLogIn = true }, onStartAgain: session.startAgain)
         } else {
             flow
         }
@@ -31,13 +38,18 @@ struct OnboardingV3Flow: View {
         let step = machine.step
         return ZStack {
             OnboardingV3World(director: director, step: step, demo: demo, beats: beats,
-                              liveCamera: liveCamera, onTapSeed: tapSeed)
+                              liveCamera: liveCamera, onTapSeed: tapSeed,
+                              mine: .init(track: demo.chosenTrack, planting: session.planting,
+                                          beat: session.plantBeat),
+                              onPinMoved: { session.planting.movePin(to: $0) })
 
             VStack(spacing: 0) {
                 OnboardingV3Chrome(step: step, back: { machine.back() }, skip: { machine.skip() })
                 accessory(step)
                 Spacer(minLength: 0)
                 stage(step)
+                    .id(step)
+                    .transition(stageTransition)
                 caption(step)
                     .id(step)
                     .transition(stepTransition)
@@ -58,6 +70,13 @@ struct OnboardingV3Flow: View {
         .sensoryFeedback(.increase, trigger: Int(demo.remaining / 50))
         .onChange(of: step) { old, new in moved(from: old, to: new) }
         .task(id: isHolding) { await walk() }
+        .task(id: isPlantHolding) { await holdToPlant() }
+        .sensoryFeedback(.increase, trigger: Int(session.planting.holdProgress * 8))
+        .sensoryFeedback(.success, trigger: session.planting.isPlanted) { _, new in new }
+        .alert("Something went wrong", isPresented: Binding(
+            get: { session.failure != nil }, set: { if !$0 { session.failure = nil } })) {
+            Button("OK") { session.failure = nil }
+        } message: { Text(session.failure ?? "") }
         .task { await prepare() }
         .onAppear { if !reduceMotion { director.drift() } }
         #if DEBUG
@@ -110,9 +129,7 @@ struct OnboardingV3Flow: View {
                 OnboardingV3MySeed(track: demo.chosenTrack).matchedGeometryEffect(id: "mine", in: thread)
             }
         case .plant, .account, .notifications, .land:
-            OnboardingV3MySeed(track: demo.chosenTrack)
-                .matchedGeometryEffect(id: "mine", in: thread)
-                .scaleEffect(1.3).padding(.bottom, Meadow.Space.xl)
+            lateStage(step)
         default:
             EmptyView()
         }
@@ -145,7 +162,9 @@ struct OnboardingV3Flow: View {
     }
 
     @ViewBuilder private func callToAction(_ step: OnboardingV3Step) -> some View {
-        if step == .walk && !demo.isRevealed {
+        if step >= .plant {
+            lateCallToAction(step)
+        } else if step == .walk && !demo.isRevealed {
             OnboardingV3HoldButton(title: "Hold to walk", detail: NearestSeed.coarsened(
                 metres: demo.remaining, azimuth: 0).distanceText(), progress: demo.walkProgress,
                 isHolding: $isHolding)
@@ -182,6 +201,16 @@ struct OnboardingV3Flow: View {
                            removal: AnyTransition(.blurReplace).combined(with: .offset(x: -edge, y: -12)))
     }
 
+    /// The thing above the caption leaves quickly and the next one rises
+    /// after it, so the garden tray never sits over the song search.
+    private var stageTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(
+            insertion: AnyTransition.opacity.combined(with: .offset(y: 24))
+                .animation(.smooth(duration: 0.45).delay(0.22)),
+            removal: AnyTransition.opacity.combined(with: .scale(scale: 0.92)).animation(.easeOut(duration: 0.18)))
+    }
+
     private var backSwipe: some Gesture {
         DragGesture(minimumDistance: 20)
             .onEnded { value in
@@ -211,6 +240,10 @@ struct OnboardingV3Flow: View {
 
     private func moved(from old: OnboardingV3Step, to new: OnboardingV3Step) {
         if new == .song || new < .walk { isHolding = false }
+        if new >= .plant {
+            lateMoved(to: new)
+            return
+        }
         if old == .welcome && new == .flyIn {
             Task {
                 await director.waitUntilWarm(timeout: .seconds(2.5))
@@ -227,59 +260,7 @@ struct OnboardingV3Flow: View {
         if new >= .song, model.player.nowPlaying?.id == demo.target?.track.id { model.player.stop() }
     }
 
-    /// The mysteries pop in one after another as the camera lands.
-    private func popSeeds(after delay: Double) {
-        for (index, seed) in demo.seeds.enumerated() {
-            play(MarkerBeat(kind: .enter, delay: delay + Double(index) * 0.14, isReduced: reduceMotion), on: seed.id)
-        }
-    }
-
-    private func play(_ beat: MarkerBeat, on id: UUID) {
-        beats[id] = beat
-        Task {
-            try? await Task.sleep(for: .seconds(beat.delay + beat.duration + 0.05))
-            if beats[id]?.id == beat.id { beats[id] = nil }
-        }
-    }
-
-    private func walkPose(_ walker: CLLocationCoordinate2D) -> OnboardingV3Pose {
-        // Looking up the street from behind the walker, with the walker and
-        // the seed both in frame: the view closes in as the gap does.
-        let gap = demo.remaining
-        let centre = MockFixtures.offset(walker, east: 0, north: gap * 0.55)
-        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude,
-                                distance: max(380, gap * 1.7), pitch: 58, heading: 0)
-    }
-
-    /// While the walk is held: 15 steps a second, the camera gliding along.
-    private func walk() async {
-        let tick = 1.0 / 15
-        while isHolding, !Task.isCancelled {
-            let revealed = demo.walk(seconds: tick)
-            if let walker = demo.walker() {
-                withAnimation(.linear(duration: tick)) { director.follow(walkPose(walker), kind: .street) }
-            }
-            if revealed {
-                isHolding = false
-                reveal()
-                return
-            }
-            try? await Task.sleep(for: .seconds(tick))
-        }
-    }
-
-    private func reveal() {
-        guard let target = demo.target else { return }
-        play(MarkerBeat(kind: .reveal, isReduced: reduceMotion, leadsWave: true), on: target.id)
-        model.player.play(target.track, from: target)
-    }
-
-    private func collect() {
-        guard let id = demo.targetID, demo.collect() else { return }
-        play(MarkerBeat(kind: .collected, isReduced: reduceMotion), on: id)
-    }
-
-    private func choose(_ track: MusicTrack) {
+    func choose(_ track: MusicTrack) {
         demo.choose(track)
         if track.previewURL != nil { model.player.play(track) }
     }
@@ -305,10 +286,10 @@ struct OnboardingV3Flow: View {
 extension OnboardingV3Flow {
     /// `MEADOW_AUTOPILOT=onboarding-v3`: walks every beat for recordings,
     /// doing what a person would: tap a mystery, hold to walk, collect,
-    /// search and pick a song, one step back, then on to the end.
+    /// search and pick a song, one step back, then plant, make the (mock)
+    /// account, skip notifications and land.
     private func runAutopilot() async {
         guard Autopilot.scene == .onboardingV3 else { return }
-        director.userCoordinate = CLLocationCoordinate2D(latitude: 43.6465, longitude: -79.4637)
         func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
         await wait(4.5)
         machine.start(.tour)
@@ -329,10 +310,7 @@ extension OnboardingV3Flow {
         await wait(2.5)
         machine.advance()
         await wait(2.5)
-        for _ in 0..<3 {
-            machine.advance()
-            await wait(3)
-        }
+        await autopilotLateBeats(wait)
     }
 }
 #endif
