@@ -36,23 +36,14 @@ struct OnboardingV3Pose: Equatable {
 
 /// The places the onboarding camera can be.
 struct OnboardingV3Shot: Equatable {
-    enum Kind: Equatable { case globe, city, street, user }
+    enum Kind: Equatable { case city, street, user }
 
     var kind: Kind
     var pose: OnboardingV3Pose
 
-    /// The whole Earth, facing the sun: centred on the longitude where it is
-    /// noon, so the globe is in daylight at any hour (MapKit lights it by
-    /// the real time). Tilted north, where most of the seeds are.
-    static var globe: Self { globe(at: .now) }
-
-    static func globe(at date: Date) -> Self {
-        let sun = OnboardingV3Sun.subsolarPoint(at: date)
-        return Self(kind: .globe, pose: .init(latitude: 25, longitude: sun.longitude,
-                                              distance: 26_000_000, pitch: 0, heading: 0))
-    }
-
-    /// Toronto from the lake, the downtown towers in the frame. Close
+    /// Toronto from the lake, the downtown towers in the frame: where the
+    /// camera waits, hidden, under the welcome's sky, so the dive lands on a
+    /// city already drawn. Close
     /// enough (under about 3 km) that MapKit draws the buildings in 3D; from
     /// 9 km, as before, the city was a flat map.
     static let city = Self(kind: .city, pose: .init(latitude: 43.6475, longitude: -79.3835,
@@ -88,24 +79,14 @@ struct OnboardingV3Flight: Equatable {
 
     /// Plans the move from wherever the camera is now.
     ///
-    /// A flight that leaves or reaches the globe passes over the city, so the
-    /// dive reads globe, Toronto, street; a flight between two far-apart
-    /// streets climbs halfway, so the land below is seen to pass. Short hops
-    /// fly straight.
+    /// A flight between two far-apart streets climbs halfway, so the land
+    /// below is seen to pass. Short hops fly straight.
     static func plan(from start: OnboardingV3Pose, to target: OnboardingV3Shot,
                      reduceMotion: Bool) -> Self {
         guard !reduceMotion else {
             return Self(style: .crossfade, duration: crossfadeDuration, waypoints: [], end: target.pose)
         }
         let span = start.metres(to: target.pose)
-        let fromGlobe = start.distance > 1_000_000
-        let toGlobe = target.kind == .globe
-        if (fromGlobe && target.kind == .street) || (toGlobe && start.distance < 2_000) {
-            return Self(style: .fly, duration: 3.0, waypoints: [OnboardingV3Shot.city.pose], end: target.pose)
-        }
-        if fromGlobe || toGlobe {
-            return Self(style: .fly, duration: 2.4, waypoints: [], end: target.pose)
-        }
         if span > 20_000 {
             let apex = OnboardingV3Pose(latitude: (start.latitude + target.pose.latitude) / 2,
                                         longitude: (start.longitude + target.pose.longitude) / 2,
@@ -167,14 +148,13 @@ final class OnboardingV3CameraDirector {
     var userCoordinate: CLLocationCoordinate2D?
 
     init() {
-        let globe = OnboardingV3Shot.globe
-        shot = globe
-        position = .camera(globe.pose.camera)
+        let city = OnboardingV3Shot.city
+        shot = city
+        position = .camera(city.pose.camera)
     }
 
     func target(for kind: OnboardingV3Shot.Kind) -> OnboardingV3Shot {
         switch kind {
-        case .globe: .globe
         case .city: .city
         case .street: .street
         case .user: userCoordinate.map(OnboardingV3Shot.user) ?? .street
@@ -245,20 +225,12 @@ final class OnboardingV3CameraDirector {
         _ = try? await MKMapSnapshotter(options: options).start()
     }
 
-    /// The welcome globe turned (by its spin or a finger) to `pose`. Put
-    /// down whole each frame, so a later move starts from wherever it got to.
-    func turnGlobe(to pose: OnboardingV3Pose) {
-        guard shot.kind == .globe, flight == nil else { return }
-        shot.pose = pose
-        position = .camera(pose.camera)
-    }
-
     // MARK: - The dive
 
-    /// The designed move from the welcome globe to the street. The live map
+    /// The designed move from the welcome to the street. The live map
     /// cannot fly from orbit to a street over the network without drawing
     /// its loading grid, so the move happens behind a veil: clouds close
-    /// over the globe, the camera is put down at the street, its tiles are
+    /// over the welcome's sky, the camera is put down at the street, its tiles are
     /// waited for, and the clouds part over a city that is already drawn.
     enum Dive: Equatable { case idle, covering, revealing }
     private(set) var dive = Dive.idle
@@ -294,7 +266,7 @@ final class OnboardingV3CameraDirector {
 
     /// The camera came to rest at `pose`, by a gesture or a flight.
     func settled(at pose: OnboardingV3Pose) {
-        guard dive == .idle, shot.kind != .globe else { return }
+        guard dive == .idle else { return }
         let turn = abs((pose.heading - shot.pose.heading + 540).truncatingRemainder(dividingBy: 360) - 180)
         isOffShot = pose.metres(to: shot.pose) > 40 || abs(log(pose.distance / shot.pose.distance)) > 0.25
             || turn > 12

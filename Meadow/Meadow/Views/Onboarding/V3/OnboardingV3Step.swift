@@ -14,7 +14,7 @@ enum OnboardingV3Step: Int, CaseIterable, Comparable, Identifiable {
     /// Where the one long-lived map camera sits for this beat.
     var shot: OnboardingV3Shot.Kind {
         switch self {
-        case .welcome: .globe
+        case .welcome: .city
         case .flyIn, .walk, .collect, .song: .street
         case .plant, .account, .notifications, .land: .user
         }
