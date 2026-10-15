@@ -123,6 +123,7 @@ struct OnboardingV3AccountForm: Equatable {
 enum OnboardingV3AfterAccount {
     /// Plants the held seed (if there is one) and sends the attribution.
     /// A failed plant keeps the seed held, to plant from the map later.
+    @discardableResult
     static func run(held: OnboardingV3HeldSeed?,
                     plant: (OnboardingV3HeldSeed) async -> Bool,
                     attribute: () async -> Void) async -> Bool {

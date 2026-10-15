@@ -104,6 +104,10 @@ struct OnboardingV3Machine: Equatable {
         advance()
     }
 
+    /// Settings › Developer › Replay: the tour as a guest would see it, but
+    /// the account beat only confirms the profile the account already has.
+    mutating func replaying() { hasAccount = true }
+
     /// Apple on the account beat made the account; the form shrinks.
     mutating func accountMade() { hasAccount = true }
 

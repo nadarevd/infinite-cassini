@@ -60,11 +60,12 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
     @Environment(AppModel.self) private var model
     @State private var photo: PhotosPickerItem?
     @State private var showsHeard = false
-    private enum Field { case email, password, name, handle, code }
+    private enum Field { case email, password, name, handle }
     @FocusState private var focus: Field?
 
     var body: some View {
         let fields = session.form(hasAccount: hasAccount).fields
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Meadow.Space.m) {
                 HStack { Spacer(); seed(); Spacer() }
@@ -82,8 +83,16 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
             }
             .padding(Meadow.Space.l)
         }
+        // The focused field is scrolled to the middle of what is left above
+        // the keyboard, so on a small phone it is never under it.
+        .onChange(of: focus) { _, field in
+            guard let field else { return }
+            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(field, anchor: .center) }
+        }
+        }
         .scrollDismissesKeyboard(.interactively)
-        .frame(maxHeight: 470)
+        .frame(maxHeight: 560)
+        .layoutPriority(1)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .padding(.horizontal, Meadow.Space.m)
         .onAppear { session.prepareAccount(model, hasAccount: hasAccount) }
@@ -101,6 +110,7 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .submitLabel(.next).onSubmit { focus = .password }
             }
+            .id(Field.email)
             MeadowField(label: "Password", helper: "At least 8 characters.",
                         hasText: !session.draft.password.isEmpty, isFocused: focus == .password,
                         onActivate: { focus = .password }) {
@@ -108,6 +118,7 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
                     .focused($focus, equals: .password).textContentType(.newPassword)
                     .submitLabel(.next).onSubmit { focus = .name }
             }
+            .id(Field.password)
         }
     }
 
@@ -131,6 +142,7 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
                         .submitLabel(.next).onSubmit { focus = .handle }
                         .onChange(of: session.draft.name) { session.nameChanged() }
                 }
+                .id(Field.name)
                 MeadowField(label: "Handle", hasText: !session.draft.handle.isEmpty, isFocused: focus == .handle,
                             onActivate: { focus = .handle }) {
                     TextField("handle", text: Binding(get: { session.draft.handle }, set: { value in
@@ -141,6 +153,7 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .submitLabel(.done).onSubmit { focus = nil }
                 }
+                .id(Field.handle)
                 if let availability = session.availability {
                     HandleStatusLabel(state: availability.state, handle: session.draft.handle)
                 }
@@ -150,19 +163,7 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
 
     private var heard: some View {
         DisclosureGroup(isExpanded: $showsHeard) {
-            VStack(alignment: .leading, spacing: Meadow.Space.s) {
-                Picker("How did you hear about Meadow?", selection: $session.draft.attribution.heardFrom) {
-                    Text("Rather not say").tag(HeardFrom?.none)
-                    ForEach(HeardFrom.choices) { choice in Text(choice.title).tag(HeardFrom?.some(choice)) }
-                }
-                MeadowField(label: "Invite code", hasText: !session.draft.attribution.inviteCode.isEmpty,
-                            isFocused: focus == .code, onActivate: { focus = .code }) {
-                    TextField(String(), text: $session.draft.attribution.inviteCode,
-                              prompt: Text(verbatim: "ABCD1234"))
-                        .focused($focus, equals: .code)
-                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                }
-            }
+            SignupHeardFields(attribution: $session.draft.attribution)
             .padding(.top, Meadow.Space.s)
         } label: {
             Text("How did you hear about Meadow? · Invite code").font(.subheadline)

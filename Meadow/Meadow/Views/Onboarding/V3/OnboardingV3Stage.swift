@@ -118,3 +118,27 @@ struct OnboardingV3SongStep<Seed: View>: View {
     }
     #endif
 }
+
+/// A held seed the server has not taken yet, on the Explore map: the guest's
+/// own marker, dimmed, with a retry badge. A tap plants it there.
+struct HeldSeedMarker: View {
+    var held: OnboardingV3HeldSeed
+    var retry: () -> Void
+
+    var body: some View {
+        Button(action: retry) {
+            OnboardingV3MySeed(track: held.track)
+                .opacity(0.6)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Meadow.onAccent)
+                        .padding(5)
+                        .background(Meadow.accent, in: Circle())
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Your seed, \(held.track.title), waiting to be planted")
+        .accessibilityHint("Plants it here.")
+    }
+}

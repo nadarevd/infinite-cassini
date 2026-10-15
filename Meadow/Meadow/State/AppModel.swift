@@ -429,6 +429,9 @@ final class AppModel {
     // MARK: - State
 
     private(set) var me: UserProfile?
+    /// Onboarding v3's seed that a plant could not send yet: shown on the
+    /// map as waiting, with a tap to try again (`AppModel+HeldSeed`).
+    var heldSeed: OnboardingV3HeldSeed?
     /// Every change reaches `markerBeats`, which plays it on the map.
     private(set) var nearbySeeds: [Seed] = [] {
         didSet {
@@ -1190,6 +1193,8 @@ final class AppModel {
         }
         await reloadProfile()
         await applyPendingDraft()
+        // A guest's seed from onboarding v3, held through email confirmation.
+        await plantHeldSeed()
         await loadGarden()
         await refreshWeeklyCounters()
         await refreshNearby(force: true)

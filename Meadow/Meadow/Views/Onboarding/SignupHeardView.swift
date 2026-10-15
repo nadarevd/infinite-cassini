@@ -20,25 +20,36 @@ struct SignupHeardView: View {
     let onBack: () -> Void
     let onContinue: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private enum Field { case detail, code }
-    @FocusState private var focus: Field?
-
-    private var codeFormat: SignupAttribution.CodeFormat { attribution.codeFormat }
-    private var codeIsMalformed: Bool { codeFormat == .malformed }
-
     var body: some View {
         OnboardingScaffold(
             step: .heard,
             title: OnboardingStep.heard.title,
             subtitle: OnboardingStep.heard.subtitle,
             continueLabel: attribution.isEmpty ? nil : OnboardingStep.heard.continueLabel,
-            canContinue: !codeIsMalformed,
+            canContinue: attribution.codeFormat != .malformed,
             secondaryLabel: attribution.isEmpty ? "Skip" : nil,
             onSecondary: onContinue,
             onBack: onBack,
             onContinue: onContinue
         ) {
+            SignupHeardFields(attribution: $attribution)
+        }
+    }
+}
+
+/// The question's chips, the "Where?" field for Other, and the invite code.
+/// Shared by the sign-up step and onboarding v3's collapsed row.
+struct SignupHeardFields: View {
+    @Binding var attribution: SignupAttribution
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private enum Field { case detail, code }
+    @FocusState private var focus: Field?
+
+    private var codeFormat: SignupAttribution.CodeFormat { attribution.codeFormat }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Meadow.Space.l) {
             FlowLayout(spacing: Meadow.Space.s, lineSpacing: Meadow.Space.s) {
                 ForEach(HeardFrom.choices) { choice in chip(choice) }
             }

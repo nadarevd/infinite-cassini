@@ -38,7 +38,10 @@ extension OnboardingV3Flow {
             OnboardingV3CTA(title: "Use my location", isLoading: true) {}
         case .plant where planting.canPlant && demo.chosenTrack != nil:
             OnboardingV3HoldButton(title: "Hold to plant", systemImage: "leaf.fill", detail: "",
-                                   progress: planting.holdProgress, isHolding: $isPlantHolding)
+                                   progress: planting.holdProgress, isHolding: $isPlantHolding) {
+                _ = session.holdToPlant(seconds: OnboardingV3Planting.holdDuration, track: demo.chosenTrack,
+                                        reduceMotion: reduceMotion)
+            }
         case .account:
             OnboardingV3CTA(title: machine.hasAccount ? "Continue" : "Create account",
                             isLoading: session.isWorking,
@@ -120,6 +123,10 @@ extension OnboardingV3Flow {
     func finish() {
         machine.finish()
         model.player.stop()
+        // The map should open on their seed alone: the compass was taught on
+        // the walk, and the Apple Music card can wait for the next launch.
+        SeedCompassIntro.markShown(for: model.me?.id)
+        AppleMusicPrompt.deferToNextLaunch()
         withAnimation(.easeInOut(duration: 0.6)) { model.finishOnboarding() }
     }
 

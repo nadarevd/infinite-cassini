@@ -134,4 +134,50 @@ final class OnboardingV3LateTests: XCTestCase {
         XCTAssertEqual(OnboardingV3Sun.subsolarPoint(at: evening).longitude, -90, accuracy: 0.5)
         XCTAssertEqual(OnboardingV3Shot.globe(at: evening).pose.longitude, -90, accuracy: 0.5)
     }
+
+    // MARK: - Phase 4 edge cases
+
+    func testAppleMusicCardSitsOutTheLaunchThatFinishedV3() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "OnboardingV3Tests.music"))
+        defaults.removePersistentDomain(forName: "OnboardingV3Tests.music")
+        XCTAssertTrue(AppleMusicPrompt.load(from: defaults).isShown(featureOn: false), "the old flow is unchanged")
+        AppleMusicPrompt.deferToNextLaunch(in: defaults)
+        let prompt = AppleMusicPrompt.load(from: defaults)
+        XCTAssertFalse(prompt.isShown(featureOn: false))
+        XCTAssertTrue(prompt.isShown(featureOn: false, launch: "the next launch"))
+    }
+
+    func testCompassIntroIsMarkedForTheAccount() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "OnboardingV3Tests.compass"))
+        defaults.removePersistentDomain(forName: "OnboardingV3Tests.compass")
+        let user = UUID()
+        XCTAssertTrue(SeedCompassIntro.shouldShow(for: user, defaults: defaults))
+        SeedCompassIntro.markShown(for: user, defaults: defaults)
+        XCTAssertFalse(SeedCompassIntro.shouldShow(for: user, defaults: defaults))
+    }
+
+    func testHeldSeedWaitsForAnAccount() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "OnboardingV3Tests.held"))
+        defaults.removePersistentDomain(forName: "OnboardingV3Tests.held")
+        let model = AppModel()
+        let held = OnboardingV3HeldSeed(track: OnboardingV3Demo().seeds[0].track,
+                                        latitude: here.latitude, longitude: here.longitude)
+        held.save(defaults)
+        if model.me == nil {
+            let outcome = await model.plantHeldSeed(defaults)
+            XCTAssertEqual(outcome, .nothingHeld, "no account: nothing is sent")
+            XCTAssertEqual(OnboardingV3HeldSeed.load(defaults), held, "and the seed stays held")
+        }
+        OnboardingV3HeldSeed.clear(defaults)
+        let cleared = await model.plantHeldSeed(defaults)
+        XCTAssertEqual(cleared, .nothingHeld)
+        XCTAssertNil(model.heldSeed)
+    }
+
+    func testReplayShrinksTheAccountBeatWithoutAdvancing() {
+        var machine = OnboardingV3Machine()
+        machine.replaying()
+        XCTAssertEqual(machine.step, .welcome)
+        XCTAssertTrue(machine.hasAccount)
+    }
 }

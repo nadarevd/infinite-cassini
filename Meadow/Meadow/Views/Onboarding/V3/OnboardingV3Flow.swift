@@ -48,6 +48,9 @@ struct OnboardingV3Flow: View {
                 accessory(step)
                 Spacer(minLength: 0)
                 stage(step)
+                    // Panels over the map hold real lists and fields: past
+                    // AX1 they truncate everything and cover the world.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .id(step)
                     .transition(stageTransition)
                 caption(step)
@@ -57,6 +60,7 @@ struct OnboardingV3Flow: View {
                     .padding(.horizontal, Meadow.margin)
                 if step == .welcome {
                     welcomeActions.transition(.opacity)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
             }
             .padding(.bottom, Meadow.Space.s)
@@ -78,7 +82,10 @@ struct OnboardingV3Flow: View {
             Button("OK") { session.failure = nil }
         } message: { Text(session.failure ?? "") }
         .task { await prepare() }
-        .onAppear { if !reduceMotion { director.drift() } }
+        .onAppear {
+            if !reduceMotion { director.drift() }
+            if OnboardingV3Flag.takeReplay(), model.me != nil { machine.replaying() }
+        }
         #if DEBUG
         .task { await runAutopilot() }
         #endif
@@ -142,7 +149,10 @@ struct OnboardingV3Flow: View {
                 .font(OnboardingV3Flag.headline(serif: serif))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Meadow.ink)
-            if step != .song {
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            // The song and account beats need the room for their panels.
+            if step != .song && step != .account {
                 Text(step.subline)
                     .font(Meadow.subhead)
                     .multilineTextAlignment(.center)
@@ -152,6 +162,9 @@ struct OnboardingV3Flow: View {
         .padding(.horizontal, Meadow.margin)
         .padding(.vertical, Meadow.Space.l)
         .frame(maxWidth: .infinity)
+        // The world stays in view at the largest sizes: a caption that filled
+        // the screen would bury the map it is about.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         // Over the welcome's bright sky the caption sits in a soft haze, the
         // way the site's hero text sits in its mist; no card.
         .background {
@@ -167,7 +180,7 @@ struct OnboardingV3Flow: View {
         } else if step == .walk && !demo.isRevealed {
             OnboardingV3HoldButton(title: "Hold to walk", detail: NearestSeed.coarsened(
                 metres: demo.remaining, azimuth: 0).distanceText(), progress: demo.walkProgress,
-                isHolding: $isHolding)
+                isHolding: $isHolding) { walkAtOnce() }
         } else {
             OnboardingV3CTA(title: title(for: step)) { act(step) }
         }

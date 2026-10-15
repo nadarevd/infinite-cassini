@@ -148,16 +148,12 @@ final class OnboardingV3Session {
             AgeConfirmation.record()
             PendingProfileDraft.clear()
             let attribution = draft.attribution
-            let plantedHere = await OnboardingV3AfterAccount.run(
+            await OnboardingV3AfterAccount.run(
                 held: planting.held ?? OnboardingV3HeldSeed.load(),
-                plant: { held in
-                    await model.plantSeed(track: held.track, message: nil, at: held.coordinate,
-                                          announce: false) == .planted
-                },
+                // The sign-in may already have planted it (`didSignIn`).
+                plant: { _ in await model.plantHeldSeed() != .failed },
                 attribute: { await model.applySignupAttribution(attribution) })
-            if planting.held != nil, !plantedHere {
-                model.toasts.show("Your seed is saved. Plant it from the map.", symbol: "leaf")
-            }
+            // A failed plant shows on the map as waiting, with a retry.
             return true
         } catch {
             failure = FriendlyError.message(for: error, context: .signUp)

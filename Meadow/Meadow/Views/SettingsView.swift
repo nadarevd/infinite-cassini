@@ -257,6 +257,11 @@ struct SettingsView: View {
                 Toggle("Onboarding v3", isOn: $onboardingV3)
                 Toggle("Onboarding v3: serif headlines", isOn: $onboardingV3Serif)
                 Button {
+                    OnboardingV3Flag.replay(model)
+                } label: {
+                    Label("Replay onboarding v3", systemImage: "play.circle")
+                }
+                Button {
                     Task { await model.rescatterDemoSeeds() }
                 } label: {
                     Label("Re-scatter demo seeds around me", systemImage: "sparkles")
