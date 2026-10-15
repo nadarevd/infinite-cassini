@@ -24,4 +24,4 @@ Reddit drafts are always posted by hand, after asking the subreddit's mods.
 
 ## Links
 
-Every post carries a `utm_link` to `https://www.plantasong.com/beta?utm_source=<channel>&utm_medium=social&utm_campaign=<file slug>`. That page doesn't exist yet. Until it does, use `fallback_link` (the TestFlight link) or "link in bio".
+Every post carries a `utm_link` to `https://www.plantasong.com/beta?utm_source=<channel>&utm_medium=social&utm_campaign=<file slug>`. That page is built on build/0.3.1 but not deployed yet (facts.md O4). Until it is live, use `fallback_link` (the TestFlight link) or "link in bio".

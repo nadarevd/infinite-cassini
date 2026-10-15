@@ -1,6 +1,6 @@
 ---
 channel: linkedin
-scheduled_for: 2026-10-30T08:00-04:00
+scheduled_for: 2026-10-22T08:00-04:00
 status: draft
 genes:
   explore: explore
@@ -16,7 +16,7 @@ genes:
   place: downtown
   audio: none
 media_needed: []
-utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-10-30-meadow-plus-promise
+utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-10-22-meadow-plus-promise
 fallback_link: https://testflight.apple.com/join/YaWctb12
 facts_used: [F25, F23, F1, F20]
 manual_only: false
@@ -32,7 +32,7 @@ rejected_reason:
 >
 > I want to thank the people who try it while the map is still thin, so here is the promise, in exactly these words: everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.
 >
-> The details are written down here: [TERMS PAGE LINK]
+> [ONLY IF PUBLISHED: The details are written down here: https://www.plantasong.com/meadow-plus-beta]
 >
 > Most songs are in downtown Toronto. If you're here and have an iPhone, I'd love you to try it and tell me what's broken.
 
@@ -44,7 +44,7 @@ None needed.
 
 ## Notes for the owner
 
-BLOCKED until (a) the terms page is published and (b) facts.md O2 is resolved (the server grant window currently ends 2026-11-04). Do not approve before both. Until plantasong.com/beta exists, use the fallback link (or bio); switch to utm_link once it does.
+Unblocked 2026-10-15: 038 is deployed, so the grant has no cut-off (the old 2026-11-04 date is gone, never mention a deadline). Strongly preferred: publish the terms page first and keep the link line; if it is not published, delete that line. Do not add anything about what Meadow+ includes. Until plantasong.com/beta exists, use the fallback link (or bio); switch to utm_link once it does.
 
 ## Checklist
 - [x] Claims are all in docs/marketing/facts.md (see facts_used). No forbidden claims.

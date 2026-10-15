@@ -1,6 +1,6 @@
 ---
 channel: linkedin
-scheduled_for: 2026-10-23T08:00-04:00
+scheduled_for: 2026-10-29T08:00-04:00
 status: draft
 genes:
   explore: explore
@@ -17,7 +17,7 @@ genes:
   audio: none
 media_needed:
   - image of the skins grid (Figma Meadow/Markers or in-app picker)
-utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-10-23-one-silhouette-eleven-skins
+utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-10-29-one-silhouette-twelve-skins
 fallback_link: https://testflight.apple.com/join/YaWctb12
 facts_used: [F14, F1]
 manual_only: false
@@ -25,13 +25,13 @@ posted_url:
 rejected_reason:
 ---
 
-# One silhouette, eleven skins
+# One silhouette, twelve skins
 
 ## Copy
 
 > Map markers were the thing I redesigned the most in Meadow's last release.
 >
-> The old ones were a pile of special cases. Now every seed marker is built from the same pieces: a chassis, an edge, the album artwork, a decoration. That one system draws eleven skins, from plain Matte to Vinyl and Eldertree, and some of them animate when you tap them.
+> The old ones were a pile of special cases. Now every seed marker is built from the same pieces: a chassis, an edge, the album artwork, a decoration. That one system draws twelve skins, from plain Matte to Vinyl and Eldertree, and some of them animate when you tap them.
 >
 > The constraint I cared about most was that a map with a hundred seeds still scrolls smoothly on an older iPhone. Pretty markers that make the map stutter would make people walk less, which is the opposite of the point.
 >
@@ -45,7 +45,7 @@ First comment: https://testflight.apple.com/join/YaWctb12
 
 ## Notes for the owner
 
-'eleven skins' comes from docs/releases/0.3.0.md item 6. Confirm the number on the current build before posting. Until plantasong.com/beta exists, use the fallback link (or bio); switch to utm_link once it does.
+Twelve skins verified 2026-10-15 in Meadow/Meadow/Models/MarkerSkin.swift (the earlier 'eleven' was wrong). Moved from 10-23 to 10-29 to make room for the Meadow+ post in week 1. Until plantasong.com/beta exists, use the fallback link (or bio); switch to utm_link once it does.
 
 ## Checklist
 - [x] Claims are all in docs/marketing/facts.md (see facts_used). No forbidden claims.

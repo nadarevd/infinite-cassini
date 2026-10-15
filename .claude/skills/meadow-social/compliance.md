@@ -2,7 +2,7 @@
 
 Copy into every draft and tick. Unticked means it stays `draft`.
 
-- [ ] Every product claim is in `docs/marketing/facts.md` and listed in `facts_used`. None of the forbidden claims (X1 to X13).
+- [ ] Every product claim is in `docs/marketing/facts.md` and listed in `facts_used`. None of the forbidden claims (X1 to X17).
 - [ ] No other user's seed, handle, avatar, note, route or location unless written consent is on file (note where). Blur usernames in screen recordings. Own seeds only otherwise.
 - [ ] Nothing locates a person: no live location, no Home circle, no exact seed coordinates. Places no more precise than a public landmark the owner chose.
 - [ ] Moments are real. Any line the skill couldn't verify is marked `[REPLACE WITH REAL MOMENT]`.

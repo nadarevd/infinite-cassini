@@ -33,7 +33,7 @@ rejected_reason:
 On-screen text:
 1. "my app has a compass that points to a song"
 2. "left"
-3. "it says 300 m"
+3. "it says [REPLACE: the distance your compass really showed]"
 4. "found it"
 5. (song title on screen) "iPhone beta, link in bio"
 
@@ -46,7 +46,7 @@ Caption:
 |---|---|---|
 | 0 to 2 s | Close-up of the compass under the location button | screen recording |
 | 2 to 6 s | Two or three quick POV turns at corners, matching the compass | real footage |
-| 6 to 9 s | Compass distance dropping (e.g. 300 m to 100 m) | screen recording |
+| 6 to 9 s | Compass distance dropping (whatever it really shows; the compass rounds, never show it as exact) | screen recording |
 | 9 to 14 s | Reveal and collect | screen recording |
 - Distances shown are rounded by design; don't claim they are exact.
 

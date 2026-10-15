@@ -15,6 +15,14 @@ You draft posts. The owner approves and publishes. You never sign in to a social
 4. New material since the last batch: `docs/releases/<version>.md`, `Meadow/TestFlight/WhatToTest.en-US.txt`, `docs/launch/screenshots/`, Figma frames (Meadow file `DiN66sfNtkYQWpypjr1vu7`; designed images come from the `meadow-marketing` agent).
 5. The last `growth/reports/` report, if one exists, and what is already in `growth/queue/` so you don't repeat a post.
 
+## Current state (refresh with facts.md, last 2026-10-15)
+
+- Public build is 0.3.0 on TestFlight: mystery seeds within 500 m that reveal at 50 m, rustling grass further out, seed compass to the nearest uncollected seed at any distance, quests and levels, twelve marker skins, push notifications.
+- Beta seeds last 30 days. Meadow+ grant has no deadline (038 deployed), exact F25 wording only, never its features.
+- 0.3.1 (Invite friends with referral codes, "How did you hear about Meadow?") has its server live but is not on TestFlight yet. Don't claim it until it is (X16), and never mention rewards (X15).
+- New onboarding (globe, Music Garden tour) is in development. Don't show or mention it (X14).
+- plantasong.com/beta is built but not deployed (O4). Use the TestFlight link or bio until the owner confirms it is live.
+
 ## Workflow
 
 1. **Pick the slots.** Use the weekly cadence in `pillars.md`. The owner has about 3 hours a week, so batch: one filming walk covers all short videos for the week.

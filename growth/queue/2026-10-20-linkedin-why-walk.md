@@ -33,7 +33,7 @@ rejected_reason:
 >
 > It's called Meadow. You leave a song at a real place, and the only way anyone else can hear it is to walk there.
 >
-> The hardest product decision was keeping that rule when it made things harder. In the latest build, a seed more than 50 metres away is just a question mark. The server doesn't even send the song until you're close, so there's nothing to peek at. The feed names a neighbourhood, never an exact spot.
+> The hardest product decision was keeping that rule when it made things harder. In the latest build, a seed shows up as a question mark once you're within 500 metres, and it only reveals the song when you're within 50. The server doesn't even send the song until then, so there's nothing to peek at. The feed names a neighbourhood, never an exact spot.
 >
 > It's in public beta on iPhone. Most songs are in downtown Toronto, so if you're here, go for a walk. If you're not, you'd be planting the first ones in your city.
 >

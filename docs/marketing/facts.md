@@ -2,7 +2,7 @@
 
 The only product claims any Meadow post, page or pitch may make. Every line has the code or SQL that proves it. If the code changes, this file changes in the same commit, and the code wins over this file.
 
-Last verified: 2026-10-14, against `main` (4f3be34, app 0.3.0) and sheepjet `master` (218254b, migrations up to 036).
+Last verified: 2026-10-15, against `build/0.3.1` (2a2e1ca, app 0.3.1 in progress; 0.3.0 is the build on TestFlight) and sheepjet `master` (420a4e9, migrations up to 039; owner confirms 037 and 038 are deployed).
 
 Paths starting `Meadow/` and `Web/` are in this repo. Paths starting `sheepjet/` are in `/Users/dnadarevic/personal/sheepjet/services/meadow/`.
 
@@ -12,7 +12,7 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 
 | # | Claim (safe wording) | Evidence |
 |---|---|---|
-| F1 | Meadow is an iPhone app in public beta through TestFlight. It is not on the App Store. | `Meadow/TestFlight/WhatToTest.en-US.txt`, TestFlight link in `docs/marketing/testflight-launch.md` |
+| F1 | Meadow is an iPhone app in public beta through TestFlight (0.3.0 is the current public build). It is not on the App Store. | `Meadow/TestFlight/WhatToTest.en-US.txt`, TestFlight link in `docs/marketing/testflight-launch.md` |
 | F2 | Needs iOS 26.2 or later. | `Meadow/TestFlight/WhatToTest.en-US.txt` (last line) |
 | F3 | You plant a song at the spot where you stand, with an optional note. | `sheepjet/sql/026_unlimited_planting_and_tester_pro.sql` (`plant_seed` takes `lat`, `lon`, `message`) |
 | F4 | Within 500 m a seed appears on your map as a mystery (a question mark). | `Meadow/Meadow/Models/Seed.swift` `GameRules.discoveryRadius = 500`; `sheepjet/sql/036_mystery_funnel.sql` |
@@ -23,9 +23,9 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | F9 | The seed compass points to the nearest seed you haven't collected, at any distance. It never gives an exact spot. | `Meadow/Meadow/Models/NearestSeed.swift`; `sheepjet/sql/035_nearest_seed_anywhere.sql` (rounded distance, eight compass points) |
 | F10 | Collecting is free and unlimited. No garden cap. | `Web/app/data/homeFaq.ts`; no collect limit in `collect_seed` |
 | F11 | Planting is unlimited during the beta. | `sheepjet/sql/026_unlimited_planting_and_tester_pro.sql` (`meadow_planting_unlimited()` returns true, applied 2026-10-08 per `docs/releases/0.2.0.md` item 4); `GameRules.weeklyPlantingLimitEnabled = false` in `Seed.swift` |
-| F12 | Seeds expire, so the map keeps changing. Collected songs stay in your garden after the seed expires. | `sheepjet/sql/009_lockdown.sql` `meadow_seed_lifetime`; `Web/app/data/homeFaq.ts` |
+| F12 | Seeds expire, so the map keeps changing. During the beta a seed lasts 30 days. Collected songs stay in your garden after the seed expires. | `sheepjet/sql/038_meadow_plus_until_launch.sql` (`meadow_plus_seed_lifetime()` = 30 days, every beta account is Meadow+), `plant_seed` (026); owner decision 2026-10-14; `sheepjet/sql/009_lockdown.sql` `meadow_seed_lifetime`; `Web/app/data/homeFaq.ts` |
 | F13 | Quests and levels. Daily and weekly quests earn XP, you level up to 50 and earn rank badges from Seed to Old Grove. | `Meadow/Meadow/Models/QuestRules.swift` (`cap = 50`); `sheepjet/sql/028_quests.sql`; WhatToTest |
-| F14 | Marker skins: your seeds can wear a skin, from Matte and Glossy to Eldertree, Sparkle, Cherry Blossom and Vinyl. Some animate when selected. Circle or rounded square. | `sheepjet/sql/029_marker_skins.sql`, `031_skin_adjustments.sql`; WhatToTest |
+| F14 | Marker skins: your seeds can wear one of twelve skins, from Matte and Glossy to Eldertree, Sparkle, Cherry Blossom and Vinyl. Some animate when selected. Circle or rounded square. | `Meadow/Meadow/Models/MarkerSkin.swift` (12 skins); `sheepjet/sql/029_marker_skins.sql`, `031_skin_adjustments.sql`; WhatToTest |
 | F15 | Push notifications for likes, comments, follows and more. Live and working. | `sheepjet/sql/032_push.sql`; WhatToTest; owner confirmation 2026-10-14 |
 | F16 | Auto-collect (optional, with "Always" location) picks up seeds you walk within 50 m of, with the app closed. Uses more battery. | `Meadow/Meadow/Views/SettingsView.swift` (auto-collect copy) |
 | F17 | Auto-plant (optional) can plant the Apple Music song you are really listening to as you walk. Turn it on from the tools button on the map. | `Meadow/Meadow/Models/AutoPlantRule.swift`, `Meadow/Meadow/State/AutoPlanter.swift`; WhatToTest |
@@ -36,7 +36,9 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | F22 | Feed and comments on seeds. The feed names a neighbourhood, never an exact location. | `Meadow/docs/FEATURES.md` (feed section) |
 | F23 | Nothing to buy in the beta. No paywall, no subscription. | `Meadow/Meadow/App/BetaMode.swift` (`plusEnabled = false`) |
 | F24 | Built by one person in Toronto. | owner |
-| F25 | Meadow+ promise, exact wording only: "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it." Link the terms page when it is published. | Owner decision 2026-10-14; draft terms `docs/marketing/meadow-plus-beta-terms.md`. See O2 below. |
+| F25 | Meadow+ promise, exact wording only: "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it." Link the terms page when it is published. Meadow+ features are not switched on in the app yet, so never describe what it includes. | Owner decision 2026-10-14; `sheepjet/sql/038_meadow_plus_until_launch.sql` (grant open until `meadow_paid_launch_date()` is set, null today; deployed per owner 2026-10-15); `Web/app/pages/beta.vue`; draft terms `docs/marketing/meadow-plus-beta-terms.md`. |
+| F26 | Invite friends: in 0.3.1 every account gets a personal 8-character invite code and a link to plantasong.com/beta, from Settings > Invite friends. A new member enters the code at sign-up (or within their first 30 days). No self-referral. There is no reward for inviting yet. Claim only once 0.3.1 is on TestFlight. | `Meadow/Meadow/Views/Settings/InviteSheet.swift`, `InviteFriendsRow.swift`, `Models/SignupAttribution.swift`; `sheepjet/sql/037_growth_attribution.sql` (`my_referral_code`, `redeem_referral_code`, MWG04 30-day window); `docs/releases/0.3.1.md` item 9 |
+| F27 | Sign-up asks an optional "How did you hear about Meadow?" (TikTok, Instagram, X, LinkedIn, Reddit, Product Hunt, a friend, saw a seed, other). Claim only once 0.3.1 is on TestFlight. Useful as an ask ("if you join, tell it you came from TikTok"). | `Meadow/Meadow/Models/SignupAttribution.swift`, `Views/Onboarding/SignupHeardView.swift`; 037 `signup_sources` |
 
 ## Forbidden claims
 
@@ -45,7 +47,7 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | X1 | Meadow plays full songs, or "listen to the whole track in Meadow" | The app plays 30 second previews. Full songs play in Apple Music, not in Meadow. | `PreviewPlayer.swift`, `SystemMusicQueue.swift` |
 | X2 | "within 150 m / 80 m" | Old 0.2.0 radii. Now 500 m mystery, 50 m reveal and collect. | `GameRules` in `Seed.swift` |
 | X3 | "10 songs a week" or any planting limit | Unlimited in the beta (026). | F11 |
-| X4 | A specific seed lifetime ("7 days", "30 days") | Unresolved, see O1. | `009_lockdown.sql` `meadow_seed_lifetime`, `026` |
+| X4 | "7 days" or any seed lifetime other than "30 days during the beta"; any lifetime for after paid launch | Beta seeds last 30 days (F12). The free-tier lifetime after launch is undecided. The website still says seven days (O1). | 038 |
 | X5 | "On the App Store", App Store badge, "Download on the App Store" | TestFlight beta only. | F1 |
 | X6 | "Free forever", "lifetime", "for life" | Use the exact Meadow+ promise (F25). | Owner decision 2026-10-14 |
 | X7 | Meadow+ prices, Meadow+ features as available | Meadow+ is off in the app. Pricing page shows planned prices, posts should not. | `BetaMode.swift` |
@@ -55,10 +57,15 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | X11 | Playlist import, Sign in with Apple, "My Meadow" playlist export | Need a paid Apple developer membership; status unverified. Ask the owner before claiming. | `Meadow/docs/FEATURES.md` (sections on Apple Music, Sign in with Apple) |
 | X12 | User numbers, seed counts, growth figures | Only from a number the owner gives that week, with the date. | none |
 | X13 | Apple or Apple Music endorsement, Apple logos | Apple marketing guidelines. Say "Apple Music" in plain text only. | Apple identity guidelines |
+| X14 | The new onboarding (globe, Music Garden tour, falling seed) as available | In development on build/0.3.1 branches, not in any TestFlight build. | `git log` onboarding-v3 merges, developer flag |
+| X15 | Rewards for inviting friends, "invite and earn", referral perks | Referrals are recorded only; no reward exists (037 leaves a future `referral_rewards` table). | 037 header |
+| X16 | Invite codes, Invite friends or the sign-up question as available, before 0.3.1 is on TestFlight | 0.3.1 is not released yet. | `docs/releases/0.3.1.md` (Status: open) |
+| X17 | "Join before 4 November" or any Meadow+ deadline | 038 removed the 2026-11-04 cut-off; the window stays open until paid launch is announced. | 038 |
 
 ## Open items the owner must resolve
 
-- **O1. Seed lifetime.** Every account is Meadow+ on the server until paid launch (026, 038), and `plant_seed` sets `expires_at = now() + meadow_seed_lifetime(is_premium)`, so every beta seed lasts 30 days (owner decision 2026-10-14). The 7 days the app passes (`AppModel.swift` around line 934) is used only by the demo world's mock; real seeds show the server's `expires_at`. After paid launch free accounts are planned at under 7 days, one sheepjet setting (`meadow_free_seed_lifetime()`, 038). The website still says seven days (`Web/app/data/homeFaq.ts`, `Web/app/components/MeadowFooter.vue`, `HomeHowItWorks.vue`, demo copy). Decide the public number, then fix the site and add it to this file.
-- **O2. Meadow+ grant window.** Resolved by sheepjet 038 once deployed: the grant has no end date until the owner sets `meadow_paid_launch_date()`. Until 038 is live in production, only claim F25 for people who join before 2026-11-04.
-- **O3. Web demo radii.** The interactive demo on plantasong.com still uses 150 m / 80 m behaviour (`Web/app/data/demoWorld.ts`, `DemoMapYou.vue`). That is code, not copy, so it was left alone. Engineer task.
-- **O4. plantasong.com/beta.** Does not exist on `main` yet. Until it does, posts use the TestFlight link or "link in bio".
+- **O1. Seed lifetime on the website.** Posts may say 30 days during the beta (F12). The website still says seven days (`Web/app/data/homeFaq.ts`, `Web/app/components/MeadowFooter.vue`, `HomeHowItWorks.vue`, demo copy). Fix the site before a post sends people there.
+- **O2. Meadow+ grant window.** Resolved: 038 is deployed (owner, 2026-10-15), no end date until `meadow_paid_launch_date()` is set. The terms page (`docs/marketing/meadow-plus-beta-terms.md`) is still a draft; publish it so posts can link it.
+- **O3. Web demo radii.** The interactive demo on plantasong.com still uses 150 m / 80 m behaviour (`Web/app/data/demoWorld.ts`, `DemoMapYou.vue`). Engineer task.
+- **O4. plantasong.com/beta.** Built and merged on `build/0.3.1` (3ad5494) but not on `main`, so not deployed as far as the repo shows. Until the owner deploys it (and checks the log_beta_visit 204 per `docs/releases/0.3.1.md`), posts use the TestFlight link or "link in bio", and keep the UTM link in frontmatter. Invite links from 0.3.1 also point at /beta, so deploy it before 0.3.1 ships.
+- **O5. 0.3.1 on TestFlight.** F26 and F27 unlock the day 0.3.1 is the public TestFlight build. Update F1 and this line then.

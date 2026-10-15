@@ -44,7 +44,7 @@ Caption:
 
 - Screenshots of your own seeds wearing each skin (Edit Profile, then select seeds on the map).
 - Quests sheet screenshot showing rank badges (your own account).
-- One street photo for slide 1. 1080x1350.
+- One street photo for slide 1. 1080x1350. Slide 1 overlays a screenshot on a photo, so it is a composite: say "screenshot added" in the alt text and do not use Meta AI labels unless any AI tool touched it.
 
 ## Notes for the owner
 

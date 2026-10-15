@@ -30,7 +30,7 @@ rejected_reason:
 ## Copy
 
 On-screen text:
-1. "there's a mystery song 120 m away"
+1. "there's a mystery song [REPLACE: real rough distance] away"
 2. "the app won't tell me what it is until I'm close"
 3. (reveal) "..."
 4. (song title) "worth it. iPhone beta, link in bio"

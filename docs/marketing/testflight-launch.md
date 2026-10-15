@@ -3,10 +3,10 @@
 Beta link: https://testflight.apple.com/join/YaWctb12
 Website: https://www.plantasong.com
 
-Facts these posts lean on. Keep them true. The full list, with code and SQL evidence, is in `docs/marketing/facts.md` (updated 2026-10-14 for 0.3.0). If this list and facts.md disagree, facts.md wins.
+Facts these posts lean on. Keep them true. The full list, with code and SQL evidence, is in `docs/marketing/facts.md` (updated 2026-10-15). If this list and facts.md disagree, facts.md wins.
 - iPhone only (iOS 26.2 or later), through TestFlight. Not on the App Store yet.
 - Within 500 m a seed shows on your map as a mystery (a question mark). Within 50 m it reveals the song for good, you can hear its 30 second preview and collect it. Further away, rustling grass hints where seeds are, and the seed compass points to the nearest one at any distance.
-- Collecting is free and unlimited. Planting is unlimited during the beta. Seeds expire, so the map keeps changing (don't quote a number of days until the owner confirms it, see facts.md).
+- Collecting is free and unlimited. Planting is unlimited during the beta. Seeds expire, so the map keeps changing. During the beta a seed lasts 30 days.
 - Garden of collected songs, a feed, comments on seeds, quests and levels with rank badges, marker skins. Optional auto-collect (with "Always" location) picks up seeds you walk past with the app closed.
 - Push notifications for likes, comments, follows and more.
 - The app plays 30 second previews. The full song is one tap away in Apple Music.
