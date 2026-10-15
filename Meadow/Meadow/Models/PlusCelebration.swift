@@ -15,6 +15,16 @@ enum PlusCelebration {
         var id: String { rawValue }
         var title: String { self == .member ? "Meadow+" : "Founding" }
         var asset: String { self == .member ? "PlusBadge/MeadowPlusBadge" : "PlusBadge/FoundingBadge" }
+        /// The art once landed (avatar and name row): the trophy's laurels and
+        /// plinth turn to mush below 32 pt, so it lands as the Figma Name row
+        /// variant (550:61), drawn for small sizes.
+        var landedAsset: String { self == .member ? asset : "PlusBadge/FoundingBadgeSmall" }
+        /// The trophy's art fills less of its square than the coin's (and sits
+        /// low in it), so in flight it read smaller and off the coin's path.
+        /// Scale and nudge it so both fly at the same visual size and centre.
+        var flightArtScale: Double { self == .member ? 1 : 1.15 }
+        /// Vertical nudge, as a fraction of the badge's side.
+        var flightArtOffset: Double { self == .member ? 0 : -0.03 }
         var announcement: String {
             self == .member ? "You're a Meadow+ member" : "You're a Meadow+ member. Founding badge added."
         }
@@ -65,6 +75,51 @@ enum PlusCelebration {
     /// Where a tap lands the moment: before `skippableAfter` it is ignored.
     static func skip(at time: Double) -> Double? {
         time >= skippableAfter && time < duration ? duration : nil
+    }
+
+    /// Where the badge is along its flight from centre stage to the avatar
+    /// slot. It arcs out to the right through `bow` (a quadratic Bézier
+    /// control point), so it never crosses the name row below the avatar.
+    static func flightPoint(from start: CGPoint, bow: CGPoint, to end: CGPoint, _ amount: Double) -> CGPoint {
+        let rest = 1 - amount
+        let (from, pull, onto) = (rest * rest, 2 * rest * amount, amount * amount)
+        return CGPoint(x: from * start.x + pull * bow.x + onto * end.x,
+                       y: from * start.y + pull * bow.y + onto * end.y)
+    }
+
+    /// One meadow tuft's look: seeded by its row and column, so every run (and
+    /// every frame) draws the same meadow, without the visible columns a
+    /// fixed step and one tuft drawing gave.
+    struct Tuft: Equatable {
+        /// Multiplies the row's scale.
+        var scale: Double
+        /// Lean, in degrees, before the sway.
+        var rotation: Double
+        /// Horizontal offset, as a fraction of the row's step.
+        var jitter: Double
+        var mirrored: Bool
+        /// A blade left out, for a different silhouette; nil draws them all.
+        var omittedBlade: Int?
+    }
+
+    static func tuft(row: Int, column: Int, blades: Int) -> Tuft {
+        var state = UInt64(truncatingIfNeeded: row &* 7919 &+ column &* 104_729 &+ 1)
+        func next() -> Double {
+            // SplitMix64: cheap, deterministic, and well spread for neighbouring seeds.
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var mixed = state
+            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            mixed ^= mixed >> 31
+            return Double(mixed >> 11) / Double(1 << 53)
+        }
+        let scale = 0.78 + next() * 0.44
+        let rotation = (next() - 0.5) * 14
+        let jitter = (next() - 0.5) * 0.7
+        let mirrored = next() < 0.5
+        let pick = Int(next() * Double(blades + 2))
+        return Tuft(scale: scale, rotation: rotation, jitter: jitter, mirrored: mirrored,
+                    omittedBlade: pick < blades ? pick : nil)
     }
 
     static func isFinished(_ time: Double) -> Bool { time >= duration }

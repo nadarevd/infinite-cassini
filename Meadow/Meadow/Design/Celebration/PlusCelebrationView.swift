@@ -79,7 +79,11 @@ struct PlusCelebrationView: View {
         static let avatarSide: CGFloat = 96
         /// The badge's slot on the avatar: bottom right, overlapping the rim.
         var avatarBadge: CGPoint { CGPoint(x: avatar.x + 34, y: avatar.y + 34) }
-        static let avatarBadgeSide: CGFloat = 36
+        static let avatarBadgeSide: CGFloat = 30
+        static let nameBadgeSide: CGFloat = 20
+        /// The flight's arc bends out to the right of the name row, so the
+        /// badge never passes over the name on its way to the avatar.
+        var flightBow: CGPoint { CGPoint(x: size.width * 0.96, y: avatarBadge.y + 70) }
         var centre: CGPoint { CGPoint(x: size.width / 2, y: size.height * 0.52) }
         static let heroSide: CGFloat = 132
         var meadowTop: CGFloat { size.height * 0.66 }
@@ -136,9 +140,9 @@ struct PlusCelebrationView: View {
             HStack(spacing: 6) {
                 Text(profile?.displayName.nonEmpty ?? "You")
                     .font(.title3.weight(.semibold))
-                Image(variant.asset)
+                Image(variant.landedAsset)
                     .resizable()
-                    .frame(width: 18, height: 18)
+                    .frame(width: Stage.nameBadgeSide, height: Stage.nameBadgeSide)
                     .scaleEffect(pose.nameBadge)
                     .opacity(min(1, pose.nameBadge * 2))
                     .accessibilityHidden(true)
@@ -152,14 +156,25 @@ struct PlusCelebrationView: View {
     @ViewBuilder private func badge(_ stage: Stage, pose: PlusCelebration.BadgePose) -> some View {
         let below = CGPoint(x: stage.centre.x, y: stage.size.height + Stage.heroSide)
         let risen = mix(below, stage.centre, pose.rise)
-        let place = mix(risen, stage.avatarBadge, pose.flight)
+        let place = PlusCelebration.flightPoint(from: risen, bow: stage.flightBow, to: stage.avatarBadge, pose.flight)
         let side = Stage.heroSide + (Stage.avatarBadgeSide - Stage.heroSide) * pose.flight
-        Image(variant.asset)
-            .resizable()
+        // The flight art hands over to the landed art in the last stretch.
+        let landing = PlusCelebration.progress(pose.flight, from: 0.7, to: 1)
+        let artScale = variant.flightArtScale + (1 - variant.flightArtScale) * landing
+        ZStack {
+            Image(variant.asset)
+                .resizable()
+                .overlay {
+                    if let sweep = pose.sweep { SpecularSweep(progress: sweep, asset: variant.asset) }
+                }
+                .scaleEffect(artScale)
+                .offset(y: side * variant.flightArtOffset * (1 - landing))
+                .opacity(1 - landing)
+            Image(variant.landedAsset)
+                .resizable()
+                .opacity(landing)
+        }
             .frame(width: side, height: side)
-            .overlay {
-                if let sweep = pose.sweep { SpecularSweep(progress: sweep, asset: variant.asset) }
-            }
             // A contact shadow only once it sits on the avatar: no glow, ever.
             .shadow(color: .black.opacity(0.18 * pose.flight), radius: 2, y: 1)
             .rotationEffect(.degrees(-8 * (1 - pose.rise)))
@@ -174,7 +189,9 @@ struct PlusCelebrationView: View {
                 .font(.title2.weight(.bold))
             Text(variant == .member ? "Plant as much as you like." : "Thank you for growing Meadow from the start.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                // Meadow's own secondary ink: `.secondary` over the paper fell
+                // under 4.5:1 on dark.
+                .foregroundStyle(Meadow.inkSecondary)
                 .multilineTextAlignment(.center)
             Button("Continue", action: onDone)
                 .buttonStyle(.borderedProminent)
@@ -310,25 +327,26 @@ private struct MeadowRows: View {
         let count = Int(size.width / step) + 2
         for column in 0..<count {
             let seed = Double(column * 7 + index * 13)
-            let jitter = CGFloat(sin(seed * 12.9898) * 0.5)
-            let left = (CGFloat(column) - 0.5 + jitter * 0.6) * step
-            let scale = row.scale * (1 + jitter * 0.25)
+            let look = PlusCelebration.tuft(row: index, column: column, blades: art.blades.count)
+            let left = (CGFloat(column) - 0.5 + CGFloat(look.jitter)) * step
+            let scale = row.scale * CGFloat(look.scale)
             var tuft = context
             tuft.translateBy(x: left, y: ground)
-            tuft.scaleBy(x: scale * (column.isMultiple(of: 3) ? -1 : 1), y: scale * grow)
+            tuft.rotate(by: .degrees(look.rotation * grow))
+            tuft.scaleBy(x: scale * (look.mirrored ? -1 : 1), y: scale * grow)
             if row.far {
                 tuft.translateBy(x: -art.farRoot.x, y: -art.farRoot.y)
                 drawFar(&tuft, angle: sway(seed))
             } else {
                 tuft.translateBy(x: -art.root.x, y: -art.root.y)
-                drawTuft(&tuft, angle: sway(seed + Double(index)))
+                drawTuft(&tuft, angle: sway(seed + Double(index)), omitting: look.omittedBlade)
             }
         }
     }
 
-    private func drawTuft(_ context: inout GraphicsContext, angle: Double) {
+    private func drawTuft(_ context: inout GraphicsContext, angle: Double, omitting omitted: Int?) {
         let art = RustleTuftArt.self
-        for blade in art.blades {
+        for (number, blade) in art.blades.enumerated() where number != omitted {
             var layer = context
             layer.translateBy(x: blade.pivotX, y: art.root.y)
             layer.rotate(by: .degrees(angle * blade.amplitude))
@@ -373,11 +391,11 @@ private struct DriftingLight: View {
                 guard life > 0, life < 1 else { continue }
                 let order = Double(index)
                 let across = size.width * (0.08 + 0.84 * frac(order * 0.618))
-                let px = across + CGFloat(sin(life * 5 + order) * 18) + CGFloat(life) * 40
-                let py = size.height * (0.92 - 0.38 * life) - CGFloat(frac(order * 0.37) * 60)
+                let spotX = across + CGFloat(sin(life * 5 + order) * 18) + CGFloat(life) * 40
+                let spotY = size.height * (0.92 - 0.38 * life) - CGFloat(frac(order * 0.37) * 60)
                 var layer = context
                 layer.opacity = sin(.pi * life) * fadeOut
-                layer.translateBy(x: px, y: py)
+                layer.translateBy(x: spotX, y: spotY)
                 layer.rotate(by: .degrees(200 * life + order * 40))
                 layer.scaleBy(x: 1.3, y: 1.3)
                 layer.draw(petal, at: .zero)
@@ -387,12 +405,12 @@ private struct DriftingLight: View {
                 let life = PlusCelebration.progress(time, from: born, to: born + 0.7)
                 guard life > 0, life < 1 else { continue }
                 let order = Double(index)
-                let px = size.width * (0.12 + 0.76 * frac(order * 0.4142 + 0.2))
-                let py = size.height * (0.70 - 0.22 * frac(order * 0.73)) - CGFloat(life) * 40
+                let spotX = size.width * (0.12 + 0.76 * frac(order * 0.4142 + 0.2))
+                let spotY = size.height * (0.70 - 0.22 * frac(order * 0.73)) - CGFloat(life) * 40
                 let pulse = sin(.pi * life)
                 var layer = context
                 layer.opacity = pulse * fadeOut
-                layer.translateBy(x: px, y: py)
+                layer.translateBy(x: spotX, y: spotY)
                 layer.rotate(by: .degrees(90 * life))
                 layer.scaleBy(x: 0.6 + pulse, y: 0.6 + pulse)
                 layer.draw(star, at: .zero)

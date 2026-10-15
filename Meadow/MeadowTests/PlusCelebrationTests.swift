@@ -41,4 +41,25 @@ final class PlusCelebrationTests: XCTestCase {
         XCTAssertTrue(ledger.shouldPlay(.member, appleID: "b"))
         XCTAssertTrue(ledger.shouldPlay(.founding, appleID: "a"))
     }
+
+    func testTuftsAreSeededAndVaried() {
+        XCTAssertEqual(PlusCelebration.tuft(row: 2, column: 5, blades: 10),
+                       PlusCelebration.tuft(row: 2, column: 5, blades: 10), "same meadow every frame")
+        let row = (0..<12).map { PlusCelebration.tuft(row: 3, column: $0, blades: 10) }
+        XCTAssertGreaterThan(Set(row.map(\.mirrored)).count, 1)
+        XCTAssertGreaterThan(Set(row.map(\.omittedBlade)).count, 3)
+        for tuft in row {
+            XCTAssert((0.78...1.22).contains(tuft.scale))
+            XCTAssert((-7...7).contains(tuft.rotation))
+            XCTAssert((-0.35...0.35).contains(tuft.jitter))
+        }
+    }
+
+    func testFlightStartsAndEndsOnItsPointsAndBowsOut() {
+        let start = CGPoint(x: 0, y: 450), bow = CGPoint(x: 180, y: 330), end = CGPoint(x: 34, y: 260)
+        XCTAssertEqual(PlusCelebration.flightPoint(from: start, bow: bow, to: end, 0), start)
+        XCTAssertEqual(PlusCelebration.flightPoint(from: start, bow: bow, to: end, 1), end)
+        XCTAssertGreaterThan(PlusCelebration.flightPoint(from: start, bow: bow, to: end, 0.75).x, 80,
+                             "clear of the name row's right edge as it passes its height")
+    }
 }
