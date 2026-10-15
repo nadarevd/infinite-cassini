@@ -77,8 +77,20 @@ extension OnboardingV3Flow {
 
     func lateMoved(to step: OnboardingV3Step) {
         if model.player.nowPlaying != nil, step >= .account { model.player.stop() }
-        // Before a location is known the camera pulls back over the city.
+        // The camera goes to where they stand: the planted spot, else the fix
+        // already in hand. Only with neither does it pull back over the city
+        // (it used to do that whenever "Use my location" had not been tapped
+        // yet, so a phone at Yonge and Gerrard saw City Hall).
+        if director.userCoordinate == nil {
+            director.userCoordinate = session.planting.spot ?? model.location.currentCoordinate
+        }
         director.go(to: director.userCoordinate == nil ? .city : step.shot, reduceMotion: reduceMotion)
+        // Already allowed: no prompt to wait for, so take the fix now.
+        let status = model.location.authorizationStatus
+        if step == .plant, session.planting.location == .unasked,
+           status == .authorizedWhenInUse || status == .authorizedAlways {
+            Task { await locate() }
+        }
     }
 
     /// The when-in-use prompt, then a flight to where they stand once its

@@ -6,6 +6,18 @@ extension OnboardingV3Flow {
     /// Under the bar: the seed compass while walking, and a way back to
     /// the beat's view once the map has been moved by hand.
     @ViewBuilder func accessory(_ step: OnboardingV3Step) -> some View {
+        if step == .welcome {
+            // The wordmark (the site's, Web/public/meadow-logo.svg; the app's
+            // `MeadowLogo` set holds the Meadow+ mark), white over space.
+            Image("MeadowWordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 30)
+                .padding(.top, Meadow.Space.xl)
+                .accessibilityLabel("Meadow")
+                .accessibilityAddTraits(.isHeader)
+                .transition(Self.leaveFirst)
+        }
         let recentres = director.isOffShot && (OnboardingV3Step.flyIn...OnboardingV3Step.plant).contains(step)
             && !session.planting.isMovingPin
         HStack(spacing: Meadow.Space.s) {
@@ -51,23 +63,31 @@ extension OnboardingV3Flow {
         }
     }
 
-    /// The walk's one camera: from over the harbour, across the shore, with
+    /// The walk's one camera: from over the harbour, up the walk, with
     /// the whole walk in frame, so the walker and the seed are both seen the
     /// whole way and the camera never has to chase anyone.
     func walkFrame() -> OnboardingV3Pose {
         guard let target = demo.target else { return OnboardingV3Shot.street.pose }
         let middle = OnboardingV3Demo.alongWalk(target.coordinate, metres: -OnboardingV3Demo.walkStart * 0.5)
-        let centre = MockFixtures.offset(middle, east: 0, north: 60)
+        // From the water, looking back up the walk: the seeds' line runs
+        // across the screen, so none hides another, and the walker comes
+        // down toward the camera. The centre sits a little ahead, above the
+        // caption.
+        let heading = Self.lookingUpTheWalk
+        let centre = OnboardingV3Demo.offset(middle, bearing: heading, metres: 60)
         return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 2_800,
-                                pitch: 50, heading: OnboardingV3Demo.walkBearing - 90)
+                                pitch: 50, heading: heading)
     }
+
+    static var lookingUpTheWalk: Double { (OnboardingV3Demo.walkBearing + 180).truncatingRemainder(dividingBy: 360) }
 
     /// Close on the found seed once it opens.
     func foundFrame() -> OnboardingV3Pose {
         guard let target = demo.target else { return OnboardingV3Shot.street.pose }
-        let centre = MockFixtures.offset(target.coordinate, east: 0, north: 40)
+        let heading = Self.lookingUpTheWalk
+        let centre = OnboardingV3Demo.offset(target.coordinate, bearing: heading, metres: 40)
         return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 520,
-                                pitch: 58, heading: OnboardingV3Demo.walkBearing - 90)
+                                pitch: 58, heading: heading)
     }
 
     /// How long the walk takes, start to reveal.
@@ -123,5 +143,30 @@ extension OnboardingV3Flow {
     func collect() {
         guard let id = demo.targetID, demo.collect() else { return }
         play(MarkerBeat(kind: .collected, isReduced: reduceMotion), on: id)
+    }
+
+    /// Back puts a beat as it was when the guest left it going forward: the
+    /// demo undoes what later beats did (`OnboardingV3Demo.rewind`), and the
+    /// camera and the song playing are derived from the beat and the demo,
+    /// never from wherever the later beats left them.
+    func restore(_ step: OnboardingV3Step) {
+        demo.rewind(to: step)
+        if director.isOffShot { director.recentre() }
+        if step >= .plant {
+            lateMoved(to: step)
+            return
+        }
+        switch step {
+        case .walk:
+            let pose = demo.isRevealed ? foundFrame() : walkFrame()
+            withAnimation(.smooth(duration: 1.4)) { director.follow(pose, kind: .street) }
+        default:
+            director.go(to: step.shot, reduceMotion: reduceMotion)
+        }
+        if let target = demo.target, demo.isRevealed, step <= .collect {
+            if model.player.nowPlaying?.id != target.track.id { model.player.play(target.track, from: target) }
+        } else if step <= .flyIn {
+            model.player.stop()
+        }
     }
 }

@@ -89,6 +89,10 @@ struct OnboardingV3Machine: Equatable {
     private(set) var step: OnboardingV3Step = .welcome
     private(set) var direction: Direction = .forward
     private(set) var entry: Entry = .tour
+    /// The beats visited on the way here, so Back returns to the beat the
+    /// guest actually came from: after Skip, the song beat goes back to the
+    /// fly-in it was skipped from, not to a collect that never happened.
+    private var trail: [OnboardingV3Step] = []
 
     /// True from "Continue with Apple" on the welcome, or once Apple or
     /// email made the account on the account beat.
@@ -116,22 +120,24 @@ struct OnboardingV3Machine: Equatable {
 
     mutating func advance() {
         guard let next = OnboardingV3Step(rawValue: step.rawValue + 1) else { return }
-        move(to: next, .forward)
+        move(to: next)
     }
 
     mutating func back() {
-        guard step.allowsBack, let previous = OnboardingV3Step(rawValue: step.rawValue - 1) else { return }
-        move(to: previous, .back)
+        guard step.allowsBack, let previous = trail.popLast() else { return }
+        step = previous
+        direction = .back
     }
 
     /// Skip leaves the demo world for the song beat; elsewhere it does nothing.
     mutating func skip() {
         guard step.showsSkip else { return }
-        move(to: .song, .forward)
+        move(to: .song)
     }
 
-    private mutating func move(to target: OnboardingV3Step, _ direction: Direction) {
+    private mutating func move(to target: OnboardingV3Step) {
+        trail.append(step)
         step = target
-        self.direction = direction
+        direction = .forward
     }
 }

@@ -43,6 +43,19 @@ final class OnboardingV3Tests: XCTestCase {
         XCTAssertEqual(machine.direction, .forward)
     }
 
+    func testBackReturnsToTheBeatItCameFrom() {
+        var machine = OnboardingV3Machine()
+        machine.start(.tour)
+        machine.skip()
+        XCTAssertEqual(machine.step, .song)
+        machine.back()
+        XCTAssertEqual(machine.step, .flyIn, "after Skip, Back is the beat that was skipped from")
+        machine.advance(); machine.advance(); machine.advance(); machine.advance()
+        XCTAssertEqual(machine.step, .plant)
+        machine.back(); machine.back()
+        XCTAssertEqual(machine.step, .collect)
+    }
+
     func testSkipLeavesTheDemoForTheSongBeat() {
         XCTAssertEqual(OnboardingV3Step.allCases.filter(\.showsSkip).map(\.rawValue), Array(2...4))
         var machine = OnboardingV3Machine()

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The sky behind the welcome globe, and the clouds of the dive.
+/// The sky of the dive: what the clouds close into on the way down from
+/// the welcome's globe.
 ///
 /// It replaced a fisheye Metal sky (the site's hero) that drew a rainbow noon
 /// in light mode and a starry night in dark mode: next to a daylit globe and
@@ -26,6 +27,45 @@ struct OnboardingV3Sky: View {
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
+}
+
+/// Space behind the welcome globe, the same in both appearances: MapKit's
+/// own black around the Earth, deepening to a night blue at the foot of the
+/// screen where the buttons stand, and a few fixed stars. The stars are
+/// drawn once, from fixed positions, and never twinkle: the globe is what
+/// moves.
+struct OnboardingV3Space: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.black, Color(red: 0.02, green: 0.03, blue: 0.08),
+                                    Color(red: 0.04, green: 0.07, blue: 0.16)],
+                           startPoint: .top, endPoint: .bottom)
+            Canvas { context, size in
+                for star in Self.stars {
+                    let rect = CGRect(x: star.across * size.width, y: star.down * size.height,
+                                      width: star.size, height: star.size)
+                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(star.brightness)))
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private struct Star { var across, down, size, brightness: Double }
+
+    /// A fixed scatter (a small linear congruential sequence), so the sky
+    /// is the same on every launch and in every screenshot.
+    private static let stars: [Star] = {
+        var seed: UInt64 = 0x5EED
+        func next() -> Double {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(seed >> 33) / Double(UInt32.max >> 1)
+        }
+        return (0..<90).map { _ in
+            Star(across: next(), down: next() * 0.8, size: 0.8 + next() * 1.4, brightness: 0.25 + next() * 0.5)
+        }
+    }()
 }
 
 struct OnboardingV3SkyColours {

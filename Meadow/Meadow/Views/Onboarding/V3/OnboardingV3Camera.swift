@@ -73,12 +73,7 @@ struct OnboardingV3Shot: Equatable {
 /// One move of the camera: either a flight through eased samples, or (with
 /// Reduce Motion) a cut hidden behind a cross-fade.
 struct OnboardingV3Flight: Equatable {
-    enum Style: Equatable {
-        case fly, crossfade
-        /// The welcome's slow turn of the globe: linear, and long enough
-        /// that it never visibly ends.
-        case drift
-    }
+    enum Style: Equatable { case fly, crossfade }
 
     var style: Style
     var duration: Double
@@ -87,24 +82,6 @@ struct OnboardingV3Flight: Equatable {
     var end: OnboardingV3Pose
 
     static let crossfadeDuration = 0.5
-
-    /// The welcome globe's spin: degrees a second, so the whole Earth (and
-    /// every seed on it) comes round in a minute and a half.
-    static let spinSpeed = 4.0
-    /// One leg of the spin. The globe turns in legs that never cross the
-    /// antimeridian, because keyframes between 179 and -179 interpolate the
-    /// long way round and would whip the globe backwards.
-    static let spinLeg = 30.0
-
-    /// The next leg of the welcome globe's spin, westward (the globe turns
-    /// the way the Earth does), ending at -180 at the latest.
-    static func drift(from start: OnboardingV3Pose) -> Self {
-        var begin = start
-        if begin.longitude <= -179.999 { begin.longitude = 180 }
-        var end = begin
-        end.longitude = max(begin.longitude - spinLeg, -180)
-        return Self(style: .drift, duration: (begin.longitude - end.longitude) / spinSpeed, waypoints: [], end: end)
-    }
 
     /// Plans the move from wherever the camera is now.
     ///
@@ -140,13 +117,9 @@ struct OnboardingV3Flight: Equatable {
     /// interpolated in log space so a zoom of four orders of magnitude feels
     /// even rather than all happening in the last frame.
     func samples(from start: OnboardingV3Pose, count: Int = 30) -> [OnboardingV3Pose] {
-        var start = start
-        // MapKit reports the antimeridian as either sign; a leg starts on the
-        // side it is heading away from.
-        if style == .drift, start.longitude <= -179.999, end.longitude > 0 { start.longitude = 180 }
         let legs = [start] + waypoints + [end]
         return (1...count).map { index in
-            let eased = style == .drift ? Double(index) / Double(count) : Self.ease(Double(index) / Double(count))
+            let eased = Self.ease(Double(index) / Double(count))
             let scaled = eased * Double(legs.count - 1)
             let leg = min(Int(scaled), legs.count - 2)
             return Self.mix(legs[leg], legs[leg + 1], scaled - Double(leg))
@@ -208,13 +181,13 @@ final class OnboardingV3CameraDirector {
     /// Moves to `kind`. Asking for the shot already held does nothing.
     func go(to kind: OnboardingV3Shot.Kind, reduceMotion: Bool) {
         let next = target(for: kind)
-        guard next != shot || flight?.style == .drift else { return }
+        guard next != shot else { return }
         let plan = OnboardingV3Flight.plan(from: shot.pose, to: next, reduceMotion: reduceMotion)
         shot = next
         flight = plan
         flightID += 1
         switch plan.style {
-        case .fly, .drift: break
+        case .fly: break
         case .crossfade:
             let id = flightID
             isVeiled = true
@@ -269,23 +242,12 @@ final class OnboardingV3CameraDirector {
         _ = try? await MKMapSnapshotter(options: options).start()
     }
 
-    /// Starts the welcome globe's spin. A later move starts from wherever
-    /// the spin has got to.
-    func drift() {
-        guard shot.kind == .globe else { return }
-        flight = .drift(from: shot.pose)
-        flightID += 1
-    }
-
-    /// Called when a spin leg ends: the next one starts where it stopped,
-    /// so the globe turns for as long as the welcome is up.
-    func continueDrift(_ id: Int) {
-        guard id == flightID, let flight, flight.style == .drift, shot.kind == .globe else { return }
-        var end = flight.end
-        if end.longitude <= -180 { end.longitude = 180 }
-        shot.pose = end
-        position = .camera(end.camera)
-        drift()
+    /// The welcome globe turned (by its spin or a finger) to `pose`. Put
+    /// down whole each frame, so a later move starts from wherever it got to.
+    func turnGlobe(to pose: OnboardingV3Pose) {
+        guard shot.kind == .globe, flight == nil else { return }
+        shot.pose = pose
+        position = .camera(pose.camera)
     }
 
     // MARK: - The dive

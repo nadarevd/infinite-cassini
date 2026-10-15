@@ -171,3 +171,14 @@ disagree, the code wins and you fix this file.
   (or from `PendingProfileDraft` after email confirmation), the answer
   silently, the invite code with a toast.
 
+
+## Onboarding v3
+
+- Back returns to the beat the guest came from (`OnboardingV3Machine`'s
+  trail), shown as it was left going forward: the demo undoes only what later
+  beats did (`OnboardingV3Demo.rewind`), and the camera and the song playing
+  are derived from the beat and the demo (`OnboardingV3Flow.restore`), never
+  left where a later beat put them.
+- The welcome globe moves only through `OnboardingV3Spin` (a velocity that
+  relaxes toward the slow turn), driven once a frame; never keyframe a motion
+  a finger can interrupt.

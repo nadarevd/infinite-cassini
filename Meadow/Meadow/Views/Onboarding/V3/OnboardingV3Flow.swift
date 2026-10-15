@@ -9,6 +9,7 @@ struct OnboardingV3Flow: View {
     // Internal, not private: beats 6 to 9 live in `OnboardingV3Flow+Late`.
     @Environment(AppModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @AppStorage(OnboardingV3Flag.serifKey) private var serif = OnboardingV3Flow.defaultSerif
     @State var machine = OnboardingV3Machine()
     @State var director = OnboardingV3CameraDirector()
@@ -77,12 +78,6 @@ struct OnboardingV3Flow: View {
             Button("OK") { session.failure = nil }
         } message: { Text(session.failure ?? "") }
         .task { await prepare() }
-        .task {
-            // Started from `onAppear` the spin's first trigger reached the map
-            // before its animator was attached, and the globe stood still.
-            try? await Task.sleep(for: .seconds(0.4))
-            if !reduceMotion { director.drift() }
-        }
         .onAppear {
             if OnboardingV3Flag.takeReplay(), model.me != nil { machine.replaying() }
         }
@@ -121,6 +116,9 @@ struct OnboardingV3Flow: View {
             }
         }
         .padding(.bottom, Meadow.Space.s)
+        // The welcome is the Earth in space, dark in either appearance, so
+        // its words and buttons take the dark appearance too.
+        .environment(\.colorScheme, step == .welcome ? .dark : scheme)
     }
 
     // MARK: - Foreground (the only thing that changes)
@@ -173,13 +171,6 @@ struct OnboardingV3Flow: View {
         // The world stays in view at the largest sizes: a caption that filled
         // the screen would bury the map it is about.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        // Over the welcome's bright sky the caption sits in a soft haze, the
-        // way the site's hero text sits in its mist; no card.
-        .background {
-            if step == .welcome {
-                Capsule().fill(Meadow.paper.opacity(0.6)).blur(radius: 28)
-            }
-        }
     }
 
     @ViewBuilder private func callToAction(_ step: OnboardingV3Step) -> some View {
@@ -270,6 +261,10 @@ struct OnboardingV3Flow: View {
     }
 
     private func moved(from old: OnboardingV3Step, to new: OnboardingV3Step) {
+        if machine.direction == .back {
+            restore(new)
+            return
+        }
         if new >= .plant {
             lateMoved(to: new)
             return
@@ -318,7 +313,8 @@ struct OnboardingV3Flow: View {
 extension OnboardingV3Flow {
     /// `MEADOW_AUTOPILOT=onboarding-v3`: walks every beat for recordings,
     /// doing what a person would: tap a mystery, hold to walk, collect,
-    /// search and pick a song, one step back, then plant, make the (mock)
+    /// search and pick a song, a step back from the garden and from the
+    /// plant, then plant, make the (mock)
     /// account, skip notifications and land.
     private func runAutopilot() async {
         guard Autopilot.scene == .onboardingV3 else { return }
@@ -335,6 +331,14 @@ extension OnboardingV3Flow {
         await wait(2)
         collect()
         await wait(2.5)
+        // Back shows the walk as it was left, the seed open on the map;
+        // forward again collects it again.
+        machine.back()
+        await wait(3)
+        machine.advance()
+        await wait(1.5)
+        collect()
+        await wait(2)
         machine.advance()
         // The song step types and picks on its own (`OnboardingV3SongSheet`).
         await wait(10)
