@@ -30,12 +30,23 @@ struct OnboardingV3World: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Where the spinning globe faces, for fading its seeds at the limb.
     @State private var globeFace = OnboardingV3GlobeFace()
+    @State private var globe = OnboardingV3GlobeDriver(pose: OnboardingV3Shot.globe.pose)
+    /// The drag's last translation, to turn the globe by each change.
+    @State private var lastDrag: CGSize?
 
     /// The welcome's globe is the satellite style: only it draws the whole
     /// Earth as a sphere at MapKit's furthest zoom (the standard style stays
-    /// a flat map there). The disc is cut at its limb, so the sky meets the
-    /// atmosphere and space never shows; the seeds fade before the edge.
+    /// a flat map there). Its diameter, as a share of the map's width.
     static let discShare: CGFloat = 0.775
+
+    /// The globe sits in space, not in a sky. A blue sky cut to the globe's
+    /// limb never fitted: MapKit draws space and stars around its Earth, so a
+    /// ring of stars showed between atmosphere and sky, and the cut clipped
+    /// seeds standing near the edge. Space is what is really there, so the
+    /// welcome is space: the map's own black fades into the backdrop's well
+    /// outside the atmosphere, and nothing that stands on the globe is cut.
+    /// The clouds of the dive are then the descent into the air.
+    static let fadeStart: CGFloat = 0.86
 
     /// The globe holds until the camera is put down behind the veil, so the
     /// map's frame, mask and style change only where nobody can see them.
@@ -50,7 +61,7 @@ struct OnboardingV3World: View {
             let disc = size.width * Self.discShare
             let lift = -size.height * 0.13
             ZStack {
-                OnboardingV3Sky()
+                if showsGlobe { OnboardingV3Space().transition(.opacity) }
                 map
                     // A square the phone's width on the welcome: MapKit fits its
                     // most distant globe to the view, and in a tall view that
@@ -61,10 +72,10 @@ struct OnboardingV3World: View {
                     .mask {
                         if showsGlobe {
                             Circle()
-                                .fill(RadialGradient(stops: [.init(color: .black, location: 0.94),
+                                .fill(RadialGradient(stops: [.init(color: .black, location: Self.fadeStart),
                                                              .init(color: .clear, location: 1)],
-                                                     center: .center, startRadius: 0, endRadius: disc / 2))
-                                .frame(width: disc, height: disc)
+                                                     center: .center, startRadius: 0, endRadius: size.width / 2))
+                                .frame(width: size.width, height: size.width)
                                 .offset(y: lift)
                                 .frame(width: size.width, height: size.height)
                         } else {
@@ -73,6 +84,16 @@ struct OnboardingV3World: View {
                     }
                     .scaleEffect(diveScale, anchor: UnitPoint(x: 0.5, y: 0.5 + lift / size.height))
                     .ignoresSafeArea()
+                if showsGlobe {
+                    // The map takes no gestures on the welcome; this does, so
+                    // the spin, a drag and a pinch are one motion it owns.
+                    Color.clear
+                        .frame(width: disc, height: disc)
+                        .contentShape(Circle())
+                        .gesture(spinDrag(radius: disc / 2).simultaneously(with: spinPinch))
+                        .offset(y: lift)
+                        .accessibilityHidden(true)
+                }
                 if mine.planting.isMovingPin {
                     // The map moves under a fixed pin, as in Maps.
                     OnboardingV3MySeed(track: mine.track)
@@ -100,7 +121,50 @@ struct OnboardingV3World: View {
             .animation(.easeInOut(duration: 1.2), value: skyFades)
         }
         .ignoresSafeArea()
+        .onAppear(perform: startSpin)
+        .onChange(of: showsGlobe) { _, shows in if !shows { globe.stop() } }
+        .onDisappear { globe.stop() }
     }
+
+    private func startSpin() {
+        guard showsGlobe else { return }
+        globe.spin.turns = !reduceMotion
+        globe.start { pose in
+            director.turnGlobe(to: pose)
+            globeFace.centre = pose.coordinate
+        }
+    }
+
+    private func spinDrag(radius: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let previous = lastDrag ?? .zero
+                if lastDrag == nil { globe.spin.grab() }
+                lastDrag = value.translation
+                let scale = OnboardingV3Spin.degreesPerPoint(radius: radius * zoom)
+                globe.spin.drag(east: (value.translation.width - previous.width) * scale,
+                                south: (value.translation.height - previous.height) * scale)
+                director.turnGlobe(to: globe.spin.pose)
+                globeFace.centre = globe.spin.pose.coordinate
+            }
+            .onEnded { value in
+                lastDrag = nil
+                let scale = OnboardingV3Spin.degreesPerPoint(radius: radius * zoom)
+                globe.spin.release(east: value.velocity.width * scale, south: value.velocity.height * scale)
+            }
+    }
+
+    private var spinPinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                globe.spin.zoom(value.magnification)
+                director.turnGlobe(to: globe.spin.pose)
+            }
+            .onEnded { _ in globe.spin.endZoom() }
+    }
+
+    /// How much bigger than at rest a pinch has made the globe.
+    private var zoom: CGFloat { OnboardingV3Shot.globe.pose.distance / globe.spin.pose.distance }
 
     /// The globe swells toward the camera as the clouds close over it.
     private var diveScale: CGFloat {
@@ -164,10 +228,6 @@ struct OnboardingV3World: View {
             director.settled(at: OnboardingV3Pose(context.camera))
             if mine.planting.isMovingPin { onPinMoved(context.camera.centerCoordinate) }
         }
-        .onMapCameraChange(frequency: .continuous) { context in
-            // Only the globe's seeds read this, and only on the welcome.
-            if showsGlobe { globeFace.centre = context.camera.centerCoordinate }
-        }
         .mapCameraKeyframeAnimator(trigger: director.flightID) { initial in
             let start = OnboardingV3Pose(initial)
             let flight = director.flight ?? .init(style: .crossfade, duration: 0.01, waypoints: [], end: start)
@@ -189,10 +249,8 @@ struct OnboardingV3World: View {
         .task(id: director.flightID) {
             guard let flight = director.flight, flight.style != .crossfade else { return }
             let id = director.flightID
-            // A spin leg hands straight on to the next; a little early, so
-            // the globe never comes to rest between legs.
-            try? await Task.sleep(for: .seconds(flight.duration + (flight.style == .drift ? -0.02 : 0.05)))
-            if flight.style == .drift { director.continueDrift(id) } else { director.land(id) }
+            try? await Task.sleep(for: .seconds(flight.duration + 0.05))
+            director.land(id)
         }
     }
 
@@ -221,7 +279,7 @@ final class OnboardingV3GlobeFace {
 }
 
 /// A seed on the spinning globe. It fades and sinks as it turns toward the
-/// limb, so no marker is ever cut by the edge of the sphere or the disc; it
+/// limb, so no marker is ever seen standing off the edge of the sphere; it
 /// rises again as it comes round.
 struct OnboardingV3GlobeSeed: View {
     var cover: String

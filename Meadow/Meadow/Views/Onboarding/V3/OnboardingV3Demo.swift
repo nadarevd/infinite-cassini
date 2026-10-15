@@ -78,18 +78,45 @@ struct OnboardingV3Demo: Equatable {
 
     mutating func choose(_ track: MusicTrack?) { chosenTrack = track }
 
+    /// Back to `step` as the guest left it going forward, undoing what the
+    /// later beats did: the fly-in has nothing chosen or walked yet, and the
+    /// walk has its seed open but not yet collected. Choices made on or
+    /// before `step` (the song, the found seed's song) stay.
+    mutating func rewind(to step: OnboardingV3Step) {
+        if step <= .flyIn {
+            targetID = nil
+            remaining = Self.walkStart
+            isRevealed = false
+        }
+        if step <= .walk { isCollected = false }
+    }
+
+    /// Every seed the walker stands within the reveal radius of, by real
+    /// distance. The walk is laid out so this is only ever the target.
+    func seedsInReach() -> [Seed] {
+        guard let here = walker().map({ CLLocation(latitude: $0.latitude, longitude: $0.longitude) }) else {
+            return []
+        }
+        return seeds.filter {
+            here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) <= Self.revealRadius + 0.5
+        }
+    }
+
     /// Gives the first seed the real catalog song, once it is found.
     mutating func useTrack(_ track: MusicTrack) {
         guard !seeds.isEmpty else { return }
         seeds[0].track = track
     }
 
-    /// The bearing of the walk: along the shore, which runs east-north-east
-    /// past the garden, so the walker never crosses water.
-    static let walkBearing: Double = 70
+    /// The bearing of the walk: down from Queens Quay to the shore, across
+    /// the line the seeds stand on. It used to run along the shore, through
+    /// the other seeds: walking to one left the walker 20 m from its
+    /// neighbour, which stayed a mystery inside the 50 m that opens it.
+    /// Across the line, the walk ends 86 m from the nearest other seed.
+    static let walkBearing: Double = 160
 
-    /// Where the walker stands: on the line from the start (down the shore,
-    /// west-south-west of the seed) to the seed, `remaining` metres out.
+    /// Where the walker stands: on the line from the start (inland,
+    /// north-north-west of the seed) to the seed, `remaining` metres out.
     func walker() -> CLLocationCoordinate2D? {
         guard let target else { return nil }
         return Self.alongWalk(target.coordinate, metres: -remaining)
@@ -97,7 +124,12 @@ struct OnboardingV3Demo: Equatable {
 
     /// `metres` from `point` along the walk's bearing (negative: back down it).
     static func alongWalk(_ point: CLLocationCoordinate2D, metres: Double) -> CLLocationCoordinate2D {
-        let angle = walkBearing * .pi / 180
+        offset(point, bearing: walkBearing, metres: metres)
+    }
+
+    /// `metres` from `point` toward `bearing` (degrees from north).
+    static func offset(_ point: CLLocationCoordinate2D, bearing: Double, metres: Double) -> CLLocationCoordinate2D {
+        let angle = bearing * .pi / 180
         return MockFixtures.offset(point, east: metres * sin(angle), north: metres * cos(angle))
     }
 
@@ -113,6 +145,7 @@ struct OnboardingV3Demo: Equatable {
         // Spread along the garden, which follows the shore east-north-east,
         // 70 m apart: at the fly-in's camera that is a clear gap between
         // markers, so each one can be tapped, and all four stay on screen.
+        // The walk comes in across this line (`walkBearing`), never along it.
         Place(east: -33, north: -12, skin: "glossy"),
         Place(east: -99, north: -36, skin: "cherry-blossom"),
         Place(east: 33, north: 12, skin: "liquid-glass"),
