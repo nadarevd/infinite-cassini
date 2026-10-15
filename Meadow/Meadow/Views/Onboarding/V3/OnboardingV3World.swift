@@ -188,6 +188,13 @@ struct OnboardingV3World: View {
 
     private var showsDemo: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.collect).contains(step) }
 
+    /// Where the falling seed lands: the map's own projection of the
+    /// first demo seed, once the street camera is down behind the clouds.
+    private func projectLanding(_ proxy: MapProxy) {
+        guard director.dive != .idle, !showsGlobe, let seed = demo.seeds.first else { return }
+        landing = proxy.convert(seed.coordinate, to: .local)
+    }
+
     private var map: some View {
         @Bindable var director = director
         let modes: MapInteractionModes = mine.planting.isMovingPin ? [.pan]
@@ -239,9 +246,7 @@ struct OnboardingV3World: View {
             liveCamera.cameraSettled(heading: context.camera.heading)
             director.settled(at: OnboardingV3Pose(context.camera))
             if mine.planting.isMovingPin { onPinMoved(context.camera.centerCoordinate) }
-            if director.dive != .idle, !showsGlobe, let seed = demo.seeds.first {
-                landing = proxy.convert(seed.coordinate, to: .local)
-            }
+            projectLanding(proxy)
         }
         .mapCameraKeyframeAnimator(trigger: director.flightID) { initial in
             let start = OnboardingV3Pose(initial)

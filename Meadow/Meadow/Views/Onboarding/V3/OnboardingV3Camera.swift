@@ -57,12 +57,15 @@ struct OnboardingV3Shot: Equatable {
     /// 9 km, as before, the city was a flat map.
     static let city = Self(kind: .city, pose: .init(latitude: 43.6475, longitude: -79.3835,
                                                    distance: 2_800, pitch: 55, heading: 340))
-    /// The Toronto Music Garden from over the harbour, looking north across
-    /// it to the towers: the garden runs across the frame along the shore,
-    /// open ground, so no building stands between the camera and a seed.
-    static let street = Self(kind: .street, pose: .init(latitude: OnboardingV3Demo.centre.latitude + 0.0003,
-                                                       longitude: OnboardingV3Demo.centre.longitude + 0.0002,
-                                                       distance: 760, pitch: 58, heading: 352))
+    /// The Toronto Music Garden from over the harbour, looking square
+    /// across the seed line (inland, toward the towers): centred on the
+    /// seeds' middle, so the line runs straight across the frame, far
+    /// enough back that all four clear the screen edges on an iPhone SE.
+    static let street = Self(kind: .street, pose: .init(latitude: OnboardingV3Demo.seedsMiddle.latitude,
+                                                       longitude: OnboardingV3Demo.seedsMiddle.longitude,
+                                                       distance: streetDistance, pitch: 58,
+                                                       heading: OnboardingV3Demo.inlandBearing))
+    static let streetDistance: Double = 1_000
 
     static func user(_ coordinate: CLLocationCoordinate2D) -> Self {
         Self(kind: .user, pose: .init(latitude: coordinate.latitude, longitude: coordinate.longitude,

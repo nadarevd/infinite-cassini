@@ -135,6 +135,12 @@ struct OnboardingV3DiveVeil: View {
                         .offset(x: width * cloud.across + away, y: height * cloud.down)
                         .opacity(closed ? (cloud.width < 1 ? 0.8 : 0.95) : 0)
                 }
+            }
+            .frame(width: width, height: height)
+            // Over the clouds, not among them: the banks are wider than the
+            // screen, so inside their stack the seed's position is measured
+            // from a point left of the screen's edge and it lands wide.
+            .overlay {
                 // The seed the guest is about to find falls through the
                 // clouds and lands on its own spot: as they part, the map's
                 // marker stands exactly under it, and it fades into that.
@@ -148,7 +154,6 @@ struct OnboardingV3DiveVeil: View {
                         .animation(.smooth(duration: 0.5), value: landing)
                 }
             }
-            .frame(width: width, height: height)
             .animation(cloudAnimation, value: dive)
         }
         .ignoresSafeArea()
