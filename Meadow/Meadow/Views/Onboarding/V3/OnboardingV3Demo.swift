@@ -282,14 +282,15 @@ struct OnboardingV3Demo: Equatable {
 
     private static let layout = [
         // A line along the garden near its water's-edge trail, parallel to
-        // the shore, 80 m apart: at the fly-in's camera the decorated skins
-        // (the cherry blossom's petals) clear their neighbours, each can be
-        // tapped, and all four stay on screen. West to east: the first
-        // seed (the one that falls through the clouds) is the west end,
-        // nearest the walk's start; the cherry blossom is the east end.
-        Place(east: -100, north: -23, skin: "glossy"),
-        Place(east: 140, north: 8.2, skin: "cherry-blossom"),
+        // the shore, 80 m apart, so the decorated skins (the cherry
+        // blossom's petals) clear their neighbours and each can be tapped.
+        // West to east: glossy, liquid glass, vinyl, cherry blossom. The
+        // first seed listed (the one that falls through the clouds and the
+        // default walk target) is liquid glass, near the middle of the
+        // street shot, so it never lands at the screen's edge.
         Place(east: -20, north: -12.6, skin: "liquid-glass"),
+        Place(east: 140, north: 8.2, skin: "cherry-blossom"),
+        Place(east: -100, north: -23, skin: "glossy"),
         Place(east: 60, north: -2.2, skin: "vinyl")
     ]
 
@@ -312,4 +313,13 @@ struct OnboardingV3Demo: Equatable {
 extension OnboardingV3Demo {
     /// The rustle patch beyond the demo seeds, at the garden's east end.
     static let rustleCentre = MockFixtures.offset(centre, east: 170, north: 40)
+}
+
+extension OnboardingV3Demo {
+    /// The middle of the demo seeds' bounding box, where the street shot looks.
+    static let seedsMiddle: CLLocationCoordinate2D = {
+        let lats = fixtureSeeds.map(\.latitude), lons = fixtureSeeds.map(\.longitude)
+        return CLLocationCoordinate2D(latitude: ((lats.min() ?? 0) + (lats.max() ?? 0)) / 2,
+                                      longitude: ((lons.min() ?? 0) + (lons.max() ?? 0)) / 2)
+    }()
 }

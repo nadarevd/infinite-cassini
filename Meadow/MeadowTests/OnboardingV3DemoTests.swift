@@ -144,6 +144,17 @@ final class OnboardingV3DemoTests: XCTestCase {
         }
     }
 
+    func testFallingSeedAndDefaultTargetIsAMiddleSeed() {
+        let seeds = OnboardingV3Demo.fixtureSeeds
+        let west = seeds.sorted { $0.longitude < $1.longitude }
+        let first = try? XCTUnwrap(seeds.first)
+        XCTAssertNotEqual(first?.id, west.first?.id, "not the west end")
+        XCTAssertNotEqual(first?.id, west.last?.id, "not the east end")
+        var demo = OnboardingV3Demo()
+        demo.targetNearest()
+        XCTAssertEqual(demo.targetID, first?.id)
+    }
+
     private static func metres(_ from: CLLocationCoordinate2D, _ end: CLLocationCoordinate2D) -> Double {
         CLLocation(latitude: from.latitude, longitude: from.longitude)
             .distance(from: CLLocation(latitude: end.latitude, longitude: end.longitude))
