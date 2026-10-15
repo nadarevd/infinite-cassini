@@ -76,7 +76,7 @@ final class OnboardingV3Tests: XCTestCase {
     }
 
     func testCameraShotsPerBeat() {
-        XCTAssertEqual(OnboardingV3Step.welcome.shot, .globe)
+        XCTAssertEqual(OnboardingV3Step.welcome.shot, .city)
         let street: [OnboardingV3Step] = [.flyIn, .walk, .collect, .song]
         let user: [OnboardingV3Step] = [.plant, .account, .notifications, .land]
         XCTAssertTrue(street.allSatisfy { $0.shot == .street })
@@ -84,14 +84,6 @@ final class OnboardingV3Tests: XCTestCase {
     }
 
     // MARK: - Flights
-
-    func testGlobeToStreetDivesOverTheCity() {
-        let flight = OnboardingV3Flight.plan(from: OnboardingV3Shot.globe.pose, to: .street, reduceMotion: false)
-        XCTAssertEqual(flight.style, .fly)
-        XCTAssertEqual(flight.waypoints, [OnboardingV3Shot.city.pose])
-        XCTAssertEqual(flight.end, OnboardingV3Shot.street.pose)
-        XCTAssertEqual(flight.duration, 3.0)
-    }
 
     func testFarStreetsClimbAndNearStreetsFlyStraight() {
         let far = OnboardingV3Shot.user(.init(latitude: 45.50, longitude: -73.57)) // Montreal
@@ -106,13 +98,14 @@ final class OnboardingV3Tests: XCTestCase {
     }
 
     func testReduceMotionCrossFades() {
-        let flight = OnboardingV3Flight.plan(from: OnboardingV3Shot.globe.pose, to: .street, reduceMotion: true)
+        let flight = OnboardingV3Flight.plan(from: OnboardingV3Shot.city.pose, to: .street, reduceMotion: true)
         XCTAssertEqual(flight.style, .crossfade)
         XCTAssertTrue(flight.waypoints.isEmpty)
     }
 
     func testSamplesEaseAndZoomInLogSpace() {
-        let start = OnboardingV3Shot.globe.pose
+        var start = OnboardingV3Shot.street.pose
+        start.distance = 1_000_000
         let flight = OnboardingV3Flight.plan(from: start, to: .street, reduceMotion: false)
         let samples = flight.samples(from: start, count: 30)
         XCTAssertEqual(samples.count, 30)
@@ -120,8 +113,8 @@ final class OnboardingV3Tests: XCTestCase {
         XCTAssertEqual(samples.last?.latitude ?? 0, flight.end.latitude, accuracy: 1e-9)
         let distances = samples.map(\.distance)
         XCTAssertEqual(distances, distances.sorted(by: >), "a dive only ever descends")
-        // Halfway through the time the camera is at the city, not still in orbit.
-        XCTAssertEqual(samples[14].distance, OnboardingV3Shot.city.pose.distance, accuracy: 30_000)
+        // Halfway through the time the camera is halfway in log space, not still up high.
+        XCTAssertEqual(samples[14].distance, sqrt(1_000_000 * flight.end.distance), accuracy: 5_000)
     }
 
     func testHeadingTurnsTheShortWay() {
@@ -136,11 +129,10 @@ final class OnboardingV3Tests: XCTestCase {
 
     func testDirectorFliesOncePerNewShot() {
         let director = OnboardingV3CameraDirector()
-        XCTAssertEqual(director.shot.kind, .globe)
+        XCTAssertEqual(director.shot.kind, .city, "the welcome waits over Toronto")
         director.go(to: .street, reduceMotion: false)
         XCTAssertEqual(director.flightID, 1)
         XCTAssertEqual(director.shot, .street)
-        XCTAssertEqual(director.flight?.waypoints.count, 1)
         director.go(to: .street, reduceMotion: false)
         XCTAssertEqual(director.flightID, 1, "the shot already held does not fly")
     }
@@ -162,7 +154,7 @@ final class OnboardingV3Tests: XCTestCase {
         director.go(to: .street, reduceMotion: false)
         director.go(to: .user, reduceMotion: false)
         director.land(1)
-        XCTAssertEqual(director.position.camera?.distance, OnboardingV3Shot.globe.pose.distance,
+        XCTAssertEqual(director.position.camera?.distance, OnboardingV3Shot.city.pose.distance,
                        "a stale flight does not move the resting camera")
         director.land(2)
         XCTAssertEqual(director.position.camera?.distance, 600)

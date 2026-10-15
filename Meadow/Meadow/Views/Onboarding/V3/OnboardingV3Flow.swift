@@ -10,7 +10,6 @@ struct OnboardingV3Flow: View {
     // Internal, not private: beats 6 to 9 live in `OnboardingV3Flow+Late`.
     @Environment(AppModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(OnboardingV3Flag.serifKey) private var serif = OnboardingV3Flow.defaultSerif
     @State var machine = OnboardingV3Machine()
@@ -24,6 +23,9 @@ struct OnboardingV3Flow: View {
     /// "Log in" opens the existing sign-in page; there is no tour on it.
     @State var showsLogIn = false
     @State var session = OnboardingV3Session()
+    /// The guest's city, for the welcome's drum to land on: only when
+    /// location is already allowed; the welcome never asks for it.
+    @State private var homeCity: String?
     @Namespace var thread
 
     var body: some View {
@@ -52,6 +54,12 @@ struct OnboardingV3Flow: View {
                 .ignoresSafeArea()
                 .opacity(step == .account ? 1 : 0)
                 .allowsHitTesting(step == .account)
+            if step == .welcome {
+                OnboardingV3WelcomePanel(homeCity: homeCity, onApple: { machine.start(.apple) },
+                                         onTour: { act(.welcome) }, onLogIn: { showsLogIn = true })
+                    .padding(.bottom, Meadow.Space.s)
+                    .transition(Self.leaveFirst)
+            } else {
             VStack(spacing: 0) {
                 OnboardingV3Chrome(step: step, back: { machine.back() }, skip: { machine.skip() })
                 if step == .account {
@@ -61,6 +69,7 @@ struct OnboardingV3Flow: View {
                 } else {
                     beat(step)
                 }
+            }
             }
         }
         .gesture(backSwipe, including: step.allowsBack ? .all : .subviews)
@@ -87,6 +96,7 @@ struct OnboardingV3Flow: View {
             Button("OK") { session.failure = nil }
         } message: { Text(session.failure ?? "") }
         .task { await prepare() }
+        .task { await findHomeCity() }
         .onAppear {
             model.analytics.log(.onboardingStarted, ["flow": .string("v3")])
             model.analytics.log(Self.funnel.moved(from: nil, to: "\(machine.step)", forward: true))
@@ -121,15 +131,8 @@ struct OnboardingV3Flow: View {
                     .id(step)
                     .transition(stepTransition)
             }
-            if step == .welcome {
-                welcomeActions.transition(Self.leaveFirst)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            }
         }
         .padding(.bottom, Meadow.Space.s)
-        // The welcome is the Earth in space, dark in either appearance, so
-        // its words and buttons take the dark appearance too.
-        .environment(\.colorScheme, step == .welcome ? .dark : scheme)
     }
 
     // MARK: - Foreground (the only thing that changes)
@@ -205,18 +208,6 @@ struct OnboardingV3Flow: View {
         case .song: demo.chosenTrack == nil ? "Choose later" : "Plant this song"
         default: step.callToAction
         }
-    }
-
-    private var welcomeActions: some View {
-        VStack(spacing: Meadow.Space.s) {
-            AppleSignInButton(onFinished: { machine.start(.apple) }, adaptsToScheme: true)
-            Button("I have an account. Log in") { showsLogIn = true }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Meadow.link)
-                .frame(height: 44)
-        }
-        .padding(.horizontal, Meadow.margin)
-        .padding(.top, Meadow.Space.s)
     }
 
     /// Text never overlaps: the old caption and button leave quickly, and
@@ -364,6 +355,15 @@ struct OnboardingV3Flow: View {
         var points = [CLLocationCoordinate2D](repeating: .init(), count: line.pointCount)
         line.getCoordinates(&points, range: NSRange(location: 0, length: line.pointCount))
         return points
+    }
+
+    /// One reverse geocode of a fix already in hand, never a prompt.
+    private func findHomeCity() async {
+        let status = model.location.authorizationStatus
+        guard status == .authorizedWhenInUse || status == .authorizedAlways,
+              let here = model.location.currentCoordinate else { return }
+        let places = await model.placeResolver.places(at: here)
+        homeCity = places.last { $0.level == .city }?.name
     }
 
     private static var defaultSerif: Bool {

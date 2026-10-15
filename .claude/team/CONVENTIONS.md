@@ -179,9 +179,11 @@ disagree, the code wins and you fix this file.
   beats did (`OnboardingV3Demo.rewind`), and the camera and the song playing
   are derived from the beat and the demo (`OnboardingV3Flow.restore`), never
   left where a later beat put them.
-- The welcome globe moves only through `OnboardingV3Spin` (a velocity that
-  relaxes toward the slow turn), driven once a frame; never keyframe a motion
-  a finger can interrupt.
+- The welcome's city drum is timed only by `OnboardingV3Drum` (pure, plain
+  seconds: hold, change, pause, land on the guest's city); the view sleeps
+  until `nextChange` and keyframes one change per `changes` bump. The city
+  list is the one array `OnboardingV3Drum.cities`. VoiceOver and accessibility
+  sizes get the static line (`Style.still`), Reduce Motion a cross-fade.
 
 ## Talking to the server (0.3.1 fixes)
 

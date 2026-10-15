@@ -6,18 +6,6 @@ extension OnboardingV3Flow {
     /// Under the bar: the seed compass while walking, and a way back to
     /// the beat's view once the map has been moved by hand.
     @ViewBuilder func accessory(_ step: OnboardingV3Step) -> some View {
-        if step == .welcome {
-            // The wordmark (the site's, Web/public/meadow-logo.svg; the app's
-            // `MeadowLogo` set holds the Meadow+ mark), white over space.
-            Image("MeadowWordmark")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 30)
-                .padding(.top, Meadow.Space.xl)
-                .accessibilityLabel("Meadow")
-                .accessibilityAddTraits(.isHeader)
-                .transition(Self.leaveFirst)
-        }
         let recentres = director.isOffShot && (OnboardingV3Step.flyIn...OnboardingV3Step.plant).contains(step)
             && !session.planting.isMovingPin
         HStack(spacing: Meadow.Space.s) {

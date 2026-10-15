@@ -408,6 +408,7 @@ struct MeadowDarkButton: View {
     /// would disappear. Apple's guidelines allow either for its sign-in
     /// button, as long as the contrast is that strong.
     var inverted = false
+    var isPill = false
     var action: () -> Void
 
     var body: some View {
@@ -429,7 +430,8 @@ struct MeadowDarkButton: View {
             .foregroundStyle(inverted ? .black : .white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(inverted ? Color.white : Color.black, in: Meadow.buttonShape)
+            .background(inverted ? Color.white : Color.black,
+                        in: RoundedRectangle(cornerRadius: isPill ? 29 : 20, style: .continuous))
         }
         .buttonStyle(.pressable)
         .disabled(isLoading)

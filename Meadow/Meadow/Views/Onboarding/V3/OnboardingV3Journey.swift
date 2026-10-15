@@ -136,21 +136,3 @@ enum OnboardingV3AfterAccount {
         return planted
     }
 }
-
-/// Where the sun is overhead, so the welcome globe faces the lit side of the
-/// Earth whatever the hour. Accurate to a degree or two, which is plenty for
-/// choosing a camera.
-enum OnboardingV3Sun {
-    static func subsolarPoint(at date: Date) -> CLLocationCoordinate2D {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
-        let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
-        let hours = Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60 + Double(parts.second ?? 0) / 3600
-        let day = Double(calendar.ordinality(of: .day, in: .year, for: date) ?? 1)
-        let declination = 23.44 * sin(2 * .pi * (day - 81) / 365)
-        var longitude = (12 - hours) * 15
-        if longitude > 180 { longitude -= 360 }
-        if longitude < -180 { longitude += 360 }
-        return CLLocationCoordinate2D(latitude: declination, longitude: longitude)
-    }
-}

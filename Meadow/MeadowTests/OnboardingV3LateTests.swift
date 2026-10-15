@@ -125,16 +125,6 @@ final class OnboardingV3LateTests: XCTestCase {
         XCTAssertTrue(model.settings.hasOnboarded)
     }
 
-    func testTheGlobeFacesTheSun() {
-        let noonUTC = ISO8601DateFormatter().date(from: "2026-06-21T12:00:00Z") ?? .now
-        let sun = OnboardingV3Sun.subsolarPoint(at: noonUTC)
-        XCTAssertEqual(sun.longitude, 0, accuracy: 0.5)
-        XCTAssertEqual(sun.latitude, 23.44, accuracy: 0.6)
-        let evening = noonUTC.addingTimeInterval(6 * 3600)
-        XCTAssertEqual(OnboardingV3Sun.subsolarPoint(at: evening).longitude, -90, accuracy: 0.5)
-        XCTAssertEqual(OnboardingV3Shot.globe(at: evening).pose.longitude, -90, accuracy: 0.5)
-    }
-
     // MARK: - Phase 4 edge cases
 
     func testAppleMusicCardSitsOutTheLaunchThatFinishedV3() throws {

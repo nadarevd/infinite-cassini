@@ -1,15 +1,10 @@
 import SwiftUI
 
 /// The sky of the dive: what the clouds close into on the way down from
-/// the welcome's globe.
+/// the welcome.
 ///
-/// It replaced a fisheye Metal sky (the site's hero) that drew a rainbow noon
-/// in light mode and a starry night in dark mode: next to a daylit globe and
-/// a day or night map, the two never looked like the same place, and the
-/// clouds pulled the eye from the globe. This is one calm treatment in both
-/// appearances: high air fading down into the page. Light mode is a clear
-/// noon blue, dark mode the same blue at dusk; the globe is lit the same in
-/// both, so it reads as the Earth seen from high up either way.
+/// One calm treatment in both appearances: high air fading down into the
+/// page, a clear noon blue in light mode and the same blue at dusk in dark.
 struct OnboardingV3Sky: View {
     @Environment(\.colorScheme) private var scheme
 
@@ -20,50 +15,13 @@ struct OnboardingV3Sky: View {
                                    .init(color: colours.horizon, location: 0.55),
                                    .init(color: Meadow.paper, location: 0.9)],
                            startPoint: .top, endPoint: .bottom)
-            // The air glows a little around the globe.
+            // The air glows a little where the clouds part.
             RadialGradient(colors: [colours.glow, colours.glow.opacity(0)], center: UnitPoint(x: 0.5, y: 0.3),
                            startRadius: 0, endRadius: 320)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
-}
-
-/// Space behind the welcome globe, the one starfield of the welcome: the
-/// map is cut to the Earth's disc (`OnboardingV3World`), so none of
-/// MapKit's own space or stars (which turned with its camera) shows. The
-/// stars are drawn once, from fixed positions, and stay still: the globe is
-/// what moves.
-struct OnboardingV3Space: View {
-    var body: some View {
-        ZStack {
-            Color.black
-            Canvas { context, size in
-                for star in Self.stars {
-                    let rect = CGRect(x: star.across * size.width, y: star.down * size.height,
-                                      width: star.size, height: star.size)
-                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(star.brightness)))
-                }
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
-    private struct Star { var across, down, size, brightness: Double }
-
-    /// A fixed scatter (a small linear congruential sequence), so the sky
-    /// is the same on every launch and in every screenshot.
-    private static let stars: [Star] = {
-        var seed: UInt64 = 0x5EED
-        func next() -> Double {
-            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Double(seed >> 33) / Double(UInt32.max >> 1)
-        }
-        return (0..<140).map { _ in
-            Star(across: next(), down: next(), size: 0.8 + next() * 1.2, brightness: 0.3 + next() * 0.5)
-        }
-    }()
 }
 
 struct OnboardingV3SkyColours {
@@ -86,8 +44,8 @@ struct OnboardingV3SkyColours {
     }
 }
 
-/// The dive from the welcome globe to the street: clouds close over the
-/// globe, a seed falls through them, and they part over the street the
+/// The dive from the welcome to the street: clouds close over the
+/// welcome's sky, a seed falls through them, and they part over the street the
 /// camera was put down at while they were closed. Drawn over the map; the
 /// map underneath is never seen loading.
 struct OnboardingV3DiveVeil: View {
