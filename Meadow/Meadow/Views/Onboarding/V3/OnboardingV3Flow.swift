@@ -43,32 +43,22 @@ struct OnboardingV3Flow: View {
                                           beat: session.plantBeat),
                               onPinMoved: { session.planting.movePin(to: $0) })
 
+            // The account beat softens the map into a backdrop for a full
+            // screen form; the map stays, so nothing reloads on either side.
+            Rectangle().fill(.regularMaterial)
+                .ignoresSafeArea()
+                .opacity(step == .account ? 1 : 0)
+                .allowsHitTesting(step == .account)
             VStack(spacing: 0) {
                 OnboardingV3Chrome(step: step, back: { machine.back() }, skip: { machine.skip() })
-                accessory(step)
-                Spacer(minLength: 0)
-                stage(step)
-                    // Panels over the map hold real lists and fields: past
-                    // AX1 they truncate everything and cover the world.
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .id(step)
-                    .transition(stageTransition)
-                // The song beat says all this in its sheet.
-                if step != .song {
-                    caption(step)
-                        .id(step)
-                        .transition(stepTransition)
-                    callToAction(step)
-                        .padding(.horizontal, Meadow.margin)
-                        .id(step)
-                        .transition(stepTransition)
-                }
-                if step == .welcome {
-                    welcomeActions.transition(Self.leaveFirst)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                if step == .account {
+                    accountScreen
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .transition(stageTransition)
+                } else {
+                    beat(step)
                 }
             }
-            .padding(.bottom, Meadow.Space.s)
         }
         .gesture(backSwipe, including: step.allowsBack ? .all : .subviews)
         .sheet(isPresented: Binding(get: { step == .song }, set: { _ in })) {
@@ -102,6 +92,36 @@ struct OnboardingV3Flow: View {
     }
 
     // MARK: - Chrome (fixed across beats)
+
+    /// Every beat but the account: what stands over the map, the caption
+    /// and the call to action.
+    @ViewBuilder private func beat(_ step: OnboardingV3Step) -> some View {
+        VStack(spacing: 0) {
+            accessory(step)
+            Spacer(minLength: 0)
+            stage(step)
+                // Panels over the map hold real lists and fields: past
+                // AX1 they truncate everything and cover the world.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .id(step)
+                .transition(stageTransition)
+            // The song beat says all this in its sheet.
+            if step != .song {
+                caption(step)
+                    .id(step)
+                    .transition(stepTransition)
+                callToAction(step)
+                    .padding(.horizontal, Meadow.margin)
+                    .id(step)
+                    .transition(stepTransition)
+            }
+            if step == .welcome {
+                welcomeActions.transition(Self.leaveFirst)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            }
+        }
+        .padding(.bottom, Meadow.Space.s)
+    }
 
     // MARK: - Foreground (the only thing that changes)
 

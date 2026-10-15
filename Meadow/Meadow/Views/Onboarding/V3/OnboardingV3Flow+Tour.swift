@@ -56,9 +56,9 @@ extension OnboardingV3Flow {
     /// whole way and the camera never has to chase anyone.
     func walkFrame() -> OnboardingV3Pose {
         guard let target = demo.target else { return OnboardingV3Shot.street.pose }
-        let middle = OnboardingV3Demo.alongWalk(target.coordinate, metres: -OnboardingV3Demo.walkStart * 0.42)
+        let middle = OnboardingV3Demo.alongWalk(target.coordinate, metres: -OnboardingV3Demo.walkStart * 0.5)
         let centre = MockFixtures.offset(middle, east: 0, north: 60)
-        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 2_100,
+        return OnboardingV3Pose(latitude: centre.latitude, longitude: centre.longitude, distance: 2_800,
                                 pitch: 50, heading: OnboardingV3Demo.walkBearing - 90)
     }
 

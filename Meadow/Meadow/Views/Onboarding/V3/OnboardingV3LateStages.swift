@@ -46,7 +46,8 @@ struct OnboardingV3PlantPanel: View {
     }
 }
 
-/// Beat 7: the account, inside the flow. Apple first; email as a smaller
+/// Beat 7: the account, as a full screen over the softened map. Apple first;
+/// email as a smaller
 /// link; then name, handle (checked with the server as typed), an optional
 /// photo, 13+, terms, and one collapsed row for where they heard of Meadow
 /// and an invite code. Coming from "Continue with Apple" it is only the name,
@@ -67,8 +68,15 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
         let fields = session.form(hasAccount: hasAccount).fields
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: Meadow.Space.m) {
-                HStack { Spacer(); seed(); Spacer() }
+            VStack(alignment: .leading, spacing: Meadow.Space.l) {
+                HStack(spacing: Meadow.Space.m) {
+                    seed()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(OnboardingV3Step.account.headline).font(.title2.weight(.bold))
+                        Text(OnboardingV3Step.account.subline).font(.subheadline)
+                            .foregroundStyle(Meadow.inkSecondary)
+                    }
+                }
                 if fields.contains(.apple) {
                     AppleSignInButton(onFinished: onApple, adaptsToScheme: true)
                     Button("Use email instead") { withAnimation { session.draft.usesEmail = true } }
@@ -81,7 +89,8 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
                 if fields.contains(.terms) { SignupConsent(isAccepted: $session.draft.acceptedTerms) }
                 if fields.contains(.heard) { heard }
             }
-            .padding(Meadow.Space.l)
+            .padding(.horizontal, Meadow.margin)
+            .padding(.vertical, Meadow.Space.l)
         }
         // The focused field is scrolled to the middle of what is left above
         // the keyboard, so on a small phone it is never under it.
@@ -91,10 +100,8 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
         }
         }
         .scrollDismissesKeyboard(.interactively)
-        .frame(maxHeight: 560)
-        .layoutPriority(1)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
-        .padding(.horizontal, Meadow.Space.m)
+        // iOS's inset text field radius, not Meadow's softer card fields.
+        .environment(\.meadowFieldCorner, 12)
         .onAppear { session.prepareAccount(model, hasAccount: hasAccount) }
         .onChange(of: hasAccount) { session.prepareAccount(model, hasAccount: hasAccount) }
         .task(id: photo) { await importPhoto() }

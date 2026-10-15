@@ -11,14 +11,27 @@ extension OnboardingV3Flow {
                 OnboardingV3PlantPanel(planting: session.planting, track: demo.chosenTrack,
                                        onMovePin: { session.planting.startMovingPin() },
                                        onPinPlaced: { session.planting.finishMovingPin() })
-            case .account:
-                OnboardingV3AccountPanel(session: session, hasAccount: machine.hasAccount,
-                                         onApple: appleFinished) { mySeed(scale: 1.1) }
             case .notifications:
-                mySeed(scale: 1.3)
+                // The planted seed is already on the map behind; a second
+                // copy floating over it read as two seeds.
+                EmptyView()
             default:
                 OnboardingV3LandPanel()
             }
+        }
+    }
+
+    /// Beat 7 fills the screen: the form scrolls, and "Create account" is
+    /// pinned under it, above the keyboard when it is up.
+    var accountScreen: some View {
+        OnboardingV3AccountPanel(session: session, hasAccount: machine.hasAccount, onApple: appleFinished) {
+            OnboardingV3MySeed(track: demo.chosenTrack).matchedGeometryEffect(id: "mine", in: thread)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            lateCallToAction(.account)
+                .padding(.horizontal, Meadow.margin)
+                .padding(.vertical, Meadow.Space.s)
+                .background(.bar)
         }
     }
 
