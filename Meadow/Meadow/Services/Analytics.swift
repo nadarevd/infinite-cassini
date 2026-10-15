@@ -56,6 +56,15 @@ final class Analytics {
         case onboardingStepShown   = "onboarding_step_shown"
         case onboardingAbandoned   = "onboarding_abandoned"
         case accountCreated        = "account_created"
+        // 041: the rest of the funnel, so activation can be measured.
+        case onboardingStepDone    = "onboarding_step_completed"
+        case onboardingTourStarted = "onboarding_tour_started"
+        case appleMusicResult      = "apple_music_result"
+        case plantSucceeded        = "plant_succeeded"
+        case seedRevealed          = "seed_revealed"
+        case seedCollected         = "seed_collected"
+        case inviteShared          = "invite_shared"
+        case inviteRedeemed        = "invite_redeemed"
 
         case locationPromptShown   = "location_prompt_shown"
         case locationResult        = "location_result"
@@ -86,7 +95,7 @@ final class Analytics {
 
     /// A property value. A closed set rather than `Any`, so there is no way to
     /// pass a note or a search query without writing a new case for it.
-    enum Value {
+    enum Value: Equatable {
         case string(String)
         case int(Int)
         case bool(Bool)
@@ -360,7 +369,13 @@ struct PostgRESTAnalyticsSink: AnalyticsSink {
         // Nothing is read back, and asking for the rows would need a select
         // grant this role deliberately does not have.
         request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
-        if let token = await token() {
+        let token = await token()
+        // A row credited to an account but sent without its token is refused
+        // as somebody else's, and a refused batch is dropped: wait for a token.
+        if token == nil, records.contains(where: { $0.userID != nil }) {
+            throw AnalyticsError.rejected("no token yet")
+        }
+        if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: rows)

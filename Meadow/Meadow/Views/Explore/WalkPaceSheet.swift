@@ -37,8 +37,8 @@ struct WalkPaceSheet: View {
                     }
                 } footer: {
                     if pace.isRefusedByServer {
-                        Text("Over 100 m/s the server refuses fixes once you have moved 500 m (MW430, "
-                             + "\"Your location jumped\"): nearby seeds and collecting stop until you slow down.")
+                        Text("Faster than 100 m/s, Meadow stops trusting the walk after 500 m: "
+                             + "nearby seeds and collecting pause until you slow down.")
                             .foregroundStyle(Meadow.statusError)
                     }
                 }

@@ -125,11 +125,12 @@ struct SeedPlayerView: View {
                     }
             }
         }
-        .sheet(item: Bindable(player).planting) { track in
+        .sheet(item: Bindable(player).planting, onDismiss: { model.plantFlowClosed() }) { track in
             NavigationStack {
                 DropSeedSheet(track: track) { player.planting = nil }
             }
         }
+        .onChange(of: player.planting != nil) { _, open in if open { model.plantFlowOpened(surface: "player") } }
         .task(id: player.seed?.id) { await loadComments() }
         .task(id: player.repeatSong?.id) { await loadRepeatThread() }
         // Planting the song makes a seed, and the page comes back.

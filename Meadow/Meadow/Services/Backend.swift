@@ -227,6 +227,10 @@ protocol MeadowBackend: AnyObject {
     /// nil when the code matches nobody. Refuses your own code (MWG02), a
     /// second code (MWG03) and accounts past their first 30 days (MWG04).
     func redeemReferralCode(_ code: String) async throws -> String?
+
+    /// The newest version on TestFlight, as the owner set it (041), or nil
+    /// when this server does not say.
+    func latestAppVersion() async throws -> String?
 }
 
 /// Which side of the follow graph a list is showing.

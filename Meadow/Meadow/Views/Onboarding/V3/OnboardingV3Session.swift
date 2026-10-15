@@ -129,6 +129,7 @@ final class OnboardingV3Session {
                 let email = draft.email.trimmingCharacters(in: .whitespacesAndNewlines)
                 let outcome = try await auth.signUp(email: email, password: draft.password,
                                                     displayName: SignupIdentity.cleanName(draft.name))
+                model.logAccountCreated(method: "email", flow: .guided)
                 if outcome == .needsVerification {
                     // No session until the address is confirmed: keep the
                     // answers for the first sign-in, as the old flow does.
@@ -192,6 +193,7 @@ final class OnboardingV3Session {
     func allowNotifications(_ model: AppModel, exampleTrack: String?) async {
         let granted = await NotificationService.requestPermission()
         model.settings.notificationsEnabled = granted
+        model.analytics.log(.notificationsResult, ["granted": .bool(granted), "surface": .string("onboarding_v3")])
         await model.refreshPushRegistration()
         if granted { NotificationService.notifyExample(trackTitle: exampleTrack) }
     }

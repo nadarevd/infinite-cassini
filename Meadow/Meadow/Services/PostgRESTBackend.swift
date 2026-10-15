@@ -21,18 +21,22 @@ final class PostgRESTBackend: MeadowBackend {
     /// rest of the session goes straight to the old `nearby_seeds`.
     var lacksMysteryFunnel = false
     var mapsMysteries: Bool { !lacksMysteryFunnel }
+    /// Spent by every RPC that runs `meadow_check_position`; see `PositionBudget`.
+    private var positionBudget = PositionBudget()
 
     /// Stand-in id while signed out. Nothing writable accepts it — RLS compares
     /// the JWT's `sub` claim, and an anonymous request carries none.
     private static let anonymousID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
-    init(auth: any MeadowAuth) throws {
+    /// `network` is a parameter so tests can answer requests themselves.
+    init(auth: any MeadowAuth, network: URLSession = PostgRESTBackend.network) throws {
         guard APIConfig.isConfigured, let url = URL(string: APIConfig.apiURL) else {
             throw BackendError.notConfigured(
                 "No backend configured. Fill in APIConfig in MeadowAuth.swift, then deploy services/meadow on the server.")
         }
         baseURL = url
         self.auth = auth
+        self.network = network
 
         decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { d in
@@ -53,7 +57,9 @@ final class PostgRESTBackend: MeadowBackend {
     /// shares a parent domain with the auth service, so a session cookie set by
     /// one would be replayed by the other. Authentication here is the JWT in the
     /// Authorization header and nothing else.
-    private static let network: URLSession = {
+    private let network: URLSession
+
+    nonisolated static let network: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -90,19 +96,32 @@ final class PostgRESTBackend: MeadowBackend {
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
 
-        // Signed-out reads still work: PostgREST falls back to the `anon` role,
-        // which RLS limits to public content.
-        if let token = try? await auth.postgrestToken() {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
+        let positionUse = PositionBudget.Use(path: path)
+        if let positionUse, !positionBudget.take(positionUse) { throw PositionBudget.refusal }
 
-        let (data, response) = try await Self.network.data(for: request)
+        // Signed-out reads still work: PostgREST falls back to the `anon` role,
+        // which RLS limits to public content. Signed in, never anonymous, and
+        // an expired token is replaced and the request sent once more.
+        let auth = auth, network = network
+        let (data, response) = try await AuthorizedRequest.send(
+            signedIn: auth.isSignedIn,
+            token: { fresh in
+                if fresh { auth.invalidateToken() }
+                return try await auth.postgrestToken()
+            },
+            attempt: { bearer in
+                var attempt = request
+                if let bearer { attempt.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+                let (data, response) = try await network.data(for: attempt)
+                return ((data, response), (response as? HTTPURLResponse)?.statusCode ?? 0)
+            })
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = (json?["message"] as? String)
                 ?? String(data: data, encoding: .utf8)
                 ?? "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"
             let code = json?["code"] as? String
+            if positionUse != nil, let code { positionBudget.refused(code: code) }
             let message = Self.humanReadable(detail, code: code)
             // The code travels beside the message rather than inside it, so
             // callers that need to recognise a specific constraint still can.
@@ -111,7 +130,13 @@ final class PostgRESTBackend: MeadowBackend {
             }
             throw BackendError.network(message)
         }
+        if positionUse != nil { positionBudget.answered() }
         return (data, http)
+    }
+
+    private static func paceMessage(_ code: String) -> String {
+        code == "MW430" ? "Your location jumped. Give it a moment and try again."
+                        : "Slow down a little. Try again in a few minutes."
     }
 
     /// Turns the database's own words into somebody's.
@@ -326,19 +351,12 @@ final class PostgRESTBackend: MeadowBackend {
 
     // MARK: - MeadowBackend
 
-    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async {
-        // Ensure a profile row exists for this device identity.
-        let payload: [String: Any] = [
-            "id": currentUserID.uuidString,
-            "handle": "wanderer-\(currentUserID.uuidString.prefix(4).lowercased())",
-            "display_name": "Wanderer",
-        ]
-        if let body = try? JSONSerialization.data(withJSONObject: payload) {
-            _ = try? await request("profiles", method: "POST",
-                                   query: [URLQueryItem(name: "on_conflict", value: "id")],
-                                   body: body)
-        }
-    }
+    /// Nothing to do: the auth service makes the profile row when the account
+    /// is created (`auth.js`, `on conflict (id) do nothing`), and it is the
+    /// only writer. This used to insert one too, on every launch, which the
+    /// server refused as a duplicate key when signed in and by RLS when
+    /// signed out (17 and 26 refusals in the audit of 2026-10-15).
+    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async {}
 
     /// The pre-036 read, for a server without `nearby_seeds_v3`: the caller
     /// comes from the JWT, songs are withheld beyond 80 m and the radius is
@@ -404,6 +422,8 @@ final class PostgRESTBackend: MeadowBackend {
             case "MW003": return .ownSeed
             case "23505": return .alreadyCollected // unique(user_id, seed_id)
             case "P0002": throw BackendError.notFound
+            // The server's own words say to wait, which is the useful part.
+            case "MW429", "MW430": throw BackendError.constraint(code: code, message: Self.paceMessage(code))
             default:      throw BackendError.constraint(code: code, message: "Couldn't collect that seed.")
             }
         }

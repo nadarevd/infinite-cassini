@@ -27,8 +27,9 @@ struct PaywallView: View {
     /// what somebody gets to *do*, and the limit is named only where removing
     /// it is the point.
     private let perks = [
-        "Plant as often as you want — no weekly limit",
-        "Your seeds live 30 days instead of 7, long enough to grow",
+        "Plant as often as you want, with no limit",
+        // No free-tier number: it is changing (7 days now, 5 at launch).
+        "Your seeds live \(Int(GameRules.premiumSeedLifetime / 86400)) days, long enough to grow",
         "Export your garden to an Apple Music playlist",
         "Your whole walking history — month, 6 months, a year",
         "Gold, Neon and Vinyl markers, and the + beside your name",

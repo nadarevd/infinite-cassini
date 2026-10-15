@@ -11,6 +11,7 @@ struct OnboardingV3Flow: View {
     @Environment(AppModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(OnboardingV3Flag.serifKey) private var serif = OnboardingV3Flow.defaultSerif
     @State var machine = OnboardingV3Machine()
     @State var director = OnboardingV3CameraDirector()
@@ -72,7 +73,14 @@ struct OnboardingV3Flow: View {
         .sensoryFeedback(.success, trigger: demo.isRevealed) { _, new in new }
         .sensoryFeedback(.success, trigger: demo.isCollected) { _, new in new }
         .sensoryFeedback(.increase, trigger: Int(demo.remaining / 50))
-        .onChange(of: step) { old, new in moved(from: old, to: new) }
+        .onChange(of: step) { old, new in
+            logMove(from: old, to: new)
+            moved(from: old, to: new)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background, !machine.isFinished else { return }
+            model.analytics.log([Self.funnel.entry(.onboardingAbandoned, step: "\(machine.step)")])
+        }
         .sensoryFeedback(.success, trigger: session.planting.isPlanted) { _, new in new }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.failure != nil }, set: { if !$0 { session.failure = nil } })) {
@@ -80,6 +88,8 @@ struct OnboardingV3Flow: View {
         } message: { Text(session.failure ?? "") }
         .task { await prepare() }
         .onAppear {
+            model.analytics.log(.onboardingStarted, ["flow": .string("v3")])
+            model.analytics.log(Self.funnel.moved(from: nil, to: "\(machine.step)", forward: true))
             if OnboardingV3Flag.takeReplay(), model.me != nil { machine.replaying() }
         }
         #if DEBUG
@@ -286,6 +296,22 @@ struct OnboardingV3Flow: View {
         }
         director.go(to: new.shot, reduceMotion: reduceMotion)
         if new >= .song, model.player.nowPlaying?.id == demo.target?.track.id { model.player.stop() }
+    }
+
+    static let funnel = OnboardingFunnel(flow: .guided)
+
+    /// The funnel's events for a beat change. The guest tour is the demo
+    /// beats (fly-in to collect): it starts from the welcome and ends on the
+    /// song beat, by walking it or by Skip.
+    private func logMove(from old: OnboardingV3Step, to new: OnboardingV3Step) {
+        let forward = machine.direction == .forward
+        model.analytics.log(Self.funnel.moved(from: "\(old)", to: "\(new)", forward: forward))
+        guard forward, machine.entry == .tour else { return }
+        let flow: [String: Analytics.Value] = ["flow": .string("v3")]
+        if old == .welcome { model.analytics.log(.onboardingTourStarted, flow) }
+        if new == .song, old < .song {
+            model.analytics.log(.onboardingTourDone, flow.merging(["skipped": .bool(old != .collect)]) { $1 })
+        }
     }
 
     func choose(_ track: MusicTrack) {

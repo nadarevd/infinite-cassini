@@ -31,7 +31,7 @@ enum PaywallReason: Identifiable, Hashable {
     var headline: String {
         switch self {
         case .dropLimit:
-            return "You've planted all \(GameRules.freeWeeklyDropLimit) seeds this week"
+            return "You've planted all your seeds for now"
         case .seedLifetime:
             return "Make your seeds last longer"
         case .statsHistory(let range):
@@ -46,7 +46,7 @@ enum PaywallReason: Identifiable, Hashable {
     var subheadline: String {
         switch self {
         case .dropLimit:
-            return "Your free drops come back Monday. Meadow+ removes the weekly limit entirely."
+            return "Free seeds grow back soon. Meadow+ removes the limit entirely."
         case .seedLifetime:
             return "Free seeds live \(Int(GameRules.freeSeedLifetime / 86400)) days. Meadow+ seeds live \(Int(GameRules.premiumSeedLifetime / 86400))."
         case .statsHistory:

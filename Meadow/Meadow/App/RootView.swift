@@ -162,9 +162,10 @@ struct MainTabView: View {
         // Any tab change, however it happened (a tap, meadow://garden), shrinks
         // an open player back to the pill. The detent's own animation runs it.
         .onChange(of: model.selectedTab) { model.seedPlayer.collapseToPill() }
-        .sheet(isPresented: $showPlant) {
+        .sheet(isPresented: $showPlant, onDismiss: { model.plantFlowClosed() }) {
             SongSearchSheet()
         }
+        .onChange(of: showPlant) { _, open in if open { model.plantFlowOpened(surface: "map") } }
         // Every way in (a relaunch, email, Apple, a finished signup) ends
         // here, so this is where the map gets its location. Asking only from
         // `start()` missed a reinstall or sign-out followed by signing in.
@@ -321,8 +322,7 @@ struct MainTabView: View {
         } else {
             // Still refuse to open the search sheet: picking a song and being
             // blocked at the final step is the thing this check exists to prevent.
-            model.toasts.show("That's all \(model.allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.",
-                              symbol: "clock.badge.checkmark")
+            model.toasts.show(PlantingAllowance.outOfSeedsMessage, symbol: "clock.badge.checkmark")
         }
     }
 

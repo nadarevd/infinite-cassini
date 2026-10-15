@@ -13,6 +13,9 @@ extension AppModel {
         }
         guard !attribution.inviteCode.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         let result = await Result(catching: { try await backend.redeemReferralCode(attribution.inviteCode) })
+        if case .success(let handle) = result {
+            analytics.log(.inviteRedeemed, ["matched": .bool(handle != nil)])
+        }
         let outcome = Self.inviteOutcome(result)
         if outcome.isError {
             toasts.error(outcome.text)

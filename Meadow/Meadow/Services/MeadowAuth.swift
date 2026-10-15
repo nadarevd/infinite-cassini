@@ -51,6 +51,9 @@ protocol MeadowAuth: AnyObject {
 
     /// A short-lived PostgREST bearer token, refreshed as needed.
     func postgrestToken() async throws -> String
+    /// Forgets the cached token, after the data API refused it (401), so the
+    /// next `postgrestToken()` mints a new one.
+    func invalidateToken()
     /// Uploads profile media and returns the URL other devices can resolve.
     func uploadMedia(_ data: Data, kind: ProfileMediaKind, mimeType: String) async throws -> URL
     /// Songs from the Apple Music catalogue, searched by the server with its
@@ -303,8 +306,7 @@ final class BetterAuthClient: MeadowAuth {
         }
         session = nil
         userID = nil
-        cachedToken = nil
-        cachedTokenExpiry = .distantPast
+        invalidateToken()
     }
 
     /// App Store Guideline 5.1.1(v): an app that creates accounts must let the
@@ -331,8 +333,7 @@ final class BetterAuthClient: MeadowAuth {
         // doesn't strand someone signed out of an account that still exists.
         self.session = nil
         userID = nil
-        cachedToken = nil
-        cachedTokenExpiry = .distantPast
+        invalidateToken()
     }
 
     @discardableResult
@@ -362,8 +363,7 @@ final class BetterAuthClient: MeadowAuth {
         }
 
         session = token
-        cachedToken = nil
-        cachedTokenExpiry = .distantPast
+        invalidateToken()
         _ = try await postgrestToken()   // also resolves userID
         return .signedIn
     }
@@ -376,7 +376,24 @@ final class BetterAuthClient: MeadowAuth {
         if let cachedToken, cachedTokenExpiry > Date.now.addingTimeInterval(60) {
             return cachedToken
         }
+        // One mint at a time: a map fix fires nearby, nearest, areas and
+        // reveals together, and each used to mint its own token.
+        if let minting { return try await minting.value }
+        let mint = Task { try await mintToken(session: session) }
+        minting = mint
+        defer { if minting == mint { minting = nil } }
+        return try await mint.value
+    }
 
+    func invalidateToken() {
+        cachedToken = nil
+        cachedTokenExpiry = .distantPast
+        minting = nil
+    }
+
+    private var minting: Task<String, Error>?
+
+    private func mintToken(session: String) async throws -> String {
         var request = URLRequest(url: authURL.appending(path: "token"))
         request.httpMethod = "POST"
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
@@ -393,6 +410,9 @@ final class BetterAuthClient: MeadowAuth {
               let id = UUID(uuidString: idString) else {
             throw AuthError.server("The server didn't return a usable token.")
         }
+        // Signed out (or into another account) while this was in flight: the
+        // token belongs to a session that no longer exists here.
+        guard self.session == session else { throw AuthError.notSignedIn }
         let ttl = json["expiresIn"] as? Double ?? 3600
         cachedToken = token
         cachedTokenExpiry = .now.addingTimeInterval(ttl)

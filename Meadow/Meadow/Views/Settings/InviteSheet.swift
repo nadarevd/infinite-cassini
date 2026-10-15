@@ -29,7 +29,10 @@ struct InviteSheet: View {
             }
 
             VStack(spacing: Meadow.Space.xs) {
-                MeadowButton(title: "Share invite") { share = makeShare() }
+                MeadowButton(title: "Share invite") {
+                    model.analytics.log(.inviteShared, ["method": .string("share")])
+                    share = makeShare()
+                }
                     .accessibilityIdentifier("invite.share")
                 MeadowButton(title: copied ? "Copied" : "Copy code", style: .plain) { copy() }
                     .accessibilityIdentifier("invite.copy")
@@ -48,6 +51,7 @@ struct InviteSheet: View {
     }
 
     private func copy() {
+        model.analytics.log(.inviteShared, ["method": .string("copy")])
         UIPasteboard.general.string = code
         copied = true
         Task {

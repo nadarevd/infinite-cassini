@@ -65,7 +65,11 @@ extension OnboardingV3Flow {
                         machine.advance()
                     }
                 }
-                Button("Not now") { machine.advance() }
+                Button("Not now") {
+                    model.analytics.log(.notificationsResult, ["choice": .string("not_now"),
+                                                               "surface": .string("onboarding_v3")])
+                    machine.advance()
+                }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Meadow.link).frame(height: 40)
             }
         case .land:
@@ -124,6 +128,7 @@ extension OnboardingV3Flow {
             return
         }
         showsLogIn = false
+        model.logAccountCreated(method: "apple", flow: .guided)
         if machine.step == .welcome {
             machine.start(.apple)
         } else {
