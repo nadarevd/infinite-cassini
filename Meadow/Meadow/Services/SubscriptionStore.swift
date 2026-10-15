@@ -2,19 +2,23 @@ import Foundation
 import StoreKit
 import Observation
 
-/// Meadow+ subscription, via StoreKit 2.
+/// Meadow+ in StoreKit 2.
 ///
-/// Apple takes the revenue share and owns the payment sheet, cancellation and
-/// refunds — by policy we cannot cancel or change a plan behind their back, so
-/// this type reads status and starts purchases, and hands everything else to
-/// the system sheet.
+/// Apple owns the payment sheet, cancellation and refunds; this type reads
+/// products, starts purchases and restores, and hands every verified
+/// transaction to `onTransaction` so the server can check Apple's signature
+/// and record the membership. The server's answer (`my_plus()`) is the
+/// entitlement; what StoreKit says here is only the fast local hint that
+/// covers the seconds between paying and the server agreeing.
 @MainActor
 @Observable
 final class SubscriptionStore {
 
+    /// Product IDs as the server's contract (042) names them, under the
+    /// subscription group "Meadow+". All lowercase, unlike the bundle ID.
     enum Plan: String, CaseIterable, Identifiable {
-        case monthly = "com.dnadarevic.Meadow.plus.monthly"
-        case yearly  = "com.dnadarevic.Meadow.plus.yearly"
+        case yearly  = "com.dnadarevic.meadow.plus.yearly"   // SubscriptionPlanID.yearly
+        case monthly = "com.dnadarevic.meadow.plus.monthly" // SubscriptionPlanID.monthly
 
         var id: String { rawValue }
 
@@ -27,14 +31,20 @@ final class SubscriptionStore {
     }
 
     private(set) var products: [Product] = []
+    /// A verified, unrevoked, unexpired Meadow+ transaction on this Apple
+    /// Account. The hint, not the entitlement.
     private(set) var isSubscribed = false
     private(set) var renewalState: Product.SubscriptionInfo.RenewalState?
     private(set) var expirationDate: Date?
     private(set) var activePlan: Plan?
     private(set) var willAutoRenew = true
+    private(set) var isInIntroOffer = false
+    /// Whether this Apple Account can still take the yearly free week.
+    /// Apple allows one introductory offer per subscription group.
+    private(set) var isTrialEligible = true
     private(set) var isLoading = false
     /// User-facing explanation when plans can't be shown. Deliberately not the
-    /// developer's diagnosis — an end user must never be told to open Xcode.
+    /// developer's diagnosis: an end user must never be told to open Xcode.
     private(set) var unavailableReason: String?
 
     private static var noProductsMessage: String {
@@ -45,56 +55,54 @@ final class SubscriptionStore {
         #endif
     }
 
-    /// Taken from whichever product loaded: a local StoreKit configuration file
-    /// uses a UUID here while App Store Connect uses a numeric id, so this is
-    /// never safe to hardcode.
-    private(set) var groupID: String?
-
-    /// Runs for the lifetime of the app. Not cancellable from `deinit` — that's
-    /// nonisolated and can't touch main-actor state — and there's nothing to
-    /// cancel anyway: AppModel owns one store from launch to termination.
+    /// Runs for the lifetime of the app once started; AppModel owns one store
+    /// from launch to termination, so there is nothing to cancel.
     private var updatesTask: Task<Void, Never>?
-    /// Called whenever entitlement changes so AppModel can mirror it.
+    /// Every verified transaction, as its JWS, for the server. Purchases,
+    /// renewals, Ask to Buy approvals, refunds and restores all arrive here.
+    var onTransaction: ((String) async -> Void)?
+    /// Called when the local hint changes, so the app can re-ask the server.
     var onEntitlementChange: ((Bool) -> Void)?
 
-    init() {
-        // No subscription in this build, so nothing observes the App Store.
-        // AppModel already skips `load()`, but the listener starts from the
-        // initialiser, and AppModel holds this store as a stored property —
-        // so without this guard a build that sells nothing would still open a
-        // StoreKit transaction observer on every launch.
-        guard BetaMode.plusEnabled else { return }
-
-        // Transactions can arrive at any time (renewals, Ask to Buy approvals,
-        // purchases made on another device), so this listener runs for the
-        // lifetime of the app rather than only during a purchase.
+    /// Starts listening to the App Store. Not from `init`: a build that sells
+    /// nothing must not hold a transaction observer open on every launch.
+    func start() {
+        guard updatesTask == nil else { return }
+        // Transactions arrive at any time (renewals, Ask to Buy approvals,
+        // refunds, purchases on another device), not only during a purchase.
         updatesTask = Task { [weak self] in
             for await update in Transaction.updates {
                 guard let self else { return }
-                if case .verified(let transaction) = update {
-                    await transaction.finish()
-                }
-                await self.refreshEntitlement()
+                await self.handle(update)
             }
         }
+    }
+
+    private func handle(_ result: VerificationResult<Transaction>) async {
+        // An unverified transaction is never finished and never sent: it
+        // stays in the queue, and the server would refuse its signature anyway.
+        guard case .verified(let transaction) = result else { return }
+        if Plan(rawValue: transaction.productID) != nil {
+            await onTransaction?(result.jwsRepresentation)
+        }
+        await transaction.finish()
+        await refreshEntitlement()
     }
 
     // MARK: - Loading
 
     func load() async {
-        // Belt and braces: `load()` is reachable from anywhere that holds the
-        // store, and fetching products is the call that actually contacts the
-        // App Store.
-        guard BetaMode.plusEnabled else { return }
+        start()
         isLoading = true
         defer { isLoading = false }
 
         do {
             let fetched = try await Product.products(for: Plan.allCases.map(\.rawValue))
-            // Yearly first: it's the better value, so it leads.
-            products = fetched.sorted { ($0.price / priceDivisor($0)) < ($1.price / priceDivisor($1)) }
-            groupID = products.first?.subscription?.subscriptionGroupID
+            products = Plan.allCases.compactMap { plan in fetched.first { $0.id == plan.rawValue } }
             unavailableReason = fetched.isEmpty ? Self.noProductsMessage : nil
+            if let yearly = product(for: .yearly)?.subscription {
+                isTrialEligible = await yearly.isEligibleForIntroOffer
+            }
         } catch {
             products = []
             unavailableReason = error.localizedDescription
@@ -102,41 +110,49 @@ final class SubscriptionStore {
         await refreshEntitlement()
     }
 
-    /// Normalises price to a per-month figure for sorting and savings copy.
-    private func priceDivisor(_ product: Product) -> Decimal {
-        guard let period = product.subscription?.subscriptionPeriod else { return 1 }
-        switch period.unit {
-        case .year:  return Decimal(12 * period.value)
-        case .month: return Decimal(period.value)
-        case .week:  return Decimal(period.value) / 4
-        default:     return 1
-        }
-    }
-
     func product(for plan: Plan) -> Product? {
         products.first { $0.id == plan.rawValue }
     }
+
+    /// What the paywalls draw for a plan: StoreKit's live price and terms,
+    /// as a value, so the views stay thin and can be staged in tests.
+    func offer(for plan: Plan) -> PlusPlanOffer? {
+        #if DEBUG
+        if let stagedOffers { return stagedOffers.first { $0.plan == plan } }
+        #endif
+        return product(for: plan).map { PlusPlanOffer(plan: plan, product: $0, trialEligible: isTrialEligible) }
+    }
+
+    var hasOffers: Bool { offer(for: .yearly) != nil || offer(for: .monthly) != nil }
+
+    #if DEBUG
+    /// Screenshot tests only: offers for a machine whose StoreKit test
+    /// session cannot serve `Meadow.storekit`.
+    var stagedOffers: [PlusPlanOffer]?
+    #endif
 
     // MARK: - Entitlement
 
     func refreshEntitlement() async {
         var entitled = false
         var plan: Plan?
+        var expiry: Date?
+        var intro = false
 
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result else { continue }
-            guard transaction.revocationDate == nil else { continue }
-            if let expiry = transaction.expirationDate, expiry < .now { continue }
-            if let matched = Plan(rawValue: transaction.productID) {
-                entitled = true
-                plan = matched
-                expirationDate = transaction.expirationDate
-            }
+            guard case .verified(let transaction) = result,
+                  let matched = Plan(rawValue: transaction.productID),
+                  PlusTransactionRule.isActive(revoked: transaction.revocationDate != nil,
+                                               expires: transaction.expirationDate) else { continue }
+            entitled = true
+            plan = matched
+            expiry = transaction.expirationDate
+            intro = transaction.offer?.type == .introductory
         }
 
-        // Renewal state tells us *why* a lapsed subscription lapsed, which is
-        // what the settings screen needs to show something useful.
-        if let groupID,
+        // Renewal state says why a lapsed subscription lapsed, which is what
+        // the settings screen needs to show something useful.
+        if let groupID = products.first?.subscription?.subscriptionGroupID,
            let statuses = try? await Product.SubscriptionInfo.status(for: groupID),
            let current = statuses.first {
             renewalState = current.state
@@ -146,52 +162,73 @@ final class SubscriptionStore {
         }
 
         activePlan = plan
-        if entitled != isSubscribed {
-            isSubscribed = entitled
-            onEntitlementChange?(entitled)
-        } else {
-            isSubscribed = entitled
-        }
+        expirationDate = expiry
+        isInIntroOffer = intro
+        let changed = entitled != isSubscribed
+        isSubscribed = entitled
+        if changed { onEntitlementChange?(entitled) }
     }
 
     // MARK: - Purchasing
 
-    enum PurchaseOutcome {
-        case subscribed
+    enum PurchaseOutcome: Equatable {
+        /// Paid, or the free week started. `startedTrial` picks the words.
+        case subscribed(startedTrial: Bool)
+        /// Ask to Buy, or a payment method that needs attention. The
+        /// transaction arrives later through `Transaction.updates`.
         case pending
         case cancelled
     }
 
-    func purchase(_ plan: Plan) async throws -> PurchaseOutcome {
+    /// `account` becomes the transaction's `appAccountToken`, so the server
+    /// can tie an App Store notification (a renewal, a refund) to the Meadow
+    /// account that paid, even one that arrives with no app open.
+    func purchase(_ plan: Plan, account: UUID?) async throws -> PurchaseOutcome {
         guard let product = product(for: plan) else {
             throw SubscriptionError.unavailable(unavailableReason ?? "That plan isn't available.")
         }
+        var options: Set<Product.PurchaseOption> = []
+        if let account { options.insert(.appAccountToken(account)) }
 
-        let result = try await product.purchase()
+        let result = try await product.purchase(options: options)
         switch result {
         case .success(let verification):
             guard case .verified(let transaction) = verification else {
                 throw SubscriptionError.unverified
             }
+            await onTransaction?(verification.jwsRepresentation)
             await transaction.finish()
             await refreshEntitlement()
-            return .subscribed
-
+            return .subscribed(startedTrial: transaction.offer?.type == .introductory)
         case .pending:
-            // Ask to Buy, or a payment method needing action.
             return .pending
-
         case .userCancelled:
             return .cancelled
-
         @unknown default:
             return .cancelled
         }
     }
 
+    /// Asks the App Store for this Apple Account's purchases, then sends each
+    /// current one to the server, which is what actually restores Meadow+ on
+    /// a new device or account.
     func restore() async throws {
         try await AppStore.sync()
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result,
+                  Plan(rawValue: transaction.productID) != nil else { continue }
+            await onTransaction?(result.jwsRepresentation)
+        }
         await refreshEntitlement()
+    }
+}
+
+/// When a StoreKit transaction still counts. Pure, for the tests: a refund
+/// (revocation) ends it at once, and so does its expiry.
+enum PlusTransactionRule {
+    static func isActive(revoked: Bool, expires: Date?, now: Date = .now) -> Bool {
+        guard !revoked else { return false }
+        return expires.map { $0 > now } ?? true
     }
 }
 
@@ -211,7 +248,7 @@ extension Product.SubscriptionInfo.RenewalState {
     var label: String {
         switch self {
         case .subscribed:           return "Active"
-        case .inGracePeriod:        return "Active — billing issue"
+        case .inGracePeriod:        return "Active, billing issue"
         case .inBillingRetryPeriod: return "Payment failed"
         case .expired:              return "Expired"
         case .revoked:              return "Refunded"
@@ -220,38 +257,84 @@ extension Product.SubscriptionInfo.RenewalState {
     }
 }
 
-extension Product {
-    /// "$3.99 / month"
-    var pricePerPeriodLabel: String {
-        guard let period = subscription?.subscriptionPeriod else { return displayPrice }
-        let unit: String
-        switch period.unit {
-        case .day:   unit = period.value == 1 ? "day" : "\(period.value) days"
-        case .week:  unit = period.value == 1 ? "week" : "\(period.value) weeks"
-        case .month: unit = period.value == 1 ? "month" : "\(period.value) months"
-        case .year:  unit = period.value == 1 ? "year" : "\(period.value) years"
-        @unknown default: unit = "period"
-        }
-        return "\(displayPrice) / \(unit)"
+/// The offer's words, from StoreKit's live values (never typed prices), in
+/// the Figma's phrasing. Pure so the App Review wording is pinned by tests.
+struct PlusOfferCopy: Equatable {
+    enum Period: Equatable { case month, year }
+
+    var price: String
+    var period: Period
+    /// Days of free trial, when the account can still take it.
+    var trialDays: Int?
+
+    var perPeriod: String { period == .year ? "a year" : "a month" }
+
+    /// The call to action. Never "free" unless a free trial is really on offer.
+    var button: String {
+        guard let trialDays else { return "Subscribe for \(price) \(perPeriod)" }
+        return trialDays % 7 == 0 ? "Try free for \(weeks(trialDays))" : "Try free for \(trialDays) days"
     }
 
-    /// Introductory offer described plainly, e.g. "Free for 1 week".
-    var introOfferLabel: String? {
-        guard let offer = subscription?.introductoryOffer else { return nil }
-        let period = offer.period
-        let unit: String
-        switch period.unit {
-        case .day:   unit = period.value == 1 ? "day" : "\(period.value) days"
-        case .week:  unit = period.value == 1 ? "week" : "\(period.value) weeks"
-        case .month: unit = period.value == 1 ? "month" : "\(period.value) months"
-        case .year:  unit = period.value == 1 ? "year" : "\(period.value) years"
-        @unknown default: return nil
+    /// The disclosure by the button (Guideline 3.1.2): price, period, trial
+    /// terms and auto-renewal.
+    var disclosure: String {
+        let renews = "Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings."
+        guard let trialDays else { return "\(price) \(perPeriod). \(renews)" }
+        return "Free for \(trialDays) days, then \(price) \(perPeriod). \(renews)"
+    }
+
+    /// The mini paywalls' one line under the button.
+    var shortDisclosure: String {
+        trialDays == nil
+            ? "\(price) \(perPeriod), renews automatically. Cancel any time."
+            : "Then \(price) \(perPeriod), renews automatically. Cancel any time."
+    }
+
+    /// The trial tag on the yearly card.
+    var trialTag: String? { trialDays.map { $0 % 7 == 0 ? "\(weeks($0)) free" : "\($0) days free" } }
+
+    private func weeks(_ days: Int) -> String {
+        days == 7 ? "1 week" : "\(days / 7) weeks"
+    }
+}
+
+extension Product {
+    /// `PlusOfferCopy` for this product; the trial only when `eligible`.
+    func offerCopy(trialEligible: Bool) -> PlusOfferCopy {
+        let period: PlusOfferCopy.Period = subscription?.subscriptionPeriod.unit == .year ? .year : .month
+        var days: Int?
+        if trialEligible, let offer = subscription?.introductoryOffer, offer.paymentMode == .freeTrial {
+            let p = offer.period
+            switch p.unit {
+            case .day: days = p.value
+            case .week: days = p.value * 7
+            case .month: days = p.value * 30
+            default: days = nil
+            }
         }
-        switch offer.paymentMode {
-        case .freeTrial:   return "Free for \(unit)"
-        case .payAsYouGo:  return "\(offer.displayPrice) / \(unit) to start"
-        case .payUpFront:  return "\(offer.displayPrice) for the first \(unit)"
-        default:           return nil
-        }
+        return PlusOfferCopy(price: displayPrice, period: period, trialDays: days)
+    }
+
+    /// "$2.50 a month" for the yearly card, from the live price.
+    var monthlyEquivalent: String? {
+        guard subscription?.subscriptionPeriod.unit == .year else { return nil }
+        return (price / 12).formatted(priceFormatStyle) + " a month"
+    }
+}
+
+/// One plan as the paywalls show it.
+struct PlusPlanOffer: Equatable {
+    var plan: SubscriptionStore.Plan
+    var displayPrice: String
+    /// "$2.50 a month", for the yearly card.
+    var monthlyEquivalent: String?
+    var copy: PlusOfferCopy
+}
+
+extension PlusPlanOffer {
+    init(plan: SubscriptionStore.Plan, product: Product, trialEligible: Bool) {
+        self.init(plan: plan, displayPrice: product.displayPrice,
+                  monthlyEquivalent: product.monthlyEquivalent,
+                  copy: product.offerCopy(trialEligible: trialEligible))
     }
 }

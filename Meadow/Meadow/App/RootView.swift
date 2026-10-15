@@ -36,10 +36,15 @@ struct RootView: View {
         // One presentation point for the whole app: any blocked action just
         // sets `model.paywall` and this picks it up.
         .sheet(item: $model.paywall) { reason in
-            // `presentPaywall` refuses to set this during the beta, so the
-            // sheet has nothing to present. Left wired up so restoring the
-            // tier is one constant rather than a re-integration.
+            // `presentPaywall` refuses to set this before paid launch, except
+            // in a developer preview.
             PaywallView(reason: reason)
+        }
+        .sheet(item: $model.miniPaywall) { kind in
+            MiniPaywallSheet(kind: kind)
+        }
+        .fullScreenCover(item: $model.plusCelebration) { variant in
+            PlusCelebrationView(variant: variant, profile: model.me) { model.plusCelebration = nil }
         }
         // A seed opened from the feed, a profile or the inbox that is still a
         // mystery to you (the map presents its own).
@@ -55,7 +60,8 @@ struct RootView: View {
         }
         // One source for your own tier wherever your name appears.
         .environment(\.myRankBadge, model.me.map { me in
-            MyRankBadge(userID: me.id, tier: model.quests.shownBadge ?? me.questBadge)
+            MyRankBadge(userID: me.id, tier: model.quests.shownBadge ?? me.questBadge,
+                        plus: model.plus?.badge(), knowsMembership: model.plus != nil)
         })
     }
 }
@@ -177,6 +183,9 @@ struct MainTabView: View {
             SongSearchSheet()
         }
         .onChange(of: showPlant) { _, open in if open { model.plantFlowOpened(surface: "map") } }
+        .sheet(item: Binding(get: { model.plantLimitCard }, set: { model.plantLimitCard = $0 })) { limit in
+            PlantLimitSheet(limit: limit)
+        }
         // Every way in (a relaunch, email, Apple, a finished signup) ends
         // here, so this is where the map gets its location. Asking only from
         // `start()` missed a reinstall or sign-out followed by signing in.
@@ -324,16 +333,12 @@ struct MainTabView: View {
     /// Opens song search, after checking the weekly allowance, so nobody picks
     /// a song only to be blocked at the final step.
     private func startPlanting() {
-        guard model.remainingDropsThisWeek.map({ $0 <= 0 }) == true else {
-            showPlant = true
-            return
-        }
-        if BetaMode.sellsSubscription {
-            model.presentPaywall(.dropLimit)
+        // The card, not the search sheet: picking a song and being blocked at
+        // the final step is the thing this check exists to prevent.
+        if let limit = model.plantLimit() {
+            model.plantLimitCard = limit
         } else {
-            // Still refuse to open the search sheet: picking a song and being
-            // blocked at the final step is the thing this check exists to prevent.
-            model.toasts.show(PlantingAllowance.outOfSeedsMessage, symbol: "clock.badge.checkmark")
+            showPlant = true
         }
     }
 

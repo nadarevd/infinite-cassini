@@ -27,34 +27,14 @@ enum PaywallReason: Identifiable, Hashable {
         }
     }
 
-    /// Names what just happened, in the user's own terms.
+    /// The full paywall's headline (552:1530). Planting leads: it is what
+    /// the free plan limits first, and the comparison below says the rest.
     var headline: String {
         switch self {
-        case .dropLimit:
-            return "You've planted all your seeds for now"
-        case .seedLifetime:
-            return "Make your seeds last longer"
-        case .statsHistory(let range):
-            return "\(range) history is a Meadow+ feature"
-        case .playlistImport:
-            return "Send your garden to Apple Music"
-        case .browsing:
-            return "Meadow+"
-        }
-    }
-
-    var subheadline: String {
-        switch self {
-        case .dropLimit:
-            return "Free seeds grow back soon. Meadow+ removes the limit entirely."
-        case .seedLifetime:
-            return "Free seeds live \(Int(GameRules.freeSeedLifetime / 86400)) days. Meadow+ seeds live \(Int(GameRules.premiumSeedLifetime / 86400))."
-        case .statsHistory:
-            return "Day and Week are free forever. Meadow+ opens up the long view."
-        case .playlistImport:
-            return "Turn the songs you've collected into a real Apple Music playlist."
-        case .browsing:
-            return "For the planters who keep the city singing."
+        case .seedLifetime: return "Let your seeds last a month."
+        case .statsHistory: return "Your whole year, kept."
+        case .playlistImport: return "Send your garden to Apple Music."
+        case .dropLimit, .browsing: return "Plant as much as you like."
         }
     }
 }

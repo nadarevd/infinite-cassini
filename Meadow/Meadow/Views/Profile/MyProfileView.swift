@@ -96,6 +96,9 @@ struct MyProfileView: View {
                 await loadPostCount()
                 await model.loadGarden(maxAge: 60)
                 if model.quests.board == nil { model.refreshQuests() }
+                // An existing beta member's first look at their badge.
+                await model.refreshPlus()
+                model.celebrateFoundingIfFirstView()
             }
             // Your own posts change from anywhere (the tab bar's composer, a
             // post's menu), and the header's count follows without a reload.
@@ -124,6 +127,12 @@ struct MyProfileView: View {
     /// server grants XP: an older server has no levels to show.
     private var levelRow: AnyView? {
         guard let board = model.quests.board, board.grantsRewards else { return nil }
+        // Free, or badges hidden: your rank is yours alone (Figma 551:20212),
+        // so it says so instead of riding beside your name.
+        if model.plus != nil,
+           let tier = NameBadgeRules.privateRank(tier: board.progress.badge, publicBadge: model.plus?.badge()) {
+            return AnyView(PrivateRankLine(tier: tier, level: board.progress.level.level) { showQuests = true })
+        }
         return AnyView(ProfileLevelRow(progress: board.progress) { showQuests = true })
     }
 
@@ -168,5 +177,33 @@ struct MyProfileView: View {
     private func loadPostCount() async {
         guard let id = model.me?.id else { return }
         postCount = try? await model.backend.postCount(of: id)
+    }
+}
+
+/// "[badge] Bloom · Level 23 · Only you see this": your rank on your own
+/// profile while your name shows no badges to anybody else.
+struct PrivateRankLine: View {
+    var tier: RankTier
+    var level: Int
+    var open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 6) {
+                QuestRankBadge(tier: tier, size: 20)
+                Text("\(tier.title) · Level \(level)")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                Text("· Only you see this")
+                    .font(.subheadline)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 2)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(tier.title) badge, level \(level). Only you see this.")
+        .accessibilityHint("Opens Quests")
     }
 }

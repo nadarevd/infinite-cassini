@@ -1,54 +1,39 @@
 import Foundation
 
-/// What this build of Meadow is allowed to offer.
+/// What this build of Meadow is allowed to sell.
 ///
-/// Meadow goes to the public as a **free beta**, and the beta contains no
-/// Meadow+ at all: not the purchase, not the paywall, not the upsell copy, and
-/// not the five paid features themselves. The person shipping it is an
-/// individual who has not registered a business, so the app must not present a
-/// subscription of any kind — and an app that shows a locked door it will not
-/// sell you a key for is worse than one that shows no door.
+/// Meadow+ exists before it is sold: every beta account is a founding member
+/// on the server (`my_plus()`), so badges, the Meadow+ settings and the
+/// founding celebration are live now. What waits for paid launch is the
+/// selling: no paywall, no upsell, no product fetch and no purchase path, so
+/// a tester never meets a price before the owner names the day.
 ///
 /// ## Why a runtime constant and not `#if`
 ///
 /// A compile-time flag would need a build setting, an `.xcconfig` and a second
 /// scheme, all of which can be set wrong without anything failing loudly. This
-/// is one Bool that the compiler still type-checks every branch of, so the
-/// Meadow+ code cannot rot while it is switched off. Flipping `plusEnabled`
-/// back to `true` restores the paid tier exactly as it was.
+/// is one Bool that the compiler still type-checks every branch of.
 ///
-/// ## What `plusEnabled == false` does
+/// ## What `paidLaunch == false` does
 ///
-/// - `AppModel.isPremium` is always `false`. Everyone is on the free tier, so
-///   the free limits are the limits, and the beta actually tests them.
-/// - `presentPaywall` and `requirePremium` stop doing anything. Nothing can put
-///   the paywall on screen even if a call site is missed.
-/// - StoreKit is never touched: no product fetch, no entitlement listener, no
-///   purchase path. Instruments will show no connection to the App Store.
-/// - Paid-only surfaces are removed from the UI rather than disabled. See the
-///   call sites, each of which reads `BetaMode.plusEnabled` directly.
-///
-/// `PaywallView`, `SubscriptionSettingsView`, `MeadowUpsell` and
-/// `SubscriptionStore` are all still in the target and still compile. Nothing
-/// reaches them. They are kept whole because the tier is coming back.
+/// - `presentPaywall` and the mini paywalls stop doing anything, except from
+///   Settings › Developer › Preview paywalls (`AppModel.previewPaywall`).
+/// - StoreKit is not started at launch: no product fetch and no transaction
+///   listener until a preview opens a paywall.
+/// - Paid-only surfaces stay out of the UI; see each `sellsSubscription` /
+///   `showsPaidFeatures` call site.
+/// - Limits are the server's: it applies none until its own paid-launch date.
 enum BetaMode {
 
-    /// The single switch. `false` ships the free beta; `true` restores Meadow+.
-    ///
-    /// Everything about the paid tier keys off this one constant, so turning
-    /// the tier back on is this line and a pass over `Meadow.storekit`.
-    static let plusEnabled = false
+    /// The single switch. Flip it in the build that ships paid launch, after
+    /// App Store Connect has the products (see the hand-off notes).
+    static let paidLaunch = false
 
     /// Whether the app may show, sell or mention a subscription.
-    ///
-    /// Reads better than the raw flag at a call site that is about money, and
-    /// gives the two concerns separate names if they ever need to separate —
-    /// for example a build that grants the features to everyone without
-    /// selling anything.
-    static var sellsSubscription: Bool { plusEnabled }
+    static var sellsSubscription: Bool { paidLaunch }
 
     /// Whether paid-only features appear in the interface at all.
-    static var showsPaidFeatures: Bool { plusEnabled }
+    static var showsPaidFeatures: Bool { paidLaunch }
 
     /// One line for the places that should say what the build is.
     ///

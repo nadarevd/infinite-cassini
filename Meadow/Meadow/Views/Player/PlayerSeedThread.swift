@@ -51,8 +51,9 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
                                     handle: planter?.handleFormatted,
                                     badges: UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
                                                        isCurator: planter?.isCurator ?? seed.planterIsCurator,
-                                                       isPremium: planter?.isPremium ?? false,
-                                                       size: 15, onDark: true)) {
+                                                       plus: planter?.plusBadge,
+                                                       size: 15, onDark: true, rank: planter?.questBadge)
+                                        .owned(by: planter?.id)) {
                         AvatarView(profile: planter, size: 31)
                     }
                     Image(systemName: "chevron.right")

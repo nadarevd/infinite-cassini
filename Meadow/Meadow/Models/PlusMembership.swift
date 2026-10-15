@@ -1,0 +1,144 @@
+import Foundation
+
+/// Which Meadow+ badge a name carries. The server decides it for everybody
+/// else (`badge_kind`, null for free accounts and for members who hide their
+/// badges), so the app never infers it from a subscription flag.
+enum PlusBadgeKind: String, Codable, Hashable, Sendable {
+    case plus
+    case founding
+}
+
+/// Your own Meadow+ state, as the server's `my_plus()` reports it. The server
+/// is the source of truth: it verified the App Store transaction, and it is
+/// what decides planting limits. StoreKit is only a fast local hint
+/// (`PlusEntitlement.isMember`).
+struct PlusMembership: Equatable, Sendable {
+    enum Status: String, Codable, Sendable {
+        case free, plus, founding
+    }
+
+    var status: Status
+    var expiresAt: Date?
+    var foundingNumber: Int?
+    var foundingSince: Date?
+    var showBadges: Bool
+    var inTrial: Bool
+    var willRenew: Bool
+    var productID: String?
+
+    static let free = PlusMembership(status: .free, expiresAt: nil, foundingNumber: nil,
+                                     foundingSince: nil, showBadges: true, inTrial: false,
+                                     willRenew: false, productID: nil)
+
+    /// Founding membership never lapses; a paid one lapses at `expiresAt`.
+    func isMember(at now: Date = .now) -> Bool {
+        switch status {
+        case .free: return false
+        case .founding: return true
+        case .plus: return expiresAt.map { $0 > now } ?? true
+        }
+    }
+
+    /// The badge your own name carries, by the same rule the server applies
+    /// to everybody else's.
+    func badge(at now: Date = .now) -> PlusBadgeKind? {
+        guard showBadges, isMember(at: now) else { return nil }
+        return status == .founding ? .founding : .plus
+    }
+}
+
+extension PlusMembership: Codable {
+    /// `my_plus()`'s columns. Tolerant like `UserProfile`: a server that adds
+    /// a column must not make the app forget your membership.
+    private enum CodingKeys: String, CodingKey {
+        case status = "plus_status"
+        case expiresAt = "plus_expires_at"
+        case foundingNumber = "founding_number"
+        case foundingSince = "founding_since"
+        case showBadges = "show_badges"
+        case inTrial = "in_trial"
+        case willRenew = "will_renew"
+        case productID = "product_id"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? c.decodeIfPresent(T.self, forKey: key)).flatMap { $0 } ?? fallback
+        }
+        status = value(.status, .free)
+        expiresAt = value(.expiresAt, nil)
+        foundingNumber = value(.foundingNumber, nil)
+        foundingSince = value(.foundingSince, nil)
+        showBadges = value(.showBadges, true)
+        inTrial = value(.inTrial, false)
+        willRenew = value(.willRenew, false)
+        productID = value(.productID, nil)
+    }
+}
+
+extension PlusMembership {
+    /// Developer states for screenshots and previews: "free", "trial",
+    /// "plus", "founding". Nil for anything else (the server's answer).
+    static func simulated(_ name: String?, now: Date = .now) -> PlusMembership? {
+        let week = now.addingTimeInterval(7 * 86_400)
+        switch name {
+        case "free": return .free
+        case "trial":
+            return PlusMembership(status: .plus, expiresAt: week, foundingNumber: nil, foundingSince: nil,
+                                  showBadges: true, inTrial: true, willRenew: true,
+                                  productID: SubscriptionPlanID.yearly)
+        case "plus":
+            return PlusMembership(status: .plus, expiresAt: now.addingTimeInterval(300 * 86_400), foundingNumber: nil,
+                                  foundingSince: nil, showBadges: true, inTrial: false, willRenew: true,
+                                  productID: SubscriptionPlanID.yearly)
+        case "founding":
+            return PlusMembership(status: .founding, expiresAt: nil, foundingNumber: 142,
+                                  foundingSince: Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 3)),
+                                  showBadges: true, inTrial: false, willRenew: false, productID: nil)
+        default: return nil
+        }
+    }
+}
+
+enum SubscriptionPlanID {
+    static let yearly = "com.dnadarevic.meadow.plus.yearly"
+    static let monthly = "com.dnadarevic.meadow.plus.monthly"
+}
+
+/// The one entitlement rule. The server's answer wins when there is one;
+/// StoreKit only fills the gap while a fresh purchase is still on its way to
+/// the server (or the server cannot be reached), so a person who just paid
+/// is never told they have not.
+enum PlusEntitlement {
+    static func isMember(server: PlusMembership?, storeKitActive: Bool, now: Date = .now) -> Bool {
+        if let server, server.isMember(at: now) { return true }
+        return storeKitActive
+    }
+}
+
+/// Which badges a name shows. Everybody else's come from the server, which
+/// already hides them for free accounts and for members who turned badges
+/// off. Your own come from your live membership and quest board, so a change
+/// shows everywhere at once; when you are free or hide your badges, your name
+/// carries none anywhere (your rank is then only on your own profile).
+enum NameBadgeRules {
+    struct Shown: Equatable {
+        var plus: PlusBadgeKind?
+        var rank: RankTier?
+    }
+
+    static func shown(serverPlus: PlusBadgeKind?, serverRank: RankTier?,
+                      isMe: Bool, mine: MyRankBadge?) -> Shown {
+        guard isMe, let mine else { return Shown(plus: serverPlus, rank: serverRank) }
+        guard mine.knowsMembership else { return Shown(plus: serverPlus, rank: mine.tier) }
+        guard let plus = mine.plus else { return Shown(plus: nil, rank: nil) }
+        return Shown(plus: plus, rank: mine.tier)
+    }
+
+    /// The private line under your own name: your rank, when your name does
+    /// not show it to anybody else.
+    static func privateRank(tier: RankTier?, publicBadge: PlusBadgeKind?) -> RankTier? {
+        publicBadge == nil ? tier : nil
+    }
+}

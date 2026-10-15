@@ -27,6 +27,28 @@ struct SettingsView: View {
 
     /// Debug screenshots of the lower sections: no scroll is reachable from
     /// a launch flag, so the first two sections step aside.
+    private var simulatedPlusName: String {
+        guard let simulated = model.simulatedPlus else { return "server" }
+        if simulated.status == .founding { return "founding" }
+        return simulated.inTrial ? "trial" : "free"
+    }
+
+    private var membershipLabel: String {
+        switch PlusSettingsView.shape(model.plus, storeKitActive: model.subscriptions.isSubscribed) {
+        case .founding: return "Founding"
+        case .paid: return "Meadow+"
+        case .free: return "Free"
+        }
+    }
+
+    /// Opens a paywall in preview: StoreKit starts, and the gate opens until
+    /// the app is relaunched.
+    private func previewPaywall(_ open: () -> Void) {
+        model.previewingPaywalls = true
+        model.startStore()
+        open()
+    }
+
     private var debugStartsLower: Bool {
         #if DEBUG
         AppModel.debugScreen == "settings-bottom"
@@ -184,19 +206,18 @@ struct SettingsView: View {
                 InviteFriendsRow { inviteCode = $0 }
             }
 
-            // During the beta this section says what the build is instead of
-            // offering a plan. Leaving a "Subscription — Free" row in place
-            // would imply there is a paid row it could become.
-            if BetaMode.sellsSubscription {
+            // Meadow+ has a home once the server knows your membership (every
+            // beta account is founding) or once it is on sale. Before either,
+            // the section says what the build is instead of offering a plan.
+            if model.plus != nil || BetaMode.sellsSubscription {
                 Section {
                     NavigationLink {
-                        SubscriptionSettingsView()
+                        PlusSettingsView()
                     } label: {
                         HStack {
-                            Label("Subscription", systemImage: "sparkles")
+                            Label("Meadow+", systemImage: "sparkles")
                             Spacer()
-                            Text(model.isPremium ? "Meadow+" : "Free")
-                                .foregroundStyle(.secondary)
+                            Text(membershipLabel).foregroundStyle(.secondary)
                         }
                     }
                 } header: {
@@ -263,6 +284,33 @@ struct SettingsView: View {
                     OnboardingV3Flag.replay(model)
                 } label: {
                     Label("Replay onboarding v3", systemImage: "play.circle")
+                }
+                // Paywalls before paid launch, for the people asked to look.
+                // Purchases here go to the sandbox or the StoreKit file.
+                Menu {
+                    Button("Full paywall") { previewPaywall { model.presentPaywall(.browsing) } }
+                    Button("Locked season skin") { previewPaywall { model.presentMiniPaywall(.seasonSkin(.sparkle)) } }
+                    Button("Background auto-plant") { previewPaywall { model.presentMiniPaywall(.backgroundAutoPlant) } }
+                    Button("Stats") { previewPaywall { model.presentMiniPaywall(.stats) } }
+                    Button("Plant limit") {
+                        previewPaywall {
+                            model.plantLimitCard = PlantLimit(usedToday: 3, dailyLimit: 3, usedThisWeek: 7,
+                                                              weeklyLimit: 10, nextFreeAt: .now.addingTimeInterval(22_320))
+                        }
+                    }
+                } label: {
+                    Label("Preview paywalls", systemImage: "creditcard")
+                }
+                Picker("Meadow+ as", selection: Binding(
+                    get: { simulatedPlusName },
+                    set: { name in
+                        model.simulatedPlus = PlusMembership.simulated(name)
+                        Task { await model.refreshPlus() }
+                    })) {
+                    Text("Server").tag("server")
+                    Text("Free").tag("free")
+                    Text("Trial").tag("trial")
+                    Text("Founding").tag("founding")
                 }
                 #if DEBUG
                 Menu {
@@ -339,6 +387,8 @@ struct SettingsView: View {
         .toastSlotUnderBar()
         #if DEBUG
         .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
+        // `MEADOW_SCREEN=settings-plus`: Settings › Meadow+, for screenshots.
+        .navigationDestination(isPresented: .constant(AppModel.debugScreen == "settings-plus")) { PlusSettingsView() }
         .task {
             // `MEADOW_SCREEN=settings-invite`: the invite sheet, for screenshots.
             guard AppModel.debugScreen == "settings-invite" else { return }

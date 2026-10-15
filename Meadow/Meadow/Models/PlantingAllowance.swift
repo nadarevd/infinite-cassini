@@ -14,10 +14,19 @@ import Foundation
 struct PlantingAllowance: Equatable, Decodable {
     var used: Int
     var weeklyLimit: Int?
+    /// Meadow+ launch (free: 3 a day inside the 10 a week). Absent on a server
+    /// without the daily allowance, which then limits by the week only.
+    var usedToday: Int?
+    var dailyLimit: Int?
+    /// When the next free seed grows back (MW005's `next_free_at`).
+    var nextFreeAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case used
         case weeklyLimit = "weekly_limit"
+        case usedToday = "used_today"
+        case dailyLimit = "daily_limit"
+        case nextFreeAt = "next_free_at"
     }
 
     static let standard = PlantingAllowance(used: 0, weeklyLimit: GameRules.freeWeeklyDropLimit)
@@ -37,5 +46,39 @@ struct PlantingAllowance: Equatable, Decodable {
     func remaining(enforcing: Bool) -> Int? {
         guard enforcing, let weeklyLimit else { return nil }
         return max(0, weeklyLimit - used)
+    }
+}
+
+/// The plant-limit card (Figma 553:1646), asked before song picking so
+/// nobody chooses a song only to be refused at the last step. Pure: the
+/// allowance in, the card (or nothing) out.
+struct PlantLimit: Equatable, Identifiable {
+    var usedToday: Int
+    var dailyLimit: Int?
+    var usedThisWeek: Int
+    var weeklyLimit: Int
+    var nextFreeAt: Date?
+
+    var id: String { "\(usedToday)/\(usedThisWeek)" }
+    var isDaily: Bool { dailyLimit.map { usedToday >= $0 } ?? false }
+
+    /// `enforcing` is the client's switch (`GameRules`) or paid launch; the
+    /// server refuses anyway, this only saves the wasted song pick.
+    static func check(_ allowance: PlantingAllowance, isMember: Bool, enforcing: Bool) -> PlantLimit? {
+        guard enforcing, !isMember, let weekly = allowance.weeklyLimit else { return nil }
+        let today = allowance.usedToday ?? 0
+        let dailyFull = allowance.dailyLimit.map { today >= $0 } ?? false
+        guard dailyFull || allowance.used >= weekly else { return nil }
+        return PlantLimit(usedToday: today, dailyLimit: allowance.dailyLimit,
+                          usedThisWeek: allowance.used, weeklyLimit: weekly,
+                          nextFreeAt: allowance.nextFreeAt)
+    }
+
+    /// "6 h 12 min", the wait until `nextFreeAt`.
+    static func countdown(to date: Date, from now: Date = .now) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        let hours = minutes / 60
+        if hours >= 24 { return "\(hours / 24) d \(hours % 24) h" }
+        return hours > 0 ? "\(hours) h \(minutes % 60) min" : "\(minutes) min"
     }
 }

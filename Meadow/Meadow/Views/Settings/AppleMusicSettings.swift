@@ -74,6 +74,9 @@ struct AutoPlantSettingsSection: View {
                         LabeledContent("No-plant zone", value: zoneSummary)
                     }
                 }
+                if model.settings.autoPlant, !playerOff, model.sellsPlus || model.plus != nil {
+                    Toggle("Background auto-plant", isOn: background)
+                }
             } else {
                 LabeledContent("Auto-plant", value: "Meadow Plus")
             }
@@ -83,6 +86,20 @@ struct AutoPlantSettingsSection: View {
             Text(footer)
         }
         .navigationDestination(isPresented: $showZone) { NoPlantZoneView() }
+    }
+
+    /// Meadow+. Tapping it on a free account opens its mini paywall
+    /// (Figma 553:1816) instead of moving the switch.
+    private var background: Binding<Bool> {
+        Binding {
+            model.plantsInBackground
+        } set: { enabled in
+            if enabled, !model.isPremium {
+                model.presentMiniPaywall(.backgroundAutoPlant)
+            } else {
+                model.settings.backgroundAutoPlant = enabled
+            }
+        }
     }
 
     private var zoneSummary: String {

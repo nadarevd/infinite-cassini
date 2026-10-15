@@ -6,6 +6,12 @@ import SwiftUI
 struct MyRankBadge: Equatable {
     var userID: UUID
     var tier: RankTier?
+    /// Your own Meadow+ badge, nil while you are free or hide your badges.
+    /// Your name then carries no badge at all (`NameBadgeRules`).
+    var plus: PlusBadgeKind? = nil
+    /// False until `my_plus()` has answered (or on a server without it):
+    /// your rank then shows as it always has.
+    var knowsMembership = false
 }
 
 extension EnvironmentValues {
