@@ -39,6 +39,13 @@ struct RootView: View {
             // tier is one constant rather than a re-integration.
             PaywallView(reason: reason)
         }
+        // A seed opened from the feed, a profile or the inbox that is still a
+        // mystery to you (the map presents its own).
+        .sheet(item: $model.mysterySeed) { opening in
+            MysterySeedCard(seed: opening.seed, hasExactSpot: opening.hasExactSpot)
+                .presentationDetents([.height(220)])
+                .presentationDragIndicator(.visible)
+        }
         .task {
             // The gallery is a static page; it needs no session or location.
             guard !Self.showsMarkerGallery else { return }

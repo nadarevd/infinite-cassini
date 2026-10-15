@@ -214,8 +214,14 @@ struct ActivityRow: View {
 
     private func quotedTrack(_ seed: Seed) -> some View {
         HStack(spacing: 8) {
-            ArtworkView(url: seed.track.artworkURL, size: 28, cornerRadius: 5)
-            Text("\(seed.track.title) · \(seed.track.artistName)")
+            if seed.isTrackWithheld {
+                MysteryFace()
+                    .frame(width: 28, height: 28)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            } else {
+                ArtworkView(url: seed.track.artworkURL, size: 28, cornerRadius: 5)
+            }
+            Text(seed.isTrackWithheld ? "A mystery seed" : "\(seed.track.title) · \(seed.track.artistName)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -310,6 +316,8 @@ extension Activity {
             return [text.isEmpty ? nil : "\(actor): “\(text)”", seed?.track.externalURL?.absoluteString]
                 .compactMap { $0 }.joined(separator: "\n")
         case .planted(let seed), .collected(let seed):
+            // A mystery has no song to share, and the share must not invent one.
+            if seed.isTrackWithheld { return "A mystery seed on Meadow" }
             let song = "\(seed.track.title) by \(seed.track.artistName)"
             return [song, seed.track.externalURL?.absoluteString].compactMap { $0 }.joined(separator: "\n")
         case .reply(let text, _):

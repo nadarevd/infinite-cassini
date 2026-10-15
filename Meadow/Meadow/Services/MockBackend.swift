@@ -275,6 +275,13 @@ final class MockBackend: MeadowBackend {
         }
     }
 
+    /// What `seed_cards` sends (040): decorated, and without its song unless
+    /// you planted, collected or revealed it.
+    private func card(_ seed: Seed) -> Seed {
+        let seed = decorated(seed)
+        return seed.isRevealedToMe ? seed : seed.withholdingTrack()
+    }
+
     /// Adds the current user's relationship flags before handing a seed to the UI.
     private func decorated(_ seed: Seed) -> Seed {
         var seed = seed
@@ -420,7 +427,7 @@ final class MockBackend: MeadowBackend {
         guard let seed = db.seeds.first(where: { $0.id == id }) else {
             throw BackendError.notFound
         }
-        return decorated(seed)
+        return card(seed)
     }
 
     func plantingAllowance() async throws -> PlantingAllowance {
@@ -549,13 +556,13 @@ final class MockBackend: MeadowBackend {
         var stream = db.seeds.compactMap { seed -> Activity? in
             guard let planterID = seed.planterID, let author = byID[planterID] else { return nil }
             return activity(id: seed.id, author: author, at: seed.createdAt,
-                            payload: .planted(seed), place: seed.placeName,
+                            payload: .planted(card(seed)), place: seed.placeName,
                             likes: seed.likeCount, comments: seed.commentCount)
         }
 
         stream += db.posts.compactMap { post -> Activity? in
             guard let author = byID[post.authorID] else { return nil }
-            let seed = post.seedID.flatMap { id in db.seeds.first { $0.id == id } }
+            let seed = post.seedID.flatMap { id in db.seeds.first { $0.id == id } }.map(card)
             return activity(id: post.id, author: author, at: post.createdAt,
                             payload: .text(body: post.body, media: post.media.map(Self.media), seed: seed),
                             place: post.placeName,
@@ -1054,7 +1061,7 @@ final class MockBackend: MeadowBackend {
     func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed] {
         Array(db.seeds
             .filter { $0.planterID == userID && (before == nil || $0.createdAt < before!) }
-            .map(decorated)
+            .map(card)
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(limit))
     }
