@@ -40,16 +40,22 @@ struct OnboardingV3World: View {
     /// The welcome's globe is the satellite style: only it draws the whole
     /// Earth as a sphere at MapKit's furthest zoom (the standard style stays
     /// a flat map there). Its diameter, as a share of the map's width.
-    static let discShare: CGFloat = 0.775
+    static let discShare: CGFloat = 0.75
 
-    /// The globe sits in space, not in a sky. A blue sky cut to the globe's
-    /// limb never fitted: MapKit draws space and stars around its Earth, so a
-    /// ring of stars showed between atmosphere and sky, and the cut clipped
-    /// seeds standing near the edge. Space is what is really there, so the
-    /// welcome is space: the map's own black fades into the backdrop's well
-    /// outside the atmosphere, and nothing that stands on the globe is cut.
-    /// The clouds of the dive are then the descent into the air.
-    static let fadeStart: CGFloat = 0.86
+    /// The globe's radius on screen, in points, for a map `width` points
+    /// square at camera `distance`: `discShare` of the width at the welcome's
+    /// distance (measured on the simulator), scaled by perspective (the
+    /// tangent of the Earth's angular radius) as a pinch moves the camera.
+    static func globeRadius(width: CGFloat, distance: Double) -> CGFloat {
+        let earth = 6_371_000.0
+        func reach(_ distance: Double) -> Double { tan(asin(earth / (earth + max(distance, 1)))) }
+        let rest = OnboardingV3Shot.globe(at: .now).pose.distance
+        return width * discShare / 2 * CGFloat(reach(distance) / reach(rest))
+    }
+
+    /// The mask's edge as a share of the globe's radius: the limb and a
+    /// hair of MapKit's own atmosphere, never its space.
+    static let limbShare: CGFloat = 1.004
 
     /// The globe holds until the camera is put down behind the veil, so the
     /// map's frame, mask and style change only where nobody can see them.
@@ -63,8 +69,16 @@ struct OnboardingV3World: View {
             let size = proxy.size
             let disc = size.width * Self.discShare
             let lift = -size.height * 0.13
+            let radius = Self.globeRadius(width: size.width, distance: globe.spin.pose.distance)
             ZStack {
-                if showsGlobe { OnboardingV3Space().transition(.opacity) }
+                if showsGlobe {
+                    OnboardingV3Space().transition(.opacity)
+                    // The atmosphere, drawn here since MapKit's is cut away
+                    // with its space: a thin blue haze just off the limb.
+                    OnboardingV3Atmosphere(radius: radius)
+                        .offset(y: lift)
+                        .transition(.opacity)
+                }
                 map
                     // A square the phone's width on the welcome: MapKit fits its
                     // most distant globe to the view, and in a tall view that
@@ -74,18 +88,18 @@ struct OnboardingV3World: View {
                     .offset(y: showsGlobe ? lift : 0)
                     .mask {
                         if showsGlobe {
+                            // Only the Earth itself: MapKit's own space and
+                            // stars (which turn with its camera) never show,
+                            // so the backdrop's stars are the one sky.
                             Circle()
-                                .fill(RadialGradient(stops: [.init(color: .black, location: Self.fadeStart),
-                                                             .init(color: .clear, location: 1)],
-                                                     center: .center, startRadius: 0, endRadius: size.width / 2))
-                                .frame(width: size.width, height: size.width)
+                                .frame(width: radius * 2 * Self.limbShare, height: radius * 2 * Self.limbShare)
+                                .blur(radius: 1)
                                 .offset(y: lift)
                                 .frame(width: size.width, height: size.height)
                         } else {
                             Rectangle()
                         }
                     }
-                    .scaleEffect(diveScale, anchor: UnitPoint(x: 0.5, y: 0.5 + lift / size.height))
                     .ignoresSafeArea()
                 if showsGlobe {
                     // The map takes no gestures on the welcome; this does, so
@@ -168,12 +182,6 @@ struct OnboardingV3World: View {
 
     /// How much bigger than at rest a pinch has made the globe.
     private var zoom: CGFloat { OnboardingV3Shot.globe.pose.distance / globe.spin.pose.distance }
-
-    /// The globe swells toward the camera as the clouds close over it.
-    private var diveScale: CGFloat {
-        guard showsGlobe, director.dive == .covering, !reduceMotion else { return 1 }
-        return 1.5
-    }
 
     /// The beats where the map is theirs to explore.
     private var explores: Bool { (OnboardingV3Step.flyIn...OnboardingV3Step.plant).contains(step) }
@@ -301,13 +309,14 @@ struct OnboardingV3GlobeSeed: View {
             .opacity(shown)
     }
 
-    /// 1 facing the camera, 0 from 72 degrees round the sphere: the marker
-    /// stands up off the surface, so it must be gone well before the limb.
+    /// 1 facing the camera, 0 from 60 degrees round the sphere: the marker
+    /// stands up off the surface and the globe is cut at its limb, so it
+    /// must be gone well before the limb.
     static func visibility(of point: CLLocationCoordinate2D, facing centre: CLLocationCoordinate2D) -> Double {
         let angle = CLLocation(latitude: point.latitude, longitude: point.longitude)
             .distance(from: CLLocation(latitude: centre.latitude, longitude: centre.longitude)) / 6_371_000
         let degrees = angle * 180 / .pi
-        return min(1, max(0, (72 - degrees) / 22))
+        return min(1, max(0, (60 - degrees) / 22))
     }
 }
 
@@ -319,5 +328,28 @@ struct OnboardingV3Seed: View {
         MarkerView(skin: .matte, shape: .circle, state: MarkerState(), isSelected: false) {
             Image(cover).resizable().scaledToFill()
         }
+    }
+}
+
+/// The welcome globe's air: a thin haze just outside the limb, fading into
+/// space. Drawn by the app, since MapKit's atmosphere is masked away with
+/// its space.
+struct OnboardingV3Atmosphere: View {
+    var radius: CGFloat
+
+    var body: some View {
+        let outer = radius * 1.09
+        Circle()
+            .fill(RadialGradient(stops: [.init(color: .clear, location: 0),
+                                         .init(color: .clear, location: radius * 0.97 / outer),
+                                         .init(color: Color(red: 0.45, green: 0.68, blue: 1).opacity(0.55),
+                                               location: radius / outer),
+                                         .init(color: Color(red: 0.30, green: 0.50, blue: 0.95).opacity(0.18),
+                                               location: (radius * 1.035) / outer),
+                                         .init(color: .clear, location: 1)],
+                                 center: .center, startRadius: 0, endRadius: outer))
+            .frame(width: outer * 2, height: outer * 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

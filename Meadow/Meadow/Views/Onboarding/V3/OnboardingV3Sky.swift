@@ -29,12 +29,11 @@ struct OnboardingV3Sky: View {
     }
 }
 
-/// Space behind the welcome globe, the same in both appearances: exactly
-/// MapKit's own black, with stars like MapKit's, so the space the map draws
-/// around its Earth and this backdrop read as one sky. (A night blue toward
-/// the buttons left a black disc of MapKit space around the globe.) The stars are
-/// drawn once, from fixed positions, and never twinkle: the globe is what
-/// moves.
+/// Space behind the welcome globe, the one starfield of the welcome: the
+/// map is cut to the Earth's disc (`OnboardingV3World`), so none of
+/// MapKit's own space or stars (which turned with its camera) shows. The
+/// stars are drawn once, from fixed positions, and stay still: the globe is
+/// what moves.
 struct OnboardingV3Space: View {
     var body: some View {
         ZStack {

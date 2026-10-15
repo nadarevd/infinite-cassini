@@ -99,16 +99,14 @@ final class OnboardingV3DemoTests: XCTestCase {
         }
     }
 
-    func testWalkFollowsThePromenadeAndOpensNothingOnTheWay() {
+    func testFallbackWalkFollowsQueensQuayAndOpensNothingOnTheWay() {
+        let all = OnboardingV3Demo.fixtureSeeds.map(\.coordinate)
         for seed in OnboardingV3Demo.fixtureSeeds {
-            let route = OnboardingV3Demo.route(to: seed.coordinate)
-            let legs = zip(route, route.dropFirst()).map { Self.metres($0, $1) }
-            XCTAssertEqual(route.count, 3, "along the promenade, then a few steps toward the garden")
-            XCTAssertEqual(legs[0], 440, accuracy: 1, "440 m along the water's edge")
-            XCTAssertEqual(legs[1], 10, accuracy: 0.5, "then 10 m off it")
-            XCTAssertEqual(legs.reduce(0, +), OnboardingV3Demo.walkStart - OnboardingV3Demo.revealRadius,
-                           accuracy: 1)
-            XCTAssertEqual(Self.metres(route[0], seed.coordinate), 444, accuracy: 2, "starts well away")
+            let route = OnboardingV3Demo.fallbackRoute(to: seed.coordinate)
+            XCTAssertTrue(OnboardingV3Demo.isHonest(route, target: seed.coordinate, seeds: all))
+            XCTAssertGreaterThan(OnboardingV3Demo.length(route),
+                                 OnboardingV3Demo.walkStart - OnboardingV3Demo.revealRadius,
+                                 "long enough for the whole 450 m walk")
             // Every step before the end stays outside every seed's 50 m.
             var demo = OnboardingV3Demo()
             demo.target(seed.id)
@@ -119,6 +117,29 @@ final class OnboardingV3DemoTests: XCTestCase {
                     XCTAssertGreaterThan(Self.metres(here, other.coordinate), 50.5,
                                          "\(Int(metres)) m out, a seed would already open")
                 }
+            }
+        }
+    }
+
+    func testDishonestRoutesAreRefused() {
+        var demo = OnboardingV3Demo()
+        let target = demo.seeds[0], neighbour = demo.seeds[2]
+        // Straight past the neighbour: it would open on the way.
+        let past = [neighbour.coordinate, OnboardingV3Demo.end(at: target.coordinate)]
+        XCTAssertFalse(demo.useRoute(past, for: target.id))
+        // Ending short of the reveal radius.
+        let short = [OnboardingV3Demo.sidewalk(opposite: target.coordinate),
+                     OnboardingV3Demo.sidewalk(opposite: target.coordinate)]
+        XCTAssertFalse(demo.useRoute(short, for: target.id))
+        let fine = OnboardingV3Demo.fallbackRoute(to: target.coordinate)
+        XCTAssertTrue(demo.useRoute(fine, for: target.id))
+    }
+
+    func testSeedsStandFarEnoughApartForTheirDecorations() {
+        let seeds = OnboardingV3Demo.fixtureSeeds
+        for (index, seed) in seeds.enumerated() {
+            for other in seeds[(index + 1)...] {
+                XCTAssertGreaterThan(Self.metres(seed.coordinate, other.coordinate), 78)
             }
         }
     }

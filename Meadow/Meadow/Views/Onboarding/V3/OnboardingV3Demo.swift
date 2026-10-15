@@ -108,34 +108,125 @@ struct OnboardingV3Demo: Equatable {
         seeds[0].track = track
     }
 
-    /// The walk follows the waterfront promenade (the Martin Goodman Trail
-    /// at the water's edge), never a straight line: a straight line from
-    /// inland crossed the rail corridor, the Gardiner and Queens Quay. The
-    /// promenade runs along the shore, parallel to the seeds' line
-    /// (`shoreBearing`), `promenadeOffset` metres toward the water
-    /// (`waterBearing`). The walker comes in from the west along it, and at
-    /// the target turns off a few steps toward the garden. Along the
-    /// promenade every seed stays more than 50 m away, and the walk ends
-    /// 50 m from the target, 86 m from its neighbours.
-    static let shoreBearing: Double = 70
-    static let waterBearing: Double = 160
-    static let promenadeOffset: Double = 60
+    /// The walk is a real walk on land. The seeds stand in a line along the
+    /// Music Garden, near its water's-edge trail, parallel to the shore
+    /// (`shoreBearing`), 80 m apart. Queens Quay's north sidewalk runs
+    /// along the garden about 55 m inland of that line, so a walker on it
+    /// passes every seed outside the reveal radius. The walk comes in from
+    /// Bathurst along Queens Quay, follows the north sidewalk to opposite the
+    /// target, and takes a few steps toward it, ending 50 m from it and
+    /// more than 90 m from its neighbours.
+    ///
+    /// The flow asks MapKit for a walking route along the same legs
+    /// (`legs(to:)`) and keeps it only if it is honest (`isHonest`); this
+    /// hand-made route, checked against the map, is the fallback.
+    static let shoreBearing: Double = 82.6
+    /// Square to the shore, inland.
+    static let inlandBearing: Double = shoreBearing - 90 + 360
+    /// From the seed line to the north sidewalk.
+    static let sidewalkOffset: Double = 55
 
-    /// The walk's waypoints, from the start on the promenade to the point
-    /// 50 m from `target`: `walkStart - revealRadius` metres long.
-    static func route(to target: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
-        let turn = offset(target, bearing: waterBearing, metres: promenadeOffset)
-        let end = offset(target, bearing: waterBearing, metres: revealRadius)
-        let along = walkStart - revealRadius - (promenadeOffset - revealRadius)
-        let start = offset(turn, bearing: shoreBearing + 180, metres: along)
-        return [start, turn, end]
+    /// Queens Quay West from south of Bathurst to the corner of the garden
+    /// (MapKit's own walking route there), metres east and north of
+    /// `centre`. All of it is sidewalk; none of it is water.
+    private static let approach: [(east: Double, north: Double)] = [
+        (-532.6, -286.0), (-357.5, -159.1), (-336.4, -152.3), (-322.8, -137.0), (-314.5, -124.7),
+        (-292.9, -106.0), (-262.6, -72.2), (-242.5, -59.9), (-210.3, -47.1), (-214.2, -25.6),
+        (-157.0, 1.1), (-145.0, 14.0)
+    ]
+
+    /// Where the walk comes in from, the turn onto the north sidewalk, and
+    /// the sidewalk opposite `target`: the waypoints MapKit routes between.
+    static func legs(to target: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
+        let start = approach.first.map { MockFixtures.offset(centre, east: $0.east, north: $0.north) } ?? centre
+        let corner = sidewalk(opposite: fixtureSeeds.map(\.coordinate).min { $0.longitude < $1.longitude } ?? target)
+        return [start, corner, sidewalk(opposite: target)]
     }
 
-    /// Where the walker stands: on the route, `remaining - revealRadius`
-    /// metres of walking short of its end.
-    func walker() -> CLLocationCoordinate2D? {
+    /// The sidewalk point square inland of `seed`.
+    static func sidewalk(opposite seed: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        offset(seed, bearing: inlandBearing, metres: sidewalkOffset)
+    }
+
+    /// Where every walk ends: 50 m inland of the target.
+    static func end(at target: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        offset(target, bearing: inlandBearing, metres: revealRadius)
+    }
+
+    /// The hand-made route to `target`: Queens Quay from Bathurst, the
+    /// north sidewalk past every seed west of the target, then the last
+    /// steps toward it.
+    static func fallbackRoute(to target: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
+        let road = approach.map { MockFixtures.offset(centre, east: $0.east, north: $0.north) }
+        let along = fixtureSeeds.map(\.coordinate)
+            .filter { $0.longitude <= target.longitude + 1e-9 }
+            .sorted { $0.longitude < $1.longitude }
+            .map(sidewalk(opposite:))
+        return road + along + [end(at: target)]
+    }
+
+    /// True if walking `route` opens nothing on the way and ends in reach of
+    /// `target` only: every point before the last few steps more than 50 m
+    /// from every seed, the end 50 m from the target and more than 80 m
+    /// from the others.
+    static func isHonest(_ route: [CLLocationCoordinate2D], target: CLLocationCoordinate2D,
+                         seeds: [CLLocationCoordinate2D]) -> Bool {
+        guard let last = route.last, route.count > 1 else { return false }
+        func metres(_ from: CLLocationCoordinate2D, _ end: CLLocationCoordinate2D) -> Double {
+            CLLocation(latitude: from.latitude, longitude: from.longitude)
+                .distance(from: CLLocation(latitude: end.latitude, longitude: end.longitude))
+        }
+        guard abs(metres(last, target) - revealRadius) < 1 else { return false }
+        for seed in seeds where seed != target {
+            if metres(last, seed) <= 80 { return false }
+        }
+        let total = length(route)
+        // Up to 1 m short of the end, sampled every 2 m.
+        for walked in stride(from: 0, to: max(0, total - 1), by: 2) {
+            let here = point(on: route, metres: walked)
+            for seed in seeds where metres(here, seed) <= revealRadius + 0.5 { return false }
+        }
+        return true
+    }
+
+    static func length(_ route: [CLLocationCoordinate2D]) -> Double {
+        zip(route, route.dropFirst()).reduce(0) { sum, leg in
+            sum + CLLocation(latitude: leg.0.latitude, longitude: leg.0.longitude)
+                .distance(from: CLLocation(latitude: leg.1.latitude, longitude: leg.1.longitude))
+        }
+    }
+
+    /// MapKit's walking route for `id`, if it was found and is honest.
+    private(set) var walkedRoutes: [UUID: [CLLocationCoordinate2D]] = [:]
+
+    /// Keeps a walking route for seed `id` if it is honest. True if kept.
+    @discardableResult
+    mutating func useRoute(_ route: [CLLocationCoordinate2D], for id: UUID) -> Bool {
+        // A walk under way keeps the route it started on.
+        guard id != targetID || remaining == Self.walkStart,
+              let seed = seeds.first(where: { $0.id == id }),
+              Self.isHonest(route, target: seed.coordinate, seeds: seeds.map(\.coordinate)) else { return false }
+        walkedRoutes[id] = route
+        return true
+    }
+
+    /// The route the walk to the target follows: MapKit's, or the fallback.
+    var route: [CLLocationCoordinate2D]? {
         guard let target else { return nil }
-        return Self.point(on: Self.route(to: target.coordinate), metres: Self.walkStart - remaining)
+        return walkedRoutes[target.id] ?? Self.fallbackRoute(to: target.coordinate)
+    }
+
+    /// Where the walker stands: `remaining - revealRadius` metres of
+    /// walking short of the route's end (the route's start, if shorter).
+    func walker() -> CLLocationCoordinate2D? {
+        guard let route else { return nil }
+        return Self.point(on: route, metres: Self.length(route) - (remaining - Self.revealRadius))
+    }
+
+    /// Where the walk starts.
+    var walkStartPoint: CLLocationCoordinate2D? {
+        guard let route else { return nil }
+        return Self.point(on: route, metres: Self.length(route) - (Self.walkStart - Self.revealRadius))
     }
 
     /// The compass bearing from the walker to the target, degrees from north.
@@ -190,14 +281,16 @@ struct OnboardingV3Demo: Equatable {
     }
 
     private static let layout = [
-        // Spread along the garden, which follows the shore east-north-east,
-        // 70 m apart: at the fly-in's camera that is a clear gap between
-        // markers, so each one can be tapped, and all four stay on screen.
-        // The walk comes along the promenade, 60 m toward the water (`route`).
-        Place(east: -33, north: -12, skin: "glossy"),
-        Place(east: -99, north: -36, skin: "cherry-blossom"),
-        Place(east: 33, north: 12, skin: "liquid-glass"),
-        Place(east: 99, north: 36, skin: "vinyl")
+        // A line along the garden near its water's-edge trail, parallel to
+        // the shore, 80 m apart: at the fly-in's camera the decorated skins
+        // (the cherry blossom's petals) clear their neighbours, each can be
+        // tapped, and all four stay on screen. West to east: the first
+        // seed (the one that falls through the clouds) is the west end,
+        // nearest the walk's start; the cherry blossom is the east end.
+        Place(east: -100, north: -23, skin: "glossy"),
+        Place(east: 140, north: 8.2, skin: "cherry-blossom"),
+        Place(east: -20, north: -12.6, skin: "liquid-glass"),
+        Place(east: 60, north: -2.2, skin: "vinyl")
     ]
 
     static let fixtureSeeds: [Seed] = layout.enumerated().map { index, place in
