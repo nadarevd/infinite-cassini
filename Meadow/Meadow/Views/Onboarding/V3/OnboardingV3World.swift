@@ -33,6 +33,9 @@ struct OnboardingV3World: View {
     @State private var globe = OnboardingV3GlobeDriver(pose: OnboardingV3Shot.globe.pose)
     /// The drag's last translation, to turn the globe by each change.
     @State private var lastDrag: CGSize?
+    /// Where the first demo seed stands on screen once the camera is down
+    /// behind the clouds: the seed falling through them lands exactly there.
+    @State private var landing: CGPoint?
 
     /// The welcome's globe is the satellite style: only it draws the whole
     /// Earth as a sphere at MapKit's furthest zoom (the standard style stays
@@ -110,7 +113,7 @@ struct OnboardingV3World: View {
                                startPoint: .top, endPoint: .bottom)
                     .opacity(showsGlobe || skyFades ? 0 : 1)
                     .allowsHitTesting(false)
-                OnboardingV3DiveVeil(dive: director.dive)
+                OnboardingV3DiveVeil(dive: director.dive, seed: demo.seeds.first, landing: landing)
                 // The Reduce Motion cut happens behind this.
                 Meadow.paper
                     .opacity(director.isVeiled ? 1 : 0)
@@ -181,7 +184,8 @@ struct OnboardingV3World: View {
         @Bindable var director = director
         let modes: MapInteractionModes = mine.planting.isMovingPin ? [.pan]
             : explores && director.dive == .idle ? [.pan, .zoom, .rotate] : []
-        return Map(position: $director.position, interactionModes: modes) {
+        return MapReader { proxy in
+        Map(position: $director.position, interactionModes: modes) {
             if showsGlobe {
                 ForEach(TourFixtures.worldSeeds) { seed in
                     Annotation("", coordinate: seed.coordinate, anchor: .bottom) {
@@ -227,6 +231,9 @@ struct OnboardingV3World: View {
             liveCamera.cameraSettled(heading: context.camera.heading)
             director.settled(at: OnboardingV3Pose(context.camera))
             if mine.planting.isMovingPin { onPinMoved(context.camera.centerCoordinate) }
+            if director.dive != .idle, !showsGlobe, let seed = demo.seeds.first {
+                landing = proxy.convert(seed.coordinate, to: .local)
+            }
         }
         .mapCameraKeyframeAnimator(trigger: director.flightID) { initial in
             let start = OnboardingV3Pose(initial)
@@ -251,6 +258,7 @@ struct OnboardingV3World: View {
             let id = director.flightID
             try? await Task.sleep(for: .seconds(flight.duration + 0.05))
             director.land(id)
+        }
         }
     }
 

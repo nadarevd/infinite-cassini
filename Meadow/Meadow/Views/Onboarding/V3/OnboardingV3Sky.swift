@@ -29,17 +29,16 @@ struct OnboardingV3Sky: View {
     }
 }
 
-/// Space behind the welcome globe, the same in both appearances: MapKit's
-/// own black around the Earth, deepening to a night blue at the foot of the
-/// screen where the buttons stand, and a few fixed stars. The stars are
+/// Space behind the welcome globe, the same in both appearances: exactly
+/// MapKit's own black, with stars like MapKit's, so the space the map draws
+/// around its Earth and this backdrop read as one sky. (A night blue toward
+/// the buttons left a black disc of MapKit space around the globe.) The stars are
 /// drawn once, from fixed positions, and never twinkle: the globe is what
 /// moves.
 struct OnboardingV3Space: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.black, Color(red: 0.02, green: 0.03, blue: 0.08),
-                                    Color(red: 0.04, green: 0.07, blue: 0.16)],
-                           startPoint: .top, endPoint: .bottom)
+            Color.black
             Canvas { context, size in
                 for star in Self.stars {
                     let rect = CGRect(x: star.across * size.width, y: star.down * size.height,
@@ -62,8 +61,8 @@ struct OnboardingV3Space: View {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
             return Double(seed >> 33) / Double(UInt32.max >> 1)
         }
-        return (0..<90).map { _ in
-            Star(across: next(), down: next() * 0.8, size: 0.8 + next() * 1.4, brightness: 0.25 + next() * 0.5)
+        return (0..<140).map { _ in
+            Star(across: next(), down: next(), size: 0.8 + next() * 1.2, brightness: 0.3 + next() * 0.5)
         }
     }()
 }
@@ -76,7 +75,9 @@ struct OnboardingV3SkyColours {
             zenith = Color(red: 0.05, green: 0.09, blue: 0.20)
             horizon = Color(red: 0.11, green: 0.17, blue: 0.32)
             glow = Color(red: 0.35, green: 0.50, blue: 0.80).opacity(0.35)
-            cloud = Color(red: 0.24, green: 0.29, blue: 0.42)
+            // Moonlit cloud, light enough against the dusk to read as cloud
+            // (at 0.24 it melted into a flat navy screen).
+            cloud = Color(red: 0.40, green: 0.45, blue: 0.58)
         } else {
             zenith = Color(red: 0.47, green: 0.71, blue: 0.95)
             horizon = Color(red: 0.80, green: 0.90, blue: 0.99)
@@ -92,6 +93,10 @@ struct OnboardingV3SkyColours {
 /// map underneath is never seen loading.
 struct OnboardingV3DiveVeil: View {
     var dive: OnboardingV3CameraDirector.Dive
+    /// The seed the guest will find first, still a mystery, and where it
+    /// stands on screen once the street is down behind the clouds.
+    var seed: Seed?
+    var landing: CGPoint?
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -106,7 +111,12 @@ struct OnboardingV3DiveVeil: View {
         Cloud(across: -0.28, down: 0.02, width: 1.4, height: 0.6),
         Cloud(across: 0.30, down: 0.16, width: 1.3, height: 0.55),
         Cloud(across: -0.20, down: 0.34, width: 1.4, height: 0.6),
-        Cloud(across: 0.26, down: 0.42, width: 1.2, height: 0.5)
+        Cloud(across: 0.26, down: 0.42, width: 1.2, height: 0.5),
+        // Smaller puffs over the banks, so the cover has shape and reads as
+        // cloud rather than a flat wash.
+        Cloud(across: -0.18, down: -0.08, width: 0.6, height: 0.3),
+        Cloud(across: 0.22, down: 0.26, width: 0.7, height: 0.32),
+        Cloud(across: 0.10, down: -0.36, width: 0.65, height: 0.3)
     ]
 
     var body: some View {
@@ -122,16 +132,22 @@ struct OnboardingV3DiveVeil: View {
                     Ellipse()
                         .fill(colours.cloud)
                         .frame(width: width * cloud.width, height: width * cloud.height)
-                        .blur(radius: 36)
+                        .blur(radius: cloud.width < 1 ? 22 : 36)
                         .offset(x: width * cloud.across + away, y: height * cloud.down)
-                        .opacity(closed ? 0.95 : 0)
+                        .opacity(closed ? (cloud.width < 1 ? 0.8 : 0.95) : 0)
                 }
-                // The seed falls from the sky to where the street's seeds stand.
-                OnboardingV3Seed(cover: TourFixtures.globeCovers[0])
-                    .offset(y: seedOffset(height))
-                    .scaleEffect(dive == .revealing ? 0.6 : 1)
-                    .opacity(closed ? 1 : 0)
-                    .animation(seedAnimation, value: dive)
+                // The seed the guest is about to find falls through the
+                // clouds and lands on its own spot: as they part, the map's
+                // marker stands exactly under it, and it fades into that.
+                if let seed {
+                    SeedMarkerView(seed: seed, visibility: .mystery)
+                        .padding(MarkerGeometry.mapOverhang)
+                        .position(rest(in: proxy.size))
+                        .offset(y: dive == .idle && !reduceMotion ? -height * 0.7 : 0)
+                        .opacity(dive == .idle ? 0 : 1)
+                        .animation(seedAnimation, value: dive)
+                        .animation(.smooth(duration: 0.5), value: landing)
+                }
             }
             .frame(width: width, height: height)
             .animation(cloudAnimation, value: dive)
@@ -141,11 +157,15 @@ struct OnboardingV3DiveVeil: View {
         .accessibilityHidden(true)
     }
 
-    private func seedOffset(_ height: CGFloat) -> CGFloat {
-        switch dive {
-        case .covering, .revealing: -MarkerGeometry.size.height / 2
-        case .idle: reduceMotion ? 0 : -height * 0.6
-        }
+    /// The centre of the padded marker, so its anchor (the terminal) sits
+    /// on `landing`; the middle of the screen until the street is down.
+    private func rest(in size: CGSize) -> CGPoint {
+        let pad = MarkerGeometry.mapOverhang
+        let box = CGSize(width: MarkerGeometry.size.width + pad.leading + pad.trailing,
+                         height: MarkerGeometry.size.height + pad.top + pad.bottom)
+        let anchor = MarkerGeometry.mapAnchorUnit
+        let point = landing ?? CGPoint(x: size.width / 2, y: size.height / 2)
+        return CGPoint(x: point.x + (0.5 - anchor.x) * box.width, y: point.y + (0.5 - anchor.y) * box.height)
     }
 
     private var cloudAnimation: Animation? {
@@ -160,7 +180,7 @@ struct OnboardingV3DiveVeil: View {
         switch dive {
         case .covering where reduceMotion: .easeIn(duration: 0.4).delay(0.4)
         case .covering: .spring(duration: 0.9, bounce: 0.35).delay(0.5)
-        case .revealing: .easeIn(duration: 0.45)
+        case .revealing: nil
         case .idle: nil
         }
     }

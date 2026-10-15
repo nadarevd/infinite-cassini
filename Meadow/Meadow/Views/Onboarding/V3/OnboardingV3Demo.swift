@@ -108,29 +108,77 @@ struct OnboardingV3Demo: Equatable {
         seeds[0].track = track
     }
 
-    /// The bearing of the walk: down from Queens Quay to the shore, across
-    /// the line the seeds stand on. It used to run along the shore, through
-    /// the other seeds: walking to one left the walker 20 m from its
-    /// neighbour, which stayed a mystery inside the 50 m that opens it.
-    /// Across the line, the walk ends 86 m from the nearest other seed.
-    static let walkBearing: Double = 160
+    /// The walk follows the waterfront promenade (the Martin Goodman Trail
+    /// at the water's edge), never a straight line: a straight line from
+    /// inland crossed the rail corridor, the Gardiner and Queens Quay. The
+    /// promenade runs along the shore, parallel to the seeds' line
+    /// (`shoreBearing`), `promenadeOffset` metres toward the water
+    /// (`waterBearing`). The walker comes in from the west along it, and at
+    /// the target turns off a few steps toward the garden. Along the
+    /// promenade every seed stays more than 50 m away, and the walk ends
+    /// 50 m from the target, 86 m from its neighbours.
+    static let shoreBearing: Double = 70
+    static let waterBearing: Double = 160
+    static let promenadeOffset: Double = 60
 
-    /// Where the walker stands: on the line from the start (inland,
-    /// north-north-west of the seed) to the seed, `remaining` metres out.
+    /// The walk's waypoints, from the start on the promenade to the point
+    /// 50 m from `target`: `walkStart - revealRadius` metres long.
+    static func route(to target: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
+        let turn = offset(target, bearing: waterBearing, metres: promenadeOffset)
+        let end = offset(target, bearing: waterBearing, metres: revealRadius)
+        let along = walkStart - revealRadius - (promenadeOffset - revealRadius)
+        let start = offset(turn, bearing: shoreBearing + 180, metres: along)
+        return [start, turn, end]
+    }
+
+    /// Where the walker stands: on the route, `remaining - revealRadius`
+    /// metres of walking short of its end.
     func walker() -> CLLocationCoordinate2D? {
         guard let target else { return nil }
-        return Self.alongWalk(target.coordinate, metres: -remaining)
+        return Self.point(on: Self.route(to: target.coordinate), metres: Self.walkStart - remaining)
     }
 
-    /// `metres` from `point` along the walk's bearing (negative: back down it).
-    static func alongWalk(_ point: CLLocationCoordinate2D, metres: Double) -> CLLocationCoordinate2D {
-        offset(point, bearing: walkBearing, metres: metres)
+    /// The compass bearing from the walker to the target, degrees from north.
+    var bearingToTarget: Double {
+        guard let target, let here = walker() else { return Self.shoreBearing }
+        return Self.bearing(from: here, to: target.coordinate)
     }
 
-    /// `metres` from `point` toward `bearing` (degrees from north).
+    /// The point `metres` along `route` (clamped to its ends).
+    static func point(on route: [CLLocationCoordinate2D], metres: Double) -> CLLocationCoordinate2D {
+        var left = max(0, metres)
+        for (from, next) in zip(route, route.dropFirst()) {
+            let leg = CLLocation(latitude: from.latitude, longitude: from.longitude)
+                .distance(from: CLLocation(latitude: next.latitude, longitude: next.longitude))
+            if left <= leg, leg > 0 {
+                return offset(from, bearing: bearing(from: from, to: next), metres: left)
+            }
+            left -= leg
+        }
+        return route.last ?? CLLocationCoordinate2D()
+    }
+
+    static func bearing(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> Double {
+        let scale = metresPerDegree(at: start.latitude)
+        let north = (end.latitude - start.latitude) * scale.north
+        let east = (end.longitude - start.longitude) * scale.east
+        return (atan2(east, north) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+    }
+
+    /// `metres` from `point` toward `bearing` (degrees from north), on the
+    /// WGS 84 ellipsoid's local scale, so the distances the walk is laid out
+    /// with are the distances `CLLocation` measures.
     static func offset(_ point: CLLocationCoordinate2D, bearing: Double, metres: Double) -> CLLocationCoordinate2D {
         let angle = bearing * .pi / 180
-        return MockFixtures.offset(point, east: metres * sin(angle), north: metres * cos(angle))
+        let scale = metresPerDegree(at: point.latitude)
+        return CLLocationCoordinate2D(latitude: point.latitude + metres * cos(angle) / scale.north,
+                                      longitude: point.longitude + metres * sin(angle) / scale.east)
+    }
+
+    static func metresPerDegree(at latitude: Double) -> (north: Double, east: Double) {
+        let phi = latitude * .pi / 180
+        return (111_132.954 - 559.822 * cos(2 * phi) + 1.175 * cos(4 * phi),
+                111_412.84 * cos(phi) - 93.5 * cos(3 * phi))
     }
 
     // MARK: - Fixtures
@@ -145,7 +193,7 @@ struct OnboardingV3Demo: Equatable {
         // Spread along the garden, which follows the shore east-north-east,
         // 70 m apart: at the fly-in's camera that is a clear gap between
         // markers, so each one can be tapped, and all four stay on screen.
-        // The walk comes in across this line (`walkBearing`), never along it.
+        // The walk comes along the promenade, 60 m toward the water (`route`).
         Place(east: -33, north: -12, skin: "glossy"),
         Place(east: -99, north: -36, skin: "cherry-blossom"),
         Place(east: 33, north: 12, skin: "liquid-glass"),
