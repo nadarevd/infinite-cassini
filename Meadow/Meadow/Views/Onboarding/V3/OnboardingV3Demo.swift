@@ -306,8 +306,8 @@ struct OnboardingV3Demo: Equatable {
     }
 
     /// The demo seed's song, looked up in the preview catalog so it plays a
-    /// real 30-second preview. Broadly loved and on every storefront.
-    static let demoQuery = "Here Comes the Sun The Beatles"
+    /// real 30-second preview: BTS, "Autumn Leaves".
+    static let demoQuery = "Autumn Leaves BTS"
 }
 
 extension OnboardingV3Demo {
