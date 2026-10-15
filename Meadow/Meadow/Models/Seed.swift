@@ -154,6 +154,9 @@ struct SeedComment: Identifiable, Codable, Hashable {
     /// post does (023).
     var authorIsCurator: Bool = false
     var authorIsOfficial: Bool = false
+    /// Meadow+ and rank, as the server shows them (nil for free authors).
+    var authorPlusBadge: PlusBadgeKind?
+    var authorBadgeTier: RankTier?
 }
 
 extension SeedComment {
@@ -173,7 +176,9 @@ extension SeedComment {
                   text: value(.text, ""),
                   createdAt: value(.createdAt, .now),
                   authorIsCurator: value(.authorIsCurator, false),
-                  authorIsOfficial: value(.authorIsOfficial, false))
+                  authorIsOfficial: value(.authorIsOfficial, false),
+                  authorPlusBadge: value(.authorPlusBadge, nil),
+                  authorBadgeTier: value(.authorBadgeTier, nil))
     }
 }
 

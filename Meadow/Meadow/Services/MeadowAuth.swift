@@ -60,6 +60,9 @@ protocol MeadowAuth: AnyObject {
     /// own key, so nobody is asked for MusicKit permission. Throws when signed
     /// out or when the server cannot answer; callers fall back to iTunes.
     func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack]
+    /// Hands a StoreKit transaction's JWS to the server, which verifies it
+    /// against Apple's root certificate and answers your Meadow+ membership.
+    func syncPlus(jws: String) async throws -> PlusMembership
 }
 
 /// What happened after a sign-up.
@@ -473,6 +476,27 @@ final class BetterAuthClient: MeadowAuth {
         let (data, response) = try await Self.network.data(for: request)
         try Self.check(response, data)
         return try JSONDecoder().decode(CatalogSearchResponse.self, from: data).tracks
+    }
+
+    // MARK: - Meadow+
+
+    func syncPlus(jws: String) async throws -> PlusMembership {
+        guard let session else { throw AuthError.notSignedIn }
+        var request = URLRequest(url: authURL.appending(path: MeadowPlusContract.syncPath))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["signed_transaction": jws])
+        let (data, response) = try await Self.network.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // A server without the route yet: the purchase stands on StoreKit
+        // until it has one, so this is not an error the person should see.
+        if status == 404 { throw MeadowBackendError.unsupported(MeadowPlusContract.syncPath) }
+        // The one refusal a person can act on: this Apple subscription is
+        // tied to another Meadow account (or was bought for one).
+        if status == 403 || status == 409 { throw PlusSyncError.otherAccount }
+        try Self.check(response, data)
+        return try PostgRESTBackend.serverDecoder().decode(PlusMembership.self, from: data)
     }
 
     private struct CatalogSearchResponse: Decodable {

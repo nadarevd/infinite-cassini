@@ -42,6 +42,9 @@ final class MockBackend: MeadowBackend {
         var notifications: [MeadowNotification] = []
         /// Your quest XP, claims and skins (028's ledger, kept locally).
         var questLedger = QuestLedger()
+        /// Meadow+ in the demo world: nil is the founding default.
+        var plus: PlusMembership?
+        var plusShowBadges = true
         var worldSeeded = false
         /// Skins granted beyond the free ones (029's `user_marker_skins`).
         var myMarkerSkins: Set<MarkerSkin> = []
@@ -86,6 +89,8 @@ final class MockBackend: MeadowBackend {
             pinnedPosts   = value(.pinnedPosts, [:])
             notifications = value(.notifications, [])
             questLedger   = value(.questLedger, QuestLedger())
+            plus          = value(.plus, nil)
+            plusShowBadges = value(.plusShowBadges, true)
             worldSeeded   = value(.worldSeeded, false)
             myMarkerSkins = value(.myMarkerSkins, [])
             myReveals     = value(.myReveals, [])
@@ -966,9 +971,32 @@ final class MockBackend: MeadowBackend {
         return !allProfiles.contains { $0.handle.lowercased() == normalized }
     }
 
-    func setPremium(_ premium: Bool) async throws {
-        db.me.isPremium = premium
+    // MARK: - Meadow+
+
+    /// The demo account is a founding member, as every beta account is on
+    /// the server, so the badges, the Founding card and the celebration can
+    /// all be walked without a server. Debug's "Simulate free" reads as free.
+    func myPlus() async throws -> PlusMembership {
+        var plus = db.plus ?? Self.demoFounding(joined: db.me.joinedAt)
+        plus.showBadges = db.plusShowBadges
+        return plus
+    }
+
+    func setShowBadges(_ show: Bool) async throws {
+        db.plusShowBadges = show
+        db.me.plusBadge = show ? (db.plus ?? Self.demoFounding(joined: db.me.joinedAt)).badge() : nil
         save()
+    }
+
+    /// The demo world trusts the transaction it is handed: there is no Apple
+    /// signature to check without a server.
+    func syncPlusTransaction(jws: String) async throws -> PlusMembership {
+        try await myPlus()
+    }
+
+    static func demoFounding(joined: Date) -> PlusMembership {
+        PlusMembership(status: .founding, expiresAt: nil, foundingNumber: 142, foundingSince: joined,
+                       showBadges: true, inTrial: false, willRenew: false, productID: nil)
     }
 
     // MARK: - Marker skins

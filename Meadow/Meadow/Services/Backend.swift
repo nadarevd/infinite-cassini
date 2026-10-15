@@ -32,6 +32,9 @@ protocol MeadowBackend: AnyObject {
     func revealSeed(_ id: UUID, at coordinate: CLLocationCoordinate2D) async throws -> Seed
     func gardenSeeds() async throws -> (planted: [Seed], collected: [Seed])
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
+    /// Auto-plant's own door (042), so the server counts it apart: free
+    /// accounts get 3 a week inside the 10, everybody at most 20 a day.
+    func autoPlantSeed(track: MusicTrack, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed
     /// Undoes your own seed within `GameRules.undoPlantWindow` of planting it,
     /// with its feed row. The server refuses somebody else's or a missing seed
     /// (MW008), a late one (MW009) and one somebody already collected (MW010).
@@ -176,12 +179,14 @@ protocol MeadowBackend: AnyObject {
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.
     func isHandleAvailable(_ handle: String) async throws -> Bool
-    /// Mirrors the StoreKit entitlement onto the account.
-    ///
-    /// Kept apart from `updateProfile` on purpose: that one writes what the
-    /// person typed, and a subscription change must not depend on them having
-    /// an edited profile in hand to carry it.
-    func setPremium(_ premium: Bool) async throws
+    // Meadow+ (`MeadowPlusContract`). Each throws `MeadowBackendError.unsupported`
+    // on a server without it, and the app then leans on StoreKit alone.
+    /// Your membership, as the server has verified it.
+    func myPlus() async throws -> PlusMembership
+    func setShowBadges(_ show: Bool) async throws
+    /// Hands one verified StoreKit transaction (its JWS) to the server, which
+    /// checks Apple's signature itself and answers your membership after it.
+    func syncPlusTransaction(jws: String) async throws -> PlusMembership
     func setFollowing(_ following: Bool, userID: UUID) async throws
 
     // Moderation. App Store Guideline 1.2: an app carrying user content needs
@@ -300,4 +305,11 @@ extension MeadowBackend {
 
 extension MeadowBackend {
     var mapsMysteries: Bool { true }
+}
+
+extension MeadowBackend {
+    /// The demo world counts nothing apart, so an auto-plant is a plant.
+    func autoPlantSeed(track: MusicTrack, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed {
+        try await plantSeed(track: track, message: nil, at: location, lifetime: lifetime)
+    }
 }

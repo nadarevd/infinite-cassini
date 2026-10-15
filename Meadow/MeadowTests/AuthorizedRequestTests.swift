@@ -149,6 +149,7 @@ final class FakeAuth: MeadowAuth {
         throw AuthError.notConfigured
     }
     func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack] { [] }
+    func syncPlus(jws: String) async throws -> PlusMembership { .free }
 }
 
 /// Answers every request from a queue of (status, body), and records them.
