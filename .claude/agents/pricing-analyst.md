@@ -22,8 +22,8 @@ find them.
 
 - iOS: Apple takes **30% in year one, 15% after twelve months** of continuous
   subscription. A $4.99/mo subscription nets ~$3.49 in year one.
-- Current decision (owner, 2026-10-15): monthly $3.99 with no intro offer;
-  yearly $29.99 with a 1-week free trial; the $0.99 first month was not
+- Current decision (owner, 2026-10-16): monthly $4.99 with no intro offer;
+  yearly $35.99 with a 1-week free trial (Save 40%; may rise later); the $0.99 first month was not
   adopted. See `Meadow/docs/PRICING.md`.
 - An **introductory offer** ($0.99 first month) can be offered once per Apple
   ID per subscription group. It buys a trial, not a customer. Industry intro-to-

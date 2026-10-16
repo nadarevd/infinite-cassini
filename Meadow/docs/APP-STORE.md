@@ -18,7 +18,7 @@ rest is typing.
 | Subtitle (30) | `Find music left where you walk` — 30 |
 | Primary category | Music |
 | Secondary category | Social Networking |
-| Price | Free. No in-app purchases. *(Changes for the paid-launch build: Meadow+ monthly $3.99 and yearly $29.99 with a 1-week free trial; see `PRICING.md` and `SHIPPING.md`.)* |
+| Price | Free. No in-app purchases. *(Changes for the paid-launch build: Meadow+ monthly $4.99 and yearly $35.99 with a 1-week free trial; see `PRICING.md` and `SHIPPING.md`.)* |
 | Bundle ID | `com.dnadarevic.Meadow` |
 | SKU | `meadow-ios` (anything unique; never shown) |
 | Privacy Policy URL | `https://plantasong.com/privacy` |

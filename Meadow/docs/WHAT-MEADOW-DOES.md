@@ -397,9 +397,12 @@ After paid launch, this is the difference:
 | Seed life | 5 days | 30 days |
 | Distance history | Day, Week | Day, Week, Month, 6 months, Year |
 | Export to an Apple Music playlist | No | Yes |
+| "Part of Meadow+" marker skins | No | Yes |
 | **+** badge | No | Yes. You can switch it off. |
 
-Prices: **$3.99 each month**, or **$29.99 each year** with a 1-week free trial.
+Prices: **$4.99 each month**, or **$35.99 each year** with a 1-week free trial. The
+yearly plan saves 40%. Founding members already have Apple Music export, the
+longer distance history and the Meadow+ marker skins in the beta.
 
 These parts do not work yet, for other reasons:
 

@@ -9,8 +9,8 @@ Links. plantasong.com/beta is not deployed (facts.md O4), so every link is the p
 ## Owner review checklist
 
 - [ ] Read every post aloud, rewrite into your own words, fill each `[REPLACE ...]` and `[CITY]` marker (X 22 Oct, X 29 Oct, X 31 Oct, LinkedIn 27 Oct, LinkedIn 4 Nov).
-- [ ] Fix "seven days" on the website (O1) before 3 and 4 Nov, which say 30 days.
-- [ ] FLAG 2026-10-16: paid launch is planned for about 31 Oct. Posts 3 Nov (X, 30 days), 4 Nov (LinkedIn, 30 days, "unlimited in the beta"), 5 Nov (X, Toronto invite, "expire after 30 days") and 10 Nov (LinkedIn, "nothing to buy", join before paid launch) go out after it. Re-check each against facts.md (F29, X7) or move them before launch. Website fix for O1 is on branch docs/0.3.1-plus-refresh, not yet deployed.
+- [ ] Deploy the website fix for "seven days" (O1, branch docs/0.3.1-plus-refresh) before 3 and 4 Nov.
+- [x] Rewritten 2026-10-16 for after the ~31 Oct paid launch: 3 Nov (X, now "How long should a song stay?"), 4 Nov (LinkedIn, why seeds expire), 5 Nov (X, Toronto invite) and 10 Nov (LinkedIn, now "An honest invite"). They use 5-day free seeds and 30-day Meadow+ seeds (F29), no beta wording, no prices. If paid launch slips past 3 Nov, hold these until it happens. Also check 5 Nov LinkedIn ("What's in the beta", 0.3.0, "Twelve marker skins"): after launch some skins are Meadow+ only and the build will be newer.
 - [ ] Publish the Meadow+ terms page if you can, and add its link to the Founding posts (26 Oct X, 22 Oct LinkedIn).
 - [ ] Media you already have from the WEEK1 walk: reveal recording (shot C), empty-city map (H), compass and quests/skins screenshots (G). New media: one walk photo for X 31 Oct, one downtown landmark photo for LinkedIn 28 Oct.
 - [ ] Plant fresh seeds downtown the weekends of 24 Oct and 31 Oct, so the Toronto posts (LinkedIn 28 Oct, X 5 Nov) stay true.
@@ -32,7 +32,7 @@ Links. plantasong.com/beta is not deployed (facts.md O4), so every link is the p
 | 6 | X | Wed 28 Oct 12:00 | The compass | feature | screenshot | no | 176 chars |
 | 7 | X | Thu 29 Oct 08:30 | Radius lesson | build | none | no | 234 chars |
 | 8 | X | Sat 31 Oct 11:00 | A walk moment | moment | photo | yes | 200 chars |
-| 9 | X | Tue 03 Nov 08:30 | Seeds last 30 days | feature | none | no | 221 chars |
+| 9 | X | Tue 03 Nov 08:30 | How long should a song stay? | feature | none | no | 221 chars |
 | 10 | X | Thu 05 Nov 12:00 | Toronto invite | map | none | no | 217 chars |
 | 11 | LinkedIn | Tue 20 Oct 08:30 | Why walk | story | screen recording | no | 128 words |
 | 12 | LinkedIn | Wed 21 Oct 12:00 | A real secret | build | none | no | 116 words |
@@ -41,9 +41,9 @@ Links. plantasong.com/beta is not deployed (facts.md O4), so every link is the p
 | 15 | LinkedIn | Wed 28 Oct 12:00 | Toronto downtown | map | photo | yes | 63 words |
 | 16 | LinkedIn | Thu 29 Oct 08:30 | Where would you leave a song | community | none | no | 51 words |
 | 17 | LinkedIn | Tue 03 Nov 08:30 | Privacy by distance | build | none | no | 99 words |
-| 18 | LinkedIn | Wed 04 Nov 12:00 | Why seeds expire | feature | none | no | 73 words |
+| 18 | LinkedIn | Wed 04 Nov 12:00 | Why seeds expire | feature | none | no | 92 words |
 | 19 | LinkedIn | Thu 05 Nov 08:30 | What's in the beta | feature | screenshots | no | 79 words |
-| 20 | LinkedIn | Tue 10 Nov 08:30 | Beta invite | story | none | no | 89 words |
+| 20 | LinkedIn | Tue 10 Nov 08:30 | An honest invite | story | none | no | 93 words |
 
 ## Posts in load order
 
@@ -149,31 +149,33 @@ Genes: pillar moment, format image, hook place, media photo, length medium, slot
 
 Why: One true walking moment; the discovery feeling is the brand.
 
-### 9. X, Tue 03 Nov 08:30: Seeds last 30 days
+### 9. X, Tue 03 Nov 08:30: How long should a song stay?
 
 File `2026-11-03-x-buffer-30-days.md`. Media: none. Link: TestFlight none, no link in this post.
 
-> songs in Meadow don't stay put. during the beta a seed lasts 30 days, then it's gone from the map.
+> how long should a song stay where someone left it?
 >
-> the ones you collected stay in your garden. so the map keeps changing and there's a reason to walk the same street twice.
+> in Meadow a seed lasts 5 days on a free account and 30 with Meadow+. then it's gone from the map, but the songs you collected stay in your garden.
+>
+> so the street you walk every day keeps changing. what would you leave on yours?
 
 Genes: pillar feature, format text, hook rule, media none, length medium, slot weekday_morning, cta none, link_placement none, tone dry, place none, explore explore
 
-Why: Explains impermanence, a quiet hook for returning walkers.
+Why: Explains impermanence after paid launch (F29). Rewritten 2026-10-16.
 
 ### 10. X, Thu 05 Nov 12:00: Toronto invite
 
 File `2026-11-05-x-buffer-toronto-invite.md`. Media: none. Link: TestFlight (in post).
 
-> Toronto: most Meadow songs are downtown, between Yonge and Bloor and Union Station.
+> Toronto, most Meadow songs are downtown, between Yonge and Bloor and Union Station.
 >
-> if you walk that way at lunch, take an iPhone and the free beta. there's probably a question mark near you.
+> walking that way at lunch? take your iPhone. there's probably a question mark near you.
 >
 > https://testflight.apple.com/join/YaWctb12
 
 Genes: pillar map, format text, hook place, media none, length medium, slot weekday_noon, cta try_beta, link_placement in_post, tone playful, place downtown, explore explore
 
-Why: Lunch-hour nudge to the people who matter most: downtown walkers.
+Why: Lunch-hour nudge to downtown walkers. Rewritten 2026-10-16 (no "free beta"); plant fresh seeds the weekend before, free seeds last 5 days.
 
 ### 11. LinkedIn, Tue 20 Oct 08:30: Why walk
 
@@ -299,17 +301,17 @@ Why: Product craft and trust; invites peers to comment.
 
 File `2026-11-04-linkedin-buffer-li-30-days.md`. Media: none. Link: TestFlight (in post).
 
-> Why songs on Meadow expire.
+> Why do songs on Meadow expire?
 >
-> During the beta a seed lasts 30 days, then it's gone from the map. The songs you collected stay in your garden.
+> We tried to picture the map a year in, with thousands of old pins nobody walks to. So seeds don't stay forever. A seed lasts 5 days on a free account and 30 days with Meadow+, then it's gone from the map. The songs you collected stay in your garden.
 >
-> We tried to picture the map a year in: thousands of old pins nobody walks to. Letting seeds expire keeps it changing, so the street you walk every day can have something new on it next week.
+> Letting seeds go keeps the map changing, so the street you walk every day can have something new on it next week.
 >
-> Planting and collecting are unlimited in the beta: https://testflight.apple.com/join/YaWctb12
+> Collecting is free and unlimited. Where would you leave one? https://testflight.apple.com/join/YaWctb12
 
 Genes: pillar feature, format text, hook rule, media none, length short, slot weekday_noon, cta try_beta, link_placement in_post, tone dry, place none, explore explore
 
-Why: Explains a product decision; light CTA.
+Why: Explains a product decision; light CTA. Rewritten 2026-10-16 for after paid launch (F29).
 
 ### 19. LinkedIn, Thu 05 Nov 08:30: What's in the beta
 
@@ -331,18 +333,18 @@ Genes: pillar feature, format carousel, hook number, media screenshot, length me
 
 Why: A plain feature list for people who skipped earlier posts.
 
-### 20. LinkedIn, Tue 10 Nov 08:30: Beta invite
+### 20. LinkedIn, Tue 10 Nov 08:30: An honest invite
 
 File `2026-11-10-linkedin-buffer-li-beta-invite.md`. Media: none. Link: TestFlight (in post).
 
-> Meadow has been in public beta for a few weeks. Here's the honest state of it.
+> What does Meadow look like right now? Here's the honest state of it.
 >
-> It's built by one person in Toronto. Most songs are downtown. Outside Toronto the map is mostly empty, which also means the first song in your neighbourhood could be yours.
+> Meadow is built by one person in Toronto. Most songs are downtown. Outside Toronto the map is mostly empty, which also means the first song in your neighbourhood could be yours.
 >
-> There is nothing to buy. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.
+> Collecting is free and unlimited, and so is the garden you build. Meadow+ is there if you want to plant more and keep your songs on the map longer.
 >
-> If you have an iPhone and fifteen minutes for a walk, we'd love you to try it and tell us what's broken: https://testflight.apple.com/join/YaWctb12
+> If you have an iPhone and fifteen minutes for a walk, we'd love you to try it and tell us what's broken. https://testflight.apple.com/join/YaWctb12
 
 Genes: pillar story, format text, hook confession, media none, length medium, slot weekday_morning, cta try_beta, link_placement in_post, tone honest, place none, explore explore
 
-Why: Closing CTA of the batch, honest and specific.
+Why: Closing CTA, honest and specific. Rewritten 2026-10-16 for after paid launch (no "nothing to buy", no prices).

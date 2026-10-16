@@ -45,7 +45,7 @@ auto-collect, quests and the odometer all react as if you were outside.
 - **Garden** — planted/collected toggle, map + list, export to Apple Music
   playlist (dormant until MusicKit is enabled — see below).
 - **Public profiles** — banner/avatar/handle/bio, follow, recent seeds;
-  cosmetics system (banner gradients + marker skins; no skins are currently granted by Meadow+).
+  cosmetics system (banner gradients + marker skins; "Part of Meadow+" skins owned by Founding and Meadow+ members).
 - **Quests** — weekly board (collect, plant, walk-distance, genres, likes)
   with real progress tracking, Monday resets.
 - **Stats** — planted/collected/pickups/likes, artists & genres discovered,

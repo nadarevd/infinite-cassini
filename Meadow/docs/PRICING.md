@@ -9,7 +9,9 @@ than selling it.
 
 > **Status, 16 October 2026.** Meadow is in public beta. Paid launch is off
 > (`BetaMode.paidLaunch` is false; the server's `meadow_paid_launch_date()` is
-> null), so limits are off and nothing is sold. Every account created before
+> null), so limits are off and nothing is sold. Founding and Meadow+ members
+> already get Apple Music export, Month/6M/Year stats and the Meadow+ marker
+> skins in the beta. Every account created before
 > paid launch is a **Founding member** with Meadow+ for as long as Meadow offers
 > it. Paid launch is planned for around **31 October 2026**. How and when
 > Founding status is assigned after that is **pending an owner decision**.
@@ -101,10 +103,10 @@ existing one. *(Free: your garden lives in Meadow.)*
 Month, 6 months and a year of distance, paged back as far as you have walked,
 with period-over-period comparison. *(Free: Day and Week.)*
 
-### 5. The + beside your name
-A **+** badge on your profile, which you can switch off. Meadow+ marker skins
-are not currently granted to members, so do not promise them. There are no
-season skins.
+### 5. Meadow+ marker skins and the + beside your name
+The "Part of Meadow+" marker skins are owned only by Founding and Meadow+
+members, plus a **+** badge on your profile, which you can switch off. There
+are no season skins.
 
 ---
 
@@ -112,11 +114,13 @@ season skins.
 
 | | Price | Notes |
 |---|---|---|
-| **Monthly** | **$3.99** | `com.dnadarevic.meadow.plus.monthly`, no introductory offer |
-| **Yearly** | **$29.99** | `com.dnadarevic.meadow.plus.yearly`, **1-week free trial**. $2.50/mo, about 37% off monthly |
+| **Monthly** | **$4.99** | `com.dnadarevic.meadow.plus.monthly`, no introductory offer |
+| **Yearly** | **$35.99** | `com.dnadarevic.meadow.plus.yearly`, **1-week free trial**. **Save 40%** ($35.99 vs $4.99 × 12 = $59.88) |
 
-Product ids are lowercase. The paywall preselects **yearly**, and the mini
-paywalls sell yearly.
+Product ids are lowercase. The paywall preselects **yearly**, framed as
+**Save 40%**, and the mini paywalls sell yearly. Prices set by the owner on
+16 October 2026 (replacing $3.99 / $29.99 from 15 October). The owner may raise
+the yearly price later.
 
 ### History: the $0.99 first month (not adopted)
 
@@ -127,7 +131,7 @@ was that Meadow's value only appears on walks somewhere new, and three days can
 contain none.
 
 **Decision (owner, 15 October 2026):** not adopted. Monthly carries no
-introductory offer. Yearly is $29.99 with a 1-week free trial, and the paywall
+introductory offer. Yearly (now $35.99) has a 1-week free trial, and the paywall
 leads with yearly. An introductory offer is still once per Apple ID per
 subscription group, which is why only one product carries it.
 
@@ -153,7 +157,7 @@ Your seeds live 30 days instead of 5, long enough to grow
 Auto-plant in the background
 Export your garden to an Apple Music playlist
 Your whole walking history — month, 6 months, a year
-The + beside your name
+Meadow+ marker skins, and the + beside your name
 ```
 
 **Headline for the browsing case** — replace "Meadow+ / For the planters who
@@ -219,7 +223,7 @@ different, worse company.
 
 Being straight about it: **this is a modest tier today.** A handful of working
 benefits, and none of them is the reason somebody downloads
-Meadow. It is priced correctly at $3.99 and it would not be worth $7.99.
+Meadow. It is priced correctly at $4.99 and it would not be worth $7.99.
 
 What would make it obviously worth paying for — all of it already half-built,
 none of it invented here:
@@ -240,8 +244,8 @@ Neither should be promised in copy until it is true.
 
 ## Unit economics, roughly
 
-At **$3.99/month** with Apple's 30% first-year cut, each subscriber nets
-**$2.79/month**. Running costs today are a Mac mini already paid for, a domain,
+At **$4.99/month** with Apple's 30% first-year cut, each subscriber nets
+**$3.49/month**. Running costs today are a Mac mini already paid for, a domain,
 and the $99/year Apple Developer Program.
 
 **Three subscribers cover the developer membership.** Everything past that is

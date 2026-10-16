@@ -134,8 +134,8 @@ provider is not a migration.
 
 ## 5. Meadow+
 
-$3.99/month (`com.dnadarevic.meadow.plus.monthly`, no intro offer) or
-$29.99/year (`com.dnadarevic.meadow.plus.yearly`) with a **1-week free trial**.
+$4.99/month (`com.dnadarevic.meadow.plus.monthly`, no intro offer) or
+$35.99/year (`com.dnadarevic.meadow.plus.yearly`) with a **1-week free trial** (Save 40%).
 The paywall preselects yearly. (A $0.99 first month was proposed and not
 adopted; see `Meadow/docs/PRICING.md`.)
 
@@ -152,7 +152,7 @@ What Meadow+ adds:
 | Seeds live 30 days instead of 5 | `GameRules.premiumSeedLifetime` |
 | Export your garden to an Apple Music playlist | `AppleMusicPlaylistExporter` — needs MusicKit enabled |
 | Stats history: month, 6 months, year | `StatsTimeframe.requiresPremium` |
-| The + beside your name (can be switched off) | `MemberBadge` |
+| "Part of Meadow+" marker skins, and the + beside your name (can be switched off) | `MarkerSkin`, `MemberBadge` |
 
 StoreKit 2 throughout: a lifetime transaction listener, revoked and
 billing-retry states, restore, and Apple's own manage-subscription sheet.

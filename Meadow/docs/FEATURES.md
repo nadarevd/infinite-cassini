@@ -351,9 +351,11 @@ a Founding member with Meadow+).
 | Stats history | Day, Week | + Month, 6 Months, Year | 🟢 |
 | Apple Music playlist export | ✗ | ✓ | 🟢 |
 | Member **+** badge | ✗ | ✓ (can be switched off) | 🟢 |
+| "Part of Meadow+" marker skins | ✗ | ✓ owned by Founding and Meadow+ members | 🟢 |
 
-Marker skins are **not** a Meadow+ perk: members are not currently granted any
-Meadow+ skins, and there are no season skins. Known items still being fixed on
+In the beta, Founding members already have Apple Music export, Month/6M/Year
+stats and the Meadow+ marker skins. There are no season skins. Yearly is framed
+as **Save 40%** against monthly. Known items still being fixed on
 `fix/0.3.1-plus-guardrails`: the seed counter and limit card at paid launch, the
 player's plant path, the upgrade buttons and trial-eligibility refresh.
 
@@ -617,8 +619,8 @@ Seven sections, reached from the profile toolbar.
 the app.
 
 - Two products, already defined (ids are lowercase):
-  - `com.dnadarevic.meadow.plus.monthly` — **$3.99 / month**, no introductory offer
-  - `com.dnadarevic.meadow.plus.yearly` — **$29.99 / year**, 1-week free trial
+  - `com.dnadarevic.meadow.plus.monthly` — **$4.99 / month**, no introductory offer
+  - `com.dnadarevic.meadow.plus.yearly` — **$35.99 / year**, 1-week free trial
 - Sandbox and TestFlight purchases will not grant Meadow+ until public release
   (server flag in progress). See `PRICING.md`.
 - Live transaction listener for renewals, Ask-to-Buy and cross-device

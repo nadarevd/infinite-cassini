@@ -47,8 +47,8 @@ none, so a reviewer sees a blank map and concludes the app does not work.
 Owner decision, 15 October 2026 (the earlier $0.99 first month was not
 adopted; see `PRICING.md`). App Store Connect is the authority, and needs:
 
-- `com.dnadarevic.meadow.plus.monthly` at **$3.99**, **no** introductory offer
-- `com.dnadarevic.meadow.plus.yearly` at **$29.99** with a **1-week free trial**
+- `com.dnadarevic.meadow.plus.monthly` at **$4.99**, **no** introductory offer
+- `com.dnadarevic.meadow.plus.yearly` at **$35.99** with a **1-week free trial**
   (one introductory offer per subscription group per Apple Account)
 - `Meadow.storekit` kept in step for local testing; the paywall preselects yearly
 

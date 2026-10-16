@@ -15,8 +15,8 @@ useMeadowSeo({
  * every beta account is a Founding member with Meadow+, so beta seeds last
  * 30 days. The "After paid launch" cards carry the owner's decided tiers and
  * prices (PRICING.md, 2026-10-15/16): free seeds last 5 days, 3 plants a day
- * within 10 a week; Meadow+ $3.99 a month or $29.99 a year with a 1-week free
- * trial. Every line here must match docs/marketing/facts.md.
+ * within 10 a week; Meadow+ $4.99 a month or $35.99 a year (Save 40%) with a
+ * 1-week free trial on yearly. Every line here must match docs/marketing/facts.md.
  */
 const betaTruths = [
   {
@@ -55,6 +55,7 @@ const plusFeatures = [
   "Auto-plant in the background, up to 20 a day",
   "Month, 6-month and year walking stats",
   "Export your garden to an Apple Music playlist",
+  "Part of Meadow+ marker skins",
   "A + badge beside your name, which you can hide",
 ];
 
@@ -94,7 +95,7 @@ const questions = [
   {
     question: "What will Meadow+ cost?",
     answer:
-      "At paid launch, Meadow+ is planned at $3.99 a month, or $29.99 a year with a one-week free trial. Founding members who joined during the beta keep Meadow+ without paying.",
+      "At paid launch, Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. Founding members who joined during the beta keep Meadow+ without paying.",
   },
 ];
 </script>
@@ -250,8 +251,21 @@ const questions = [
                 class="block h-[26px] w-auto"
               />
             </h2>
-            <p class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]">
-              $3.99 a month, or $29.99 a year with a one-week free trial.
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <div class="rounded-[16px] p-3.5 ring-1 ring-[var(--border)]">
+                <p class="text-[12px] text-[var(--muted-foreground)]">Monthly</p>
+                <p class="mt-1 text-[20px] font-medium leading-none">$4.99</p>
+                <p class="mt-1 text-[12px] text-[var(--muted-foreground)]">a month</p>
+              </div>
+              <div class="relative rounded-[16px] p-3.5 ring-2 ring-[var(--primary)]">
+                <span class="absolute -top-2.5 right-3 rounded-full bg-[var(--primary)] px-2 py-0.5 text-[11px] font-medium text-white">Save 40%</span>
+                <p class="text-[12px] text-[var(--muted-foreground)]">Yearly</p>
+                <p class="mt-1 text-[20px] font-medium leading-none">$35.99</p>
+                <p class="mt-1 text-[12px] text-[var(--muted-foreground)]">a year, 1-week free trial</p>
+              </div>
+            </div>
+            <p class="mt-2.5 text-[13px] leading-[1.6] text-[var(--muted-foreground)]">
+              At paid launch. Founding members keep Meadow+ without paying.
             </p>
             <ul class="mt-6 flex list-none flex-col gap-3.5 p-0">
               <li
