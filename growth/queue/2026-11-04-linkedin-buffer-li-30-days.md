@@ -18,7 +18,7 @@ genes:
 media_needed: []
 utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-11-04-buffer-li-30-days
 fallback_link: https://testflight.apple.com/join/YaWctb12
-facts_used: [F12, F11, F10, F1]
+facts_used: [F29, F12, F10]
 manual_only: false
 posted_url:
 rejected_reason:
@@ -26,17 +26,17 @@ rejected_reason:
 
 # Why seeds expire
 
-Buffer batch 1 (Meadow LinkedIn page). Length 73 words.
+Buffer batch 1 (Meadow LinkedIn page). Buffer batch 1 (Meadow LinkedIn page). Length 92 words.
 
 ## Copy
 
-Why songs on Meadow expire.
+Why do songs on Meadow expire?
 
-During the beta a seed lasts 30 days, then it's gone from the map. The songs you collected stay in your garden.
+We tried to picture the map a year in, with thousands of old pins nobody walks to. So seeds don't stay forever. A seed lasts 5 days on a free account and 30 days with Meadow+, then it's gone from the map. The songs you collected stay in your garden.
 
-We tried to picture the map a year in: thousands of old pins nobody walks to. Letting seeds expire keeps it changing, so the street you walk every day can have something new on it next week.
+Letting seeds go keeps the map changing, so the street you walk every day can have something new on it next week.
 
-Planting and collecting are unlimited in the beta: https://testflight.apple.com/join/YaWctb12
+Collecting is free and unlimited. Where would you leave one? https://testflight.apple.com/join/YaWctb12
 
 ## Media and shot list
 
@@ -44,9 +44,9 @@ None. Text only.
 
 ## Notes for the owner
 
-Why: Explains a product decision; light CTA.
-[REPLACE WITH REAL MOMENT] Rewrite the 'we tried to picture' reasoning in your own words if it isn't how you decided. Fix the website's 'seven days' (O1) before posting.
-Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment and plantasong.com/beta is not deployed (facts.md O4). Swap to `utm_link` the day /beta is live.
+Why: Explains a product decision; light CTA. Rewritten 2026-10-16 for after paid launch (F29, F10), no beta wording, no prices or trial (X7).
+[REPLACE WITH REAL MOMENT] Rewrite the 'we tried to picture' reasoning in your own words if it isn't how you decided.
+Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment. Swap to `utm_link` the day /beta is live, or to the App Store link if Meadow is on the App Store by then.
 
 ## Checklist
 
@@ -63,3 +63,4 @@ Link: TestFlight link in the post, because Buffer's free plan can't schedule a r
 - [ ] Music: no full copyrighted track in the video. Song previews in app recordings may be muted by the platform. Prefer street sound or library audio.
 - [x] Voice: no em dashes, few colons, no hashtag walls, read aloud.
 - [ ] OWNER: moments are real and the copy sounds like you.
+

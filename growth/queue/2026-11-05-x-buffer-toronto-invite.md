@@ -18,7 +18,7 @@ genes:
 media_needed: []
 utm_link: https://www.plantasong.com/beta?utm_source=x&utm_medium=social&utm_campaign=2026-11-05-buffer-toronto-invite
 fallback_link: https://testflight.apple.com/join/YaWctb12
-facts_used: [F20, F4, F1]
+facts_used: [F20, F4]
 manual_only: false
 posted_url:
 rejected_reason:
@@ -26,13 +26,13 @@ rejected_reason:
 
 # Toronto invite
 
-Buffer batch 1 (@themeadowapp). Length 217 chars incl. link counted as 23.
+Buffer batch 1 (@themeadowapp). Buffer batch 1 (@themeadowapp). Length about 190 chars incl. link counted as 23.
 
 ## Copy
 
-Toronto: most Meadow songs are downtown, between Yonge and Bloor and Union Station.
+Toronto, most Meadow songs are downtown, between Yonge and Bloor and Union Station.
 
-if you walk that way at lunch, take an iPhone and the free beta. there's probably a question mark near you.
+walking that way at lunch? take your iPhone. there's probably a question mark near you.
 
 https://testflight.apple.com/join/YaWctb12
 
@@ -42,9 +42,9 @@ None. Text only.
 
 ## Notes for the owner
 
-Why: Lunch-hour nudge to the people who matter most: downtown walkers.
-Only post if you or testers really have live seeds downtown that week (seeds expire after 30 days). Plant a few the weekend before.
-Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment and plantasong.com/beta is not deployed (facts.md O4). Swap to `utm_link` the day /beta is live.
+Why: Lunch-hour nudge to the people who matter most, downtown walkers.
+Only post if you or testers really have live seeds downtown that week. Seeds from a free account last 5 days and Meadow+ seeds 30 (F29), so plant a few the weekend before.
+Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment. Swap to `utm_link` the day /beta is live, or to the App Store link if Meadow is on the App Store by then.
 
 ## Checklist
 
@@ -61,3 +61,4 @@ Link: TestFlight link in the post, because Buffer's free plan can't schedule a r
 - [ ] Music: no full copyrighted track in the video. Song previews in app recordings may be muted by the platform. Prefer street sound or library audio.
 - [x] Voice: no em dashes, few colons, no hashtag walls, read aloud.
 - [ ] OWNER: moments are real and the copy sounds like you.
+

@@ -268,7 +268,7 @@ The app has already been written against these; the server has not caught up.
 | 5 | **`favorite_track JSONB`** on `profiles` | Chosen during signup, silently dropped on every server round trip |
 | 6 | **Media upload endpoint** + swap `AppModel.media` to `RemoteProfileMediaStore` | Avatars and banners currently never leave the device — your photo means nothing to anyone else |
 | 7 | Server-side **collect validation** (distance, expiry, own-seed) | Built in `005_seed_distance.sql` (`collect_seed` refuses beyond 50 m, expired, own seed). Follow-up: revoke direct inserts on `collections` once old builds are gone |
-| 8 | **Server-side redaction** of unrevealed seed metadata | Built in `005_seed_distance.sql`: `nearby_seeds` nulls track and message beyond 80 m |
+| 8 | **Server-side redaction** of unrevealed seed metadata | Built in `005_seed_distance.sql`: `nearby_seeds` nulls track and message beyond the 50 m reveal ring (80 m in 0.2.0) |
 
 Items 1–3 are the big one and should land together. Item 7 matters the moment
 anyone has a reason to cheat.

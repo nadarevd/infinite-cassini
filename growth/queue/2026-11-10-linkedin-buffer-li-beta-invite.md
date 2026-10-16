@@ -18,25 +18,25 @@ genes:
 media_needed: []
 utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-11-10-buffer-li-beta-invite
 fallback_link: https://testflight.apple.com/join/YaWctb12
-facts_used: [F24, F20, F23, F25, F1]
+facts_used: [F24, F20, F10, F30]
 manual_only: false
 posted_url:
 rejected_reason:
 ---
 
-# Beta invite
+# An honest invite
 
-Buffer batch 1 (Meadow LinkedIn page). Length 89 words.
+Buffer batch 1 (Meadow LinkedIn page). Buffer batch 1 (Meadow LinkedIn page). Length 93 words.
 
 ## Copy
 
-Meadow has been in public beta for a few weeks. Here's the honest state of it.
+What does Meadow look like right now? Here's the honest state of it.
 
-It's built by one person in Toronto. Most songs are downtown. Outside Toronto the map is mostly empty, which also means the first song in your neighbourhood could be yours.
+Meadow is built by one person in Toronto. Most songs are downtown. Outside Toronto the map is mostly empty, which also means the first song in your neighbourhood could be yours.
 
-There is nothing to buy. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.
+Collecting is free and unlimited, and so is the garden you build. Meadow+ is there if you want to plant more and keep your songs on the map longer.
 
-If you have an iPhone and fifteen minutes for a walk, we'd love you to try it and tell us what's broken: https://testflight.apple.com/join/YaWctb12
+If you have an iPhone and fifteen minutes for a walk, we'd love you to try it and tell us what's broken. https://testflight.apple.com/join/YaWctb12
 
 ## Media and shot list
 
@@ -44,9 +44,8 @@ None. Text only.
 
 ## Notes for the owner
 
-Why: Closing CTA of the batch, honest and specific.
-Check 'a few weeks' is still true. Add a real number only if you have one dated that week (X12).
-Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment and plantasong.com/beta is not deployed (facts.md O4). Swap to `utm_link` the day /beta is live.
+Why: Closing CTA of the batch, honest and specific. Rewritten 2026-10-16 for after paid launch: no "nothing to buy", no "joins before paid launch" (F10, F20, F24, F30), no prices or trial (X7). Add a real number only if you have one dated that week (X12).
+Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment. Swap to `utm_link` the day /beta is live, or to the App Store link if Meadow is on the App Store by then.
 
 ## Checklist
 
@@ -63,3 +62,4 @@ Link: TestFlight link in the post, because Buffer's free plan can't schedule a r
 - [ ] Music: no full copyrighted track in the video. Song previews in app recordings may be muted by the platform. Prefer street sound or library audio.
 - [x] Voice: no em dashes, few colons, no hashtag walls, read aloud.
 - [ ] OWNER: moments are real and the copy sounds like you.
+

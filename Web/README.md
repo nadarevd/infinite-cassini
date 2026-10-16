@@ -117,11 +117,12 @@ The line the app's own paywall uses, and the spine of the pitch:
 
 > **Collecting is free forever. Meadow+ is for the people who leave the songs.**
 
-Meadow+ is $3.99/month or $24.99/year, with **$0.99 for the first month** on the
-monthly plan. Five things: unlimited planting, 30-day seeds instead of 7,
-Apple Music playlist export, full stats history, and cosmetic markers. Export
-and markers are not working in the current build (FEATURES.md sections 10 and
-16), so the pricing page labels them "soon".
+Meadow+ is $4.99/month, or $35.99/year (Save 40%) with a 1-week free trial,
+from paid launch (planned around 31 October 2026). Free seeds last 5 days and
+free accounts plant 3 a day within 10 a week; Meadow+ adds unlimited planting,
+30-day seeds, background auto-plant, Month/6M/Year stats, Apple Music playlist
+export, "Part of Meadow+" marker skins and the + badge. See
+`Meadow/docs/PRICING.md` and `docs/marketing/facts.md`.
 
 One strategic note that should shape the whole site: **Meadow is worthless
 without local density.** A visitor who installs it somewhere with no seeds sees

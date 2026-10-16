@@ -164,7 +164,7 @@ function onWalkToSelected(seed: DemoSeed) {
 
 function onPlanted(trackId: string) {
   tab.value = "map";
-  say(`Planted “${demo.track(trackId).title}” here. It lasts seven days.`);
+  say(`Planted “${demo.track(trackId).title}” here. It lasts 5 days on a free account, 30 with Meadow+.`);
 }
 
 function restart() {

@@ -18,7 +18,7 @@ You draft posts. The owner approves and publishes. You never sign in to a social
 ## Current state (refresh with facts.md, last 2026-10-15)
 
 - Public build is 0.3.0 on TestFlight: mystery seeds within 500 m that reveal at 50 m, rustling grass further out, seed compass to the nearest uncollected seed at any distance, quests and levels, twelve marker skins, push notifications.
-- Beta seeds last 30 days. Meadow+ grant has no deadline (038 deployed), exact F25 wording only, never its features.
+- Beta seeds last 30 days; after paid launch free seeds last 5 days (F29). Meadow+ grant has no deadline (038 deployed), exact F25 wording only. No prices or trial in posts until paid launch is announced (X7). No season skins (X20); "Part of Meadow+" skins belong to Founding and Meadow+ members.
 - 0.3.1 (Invite friends with referral codes, "How did you hear about Meadow?") has its server live but is not on TestFlight yet. Don't claim it until it is (X16), and never mention rewards (X15).
 - New onboarding (globe, Music Garden tour) is in development. Don't show or mention it (X14).
 - plantasong.com/beta is built but not deployed (O4). Use the TestFlight link or bio until the owner confirms it is live.

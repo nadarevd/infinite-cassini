@@ -18,21 +18,23 @@ genes:
 media_needed: []
 utm_link: https://www.plantasong.com/beta?utm_source=x&utm_medium=social&utm_campaign=2026-11-03-buffer-30-days
 fallback_link: https://testflight.apple.com/join/YaWctb12
-facts_used: [F12]
+facts_used: [F29, F12]
 manual_only: false
 posted_url:
 rejected_reason:
 ---
 
-# Seeds last 30 days
+# How long should a song stay?
 
-Buffer batch 1 (@themeadowapp). Length 221 chars incl. link counted as 23.
+Buffer batch 1 (@themeadowapp). Buffer batch 1 (@themeadowapp). Length about 265 chars, no link.
 
 ## Copy
 
-songs in Meadow don't stay put. during the beta a seed lasts 30 days, then it's gone from the map.
+how long should a song stay where someone left it?
 
-the ones you collected stay in your garden. so the map keeps changing and there's a reason to walk the same street twice.
+in Meadow a seed lasts 5 days on a free account and 30 with Meadow+. then it's gone from the map, but the songs you collected stay in your garden.
+
+so the street you walk every day keeps changing. what would you leave on yours?
 
 ## Media and shot list
 
@@ -40,9 +42,7 @@ None. Text only.
 
 ## Notes for the owner
 
-Why: Explains impermanence, a quiet hook for returning walkers.
-Don't mention any lifetime after paid launch (X4, X19). Fix the website's 'seven days' first (O1) if you add a link.
-Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment and plantasong.com/beta is not deployed (facts.md O4). Swap to `utm_link` the day /beta is live.
+Why: Explains impermanence, a quiet hook for returning walkers. Rewritten 2026-10-16 for after paid launch (F29), no beta wording, no prices or trial (X7).
 
 ## Checklist
 
@@ -59,3 +59,4 @@ Link: TestFlight link in the post, because Buffer's free plan can't schedule a r
 - [ ] Music: no full copyrighted track in the video. Song previews in app recordings may be muted by the platform. Prefer street sound or library audio.
 - [x] Voice: no em dashes, few colons, no hashtag walls, read aloud.
 - [ ] OWNER: moments are real and the copy sounds like you.
+

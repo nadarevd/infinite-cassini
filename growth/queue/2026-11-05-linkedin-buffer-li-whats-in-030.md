@@ -18,29 +18,29 @@ genes:
 media_needed: ["2 to 3 screenshots: quests sheet, skin picker, compass (WEEK1 shot G)"]
 utm_link: https://www.plantasong.com/beta?utm_source=linkedin&utm_medium=social&utm_campaign=2026-11-05-buffer-li-whats-in-030
 fallback_link: https://testflight.apple.com/join/YaWctb12
-facts_used: [F1, F4, F5, F9, F13, F14, F15, F19, F2]
+facts_used: [F1, F4, F5, F9, F13, F14, F15, F19, F2, F30]
 manual_only: false
 posted_url:
 rejected_reason:
 ---
 
-# What's in the beta
+# What's in Meadow
 
 Buffer batch 1 (Meadow LinkedIn page). Length 79 words.
 
 ## Copy
 
-What's in the Meadow beta right now (0.3.0 on TestFlight):
+What's in Meadow right now? Here's the short version.
 
 Mystery seeds that show from 500 metres and reveal at 50.
 A compass to the nearest song you haven't found, at any distance.
 Daily and weekly quests, levels up to 50, rank badges from Seed to Old Grove.
-Twelve marker skins for your seeds, from Matte to Vinyl.
+Marker skins for your seeds, from Matte to Vinyl, with some saved for Meadow+.
 Push notifications for likes, comments and follows.
 
 No Apple Music subscription needed for the previews. iPhone, iOS 26.2 or later.
 
-https://testflight.apple.com/join/YaWctb12
+Which one would you try first? https://testflight.apple.com/join/YaWctb12
 
 ## Media and shot list
 
@@ -48,7 +48,7 @@ https://testflight.apple.com/join/YaWctb12
 
 ## Notes for the owner
 
-Why: A plain feature list for people who skipped earlier posts.
+Why: A plain feature list for people who skipped earlier posts. Rewritten 2026-10-16 to stay true after paid launch: no version number, skins note that some are Meadow+ (F14, F30).
 Buffer free supports multiple images on LinkedIn; one image is fine too.
 Link: TestFlight link in the post, because Buffer's free plan can't schedule a reply or first comment and plantasong.com/beta is not deployed (facts.md O4). Swap to `utm_link` the day /beta is live.
 
