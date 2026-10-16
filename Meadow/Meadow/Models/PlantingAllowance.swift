@@ -36,16 +36,23 @@ struct PlantingAllowance: Equatable, Decodable {
     /// "They come back Monday" would be wrong for the daily one.
     static let outOfSeedsMessage = "You've planted all your seeds for now. More grow back soon."
 
-    /// Seeds left this week, or `nil` when there is no limit.
-    var remaining: Int? { remaining(enforcing: GameRules.weeklyPlantingLimitEnabled) }
+    /// Whether the client enforces the allowance: the `GameRules` switch or
+    /// paid launch, the same rule as the plant-limit card.
+    static var isEnforced: Bool { GameRules.weeklyPlantingLimitEnabled || BetaMode.paidLaunch }
+
+    /// Seeds left now, or `nil` when there is no limit.
+    var remaining: Int? { remaining(enforcing: Self.isEnforced) }
 
     var isUnlimited: Bool { remaining == nil }
 
     /// Seeds left with the client switch set either way, so the limited
-    /// behaviour stays tested while the switch is off.
+    /// behaviour stays tested while the switch is off. The lesser of what is
+    /// left this week and what is left today.
     func remaining(enforcing: Bool) -> Int? {
         guard enforcing, let weeklyLimit else { return nil }
-        return max(0, weeklyLimit - used)
+        let week = max(0, weeklyLimit - used)
+        guard let dailyLimit else { return week }
+        return min(week, max(0, dailyLimit - (usedToday ?? 0)))
     }
 }
 

@@ -111,10 +111,10 @@ final class PaidUserAccessTests: XCTestCase {
     }
 
     /// The free plan card in Settings › Meadow+ says "Seeds last 5 days";
-    /// the client constant is 7 days. One of them is wrong.
+    /// the client constant must agree.
     func testFreeSeedLifetimeMatchesSettingsCopy() {
         XCTAssertEqual(GameRules.freeSeedLifetime, 5 * 86_400,
-                       "PlusSettingsView freeSections says 5 days, GameRules.freeSeedLifetime is 7")
+                       "PlusSettingsView freeSections says 5 days")
     }
 
     // MARK: - Stats history

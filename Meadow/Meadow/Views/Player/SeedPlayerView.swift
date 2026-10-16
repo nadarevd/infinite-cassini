@@ -207,7 +207,7 @@ struct SeedPlayerView: View {
                 .equatable()
         } else if model.isUnplantedNowPlaying, let appleTrack {
             PlayerPlantCardContent(track: appleTrack,
-                                   plant: { player.planting = appleTrack })
+                                   plant: { model.plantFromPlayer(appleTrack) })
                 .equatable()
         }
     }

@@ -76,7 +76,7 @@ struct NowPlayingPill: View {
         PlayerPillContent(track: model.playingTrack, seed: model.openableSeed, repeatSong: model.openableRepeat,
                           isPreviewOnly: model.seedPlayer.seed == nil && model.appleMusicTrack == nil
                               && model.openableRepeat == nil,
-                          plant: model.plantableAppleTrack.map { track in { model.seedPlayer.planting = track } },
+                          plant: model.plantableAppleTrack.map { track in { model.plantFromPlayer(track) } },
                           isInline: isInline)
     }
 }

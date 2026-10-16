@@ -79,7 +79,7 @@ struct MiniPaywallSheet: View {
                 + "Foreground auto-plant stays in your free 3 a week."
         case .stats:
             return "Meadow saves every walk, plant and collect from day one, free. "
-                + "Meadow+ lets you look back by month, year and all time."
+                + "Meadow+ lets you look back by month, six months and year."
         }
     }
 

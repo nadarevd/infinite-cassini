@@ -92,11 +92,14 @@ struct PlusSettingsView: View {
     }
 
     private var planTitle: String? {
-        (plus?.productID ?? store.activePlan?.rawValue).flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
+        ((serverIsStale ? nil : plus?.productID) ?? store.activePlan?.rawValue).flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
     }
-    private var expiry: Date? { plus?.expiresAt ?? store.expirationDate }
-    private var inTrial: Bool { plus?.inTrial ?? store.isInIntroOffer }
-    private var willRenew: Bool { plus?.willRenew ?? store.willAutoRenew }
+    /// The server lags a fresh purchase: free or lapsed there while StoreKit
+    /// already has an active subscription. StoreKit's dates win until it agrees.
+    private var serverIsStale: Bool { store.isSubscribed && plus?.isMember() != true }
+    private var expiry: Date? { serverIsStale ? store.expirationDate : plus?.expiresAt ?? store.expirationDate }
+    private var inTrial: Bool { serverIsStale ? store.isInIntroOffer : plus?.inTrial ?? store.isInIntroOffer }
+    private var willRenew: Bool { serverIsStale ? store.willAutoRenew : plus?.willRenew ?? store.willAutoRenew }
 
     // MARK: - Founding
 
@@ -112,13 +115,14 @@ struct PlusSettingsView: View {
         } footer: {
             Text("You joined during the beta, so you keep Meadow+ for as long as Meadow offers it.")
         }
-        Section { restoreButton }
+        // Nothing to restore through until StoreKit is listening.
+        if store.isStarted { Section { restoreButton } }
     }
 
-    /// "No. 0142 · Joined 3 March 2026".
+    /// "Founding member #142 · Joined 3 March 2026", the contract's wording.
     private var foundingLine: String {
         var parts: [String] = []
-        if let number = plus?.foundingNumber { parts.append("No. \(String(format: "%04d", number))") }
+        if let number = plus?.foundingNumber { parts.append("Founding member #\(number)") }
         if let since = plus?.foundingSince ?? model.me?.joinedAt {
             parts.append("Joined \(since.formatted(.dateTime.day().month(.wide).year()))")
         }
@@ -163,7 +167,7 @@ struct PlusSettingsView: View {
     }
 
     private var renewalPrice: String? {
-        (plus?.productID ?? store.activePlan?.rawValue)
+        ((serverIsStale ? nil : plus?.productID) ?? store.activePlan?.rawValue)
             .flatMap(SubscriptionStore.Plan.init(rawValue:))
             .flatMap { store.offer(for: $0)?.displayPrice }
     }

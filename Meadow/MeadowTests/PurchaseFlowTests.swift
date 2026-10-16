@@ -257,7 +257,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         XCTAssertEqual(yearly.copy.trialTag, "1 week free")
         XCTAssertEqual(yearly.copy.button, "Try free for 1 week")
         XCTAssertEqual(yearly.copy.barLine, "1 week free, then $29.99 a year")
-        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Free for 7 days, then $29.99 a year."))
+        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Free for 1 week, then $29.99 a year."))
         XCTAssertNil(monthly.copy.trialDays)
         XCTAssertEqual(monthly.copy.button, "Subscribe for $3.99 a month")
         XCTAssertNil(monthly.copy.trialTag)
@@ -364,7 +364,7 @@ final class PurchaseFlowCopyTests: XCTestCase {
         XCTAssertEqual(copy.button, "Try free for 1 week")
         XCTAssertEqual(copy.barLine, "1 week free, then $29.99 a year")
         XCTAssertEqual(copy.disclosure,
-                       "Free for 7 days, then $29.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
+                       "Free for 1 week, then $29.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
         XCTAssertEqual(copy.shortDisclosure, "Then $29.99 a year, renews automatically. Cancel any time.")
     }
 

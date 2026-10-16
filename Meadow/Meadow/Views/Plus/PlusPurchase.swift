@@ -16,8 +16,17 @@ final class PlusPurchase {
         do {
             if case .subscribed = try await model.purchasePlus(plan) { return true }
         } catch {
+            // Backing out of the payment sheet is not a failure.
+            guard !Self.isCancellation(error) else { return false }
             failure = error.localizedDescription
         }
+        return false
+    }
+
+    /// StoreKit 2's and StoreKit 1's "the person cancelled".
+    static func isCancellation(_ error: Error) -> Bool {
+        if case StoreKitError.userCancelled = error { return true }
+        if let error = error as? SKError, error.code == .paymentCancelled { return true }
         return false
     }
 

@@ -281,7 +281,7 @@ enum PlusSkyText {
     }
 }
 
-/// The five Meadow+ benefits (581:4217), each with a quiet trailing "Free"
+/// The four Meadow+ benefits (581:4217), each with a quiet trailing "Free"
 /// note and hairlines between rows. At accessibility sizes the note wraps
 /// under its benefit (584:6251). Founding drops the notes.
 struct PlusBenefits: View {
@@ -292,8 +292,7 @@ struct PlusBenefits: View {
         ("Plant without a daily limit", "3 a day"),
         ("Seeds last 30 days", "5 days"),
         ("Auto-plant in the background", "3 a week"),
-        ("Stats for every year", "this week"),
-        ("Season skins, all year", "earned skins")
+        ("Stats for every year", "Day and Week")
     ]
 
     var body: some View {

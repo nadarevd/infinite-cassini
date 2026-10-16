@@ -16,7 +16,6 @@ struct EditProfileSheet: View {
     @State private var website = ""
     @State private var location = ""
     @State private var favoriteTrack: MusicTrack?
-    @State private var showPaywall = false
     /// `onAppear` fires again on the way back from any pushed screen. Without
     /// this, returning from the song picker reloaded the saved profile over
     /// the song just chosen, and over any other unsaved edit with it.
@@ -185,9 +184,6 @@ struct EditProfileSheet: View {
                 guard let item else { return }
                 bannerItem = nil
                 Task { await importPhoto(item, kind: .banner) }
-            }
-            .fullScreenCover(isPresented: $showPaywall) {
-                PaywallView()
             }
             .fullScreenCover(item: $cropCandidate) { candidate in
                 ImageCropperView(

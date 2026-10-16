@@ -10,7 +10,6 @@ struct DistanceSection: View {
     @State private var timeframe: StatsTimeframe = .week
     @State private var pagesBack = 0
     @State private var scrubbed: Date?
-    @State private var showPaywall = false
     @Namespace private var segment
 
     private var interval: DateInterval { timeframe.interval(pagesBack: pagesBack) }
@@ -33,7 +32,6 @@ struct DistanceSection: View {
         .padding(16)
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .fullScreenCover(isPresented: $showPaywall) { PaywallView() }
         .onChange(of: timeframe) { _, _ in
             pagesBack = 0
             scrubbed = nil

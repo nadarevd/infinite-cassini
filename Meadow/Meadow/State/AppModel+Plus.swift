@@ -28,6 +28,9 @@ extension AppModel {
         subscriptions.onEntitlementChange = { [weak self] _ in
             Task { await self?.refreshPlus() }
         }
+        // Ask to Buy approvals and other devices' purchases celebrate too;
+        // the ledger still plays it once per account.
+        subscriptions.onNewSubscription = { [weak self] in self?.celebrate(.member) }
         subscriptions.start()
     }
 
@@ -99,8 +102,12 @@ extension AppModel {
 
     /// Plays a celebration once per account and variant.
     func celebrate(_ variant: PlusCelebration.Variant, ledger: PlusCelebrationLedger = .init()) {
-        guard let account = me?.id.uuidString ?? auth?.userID?.uuidString,
-              PlusCelebrationTrigger.shouldPlay(variant, ledger: ledger, account: account) else { return }
+        guard let account = me?.id.uuidString ?? auth?.userID?.uuidString else {
+            // Bought before the profile loaded: play once the account is known.
+            if variant == .member { pendingMemberCelebration = true }
+            return
+        }
+        guard PlusCelebrationTrigger.shouldPlay(variant, ledger: ledger, account: account) else { return }
         ledger.markPlayed(variant, appleID: account)
         plusCelebration = variant
     }
@@ -117,7 +124,17 @@ extension AppModel {
     /// The plant-limit card to show instead of song search, if any.
     func plantLimit() -> PlantLimit? {
         PlantLimit.check(allowance, isMember: isPremium,
-                         enforcing: GameRules.weeklyPlantingLimitEnabled || BetaMode.paidLaunch)
+                         enforcing: PlantingAllowance.isEnforced)
+    }
+
+    /// "Plant this song" from the player: the same allowance check as the
+    /// plant tab, so the card shows instead of the confirm step.
+    func plantFromPlayer(_ track: MusicTrack) {
+        if let limit = plantLimit() {
+            plantLimitCard = limit
+        } else {
+            seedPlayer.planting = track
+        }
     }
 }
 

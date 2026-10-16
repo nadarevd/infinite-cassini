@@ -41,7 +41,6 @@ struct AppleMusicImportSheet: View {
     @State private var isLoadingPlaylists = false
     @State private var isImporting = false
     @State private var playlistError: String?
-    @State private var showPaywall = false
 
     /// Unique tracks collected inside the window — the exact payload the
     /// import will send, so the count in the button is never a guess.
@@ -127,7 +126,6 @@ struct AppleMusicImportSheet: View {
             .onChange(of: useExisting) { _, wantsExisting in
                 if wantsExisting, playlists.isEmpty { Task { await loadPlaylists() } }
             }
-            .fullScreenCover(isPresented: $showPaywall) { PaywallView() }
         }
     }
 
@@ -141,10 +139,15 @@ struct AppleMusicImportSheet: View {
         MeadowUpsell(
             style: .row,
             title: "Playlist import is a Meadow+ perk",
-            message: "Set it up now — upgrade to run it.",
+            message: "Set it up now, then upgrade to run it.",
             actionLabel: "Upgrade"
         ) {
-            model.presentPaywall(.playlistImport)
+            // Present after this sheet is gone: never one sheet from another.
+            dismiss()
+            Task {
+                try? await Task.sleep(for: .seconds(0.4))
+                model.presentPaywall(.playlistImport)
+            }
         }
     }
 

@@ -252,6 +252,6 @@ enum GameRules {
     /// A seed with less than this left wears the Expiring badge on the map.
     static let expiringSoonWindow: TimeInterval = 24 * 3600
     /// Seed lifetime.
-    static let freeSeedLifetime: TimeInterval = 7 * 24 * 3600
+    static let freeSeedLifetime: TimeInterval = 5 * 24 * 3600
     static let premiumSeedLifetime: TimeInterval = 30 * 24 * 3600
 }

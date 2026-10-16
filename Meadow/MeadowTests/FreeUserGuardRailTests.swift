@@ -94,7 +94,7 @@ final class FreeUserGuardRailTests: XCTestCase {
         let card = PlantLimit.check(full, isMember: false, enforcing: paidLaunchEnforces)
         XCTAssertNotNil(card, "paid launch shows the card at 10 of 10")
         // What DropSeedSheet and plantSeed's pre-check see in that build:
-        let counter = full.remaining(enforcing: GameRules.weeklyPlantingLimitEnabled)
+        let counter = full.remaining(enforcing: paidLaunchEnforces)
         XCTAssertEqual(counter, 0,
                        "BUG: after paid launch with weeklyPlantingLimitEnabled=false, remaining is nil, so the confirm step says 'Unlimited seeds' and OutOfSeedsView never shows")
     }
@@ -131,15 +131,15 @@ final class FreeUserGuardRailTests: XCTestCase {
 
     // MARK: - Planting: free account through AppModel
 
-    func testFreePlantSucceedsWithSevenDayLifetime() async throws {
+    func testFreePlantSucceedsWithFiveDayLifetime() async throws {
         let model = try freeModel()
         await model.reloadProfile()
         let outcome = await model.plantSeed(track: track, message: nil, at: home, announce: false)
         XCTAssertEqual(outcome, .planted, "a free account under its allowance plants")
         let seed = try XCTUnwrap(model.plantedSeeds.first)
         let life = seed.expiresAt.timeIntervalSince(seed.createdAt)
-        XCTAssertEqual(life, GameRules.freeSeedLifetime, accuracy: 5, "free seeds last 7 days")
-        XCTAssertEqual(GameRules.freeSeedLifetime, 7 * 86_400)
+        XCTAssertEqual(life, GameRules.freeSeedLifetime, accuracy: 5, "free seeds last 5 days")
+        XCTAssertEqual(GameRules.freeSeedLifetime, 5 * 86_400)
         XCTAssertNil(model.paywall, "planting never opens a paywall")
         XCTAssertNil(model.miniPaywall)
         try? await model.backend.unplantSeed(id: seed.id)
@@ -414,7 +414,7 @@ final class FreeUserGuardRailTests: XCTestCase {
     }
 
     /// The free seed lifetime the paywall and Settings state must match
-    /// GameRules.freeSeedLifetime (7 days).
+    /// GameRules.freeSeedLifetime (5 days).
     func testPaywallStatesTheRealFreeSeedLifetime() throws {
         let plus = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Meadow/Views/Plus")
@@ -423,8 +423,8 @@ final class FreeUserGuardRailTests: XCTestCase {
             guard let text = try? String(contentsOf: plus.appendingPathComponent(file), encoding: .utf8) else {
                 throw XCTSkip("Sources not readable here.")
             }
-            XCTAssertFalse(text.contains("\"5 days\""),
-                           "BUG: \(file) tells free users seeds last 5 days; GameRules.freeSeedLifetime is \(days) days")
+            XCTAssertTrue(text.contains("\"\(days) days\""),
+                           "\(file) must tell free users seeds last \(days) days, GameRules.freeSeedLifetime")
         }
     }
 

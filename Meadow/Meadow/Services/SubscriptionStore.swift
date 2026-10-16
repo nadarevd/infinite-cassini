@@ -40,8 +40,9 @@ final class SubscriptionStore {
     private(set) var willAutoRenew = true
     private(set) var isInIntroOffer = false
     /// Whether this Apple Account can still take the yearly free week.
-    /// Apple allows one introductory offer per subscription group.
-    private(set) var isTrialEligible = true
+    /// Apple allows one introductory offer per subscription group. False
+    /// until StoreKit has said so: never promise a trial that isn't there.
+    private(set) var isTrialEligible = false
     private(set) var isLoading = false
     /// User-facing explanation when plans can't be shown. Deliberately not the
     /// developer's diagnosis: an end user must never be told to open Xcode.
@@ -58,11 +59,17 @@ final class SubscriptionStore {
     /// Runs for the lifetime of the app once started; AppModel owns one store
     /// from launch to termination, so there is nothing to cancel.
     private var updatesTask: Task<Void, Never>?
+    /// Whether `start()` has run, so a surface can offer Restore only once
+    /// StoreKit is listening.
+    var isStarted: Bool { updatesTask != nil }
     /// Every verified transaction, as its JWS, for the server. Purchases,
     /// renewals, Ask to Buy approvals, refunds and restores all arrive here.
     var onTransaction: ((String) async -> Void)?
     /// Called when the local hint changes, so the app can re-ask the server.
     var onEntitlementChange: ((Bool) -> Void)?
+    /// A new Meadow+ subscription that arrived outside `purchase`: an Ask to
+    /// Buy approval, or a purchase on another device.
+    var onNewSubscription: (() -> Void)?
 
     /// Starts listening to the App Store. Not from `init`: a build that sells
     /// nothing must not hold a transaction observer open on every launch.
@@ -82,11 +89,17 @@ final class SubscriptionStore {
         // An unverified transaction is never finished and never sent: it
         // stays in the queue, and the server would refuse its signature anyway.
         guard case .verified(let transaction) = result else { return }
-        if Plan(rawValue: transaction.productID) != nil {
+        let isPlus = Plan(rawValue: transaction.productID) != nil
+        if isPlus {
             await onTransaction?(result.jwsRepresentation)
         }
         await transaction.finish()
         await refreshEntitlement()
+        if isPlus, transaction.reason == .purchase, !transaction.isUpgraded,
+           PlusTransactionRule.isActive(revoked: transaction.revocationDate != nil,
+                                        expires: transaction.expirationDate) {
+            onNewSubscription?()
+        }
     }
 
     // MARK: - Loading
@@ -100,14 +113,26 @@ final class SubscriptionStore {
             let fetched = try await Product.products(for: Plan.allCases.map(\.rawValue))
             products = Plan.allCases.compactMap { plan in fetched.first { $0.id == plan.rawValue } }
             unavailableReason = fetched.isEmpty ? Self.noProductsMessage : nil
-            if let yearly = product(for: .yearly)?.subscription {
-                isTrialEligible = await yearly.isEligibleForIntroOffer
-            }
         } catch {
             products = []
+            #if DEBUG
             unavailableReason = error.localizedDescription
+            #else
+            unavailableReason = "Plans couldn't be loaded right now. Check your connection and try again."
+            #endif
         }
         await refreshEntitlement()
+    }
+
+    /// Asks StoreKit again whether the yearly free week is still on offer:
+    /// after any transaction, not only at load, so a used trial is never
+    /// offered twice.
+    private func refreshTrialEligibility() async {
+        guard let yearly = product(for: .yearly)?.subscription else {
+            isTrialEligible = false
+            return
+        }
+        isTrialEligible = await yearly.isEligibleForIntroOffer
     }
 
     func product(for plan: Plan) -> Product? {
@@ -134,32 +159,48 @@ final class SubscriptionStore {
     // MARK: - Entitlement
 
     func refreshEntitlement() async {
-        var entitled = false
-        var plan: Plan?
-        var expiry: Date?
-        var intro = false
+        var best: Transaction?
 
+        // The active entitlement with the latest expiry. An upgraded-from
+        // plan and a refunded one never count.
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  let matched = Plan(rawValue: transaction.productID),
+                  Plan(rawValue: transaction.productID) != nil,
+                  !transaction.isUpgraded,
                   PlusTransactionRule.isActive(revoked: transaction.revocationDate != nil,
                                                expires: transaction.expirationDate) else { continue }
-            entitled = true
-            plan = matched
-            expiry = transaction.expirationDate
-            intro = transaction.offer?.type == .introductory
+            if let current = best,
+               (current.expirationDate ?? .distantFuture) >= (transaction.expirationDate ?? .distantFuture) {
+                continue
+            }
+            best = transaction
         }
 
+        let entitled = best != nil
+        let plan = best.flatMap { Plan(rawValue: $0.productID) }
+        let expiry = best?.expirationDate
+        let intro = best?.offer?.type == .introductory
+
         // Renewal state says why a lapsed subscription lapsed, which is what
-        // the settings screen needs to show something useful.
-        if let groupID = products.first?.subscription?.subscriptionGroupID,
+        // the settings screen needs to show something useful. Taken from the
+        // status of the plan in force, never another plan in the group.
+        var state: Product.SubscriptionInfo.RenewalState?
+        var autoRenew = true
+        if let best, let groupID = best.subscriptionGroupID ?? products.first?.subscription?.subscriptionGroupID,
            let statuses = try? await Product.SubscriptionInfo.status(for: groupID),
-           let current = statuses.first {
-            renewalState = current.state
+           let current = statuses.first(where: { status in
+               if case .verified(let info) = status.transaction { return info.productID == best.productID }
+               return false
+           }) {
+            state = current.state
             if case .verified(let info) = current.renewalInfo {
-                willAutoRenew = info.willAutoRenew
+                autoRenew = info.willAutoRenew
             }
         }
+        renewalState = state
+        willAutoRenew = autoRenew
+
+        await refreshTrialEligibility()
 
         activePlan = plan
         expirationDate = expiry
@@ -280,7 +321,8 @@ struct PlusOfferCopy: Equatable {
     var disclosure: String {
         let renews = "Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings."
         guard let trialDays else { return "\(price) \(perPeriod). \(renews)" }
-        return "Free for \(trialDays) days, then \(price) \(perPeriod). \(renews)"
+        let free = trialDays % 7 == 0 ? weeks(trialDays) : "\(trialDays) days"
+        return "Free for \(free), then \(price) \(perPeriod). \(renews)"
     }
 
     /// The mini paywalls' one line under the button.

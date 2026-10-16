@@ -159,7 +159,7 @@ final class PlusMembershipTests: XCTestCase {
         XCTAssertEqual(yearly.button, "Try free for 1 week")
         XCTAssertEqual(yearly.trialTag, "1 week free")
         XCTAssertEqual(yearly.disclosure,
-                       "Free for 7 days, then $29.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
+                       "Free for 1 week, then $29.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
         XCTAssertEqual(yearly.shortDisclosure, "Then $29.99 a year, renews automatically. Cancel any time.")
     }
 
@@ -244,6 +244,6 @@ final class PlusMembershipTests: XCTestCase {
     }
 
     func testBenefitsMatchThePlan() {
-        XCTAssertEqual(PlusBenefits.rows.map(\.free), ["3 a day", "5 days", "3 a week", "this week", "earned skins"])
+        XCTAssertEqual(PlusBenefits.rows.map(\.free), ["3 a day", "5 days", "3 a week", "Day and Week"])
     }
 }

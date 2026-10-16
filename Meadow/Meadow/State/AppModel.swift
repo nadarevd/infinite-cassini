@@ -439,7 +439,17 @@ final class AppModel {
 
     // MARK: - State
 
-    private(set) var me: UserProfile?
+    private(set) var me: UserProfile? {
+        didSet {
+            // Signed out: a wait for someone else's account ends here.
+            if me == nil, oldValue != nil { pendingMemberCelebration = false }
+            guard me != nil, pendingMemberCelebration else { return }
+            pendingMemberCelebration = false
+            celebrate(.member)
+        }
+    }
+    /// A Meadow+ purchase whose celebration waits for the account id.
+    var pendingMemberCelebration = false
     /// Onboarding v3's seed that a plant could not send yet: shown on the
     /// map as waiting, with a tap to try again (`AppModel+HeldSeed`).
     var heldSeed: OnboardingV3HeldSeed?
@@ -951,6 +961,8 @@ final class AppModel {
         }
     }
 
+    /// Seeds left to plant now (this week's and today's allowance, whichever
+    /// is lower), or `nil` for a member or while limits are off.
     var remainingDropsThisWeek: Int? {
         isPremium ? nil : allowance.remaining
     }
