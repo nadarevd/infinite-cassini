@@ -127,11 +127,10 @@ final class PaidUserAccessTests: XCTestCase {
         }
     }
 
-    /// DistanceSection drops paid ranges unless BetaMode.showsPaidFeatures,
-    /// even for members, so a Founding member cannot open Month/6M/Year in
-    /// this build. Mirrors the view's filter.
+    /// A member (Founding or paid) sees Month/6M/Year in the strip, beta or
+    /// not. Uses the view's own filter.
     func testMembersSeeMonthSixMonthYearInStatsStrip() {
-        let shown = StatsTimeframe.allCases.filter { BetaMode.showsPaidFeatures || !$0.requiresPremium }
+        let shown = StatsTimeframe.shown(isMember: true, sellsPlus: BetaMode.showsPaidFeatures)
         XCTAssertTrue(shown.contains(.month) && shown.contains(.sixMonths) && shown.contains(.year),
                       "DistanceSection.swift:50 hides paid ranges from members while paidLaunch is false")
     }
@@ -171,6 +170,27 @@ final class PaidUserAccessTests: XCTestCase {
         let owned = try await backend.ownedMarkerSkins()
         XCTAssertTrue(owned.contains(.metallicGold),
                       "member does not own Gold; equipMarkerSkin would throw MWS01")
+    }
+
+    /// A free account owns none of the Meadow+ skins, even one the server
+    /// still lists, and cannot equip Gold.
+    @MainActor
+    func testMockFreeUserDoesNotOwnMeadowPlusSkins() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("free-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let backend = MockBackend(fileURL: url)
+        backend.setDemoPlus(.free)
+        let owned = try await backend.ownedMarkerSkins()
+        XCTAssertTrue(owned.isDisjoint(with: MarkerSkinCatalog.plusSkins), "free owns no Meadow+ skin")
+        XCTAssertTrue(owned.contains(.matte))
+        do {
+            try await backend.equipMarkerSkin(.metallicGold, shape: .circle)
+            XCTFail("equipping Gold must be refused for free")
+        } catch {}
+        XCTAssertTrue(MarkerSkinCatalog.owned([.matte, .metallicGold], isMember: false).isDisjoint(with: MarkerSkinCatalog.plusSkins))
+        XCTAssertTrue(MarkerSkinCatalog.owned([.matte], isMember: true).isSuperset(of: MarkerSkinCatalog.plusSkins))
+        XCTAssertEqual(StatsTimeframe.shown(isMember: false, sellsPlus: false), [.day, .week])
+        XCTAssertEqual(StatsTimeframe.shown(isMember: false, sellsPlus: true), StatsTimeframe.allCases)
     }
 
     // MARK: - Badge

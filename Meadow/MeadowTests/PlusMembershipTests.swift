@@ -155,19 +155,19 @@ final class PlusMembershipTests: XCTestCase {
     // MARK: - Offer copy (Guideline 3.1.2)
 
     func testTrialCopyNamesPriceTermsAndRenewal() {
-        let yearly = PlusOfferCopy(price: "$29.99", period: .year, trialDays: 7)
+        let yearly = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
         XCTAssertEqual(yearly.button, "Try free for 1 week")
         XCTAssertEqual(yearly.trialTag, "1 week free")
         XCTAssertEqual(yearly.disclosure,
-                       "Free for 1 week, then $29.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
-        XCTAssertEqual(yearly.shortDisclosure, "Then $29.99 a year, renews automatically. Cancel any time.")
+                       "Free for 1 week, then $35.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
+        XCTAssertEqual(yearly.shortDisclosure, "Then $35.99 a year, renews automatically. Cancel any time.")
     }
 
     func testNoTrialNeverSaysFree() {
-        let monthly = PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil)
+        let monthly = PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)
         XCTAssertFalse(monthly.button.lowercased().contains("free"))
         XCTAssertNil(monthly.trialTag)
-        XCTAssertTrue(monthly.disclosure.hasPrefix("$3.99 a month."))
+        XCTAssertTrue(monthly.disclosure.hasPrefix("$4.99 a month."))
     }
 
     // MARK: - Settings shapes
@@ -219,11 +219,11 @@ final class PlusMembershipTests: XCTestCase {
     // MARK: - Paywall v2
 
     func testPinnedBarLineFollowsTheOffer() {
-        XCTAssertEqual(PlusOfferCopy(price: "$29.99", period: .year, trialDays: 7).barLine,
-                       "1 week free, then $29.99 a year")
-        XCTAssertEqual(PlusOfferCopy(price: "$29.99", period: .year, trialDays: 3).barLine,
-                       "3 days free, then $29.99 a year")
-        XCTAssertEqual(PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil).barLine, "$3.99 a month")
+        XCTAssertEqual(PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7).barLine,
+                       "1 week free, then $35.99 a year")
+        XCTAssertEqual(PlusOfferCopy(price: "$35.99", period: .year, trialDays: 3).barLine,
+                       "3 days free, then $35.99 a year")
+        XCTAssertEqual(PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil).barLine, "$4.99 a month")
     }
 
     func testNextSeedSlotCountdown() {

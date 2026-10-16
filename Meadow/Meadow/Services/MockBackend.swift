@@ -994,6 +994,12 @@ final class MockBackend: MeadowBackend {
         try await myPlus()
     }
 
+    /// The demo world's membership, for tests and previews; nil is Founding.
+    func setDemoPlus(_ plus: PlusMembership?) {
+        db.plus = plus
+        save()
+    }
+
     static func demoFounding(joined: Date) -> PlusMembership {
         PlusMembership(status: .founding, expiresAt: nil, foundingNumber: 142, foundingSince: joined,
                        showBadges: true, inTrial: false, willRenew: false, productID: nil)
@@ -1008,7 +1014,11 @@ final class MockBackend: MeadowBackend {
     func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
         let free = MarkerSkinCatalog.bundled.skins.filter { $0.availability == .free }.map(\.id)
         let earned = db.questLedger.skins.compactMap { QuestLevels.skinBySlot[$0.slot] }
-        return Set(free).union(db.myMarkerSkins).union(earned).union([db.me.markerSkin])
+        let owned = Set(free).union(db.myMarkerSkins).union(earned).union([db.me.markerSkin])
+        // The Meadow+ skins are the membership's, not a grant: owned while a
+        // member (Founding or paid), never otherwise.
+        let member = (db.plus ?? Self.demoFounding(joined: db.me.joinedAt)).isMember()
+        return MarkerSkinCatalog.owned(owned, isMember: member)
     }
 
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {

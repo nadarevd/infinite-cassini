@@ -218,3 +218,16 @@ extension MarkerSkinDefinition {
                          dropShadows: []),
         edge: Edge(hairline: 0.14))
 }
+
+extension MarkerSkinCatalog {
+    /// The Meadow+ skins ("Part of Meadow+"), had by membership alone.
+    static var plusSkins: Set<MarkerSkin> {
+        Set(bundled.skins.filter { $0.availability == .purchasable }.map(\.id))
+    }
+
+    /// What you own: the server's list, with the Meadow+ skins added for a
+    /// member and taken away from everybody else.
+    static func owned(_ server: Set<MarkerSkin>, isMember: Bool) -> Set<MarkerSkin> {
+        isMember ? server.union(plusSkins) : server.subtracting(plusSkins)
+    }
+}

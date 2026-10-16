@@ -71,8 +71,8 @@ struct MiniPaywallSheet: View {
     private var message: String {
         switch kind {
         case .seasonSkin:
-            return "Season skins come with Meadow+ and change with the seasons. "
-                + "Skins you earned or bought stay yours either way."
+            return "This marker comes with Meadow+ and is yours while you're a member. "
+                + "Skins you earned stay yours either way."
         case .backgroundAutoPlant:
             return "With Meadow+, the song you’re playing is planted as you move, "
                 + "up to \(AutoPlantRule.backgroundDailyCap) a day. A Live Activity shows each one. "

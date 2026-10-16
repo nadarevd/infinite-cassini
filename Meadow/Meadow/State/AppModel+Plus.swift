@@ -102,7 +102,7 @@ extension AppModel {
 
     /// Plays a celebration once per account and variant.
     func celebrate(_ variant: PlusCelebration.Variant, ledger: PlusCelebrationLedger = .init()) {
-        guard let account = me?.id.uuidString ?? auth?.userID?.uuidString else {
+        guard let account = celebrationAccount else {
             // Bought before the profile loaded: play once the account is known.
             if variant == .member { pendingMemberCelebration = true }
             return
@@ -111,6 +111,26 @@ extension AppModel {
         ledger.markPlayed(variant, appleID: account)
         plusCelebration = variant
     }
+
+    /// Who the celebration ledger is kept for: the profile, else the session.
+    private var celebrationAccount: String? {
+        #if DEBUG
+        if let testAccountID { return testAccountID.uuidString }
+        #endif
+        return me?.id.uuidString ?? auth?.userID?.uuidString
+    }
+
+    #if DEBUG
+    /// Tests only: an account id for a test host with nobody signed in. Plays
+    /// a celebration that was waiting for it, as a profile load would.
+    func adoptAccountForTesting(_ id: UUID) {
+        testAccountID = id
+        if pendingMemberCelebration {
+            pendingMemberCelebration = false
+            celebrate(.member)
+        }
+    }
+    #endif
 
     /// An existing beta member's first look at their Founding badge: on
     /// their own profile, where the badge is.

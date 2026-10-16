@@ -83,6 +83,15 @@ final class SubscriptionStore {
                 await self.handle(update)
             }
         }
+        // Anything left unfinished last time (a crash between paying and
+        // finishing, or a finish StoreKit never recorded) is sent and
+        // finished now; `Transaction.updates` does not replay it.
+        Task { [weak self] in
+            for await unfinished in Transaction.unfinished {
+                guard let self else { return }
+                await self.handle(unfinished)
+            }
+        }
     }
 
     private func handle(_ result: VerificationResult<Transaction>) async {
@@ -145,7 +154,12 @@ final class SubscriptionStore {
         #if DEBUG
         if let stagedOffers { return stagedOffers.first { $0.plan == plan } }
         #endif
-        return product(for: plan).map { PlusPlanOffer(plan: plan, product: $0, trialEligible: isTrialEligible) }
+        guard var offer = product(for: plan).map({ PlusPlanOffer(plan: plan, product: $0, trialEligible: isTrialEligible) })
+        else { return nil }
+        if plan == .yearly, let yearly = product(for: .yearly), let monthly = product(for: .monthly) {
+            offer.savings = PlusPlanOffer.savings(yearly: yearly.price, monthly: monthly.price)
+        }
+        return offer
     }
 
     var hasOffers: Bool { offer(for: .yearly) != nil || offer(for: .monthly) != nil }
@@ -176,7 +190,7 @@ final class SubscriptionStore {
             best = transaction
         }
 
-        let entitled = best != nil
+        var entitled = best != nil
         let plan = best.flatMap { Plan(rawValue: $0.productID) }
         let expiry = best?.expirationDate
         let intro = best?.offer?.type == .introductory
@@ -196,9 +210,13 @@ final class SubscriptionStore {
             if case .verified(let info) = current.renewalInfo {
                 autoRenew = info.willAutoRenew
             }
+            // The status can learn of an expiry or refund before the
+            // entitlement list drops the transaction: it ends the hint too.
+            if current.state == .expired || current.state == .revoked { entitled = false }
         }
         renewalState = state
         willAutoRenew = autoRenew
+        scheduleExpiryCheck(entitled ? expiry : nil)
 
         await refreshTrialEligibility()
 
@@ -208,6 +226,22 @@ final class SubscriptionStore {
         let changed = entitled != isSubscribed
         isSubscribed = entitled
         if changed { onEntitlementChange?(entitled) }
+    }
+
+    /// Re-checks the entitlement the moment the current period ends, so an
+    /// expiry that arrives with no transaction (a lapse without renewal)
+    /// still ends Meadow+ on this device without a relaunch.
+    private var expiryTask: Task<Void, Never>?
+
+    private func scheduleExpiryCheck(_ expiry: Date?) {
+        expiryTask?.cancel()
+        guard let expiry else { expiryTask = nil; return }
+        expiryTask = Task { [weak self] in
+            let wait = max(1, expiry.timeIntervalSinceNow + 1)
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            await self?.refreshEntitlement()
+        }
     }
 
     // MARK: - Purchasing
@@ -239,6 +273,7 @@ final class SubscriptionStore {
             }
             await onTransaction?(verification.jwsRepresentation)
             await transaction.finish()
+            await finishIfStillUnfinished(transaction.id)
             await refreshEntitlement()
             return .subscribed(startedTrial: transaction.offer?.type == .introductory)
         case .pending:
@@ -247,6 +282,16 @@ final class SubscriptionStore {
             return .cancelled
         @unknown default:
             return .cancelled
+        }
+    }
+
+    /// StoreKit can drop the finish of a transaction it has only just handed
+    /// over (seen in the StoreKit test environment): finish it again from
+    /// the unfinished queue, so it is never redelivered as new.
+    private func finishIfStillUnfinished(_ id: UInt64) async {
+        for await result in Transaction.unfinished {
+            guard case .verified(let transaction) = result, transaction.id == id else { continue }
+            await transaction.finish()
         }
     }
 
@@ -364,7 +409,7 @@ extension Product {
         return PlusOfferCopy(price: displayPrice, period: period, trialDays: days)
     }
 
-    /// "$2.50/mo" for the yearly card, from the live price.
+    /// "$3.00/mo" for the yearly card, from the live price.
     var monthlyEquivalent: String? {
         guard subscription?.subscriptionPeriod.unit == .year else { return nil }
         return (price / 12).formatted(priceFormatStyle) + "/mo"
@@ -375,9 +420,21 @@ extension Product {
 struct PlusPlanOffer: Equatable {
     var plan: SubscriptionStore.Plan
     var displayPrice: String
-    /// "$2.50/mo", for the yearly card.
+    /// "$3.00/mo", for the yearly card.
     var monthlyEquivalent: String?
     var copy: PlusOfferCopy
+    /// "Save 40%", for the yearly card: against twelve months of monthly.
+    var savings: String? = nil
+
+    /// "Save 40%" from the live prices ($35.99 against 12 × $4.99), rounded
+    /// to the nearest percent; nil when the year saves nothing.
+    static func savings(yearly: Decimal, monthly: Decimal) -> String? {
+        let twelve = monthly * 12
+        guard twelve > 0, yearly < twelve else { return nil }
+        let fraction = NSDecimalNumber(decimal: (twelve - yearly) / twelve).doubleValue
+        let percent = Int((fraction * 100).rounded())
+        return percent > 0 ? "Save \(percent)%" : nil
+    }
 }
 
 extension PlusPlanOffer {

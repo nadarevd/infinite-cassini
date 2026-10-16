@@ -348,6 +348,11 @@ private struct PlanCard: View {
                     Text(offer.plan.title)
                         .scaledFont(13, weight: .semibold, relativeTo: .footnote)
                         .foregroundStyle(Meadow.PlusSky.secondary)
+                    if let savings = offer.savings {
+                        Text(savings)
+                            .scaledFont(12, weight: .semibold, relativeTo: .caption)
+                            .foregroundStyle(Meadow.PlusSky.cta)
+                    }
                     Spacer(minLength: 4)
                     if let tag = copy.trialTag {
                         Text(tag)
@@ -375,7 +380,7 @@ private struct PlanCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([offer.plan.title, offer.displayPrice, copy.perPeriod, copy.trialTag]
+        .accessibilityLabel([offer.plan.title, offer.displayPrice, copy.perPeriod, offer.savings, copy.trialTag]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

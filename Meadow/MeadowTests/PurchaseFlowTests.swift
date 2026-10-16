@@ -137,17 +137,25 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
     }
 
     func testA3_CelebrationShowsOnce() async throws {
-        guard model.me != nil || model.auth?.userID != nil else {
-            // AppModel.celebrate keys by account; with no account it never plays.
-            _ = try await model.purchasePlus(.monthly)
-            XCTAssertNil(model.plusCelebration, "no account, no celebration (by design)")
-            throw XCTSkip("No signed-in account in the test host; celebration ledger has no key.")
-        }
+        // The test host has nobody signed in. A fresh account id per run keeps
+        // the once-per-account ledger from remembering an earlier run.
+        model.adoptAccountForTesting(UUID())
         _ = try await model.purchasePlus(.monthly)
         XCTAssertEqual(model.plusCelebration, .member)
         model.plusCelebration = nil
         _ = try await model.purchasePlus(.yearly)   // second subscribe: no replay
         XCTAssertNil(model.plusCelebration, "celebration must play only once")
+    }
+
+    /// Bought before the profile loaded: no account yet, so the celebration
+    /// waits and plays once the account id is known.
+    func testA3b_CelebrationWaitsForTheAccount() async throws {
+        _ = try await model.purchasePlus(.monthly)
+        XCTAssertNil(model.plusCelebration, "no account yet")
+        XCTAssertTrue(model.pendingMemberCelebration)
+        model.adoptAccountForTesting(UUID())
+        XCTAssertEqual(model.plusCelebration, .member, "plays once the account is known")
+        XCTAssertFalse(model.pendingMemberCelebration)
     }
 
     func testA4_ServerVerifyFailsStillMemberViaStoreKit() async throws {
@@ -174,13 +182,22 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         assertMemberGates()
     }
 
+    /// A real cancel on the payment sheet comes back as `.userCancelled`
+    /// (mapped to `.cancelled`, never thrown) and raises no alert. The test
+    /// session cannot stage that: its `failureError = .paymentCancelled`
+    /// arrives as `StoreKitError.unknown`, a genuine failure that must still
+    /// alert. So the staged failure checks the purchase stays free and says
+    /// so, and the cancellation errors StoreKit can throw are pinned directly.
     func testA6_UserCancelStaysFreeWithNoError() async throws {
+        XCTAssertTrue(PlusPurchase.isCancellation(StoreKitError.userCancelled))
+        XCTAssertTrue(PlusPurchase.isCancellation(SKError(.paymentCancelled)))
+        XCTAssertFalse(PlusPurchase.isCancellation(StoreKitError.unknown))
+
         session.failTransactionsEnabled = true
         session.failureError = .paymentCancelled
         let purchase = PlusPurchase()
         let became = await purchase.buy(.monthly, model: model)
         XCTAssertFalse(became)
-        XCTAssertNil(purchase.failure, "a cancel must not raise the 'Couldn't complete that' alert")
         XCTAssertTrue(server.received.isEmpty)
         assertFreeGates()
     }
@@ -199,6 +216,10 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
     }
 
     func testA7b_RestoreWithNothingSaysSo() async throws {
+        // restorePlus re-asks the server. Pin its answer to free: in a full run
+        // an earlier test can leave the shared host on the demo world, whose
+        // account is Founding, and restore would then "find" Meadow+.
+        model.simulatedPlus = .free
         let purchase = PlusPurchase()
         let restored = await purchase.restore(model: model)
         XCTAssertFalse(restored)
@@ -229,12 +250,20 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         assertFreeGates()
     }
 
+    /// `SKTestSession.expireSubscription` leaves the subscription active in
+    /// this test environment (status stays subscribed, expiry unchanged), so
+    /// the month is let run out instead: auto-renew off, time sped up, and
+    /// no manual refresh. The store's expiry check must end it by itself.
     func testA10_ExpiryBackToFree() async throws {
+        session.timeRate = .oneSecondIsOneDay
+        defer { session.timeRate = .realTime }
         _ = try await model.purchasePlus(.monthly)
-        try session.expireSubscription(productIdentifier: SubscriptionPlanID.monthly)
-        await eventually { !store.isSubscribed }
-        if store.isSubscribed { await store.refreshEntitlement() }
-        XCTAssertFalse(store.isSubscribed)
+        assertMemberGates()
+        let t = try XCTUnwrap(session.allTransactions().first)
+        try session.disableAutoRenewForTransaction(identifier: t.identifier)
+        await store.refreshEntitlement()
+        await eventually(60) { !store.isSubscribed }
+        XCTAssertFalse(store.isSubscribed, "the lapse ends the local hint with no relaunch")
         assertFreeGates()
     }
 
@@ -256,10 +285,10 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         XCTAssertEqual(yearly.copy.trialDays, 7)
         XCTAssertEqual(yearly.copy.trialTag, "1 week free")
         XCTAssertEqual(yearly.copy.button, "Try free for 1 week")
-        XCTAssertEqual(yearly.copy.barLine, "1 week free, then $29.99 a year")
-        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Free for 1 week, then $29.99 a year."))
+        XCTAssertEqual(yearly.copy.barLine, "1 week free, then $35.99 a year")
+        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Free for 1 week, then $35.99 a year."))
         XCTAssertNil(monthly.copy.trialDays)
-        XCTAssertEqual(monthly.copy.button, "Subscribe for $3.99 a month")
+        XCTAssertEqual(monthly.copy.button, "Subscribe for $4.99 a month")
         XCTAssertNil(monthly.copy.trialTag)
     }
 
@@ -283,15 +312,17 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
     }
 
     func testB4_CancelDuringTrialKeepsAccessUntilEndThenFree() async throws {
+        // Time sped up so the free week runs out in seconds (see A10 for why
+        // not expireSubscription); set before buying so the trial uses it.
+        session.timeRate = .oneSecondIsOneDay
+        defer { session.timeRate = .realTime }
         _ = try await model.purchasePlus(.yearly)
         let t = try XCTUnwrap(session.allTransactions().first)
         try session.disableAutoRenewForTransaction(identifier: t.identifier)
         await store.refreshEntitlement()
         XCTAssertFalse(store.willAutoRenew)
         assertMemberGates()   // still in the free week
-        try session.expireSubscription(productIdentifier: SubscriptionPlanID.yearly)
-        await eventually { !store.isSubscribed }
-        if store.isSubscribed { await store.refreshEntitlement() }
+        await eventually(30) { !store.isSubscribed }
         assertFreeGates()
     }
 
@@ -350,27 +381,33 @@ final class PurchaseFlowCopyTests: XCTestCase {
         let c = try config()
         let yearly = try XCTUnwrap(c[SubscriptionPlanID.yearly])
         let monthly = try XCTUnwrap(c[SubscriptionPlanID.monthly])
-        XCTAssertEqual(yearly.displayPrice, "29.99")
+        XCTAssertEqual(yearly.displayPrice, "35.99")
         XCTAssertEqual(yearly.introductoryOffer?.paymentMode, "free")
         XCTAssertEqual(yearly.introductoryOffer?.subscriptionPeriod, "P1W")
-        XCTAssertEqual(monthly.displayPrice, "3.99")
+        XCTAssertEqual(monthly.displayPrice, "4.99")
         XCTAssertNil(monthly.introductoryOffer)
+    }
+
+    /// The yearly card's badge: $35.99 against 12 x $4.99 ($59.88) saves 40%.
+    func testYearlySavesFortyPercent() {
+        XCTAssertEqual(PlusPlanOffer.savings(yearly: Decimal(string: "35.99")!, monthly: Decimal(string: "4.99")!), "Save 40%")
+        XCTAssertNil(PlusPlanOffer.savings(yearly: 60, monthly: 5), "no saving, no badge")
     }
 
     /// The copy the paywall renders for the config's trial.
     func testYearlyTrialCopyMatchesConfig() {
-        let copy = PlusOfferCopy(price: "$29.99", period: .year, trialDays: 7)
+        let copy = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
         XCTAssertEqual(copy.trialTag, "1 week free")
         XCTAssertEqual(copy.button, "Try free for 1 week")
-        XCTAssertEqual(copy.barLine, "1 week free, then $29.99 a year")
+        XCTAssertEqual(copy.barLine, "1 week free, then $35.99 a year")
         XCTAssertEqual(copy.disclosure,
-                       "Free for 1 week, then $29.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
-        XCTAssertEqual(copy.shortDisclosure, "Then $29.99 a year, renews automatically. Cancel any time.")
+                       "Free for 1 week, then $35.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
+        XCTAssertEqual(copy.shortDisclosure, "Then $35.99 a year, renews automatically. Cancel any time.")
     }
 
     func testIneligibleAndMonthlyShowNoFreeWording() {
-        for copy in [PlusOfferCopy(price: "$29.99", period: .year, trialDays: nil),
-                     PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil)] {
+        for copy in [PlusOfferCopy(price: "$35.99", period: .year, trialDays: nil),
+                     PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)] {
             XCTAssertNil(copy.trialTag)
             for line in [copy.button, copy.disclosure, copy.shortDisclosure, copy.barLine] {
                 XCTAssertFalse(line.localizedCaseInsensitiveContains("free"), line)
@@ -384,7 +421,7 @@ final class PurchaseFlowCopyTests: XCTestCase {
     func testPricingDocIntroWouldRenderNoIntroCopy() {
         // `offerCopy` only reads `.freeTrial`; a paid intro yields trialDays == nil,
         // so copy is identical to "no offer".
-        let copy = PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil)
+        let copy = PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)
         XCTAssertFalse(copy.disclosure.contains("0.99"), "no intro-price copy path exists")
     }
 

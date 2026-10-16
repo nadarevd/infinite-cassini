@@ -409,6 +409,11 @@ final class AppModel {
         return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed)
     }
 
+    /// Whether a Meadow+ feature appears at all: always for a member, and for
+    /// everybody after paid launch (free then meets the lock). Free accounts
+    /// see no selling surface before launch.
+    var showsPaidFeatures: Bool { isPremium || BetaMode.showsPaidFeatures }
+
     /// Whether the paywalls may open: after paid launch, or in a preview.
     var sellsPlus: Bool { BetaMode.sellsSubscription || previewingPaywalls }
 
@@ -450,6 +455,10 @@ final class AppModel {
     }
     /// A Meadow+ purchase whose celebration waits for the account id.
     var pendingMemberCelebration = false
+    #if DEBUG
+    /// `adoptAccountForTesting`: the celebration ledger's key in tests.
+    var testAccountID: UUID?
+    #endif
     /// Onboarding v3's seed that a plant could not send yet: shown on the
     /// map as waiting, with a tap to try again (`AppModel+HeldSeed`).
     var heldSeed: OnboardingV3HeldSeed?
@@ -764,7 +773,9 @@ final class AppModel {
         guard let auth, auth.isSignedIn else { return }
         await auth.restore()
         if !auth.isSignedIn { forgetAccount(); return }
-        // A renewal, lapse or refund may have reached the server meanwhile.
+        // A renewal, lapse or refund may have reached the server meanwhile,
+        // and StoreKit's local hint may have lapsed while the app slept.
+        if subscriptions.isStarted { await subscriptions.refreshEntitlement() }
         await refreshPlus()
     }
 
@@ -1433,17 +1444,28 @@ final class AppModel {
 
     // MARK: - Marker skins
 
-    /// The marker skins you own, from `refreshOwnedMarkerSkins`.
-    private(set) var ownedMarkerSkins: Set<MarkerSkin> = []
+    /// The marker skins the server says you own, from `refreshOwnedMarkerSkins`.
+    private(set) var serverOwnedMarkerSkins: Set<MarkerSkin> = []
+
+    /// The marker skins you own. The Meadow+ ones ("Part of Meadow+") belong
+    /// to membership: a member (Founding or paid) owns them whether or not
+    /// the server lists them yet, and nobody else does even if it still does.
+    var ownedMarkerSkins: Set<MarkerSkin> {
+        MarkerSkinCatalog.owned(serverOwnedMarkerSkins, isMember: isPremium)
+    }
 
     func refreshOwnedMarkerSkins() async throws {
-        ownedMarkerSkins = try await backend.ownedMarkerSkins()
+        serverOwnedMarkerSkins = try await backend.ownedMarkerSkins()
     }
 
     /// Equips a skin and shape. Optimistic: your profile and your seeds on the
     /// map change at once, and roll back with a toast if the server refuses.
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async {
         guard let previous = me else { return }
+        guard ownedMarkerSkins.contains(skin) || skin == previous.markerSkin else {
+            presentMiniPaywall(.seasonSkin(skin))
+            return
+        }
         apply(skin: skin, shape: shape)
         do {
             try await backend.equipMarkerSkin(skin, shape: shape)
