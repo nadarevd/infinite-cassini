@@ -702,6 +702,13 @@ final class AppModel {
         analytics.startSession()
         analytics.log(.appOpened)
         analytics.start()
+        // A session that survived a reinstall (the Keychain outlives
+        // UserDefaults) arrives with `hasOnboarded` false. Ask the account,
+        // not the device, before choosing a screen.
+        if auth?.isSignedIn == true && !settings.hasOnboarded {
+            await reloadProfile()
+            _ = gateSignedInAccount()
+        }
         // Only now does the app know which of the two screens is right. On a
         // fresh install `restore()` returns immediately, so this costs a
         // single frame rather than a visible wait.
@@ -1362,6 +1369,20 @@ final class AppModel {
     func finishOnboarding() {
         selectedTab = .explore
         settings.hasOnboarded = true
+        // A replay that never reached the flow must not resurface later.
+        OnboardingV3Flag.clearReplay()
+    }
+
+    /// After a restore or a sign-in (with `me` already reloaded): a returning
+    /// account goes straight into the app, whatever this device remembers.
+    @discardableResult
+    func gateSignedInAccount() -> OnboardingGate.Decision {
+        let decision = OnboardingGate.decide(
+            isSignedIn: auth?.isSignedIn == true, profile: me,
+            hasOnboarded: settings.hasOnboarded,
+            replayRequested: OnboardingV3Flag.isReplayPending)
+        if decision == .app && !settings.hasOnboarded { finishOnboarding() }
+        return decision
     }
 
     // MARK: - Profile

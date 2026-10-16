@@ -42,6 +42,11 @@ enum OnboardingV3Flag {
         return UserDefaults.standard.bool(forKey: replayKey)
     }
 
+    /// Whether a replay is waiting for the flow, without consuming it.
+    static var isReplayPending: Bool { UserDefaults.standard.bool(forKey: replayKey) }
+
+    static func clearReplay() { UserDefaults.standard.removeObject(forKey: replayKey) }
+
     /// The display face for v3's headlines: New York or SF.
     static func headline(serif: Bool) -> Font {
         serif ? .system(.largeTitle, design: .serif, weight: .regular)
