@@ -35,9 +35,10 @@ struct RootView: View {
         }
         // One presentation point for the whole app: any blocked action just
         // sets `model.paywall` and this picks it up.
-        .sheet(item: $model.paywall) { reason in
+        .fullScreenCover(item: $model.paywall) { reason in
             // `presentPaywall` refuses to set this before paid launch, except
-            // in a developer preview.
+            // in a developer preview. Full screen: the sky runs under the
+            // status bar (Paywall v2, 581:4092).
             PaywallView(reason: reason)
         }
         .sheet(item: $model.miniPaywall) { kind in

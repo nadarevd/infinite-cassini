@@ -127,7 +127,7 @@ struct AppleMusicImportSheet: View {
             .onChange(of: useExisting) { _, wantsExisting in
                 if wantsExisting, playlists.isEmpty { Task { await loadPlaylists() } }
             }
-            .sheet(isPresented: $showPaywall) { PaywallView() }
+            .fullScreenCover(isPresented: $showPaywall) { PaywallView() }
         }
     }
 

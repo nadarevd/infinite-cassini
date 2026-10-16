@@ -290,6 +290,13 @@ struct PlusOfferCopy: Equatable {
             : "Then \(price) \(perPeriod), renews automatically. Cancel any time."
     }
 
+    /// The pinned purchase bar's line at accessibility sizes (584:6251).
+    var barLine: String {
+        guard let trialDays else { return "\(price) \(perPeriod)" }
+        let free = trialDays % 7 == 0 ? weeks(trialDays) : "\(trialDays) days"
+        return "\(free) free, then \(price) \(perPeriod)"
+    }
+
     /// The trial tag on the yearly card.
     var trialTag: String? { trialDays.map { $0 % 7 == 0 ? "\(weeks($0)) free" : "\($0) days free" } }
 
@@ -315,10 +322,10 @@ extension Product {
         return PlusOfferCopy(price: displayPrice, period: period, trialDays: days)
     }
 
-    /// "$2.50 a month" for the yearly card, from the live price.
+    /// "$2.50/mo" for the yearly card, from the live price.
     var monthlyEquivalent: String? {
         guard subscription?.subscriptionPeriod.unit == .year else { return nil }
-        return (price / 12).formatted(priceFormatStyle) + " a month"
+        return (price / 12).formatted(priceFormatStyle) + "/mo"
     }
 }
 
@@ -326,7 +333,7 @@ extension Product {
 struct PlusPlanOffer: Equatable {
     var plan: SubscriptionStore.Plan
     var displayPrice: String
-    /// "$2.50 a month", for the yearly card.
+    /// "$2.50/mo", for the yearly card.
     var monthlyEquivalent: String?
     var copy: PlusOfferCopy
 }

@@ -81,4 +81,24 @@ struct PlantLimit: Equatable, Identifiable {
         if hours >= 24 { return "\(hours / 24) d \(hours % 24) h" }
         return hours > 0 ? "\(hours) h \(minutes % 60) min" : "\(minutes) min"
     }
+
+    /// "6h 12m", inside the plant-limit sheet's dashed next-seed slot.
+    static func shortCountdown(to date: Date, from now: Date = .now) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        let hours = minutes / 60
+        if hours >= 24 { return "\(hours / 24)d \(hours % 24)h" }
+        return hours > 0 ? "\(hours)h \(minutes % 60)m" : "\(minutes)m"
+    }
+
+    /// "6 hours 12 minutes", what VoiceOver reads for that slot.
+    static func spokenCountdown(to date: Date, from now: Date = .now) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        var parts = DateComponents()
+        parts.hour = minutes / 60
+        parts.minute = minutes % 60
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = minutes >= 60 ? [.hour, .minute] : [.minute]
+        return formatter.string(from: parts)?.replacingOccurrences(of: ",", with: "") ?? countdown(to: date, from: now)
+    }
 }

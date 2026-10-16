@@ -96,6 +96,12 @@ disagree, the code wins and you fix this file.
   lives in its own `@Observable` (`PlayerDrag`) read only by the view that
   moves, so the views around it do not re-render every frame.
 
+- The generated sky (welcome, Meadow+ paywalls) is one view, `SkyBackdrop`
+  (`Design/Components/SkyBackdrop.swift`): coordinates in the 402 × 600
+  raster's points, markers and wisps as data (`SkyMarkers`), anything else
+  floating passed in. Never copy the raster, petals or wisps into a screen.
+  The sky paywalls' colours are `Meadow.PlusSky.*`; green fills only their CTA.
+
 ## Map markers
 
 - A marker is `MarkerView`: one silhouette (`MarkerGeometry`, Figma

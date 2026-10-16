@@ -186,7 +186,7 @@ struct EditProfileSheet: View {
                 bannerItem = nil
                 Task { await importPhoto(item, kind: .banner) }
             }
-            .sheet(isPresented: $showPaywall) {
+            .fullScreenCover(isPresented: $showPaywall) {
                 PaywallView()
             }
             .fullScreenCover(item: $cropCandidate) { candidate in

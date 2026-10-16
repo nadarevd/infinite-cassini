@@ -117,7 +117,7 @@ struct MyProfileView: View {
                     .presentationContentInteraction(.resizes)
                     .presentationDragIndicator(.visible)
             }
-            .sheet(isPresented: $showPaywall) {
+            .fullScreenCover(isPresented: $showPaywall) {
                 PaywallView()
             }
                     }

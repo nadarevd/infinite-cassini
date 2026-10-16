@@ -99,6 +99,31 @@ enum Meadow {
         static let mapPark = adaptive(light: (0.827, 0.918, 0.784), dark: (0.149, 0.231, 0.180))
     }
 
+    /// The sky paywalls (Figma `Meadow/Meadow+`, "Paywalls v2 · sky", 581:4091):
+    /// the full paywall, the founding page and the mini sheets. Their page is
+    /// the welcome sky's paper, and the one green fill is `cta`.
+    enum PlusSky {
+        static let page = adaptive(light: (0.957, 0.953, 0.937), dark: (0.043, 0.047, 0.063))
+        static let sheet = adaptive(light: (0.957, 0.953, 0.937), dark: (0.075, 0.078, 0.090))
+        static let ink = adaptive(light: (0.078, 0.078, 0.078), dark: (0.957, 0.953, 0.937))
+        static let secondary = adaptive(light: (0.420, 0.420, 0.439), dark: (0.620, 0.620, 0.651))
+        /// The quiet "Free: …" notes, the legal line and the founding date.
+        static let tertiary = adaptive(light: (0.561, 0.561, 0.580), dark: (0.478, 0.478, 0.510))
+        static let hairline = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.10, 0.12))
+        static let cardEdge = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.14, 0.17))
+        static let cta = Color(red: 0.263, green: 0.780, blue: 0.478)
+        static let selectedTint = adaptive(light: (0.263, 0.780, 0.478), dark: (0.263, 0.780, 0.478),
+                                           alpha: (0.07, 0.12))
+        static let trialTag = adaptive(light: (0.161, 0.561, 0.329), dark: (0.263, 0.780, 0.478))
+        /// "Got it" and the allowance meters on the plant-limit sheet.
+        static let neutralFill = adaptive(light: (0.463, 0.463, 0.502), dark: (0.463, 0.463, 0.502),
+                                          alpha: (0.12, 0.24))
+        static let meterTrack = adaptive(light: (0.463, 0.463, 0.502), dark: (0.463, 0.463, 0.502),
+                                         alpha: (0.19, 0.38))
+        static let meterFill = adaptive(light: (0.078, 0.078, 0.078), dark: (0.957, 0.953, 0.937),
+                                        alpha: (0.85, 0.85))
+    }
+
     /// The one accent. Meadow green in both appearances, lifted slightly in
     /// dark so it holds contrast against near-black.
     static let accent = adaptive(light: (0.204, 0.780, 0.349), dark: (0.247, 0.851, 0.408))
