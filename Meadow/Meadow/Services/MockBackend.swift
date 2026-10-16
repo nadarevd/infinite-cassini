@@ -1363,7 +1363,7 @@ final class MockBackend: MeadowBackend {
             }
 
             let milestone = [5, 10, 25, 50].contains(seed.pickUpCount)
-                ? " — that's \(seed.pickUpCount) pickups! 🎉" : ""
+                ? ", that's \(seed.pickUpCount) pickups! 🎉" : ""
             return ("Your seed was picked up! 🌱",
                     "\(persona.displayName) picked up “\(seed.track.title)”\(milestone)", seed, true)
         } else {

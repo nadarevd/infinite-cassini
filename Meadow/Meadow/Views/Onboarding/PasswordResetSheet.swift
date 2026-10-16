@@ -88,7 +88,7 @@ struct PasswordResetSheet: View {
                 .font(.subheadline)
                 .foregroundStyle(Meadow.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("It can take a minute. Check your spam folder before asking for another — the link is only good for an hour.")
+            Text("It can take a minute. Check your spam folder before asking for another. The link is only good for an hour.")
                 .font(.footnote)
                 .foregroundStyle(Meadow.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)

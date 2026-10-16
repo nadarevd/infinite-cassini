@@ -189,7 +189,7 @@ enum AppleMusicPlaylistExporter {
                 .map { PlaylistSummary(id: $0.id.rawValue, name: $0.name, trackCount: $0.tracks?.count) }
         } catch {
             throw MusicCatalogError.unavailable(
-                "Couldn't read your Apple Music playlists — MusicKit needs a paid developer membership with the MusicKit service enabled for this bundle ID. (\(error.localizedDescription))")
+                "Couldn't read your Apple Music playlists. MusicKit needs a paid developer membership with the MusicKit service enabled for this bundle ID. (\(error.localizedDescription))")
         }
     }
 
@@ -218,7 +218,7 @@ enum AppleMusicPlaylistExporter {
             case .newPlaylist(let name):
                 _ = try await MusicLibrary.shared.createPlaylist(
                     name: name,
-                    description: "Songs you collected while wandering, planted by real people. — Meadow",
+                    description: "Songs you collected while wandering, planted by real people. From Meadow.",
                     items: songs)
 
             case .existing(let summary):
@@ -235,7 +235,7 @@ enum AppleMusicPlaylistExporter {
             throw error
         } catch {
             throw MusicCatalogError.unavailable(
-                "Apple Music rejected the write — MusicKit needs a paid developer membership with the MusicKit service enabled. (\(error.localizedDescription))")
+                "Apple Music rejected the write. MusicKit needs a paid developer membership with the MusicKit service enabled. (\(error.localizedDescription))")
         }
 
         return ExportSummary(playlistName: destination.displayName, added: songs.count, skipped: skipped)

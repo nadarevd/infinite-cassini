@@ -40,7 +40,8 @@ final class PlusScreenshotTests: XCTestCase {
             let yearly = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
             let monthly = PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)
             model.subscriptions.stagedOffers = [
-                PlusPlanOffer(plan: .yearly, displayPrice: "$35.99", monthlyEquivalent: "$3.00/mo", copy: yearly),
+                PlusPlanOffer(plan: .yearly, displayPrice: "$35.99", monthlyEquivalent: "$3.00/mo", copy: yearly,
+                              savings: "Save 40%"),
                 PlusPlanOffer(plan: .monthly, displayPrice: "$4.99", monthlyEquivalent: nil, copy: monthly),
             ]
         }
@@ -48,6 +49,8 @@ final class PlusScreenshotTests: XCTestCase {
             .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first)
         let original = window.rootViewController
 
+        // Plan cards alone at iPhone SE / mini width, where they are tightest.
+        let planCards = AnyView(PaywallView().frame(width: 320))
         let surfaces: [(String, PlusMembership?, AnyView)] = [
             ("paywall-full", .free, AnyView(PaywallView())),
             ("paywall-full-founding", .simulated("founding"), AnyView(PaywallView())),
@@ -58,6 +61,7 @@ final class PlusScreenshotTests: XCTestCase {
                 PlantLimitSheet(limit: PlantLimit(usedToday: 3, dailyLimit: 3, usedThisWeek: 7, weeklyLimit: 10,
                                                   nextFreeAt: .now.addingTimeInterval(22_320)))
             })),
+            ("paywall-320", .free, planCards),
             ("settings-trial", .simulated("trial"), AnyView(NavigationStack { PlusSettingsView() })),
             ("settings-founding", .simulated("founding"), AnyView(NavigationStack { PlusSettingsView() })),
             ("settings-free", .free, AnyView(NavigationStack { PlusSettingsView() })),
@@ -66,7 +70,7 @@ final class PlusScreenshotTests: XCTestCase {
 
         for (name, plus, view) in surfaces {
             for style in [UIUserInterfaceStyle.light, .dark] {
-                for (suffix, size) in sizes where suffix.isEmpty || name == "paywall-full" {
+                for (suffix, size) in sizes where suffix.isEmpty || name == "paywall-full" || name == "paywall-320" {
                     model.simulatedPlus = plus
                     if let plus { model.applyPlus(plus) }
                     let host = UIHostingController(rootView: view

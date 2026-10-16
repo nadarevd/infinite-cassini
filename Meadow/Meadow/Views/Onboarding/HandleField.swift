@@ -163,7 +163,7 @@ struct HandleStatusLabel: View {
                 Label("@\(handle) is free", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Theme.meadowGreen)
             case .taken:
-                Label("@\(handle) is taken — try another", systemImage: "xmark.circle.fill")
+                Label("@\(handle) is taken, try another", systemImage: "xmark.circle.fill")
                     .foregroundStyle(.red)
             }
         }

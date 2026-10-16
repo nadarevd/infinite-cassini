@@ -24,7 +24,7 @@ struct MiniPaywallSheet: View {
             if case .seasonSkin = kind {
                 HStack(spacing: 6) {
                     PlusBadge(kind: .plus, size: 16)
-                    Text("Season skin · \(Self.season())")
+                    Text("Meadow+ skin")
                         .scaledFont(13, weight: .semibold, relativeTo: .footnote)
                         .foregroundStyle(Meadow.Pollen.ink)
                 }
@@ -62,7 +62,7 @@ struct MiniPaywallSheet: View {
         switch kind {
         case .seasonSkin(let skin):
             let name = MarkerSkinCatalog.bundled.definition(for: skin).name
-            return SerifLine("Wear ", accent: name, tail: " this \(Self.season().lowercased())")
+            return SerifLine("Wear ", accent: name, tail: " with Meadow+")
         case .backgroundAutoPlant: return SerifLine("Plant while you walk, ", accent: "even with Meadow closed")
         case .stats: return SerifLine("Your whole year, ", accent: "kept")
         }
