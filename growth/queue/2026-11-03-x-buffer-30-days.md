@@ -59,3 +59,5 @@ Link: TestFlight link in the post, because Buffer's free plan can't schedule a r
 - [ ] Music: no full copyrighted track in the video. Song previews in app recordings may be muted by the platform. Prefer street sound or library audio.
 - [x] Voice: no em dashes, few colons, no hashtag walls, read aloud.
 - [ ] OWNER: moments are real and the copy sounds like you.
+
+> **FLAG (docs refresh, 2026-10-16), copy not changed:** paid launch is planned for about 31 Oct 2026, before this post goes out. After launch, "during the beta", "unlimited", "nothing to buy" and "joins before paid launch keeps Meadow+" may no longer be true for new joiners, and free seeds last 5 days (Founding/Meadow+ seeds still last 30). The website seven-days fix (O1) is done on branch docs/0.3.1-plus-refresh. Re-check against facts.md before posting.

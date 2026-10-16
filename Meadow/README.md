@@ -36,16 +36,16 @@ auto-collect, quests and the odometer all react as if you were outside.
 ## What's implemented
 
 - **Explore map** — MapKit, custom seed markers (album art, growth stages:
-  sprout → bloom → tree), 150m discovery radius, 80m song reveal, pulsing user dot,
-  auto-collect within 50m, genre filter, camera follow w/ manual-pan detection.
+  sprout → bloom → tree), 500m discovery radius (mystery markers), song reveal and
+  auto-collect within 50m, pulsing user dot, genre filter, camera follow w/ manual-pan detection.
 - **Plant flow** — song search (debounced), 30s preview playback, message,
-  weekly drop limit (10 free / unlimited premium; curator accounts can have their own, server-side), 7-day expiry (30 premium).
+  drop limit after paid launch (free: 3 a day within 10 a week, Monday UTC reset; Meadow+ unlimited; curator accounts can have their own, server-side), 5-day expiry free / 30-day Meadow+. During the beta every account is a Founding member with Meadow+ and limits are off.
 - **Seed detail** — preview player, like, comments, planter profile, distance,
   expiry countdown, collect button with range validation.
 - **Garden** — planted/collected toggle, map + list, export to Apple Music
   playlist (dormant until MusicKit is enabled — see below).
 - **Public profiles** — banner/avatar/handle/bio, follow, recent seeds;
-  cosmetics system (banner gradients + marker skins, premium-locked ones).
+  cosmetics system (banner gradients + marker skins; no skins are currently granted by Meadow+).
 - **Quests** — weekly board (collect, plant, walk-distance, genres, likes)
   with real progress tracking, Monday resets.
 - **Stats** — planted/collected/pickups/likes, artists & genres discovered,

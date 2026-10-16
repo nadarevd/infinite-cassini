@@ -10,12 +10,13 @@ useMeadowSeo({
 /**
  * Beta first, paid launch second.
  *
- * Nothing on this page can be bought. The beta is free, Meadow+ is switched
- * off in the app (`BetaMode.plusEnabled = false`), and prices are not set.
- * Every line here must match docs/marketing/facts.md (F11, F12, F23, F25).
- * Seed lifetime in the beta is 30 days: beta accounts are premium on the
- * server (sheepjet 026), and `plant_seed` uses `meadow_seed_lifetime`.
- * Do not add prices or free-tier numbers until they exist.
+ * Nothing on this page can be bought. Paid launch is off
+ * (`BetaMode.paidLaunch = false`, server `meadow_paid_launch_date()` null), and
+ * every beta account is a Founding member with Meadow+, so beta seeds last
+ * 30 days. The "After paid launch" cards carry the owner's decided tiers and
+ * prices (PRICING.md, 2026-10-15/16): free seeds last 5 days, 3 plants a day
+ * within 10 a week; Meadow+ $3.99 a month or $29.99 a year with a 1-week free
+ * trial. Every line here must match docs/marketing/facts.md.
  */
 const betaTruths = [
   {
@@ -49,15 +50,19 @@ const foundingPerks = [
 ];
 
 const plusFeatures = [
+  "Plant as often as you like",
   "Seeds last 30 days",
-  "More to come, announced at paid launch",
+  "Auto-plant in the background, up to 20 a day",
+  "Month, 6-month and year walking stats",
+  "Export your garden to an Apple Music playlist",
+  "A + badge beside your name, which you can hide",
 ];
 
 const freeFeatures = [
-  "Unlimited collecting",
-  "Nearby discovery and 30-second previews",
-  "Your garden and community feed",
-  "Seeds last a shorter time than with Meadow+",
+  "Unlimited collecting, garden, search and social",
+  "Quests, notifications, Day and Week stats",
+  "Plant 3 seeds a day, up to 10 a week",
+  "Seeds last 5 days",
 ];
 
 const questions = [
@@ -74,7 +79,7 @@ const questions = [
   {
     question: "How long do seeds last?",
     answer:
-      "During the beta, 30 days. After paid launch, seeds planted with Meadow+ will last 30 days and seeds planted with a free account will last a shorter time. We will publish the details at paid launch.",
+      "During the beta, 30 days. After paid launch, seeds planted with Meadow+ last 30 days and seeds planted with a free account last 5 days. Songs you collect stay in your garden either way.",
   },
   {
     question: "Is collecting free?",
@@ -89,7 +94,7 @@ const questions = [
   {
     question: "What will Meadow+ cost?",
     answer:
-      "Prices are not set yet. We will announce them, and what Meadow+ includes, at paid launch.",
+      "At paid launch, Meadow+ is planned at $3.99 a month, or $29.99 a year with a one-week free trial. Founding members who joined during the beta keep Meadow+ without paying.",
   },
 ];
 </script>
@@ -246,7 +251,7 @@ const questions = [
               />
             </h2>
             <p class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]">
-              Price and full details at paid launch.
+              $3.99 a month, or $29.99 a year with a one-week free trial.
             </p>
             <ul class="mt-6 flex list-none flex-col gap-3.5 p-0">
               <li
@@ -270,7 +275,7 @@ const questions = [
               />
             </h2>
             <p class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]">
-              A free account. Details at paid launch.
+              A free account. No card needed.
             </p>
             <ul class="mt-6 flex list-none flex-col gap-3.5 p-0">
               <li
@@ -289,10 +294,10 @@ const questions = [
     <p
       class="mt-12 max-w-[460px] text-[11px] leading-[1.9] text-[var(--muted-foreground)]"
     >
-      Meadow is in public beta on TestFlight and is not on the App Store. The
-      beta contains no subscription, so nothing on this page can be bought
-      today. Paid launch plans may change before launch; the Meadow+ promise
-      for early members will not.
+      Meadow is in public beta on TestFlight and is not on the App Store.
+      Nothing on this page can be bought today. Prices are in US dollars and
+      may change before paid launch; the Meadow+ promise for early members
+      will not.
     </p>
   </main>
 </template>

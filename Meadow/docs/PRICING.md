@@ -7,6 +7,13 @@ Every feature named below already exists in `docs/FEATURES.md`. Nothing here is
 invented, and where something is currently broken this document says so rather
 than selling it.
 
+> **Status, 16 October 2026.** Meadow is in public beta. Paid launch is off
+> (`BetaMode.paidLaunch` is false; the server's `meadow_paid_launch_date()` is
+> null), so limits are off and nothing is sold. Every account created before
+> paid launch is a **Founding member** with Meadow+ for as long as Meadow offers
+> it. Paid launch is planned for around **31 October 2026**. How and when
+> Founding status is assigned after that is **pending an owner decision**.
+
 ---
 
 ## The one sentence
@@ -32,7 +39,7 @@ feel they were using a demo.
 **Finding — no limits, ever**
 - Collect **unlimited** songs. No daily cap, no weekly cap, no garden cap.
 - Auto-collect while you walk, including while the app is closed.
-- The full 150 m discovery, 80 m reveal and 50 m collect radii — identical to paid.
+- The full 500 m discovery radius and the 50 m reveal-and-collect ring — identical to paid.
 - All four map looks: Meadow, Standard, Hybrid, Satellite.
 - Clustering, the genre filter, the live distance counter, growth stages.
 
@@ -43,9 +50,11 @@ feel they were using a demo.
   most picked up, plus growth stage and genre.
 - The garden map.
 
-**Planting — a real taste, not a tease**
-- **10 seeds a week**, resetting Monday.
-- Each lives **7 days**.
+**Planting — a real taste, not a tease** (after paid launch; unlimited in the beta)
+- **3 a day, within 10 a week**. The week resets Monday, UTC.
+- Foreground auto-plant counts toward the 10, at most 3 a week. No background
+  auto-plant.
+- Each lives **5 days**.
 - A 140-character note on each one.
 - Your seeds grow through Sprout → Bloom → Tree as people find them.
 
@@ -72,11 +81,13 @@ Deliberately five. A long list reads as padding and converts worse than a short
 one that means something.
 
 ### 1. Plant as often as you want
-No weekly allowance, no counting, no Monday. *(Free: 10 per week.)*
+No daily or weekly allowance, no counting, no Monday. Auto-plant keeps working
+in the background, up to 20 auto-plants a day. *(Free: 3 a day within 10 a
+week, foreground auto-plant only.)*
 
-### 2. Your seeds live 30 days instead of 7
+### 2. Your seeds live 30 days instead of 5
 The headline feature, and the one that needs explaining because its real value
-is second-order: **a 7-day seed rarely survives long enough to be found by ten
+is second-order: **a 5-day seed rarely survives long enough to be found by ten
 people, and ten pickups is what turns a seed into a Tree.** Free seeds are
 mostly Sprouts. Paid seeds actually grow. Say that in the copy — it is the
 difference between "longer" and "worth it".
@@ -90,10 +101,10 @@ existing one. *(Free: your garden lives in Meadow.)*
 Month, 6 months and a year of distance, paged back as far as you have walked,
 with period-over-period comparison. *(Free: Day and Week.)*
 
-### 5. Your markers, your colours
-Gold, Neon and Vinyl marker skins, plus the **+** beside your name.
-⚠️ **Prerequisite — see "Fix before charging" below. Do not ship this bullet
-until it is true.**
+### 5. The + beside your name
+A **+** badge on your profile, which you can switch off. Meadow+ marker skins
+are not currently granted to members, so do not promise them. There are no
+season skins.
 
 ---
 
@@ -101,40 +112,31 @@ until it is true.**
 
 | | Price | Notes |
 |---|---|---|
-| **First month** | **$0.99** | Introductory offer, once per Apple ID |
-| **Monthly** | **$3.99** | Already configured as `com.dnadarevic.Meadow.plus.monthly` |
-| **Yearly** | **$24.99** | Already configured. $2.08/mo — **48% off** monthly |
+| **Monthly** | **$3.99** | `com.dnadarevic.meadow.plus.monthly`, no introductory offer |
+| **Yearly** | **$29.99** | `com.dnadarevic.meadow.plus.yearly`, **1-week free trial**. $2.50/mo, about 37% off monthly |
 
-Both product ids and both prices already exist in `Meadow.storekit`. The only
-change required is the introductory offer.
+Product ids are lowercase. The paywall preselects **yearly**, and the mini
+paywalls sell yearly.
 
-### Replace the free trial with the $0.99 month
+### History: the $0.99 first month (not adopted)
 
-Today the monthly product carries a **3-day free trial** and yearly carries a
-**1-week free trial**. Both are wrong for this product, for a reason specific to
-it:
+An earlier version of this document proposed replacing the free trials (then a
+3-day trial on monthly and a 1-week trial on yearly, with yearly at $24.99)
+with a **$0.99 first month** on monthly, and preselecting monthly. The argument
+was that Meadow's value only appears on walks somewhere new, and three days can
+contain none.
 
-> **Meadow's value only appears when you walk somewhere you don't usually go.**
-> Three days can easily contain zero such walks. A user can take the trial,
-> commute to work and back six times, see nothing new, and cancel — having
-> never experienced the product at all.
+**Decision (owner, 15 October 2026):** not adopted. Monthly carries no
+introductory offer. Yearly is $29.99 with a 1-week free trial, and the paywall
+leads with yearly. An introductory offer is still once per Apple ID per
+subscription group, which is why only one product carries it.
 
-A **paid month** is the shortest honest evaluation window. It covers four
-weekends, which is where the walking actually happens. It also self-selects: a
-person who pays 99 cents has decided something, where a person who taps "free
-trial" has decided nothing.
+### Sandbox and TestFlight purchases
 
-**Two mechanical consequences, both important:**
-
-1. **An introductory offer is once per Apple ID per subscription group.** The
-   group can therefore carry exactly one. Put the $0.99/1-month offer on
-   **monthly** and remove the intro from **yearly** — otherwise whichever the
-   user takes first burns the other.
-
-2. **The paywall currently pre-selects yearly.** With the offer on monthly, that
-   is now backwards: it hides the thing that makes the first tap cheap. Change
-   the default selection to **monthly**, and surface yearly later —
-   in the subscription settings screen, and once around day 25.
+Sandbox and TestFlight purchases will not grant Meadow+ until public release (a
+server flag is being added in sheepjet on `fix/meadow-plus-guards`). App Review
+purchases in sandbox, so before submitting the paid build the owner must either
+allow sandbox grants or allowlist the review account.
 
 ---
 
@@ -146,11 +148,12 @@ to do. Keep that; it is the single best thing about the current paywall.
 **Perk list — replace the current five with these, in this order:**
 
 ```
-Plant as often as you want — no weekly limit
-Your seeds live 30 days instead of 7, long enough to grow
+Plant as often as you want — no daily or weekly limit
+Your seeds live 30 days instead of 5, long enough to grow
+Auto-plant in the background
 Export your garden to an Apple Music playlist
 Your whole walking history — month, 6 months, a year
-Gold, Neon and Vinyl markers, and the + beside your name
+The + beside your name
 ```
 
 **Headline for the browsing case** — replace "Meadow+ / For the planters who
@@ -169,12 +172,16 @@ That sentence is the whole positioning and it costs nothing to say.
 
 ## Fix before charging
 
-Three of these are correctness problems, not polish. **Do not take money while
-any of the first three are true.**
+Historical list from the first draft; several rows have since been resolved
+(Terms and Privacy are live on plantasong.com, the server tracks Meadow+). Items
+still open from testing on 16 October 2026, being fixed on
+`fix/0.3.1-plus-guardrails`: the seed counter and limit card at paid launch, the
+player's plant path, the upgrade buttons, and trial-eligibility refresh. Do not
+take money until those land.
 
 | # | Problem | Why it blocks | Effort |
 |---|---|---|---|
-| 1 | **Marker skins render nowhere.** They are selectable, premium-gated, persisted and sold on the paywall — but no marker view reads them. "How your planted seeds look on everyone's map" is false. | You would be charging for a feature that does not exist. Either make `SeedMarkerView` read the planter's skin, or delete the bullet and the swatches. | S |
+| 1 | *(Superseded: marker skins are not a Meadow+ perk.)* **Marker skins render nowhere.** They are selectable, premium-gated, persisted and sold on the paywall — but no marker view reads them. "How your planted seeds look on everyone's map" is false. | You would be charging for a feature that does not exist. Either make `SeedMarkerView` read the planter's skin, or delete the bullet and the swatches. | S |
 | 2 | **The Garden's "Export playlist" button has no premium check**, while the Import sheet's does. | A free user can take a paid feature from another screen. Anyone who notices concludes the paywall is theatre. | XS |
 | 3 | **Terms of Use and Privacy Policy do not exist.** The paywall links `sheepjet.net/meadow/terms` and `/privacy`; neither page is live. | **App Store Guideline 3.1.2 rejection.** Not optional. | S |
 | 4 | `is_premium` has no column on the server, so the **+ badge can never appear** on a real profile. | You would be selling a badge nobody else can see. | S |
@@ -210,16 +217,13 @@ different, worse company.
 
 ## What this tier is not
 
-Being straight about it: **this is a modest tier today.** Four working
-benefits, one broken one, and none of them is the reason somebody downloads
+Being straight about it: **this is a modest tier today.** A handful of working
+benefits, and none of them is the reason somebody downloads
 Meadow. It is priced correctly at $3.99 and it would not be worth $7.99.
 
 What would make it obviously worth paying for — all of it already half-built,
 none of it invented here:
 
-- **Marker skins actually rendering** (#1 above). This is the cheapest
-  meaningful win on the list: it turns a dead bullet into a real identity
-  feature that every other user can see.
 - **Full-track playback.** Currently impossible — Meadow plays 30-second
   previews only, and switching to Apple Music does *not* change that. If this
   ever becomes possible it is a far stronger tier than anything above, and the
@@ -230,9 +234,7 @@ none of it invented here:
   emotionally effective thing this product could do — and it is a paid-tier
   feature in the making, because only paid users plant enough for it to matter.
 
-None of those three should be promised in copy until they are true. The first is
-a day's work; the second is a licensing question; the third arrives with the
-server.
+Neither should be promised in copy until it is true.
 
 ---
 

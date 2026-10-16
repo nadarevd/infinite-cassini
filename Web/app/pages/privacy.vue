@@ -422,8 +422,9 @@ const sections: LegalSection[] = [
       <h3>While your account exists</h3>
       <p>
         We keep your account, profile and content for as long as your account
-        exists. Seeds disappear from the map when they expire (during the
-        beta, after 30 days), but the seed record stays in our database, and
+        exists. Seeds disappear from the map when they expire (after 5 days
+        on a free account, or 30 days with Meadow+, which every beta account
+        has), but the seed record stays in our database, and
         in the gardens of people who collected it, until you delete the seed
         or your account.
       </p>

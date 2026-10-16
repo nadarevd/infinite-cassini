@@ -18,7 +18,7 @@ rest is typing.
 | Subtitle (30) | `Find music left where you walk` — 30 |
 | Primary category | Music |
 | Secondary category | Social Networking |
-| Price | Free. No in-app purchases. |
+| Price | Free. No in-app purchases. *(Changes for the paid-launch build: Meadow+ monthly $3.99 and yearly $29.99 with a 1-week free trial; see `PRICING.md` and `SHIPPING.md`.)* |
 | Bundle ID | `com.dnadarevic.Meadow` |
 | SKU | `meadow-ios` (anything unique; never shown) |
 | Privacy Policy URL | `https://plantasong.com/privacy` |
@@ -29,7 +29,7 @@ rest is typing.
 ### Promotional text (170)
 
 ```
-Songs are hiding in real places. Walk within 150 metres to find one, get close to collect it, then leave a song of your own for whoever comes next.
+Songs are hiding in real places. Walk within 500 metres to find one, get within 50 metres to hear and collect it, then leave a song of your own for whoever comes next.
 ```
 
 ### Keywords (100)
@@ -52,7 +52,7 @@ PLANT
 Search for any song, pick it, and drop it right where you're standing. Add a short note if you like. Your seed stays there for a week for others to find.
 
 DISCOVER
-Walk. Seeds within 150 metres appear on your map. Tap one to hear a 30-second preview, see who planted it and read their note.
+Walk. Seeds within 500 metres appear on your map as mysteries. Walk within 50 metres and the song reveals itself. Tap one to hear a 30-second preview, see who planted it and read their note.
 
 COLLECT
 Get within 50 metres and the song is yours. It joins your garden and stays there for good. Turn on auto-collect and Meadow picks up seeds as you walk past, even when the app is closed.
@@ -172,7 +172,7 @@ App Review Information → Sign-in required.
 
 ## 6. Review seeds around Cupertino
 
-Seeds show within 150 m, and App Review works in and around Cupertino.
+Seeds show within 500 m, and App Review works in and around Cupertino.
 `sheepjet/services/meadow/scripts/review-seeds.sql` plants 20 real songs at four
 spots: Apple Park Visitor Center, Infinite Loop, Main Street Cupertino and
 Memorial Park. That's 5 per spot, alternating between two of your accounts,
@@ -222,7 +222,7 @@ Password: ____________
 The account is verified and ready to use.
 
 WHAT THE APP DOES
-People plant songs (30-second previews from Apple's catalogue) at real places. Other people find them by walking there: a seed appears on the map within 150 metres, its song is revealed within 80 metres, and it can be collected within 50 metres. Planting and collecting need Precise Location and a GPS fix accurate to 50 metres, so a seed is never planted or collected kilometres from the real spot.
+People plant songs (30-second previews from Apple's catalogue) at real places. Other people find them by walking there: a seed appears on the map within 500 metres, its song is revealed and it can be collected within 50 metres. Planting and collecting need Precise Location and a GPS fix accurate to 50 metres, so a seed is never planted or collected kilometres from the real spot.
 
 FINDING SEEDS DURING REVIEW
 Because seeds only appear near where you are, we planted real seeds at four places in Cupertino:
@@ -272,7 +272,7 @@ day). App Store Connect → TestFlight → your build → Test Information:
   ```
 - **What to Test:**
   ```
-  Sign up (email or Sign in with Apple), take the tour, and plant your first song. Then walk: seeds appear within 150 m and can be collected within 50 m. Tell us anything confusing, slow or broken with the screenshot feedback button.
+  Sign up (email or Sign in with Apple), take the tour, and plant your first song. Then walk: seeds appear within 500 m and reveal and can be collected within 50 m. Tell us anything confusing, slow or broken with the screenshot feedback button.
   ```
 - **Feedback email:** support@plantasong.com
 - **Privacy policy URL:** the `/privacy` page on the auth host

@@ -10,6 +10,7 @@ Links. plantasong.com/beta is not deployed (facts.md O4), so every link is the p
 
 - [ ] Read every post aloud, rewrite into your own words, fill each `[REPLACE ...]` and `[CITY]` marker (X 22 Oct, X 29 Oct, X 31 Oct, LinkedIn 27 Oct, LinkedIn 4 Nov).
 - [ ] Fix "seven days" on the website (O1) before 3 and 4 Nov, which say 30 days.
+- [ ] FLAG 2026-10-16: paid launch is planned for about 31 Oct. Posts 3 Nov (X, 30 days), 4 Nov (LinkedIn, 30 days, "unlimited in the beta"), 5 Nov (X, Toronto invite, "expire after 30 days") and 10 Nov (LinkedIn, "nothing to buy", join before paid launch) go out after it. Re-check each against facts.md (F29, X7) or move them before launch. Website fix for O1 is on branch docs/0.3.1-plus-refresh, not yet deployed.
 - [ ] Publish the Meadow+ terms page if you can, and add its link to the Founding posts (26 Oct X, 22 Oct LinkedIn).
 - [ ] Media you already have from the WEEK1 walk: reveal recording (shot C), empty-city map (H), compass and quests/skins screenshots (G). New media: one walk photo for X 31 Oct, one downtown landmark photo for LinkedIn 28 Oct.
 - [ ] Plant fresh seeds downtown the weekends of 24 Oct and 31 Oct, so the Toronto posts (LinkedIn 28 Oct, X 5 Nov) stay true.

@@ -18,16 +18,17 @@
 **A song, left in a real place, found by walking there.**
 
 You plant a track at a coordinate. It stays there. Somebody else has to
-physically be within 150 metres to see it, 80 metres to hear it, and 50
-metres to take it. Think Pokémon Go, but the thing you catch is music somebody chose to leave for you.
+physically be within 500 metres to see that something is there, and 50
+metres to hear it and take it. Think Pokémon Go, but the thing you catch is music somebody chose to leave for you.
 
 The loop, in full:
 
 1. **Plant.** Search a catalogue, pick a track, drop it where you are. Add a
-   note if you want. Free accounts get a weekly allowance; Meadow+ does not.
+   note if you want. Free accounts get an allowance after paid launch (3 a day within 10 a
+   week); Meadow+ does not.
 2. **Grow.** A seed passes through *sprout → bloom → tree* as it ages and as
    people pick it up. The marker on the map changes with it.
-3. **Discover.** Walk. Seeds inside 150 m appear on your map. Outside it, they
+3. **Discover.** Walk. Seeds inside 500 m appear on your map as mystery markers. Outside it, they
    do not exist for you — no browsing the world from your sofa.
 4. **Collect.** Standing close enough, you can take it. It joins your garden.
 5. **Talk.** Seeds carry comments. Posts carry replies, likes and reposts.
@@ -133,19 +134,25 @@ provider is not a migration.
 
 ## 5. Meadow+
 
-$3.99/month or $24.99/year, with **$0.99 for the first month** on the monthly
-plan. One introductory offer per subscription group per Apple Account, so
-yearly deliberately has none — whichever is taken first burns the other.
+$3.99/month (`com.dnadarevic.meadow.plus.monthly`, no intro offer) or
+$29.99/year (`com.dnadarevic.meadow.plus.yearly`) with a **1-week free trial**.
+The paywall preselects yearly. (A $0.99 first month was proposed and not
+adopted; see `Meadow/docs/PRICING.md`.)
 
-Five things, all implemented:
+During the beta paid launch is off: every account made before paid launch is a
+Founding member with Meadow+, limits are off and nothing is sold. Paid launch is
+planned for around 31 October 2026.
+
+What Meadow+ adds:
 
 | Perk | Where it lives |
 |---|---|
-| No weekly planting limit | `AppModel.dropsRemaining` |
-| Seeds live 30 days instead of 7 | `GameRules.premiumSeedLifetime` |
+| No planting limit (free: 3 a day within 10 a week) | `AppModel.dropsRemaining` |
+| Background auto-plant, up to 20 a day | auto-plant |
+| Seeds live 30 days instead of 5 | `GameRules.premiumSeedLifetime` |
 | Export your garden to an Apple Music playlist | `AppleMusicPlaylistExporter` — needs MusicKit enabled |
 | Stats history: month, 6 months, year | `StatsTimeframe.requiresPremium` |
-| Gold / Neon / Vinyl markers, and the + beside your name | `003_marker_skin.sql`, `MemberBadge` |
+| The + beside your name (can be switched off) | `MemberBadge` |
 
 StoreKit 2 throughout: a lifetime transaction listener, revoked and
 billing-retry states, restore, and Apple's own manage-subscription sheet.

@@ -29,7 +29,7 @@ see, and a short list of tasks that need a card or a browser.
 
 ### 1. A reviewer will see an empty map — Guideline 2.1
 
-App Review runs in Cupertino. Meadow shows seeds within 150 m. There will be
+App Review runs in Cupertino. Meadow shows seeds within 500 m. There will be
 none, so a reviewer sees a blank map and concludes the app does not work.
 
 1. **The interactive tour already exists** and demonstrates the loop without
@@ -42,17 +42,20 @@ none, so a reviewer sees a blank map and concludes the app does not work.
 
 **An afternoon. Blocking in practice** — a 2.1 rejection costs a review cycle.
 
-### 2. Configure the intro offer in App Store Connect
+### 2. Configure the subscriptions in App Store Connect
 
-`Meadow.storekit` carries the $0.99 first month on monthly, no offer on yearly,
-and the paywall leads with monthly. **That file governs local testing only.**
-App Store Connect is the authority and still needs:
+Owner decision, 15 October 2026 (the earlier $0.99 first month was not
+adopted; see `PRICING.md`). App Store Connect is the authority, and needs:
 
-- a **$0.99 / 1 month** introductory offer on `com.dnadarevic.Meadow.plus.monthly`
-- **no** offer on yearly — one introductory offer per subscription group per
-  Apple Account, and whichever is taken first burns the other
+- `com.dnadarevic.meadow.plus.monthly` at **$3.99**, **no** introductory offer
+- `com.dnadarevic.meadow.plus.yearly` at **$29.99** with a **1-week free trial**
+  (one introductory offer per subscription group per Apple Account)
+- `Meadow.storekit` kept in step for local testing; the paywall preselects yearly
 
-Needs the paid developer membership.
+**Sandbox grants.** Sandbox and TestFlight purchases will not grant Meadow+
+until public release (server flag on sheepjet `fix/meadow-plus-guards`). App
+Review buys in sandbox, so before submitting the paid build the owner must
+allow sandbox grants or allowlist the review account.
 
 ### 3. Profile photos never leave the device
 

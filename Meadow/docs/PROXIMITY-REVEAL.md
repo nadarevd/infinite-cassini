@@ -1,11 +1,13 @@
 # Proposal: hide what a seed is until you're close
 
 **Status:** built. `GameRules` in `Meadow/Meadow/Models/Seed.swift` sets
-`discoveryRadius` 150 m, `revealRadius` 80 m and `collectRadius` 50 m. Beyond
-80 m a seed is a mystery marker (`SeedReach`, `SeedMarkerView`), and the server
-withholds its track and message (`nearby_seeds` in `005_seed_distance.sql`).
-The proposal below is kept for its reasoning; its distances have been updated
-to the shipped values (the original draft proposed 200 m / 60 m / 25 m).
+`discoveryRadius` 500 m and `collectRadius` 50 m, and since 0.3.0
+`revealRadius = collectRadius`, so reveal and collect are one 50 m ring. Beyond
+50 m a seed is a mystery marker (`SeedReach`, `SeedMarkerView`), and the server
+sends no track and no message (`nearby_seeds` in `005_seed_distance.sql`).
+The proposal below is kept for its reasoning. Distances in it were first
+200 m / 60 m / 25 m, then shipped as 150 m / 80 m / 50 m in 0.2.0; the current
+values are 500 m / 50 m / 50 m (checked 16 October 2026).
 
 **Question asked:** should the discovery radius be split into two — one
 that tells you *something is there*, and a closer one that tells you *what it
@@ -129,7 +131,7 @@ reviews. Mitigations, in order of how much they help:
 ## Do not sell this
 
 There is an obvious and very bad monetisation idea here: **sell a bigger reveal
-radius.** Meadow+ users see what a seed is from 150 m; free users have to walk.
+radius.** Meadow+ users see what a seed is from 500 m; free users have to walk.
 
 Do not do it, for three reasons:
 
@@ -149,6 +151,10 @@ game rule, not a lever.
 ## Recommended tuning
 
 Ship it with these numbers and expect to change them:
+
+*(Shipped values today: sense at 500 m, reveal and collect together at 50 m,
+refetch every 150 m. Crossing the reveal ring reveals one seed at a time via
+`reveal_seed`. The original recommendation follows.)*
 
 - **Sense at 150 m** — the discovery radius, so the discovery ring on the map
   still means what it means.
