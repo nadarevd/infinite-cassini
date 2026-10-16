@@ -17,8 +17,22 @@ final class PlusScreenshotTests: XCTestCase {
         session.resetToDefaultState()
         session.clearTransactions()
 
+        // Run against the demo world (write its settings to the simulator
+        // first) so the sheets show a real profile and real planted seeds.
         let model = AppModel()
         model.previewingPaywalls = true
+        await model.reloadProfile()
+        await model.loadGarden()
+        if model.plantedSeeds.count < 3 {
+            // The demo world plants nothing of yours until you walk: plant
+            // three of your collected songs so the sheets have real seeds.
+            for seed in model.collectedSeeds.prefix(3) {
+                _ = try? await model.backend.plantSeed(track: seed.track, message: nil,
+                                                      at: WriteLocation(latitude: 43.65, longitude: -79.38, places: []),
+                                                      lifetime: 86_400)
+            }
+            await model.loadGarden()
+        }
         await model.subscriptions.load()
         if model.subscriptions.products.isEmpty {
             // No StoreKit test session on this machine: stage the offers with
@@ -26,7 +40,7 @@ final class PlusScreenshotTests: XCTestCase {
             let yearly = PlusOfferCopy(price: "$29.99", period: .year, trialDays: 7)
             let monthly = PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil)
             model.subscriptions.stagedOffers = [
-                PlusPlanOffer(plan: .yearly, displayPrice: "$29.99", monthlyEquivalent: "$2.50 a month", copy: yearly),
+                PlusPlanOffer(plan: .yearly, displayPrice: "$29.99", monthlyEquivalent: "$2.50/mo", copy: yearly),
                 PlusPlanOffer(plan: .monthly, displayPrice: "$3.99", monthlyEquivalent: nil, copy: monthly),
             ]
         }
@@ -79,8 +93,8 @@ final class PlusScreenshotTests: XCTestCase {
         return ZStack(alignment: .bottom) {
             Color.black.opacity(0.5).ignoresSafeArea()
             sheet
-                .frame(height: 520)
-                .background(Meadow.Quest.sheet)
+                .frame(height: 500)
+                .background(Meadow.PlusSky.sheet)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 38, topTrailingRadius: 38))
         }
     }

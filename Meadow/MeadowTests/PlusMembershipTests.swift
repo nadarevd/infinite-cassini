@@ -215,4 +215,35 @@ final class PlusMembershipTests: XCTestCase {
         model.celebrate(.member, ledger: PlusCelebrationLedger(defaults: defaults))
         XCTAssertEqual(model.plusCelebration, .member)
     }
+
+    // MARK: - Paywall v2
+
+    func testPinnedBarLineFollowsTheOffer() {
+        XCTAssertEqual(PlusOfferCopy(price: "$29.99", period: .year, trialDays: 7).barLine,
+                       "1 week free, then $29.99 a year")
+        XCTAssertEqual(PlusOfferCopy(price: "$29.99", period: .year, trialDays: 3).barLine,
+                       "3 days free, then $29.99 a year")
+        XCTAssertEqual(PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil).barLine, "$3.99 a month")
+    }
+
+    func testNextSeedSlotCountdown() {
+        let next = now.addingTimeInterval(6 * 3600 + 12 * 60 + 30)
+        XCTAssertEqual(PlantLimit.shortCountdown(to: next, from: now), "6h 12m")
+        XCTAssertEqual(PlantLimit.shortCountdown(to: now.addingTimeInterval(20 * 60), from: now), "20m")
+        XCTAssertEqual(PlantLimit.shortCountdown(to: now.addingTimeInterval(26 * 3600), from: now), "1d 2h")
+        XCTAssertEqual(PlantLimit.shortCountdown(to: now, from: now), "1m")
+        XCTAssertEqual(PlantLimit.spokenCountdown(to: next, from: now), "6 hours 12 minutes")
+        XCTAssertEqual(PlantLimit.spokenCountdown(to: now.addingTimeInterval(60), from: now), "1 minute")
+    }
+
+    func testPaywallHeadlineHasOneItalicAccent() {
+        let plant = PaywallReason.browsing.headline
+        XCTAssertEqual(plant.lead + plant.accent + plant.tail, "Plant as much\nas you like.")
+        XCTAssertEqual(plant.accent, "you like")
+        XCTAssertEqual(PaywallReason.statsHistory("year").headline.accent, "kept")
+    }
+
+    func testBenefitsMatchThePlan() {
+        XCTAssertEqual(PlusBenefits.rows.map(\.free), ["3 a day", "5 days", "3 a week", "this week", "earned skins"])
+    }
 }

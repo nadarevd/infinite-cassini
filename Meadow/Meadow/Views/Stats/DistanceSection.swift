@@ -33,7 +33,7 @@ struct DistanceSection: View {
         .padding(16)
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .sheet(isPresented: $showPaywall) { PaywallView() }
+        .fullScreenCover(isPresented: $showPaywall) { PaywallView() }
         .onChange(of: timeframe) { _, _ in
             pagesBack = 0
             scrubbed = nil

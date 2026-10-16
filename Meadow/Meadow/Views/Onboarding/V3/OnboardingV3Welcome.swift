@@ -231,7 +231,8 @@ private extension EnvironmentValues {
 /// The welcome's sky: the generated raster (light and dark, Figma 568:1742 /
 /// 568:1850) fading into the page, the two markers resting in its clouds,
 /// cherry petals drifting through the light, and a faint scrim under the
-/// status bar. Decorative throughout; Reduce Motion holds it still.
+/// status bar (`SkyBackdrop`). Decorative throughout; Reduce Motion holds it
+/// still.
 ///
 /// "Take a quick tour" lifts the cloud band away as the dive's clouds close.
 struct OnboardingV3WelcomeSky: View {
@@ -242,43 +243,20 @@ struct OnboardingV3WelcomeSky: View {
     @Environment(\.scenePhase) private var scenePhase
 
     /// The sky's height for a screen `width` wide: the frame's 402 × 600.
-    static func height(width: CGFloat) -> CGFloat { width * 600 / 402 }
+    static func height(width: CGFloat) -> CGFloat { SkyRaster.height(width: width) }
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = Self.height(width: width)
-            let unit = width / 402
-            let layout = OnboardingV3WelcomeLayout(scheme)
+            let height = Self.height(width: proxy.size.width)
             ZStack(alignment: .top) {
                 Meadow.paper
-                ZStack(alignment: .topLeading) {
-                    sky(width: width, height: height)
-                    LinearGradient(stops: [.init(color: Meadow.paper.opacity(0), location: 0),
-                                           .init(color: Meadow.paper.opacity(0.85), location: 0.6),
-                                           .init(color: Meadow.paper, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(width: width, height: 170 * unit)
-                        .offset(y: 440 * unit)
-                    TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill)) { context in
-                        let time = isStill ? 0 : context.date.timeIntervalSinceReferenceDate
-                        ZStack(alignment: .topLeading) {
-                            OnboardingV3Petals(time: time, unit: unit)
-                            ForEach(layout.markers.indices, id: \.self) { index in
-                                marker(layout.markers[index], time: time, unit: unit)
-                            }
-                        }
-                    }
-                    ForEach(layout.markers.indices, id: \.self) { index in
-                        wisp(layout.markers[index].wisp, unit: unit, width: width, height: height)
-                    }
-                }
-                .frame(width: width, height: 610 * unit, alignment: .topLeading)
-                .offset(y: isLeaving && !reduceMotion ? -height * 0.35 : 0)
-                .scaleEffect(isLeaving && !reduceMotion ? 1.12 : 1, anchor: .top)
-                .animation(.easeIn(duration: OnboardingV3CameraDirector.coverDuration), value: isLeaving)
-                // Deep blue at 22% (light) or 35% (dark) under the status bar.
-                LinearGradient(colors: [layout.scrim, layout.scrim.opacity(0)], startPoint: .top, endPoint: .bottom)
+                SkyBackdrop(markers: SkyMarkers.welcome(scheme), fade: SkyFade(top: 440, height: 170),
+                            page: Meadow.paper, isStill: isStill, height: 610)
+                    .offset(y: isLeaving && !reduceMotion ? -height * 0.35 : 0)
+                    .scaleEffect(isLeaving && !reduceMotion ? 1.12 : 1, anchor: .top)
+                    .animation(.easeIn(duration: OnboardingV3CameraDirector.coverDuration), value: isLeaving)
+                LinearGradient(colors: [SkyMarkers.scrim(scheme), SkyMarkers.scrim(scheme).opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
                     .frame(height: 64)
             }
         }
@@ -288,108 +266,4 @@ struct OnboardingV3WelcomeSky: View {
     }
 
     private var isStill: Bool { reduceMotion || scenePhase != .active || isLeaving }
-
-    private func sky(width: CGFloat, height: CGFloat) -> some View {
-        Image("WelcomeSky").resizable().scaledToFill().frame(width: width, height: height).clipped()
-    }
-
-    /// A real marker at 0.8, tilted, bobbing ±2 pt over 6 s.
-    private func marker(_ spot: OnboardingV3WelcomeLayout.Marker, time: Double, unit: CGFloat) -> some View {
-        let bob = 2 * sin(time * 2 * .pi / 6 + spot.phase)
-        return MarkerView(skin: spot.skin, shape: .circle, state: MarkerState(), isSelected: false) {
-            Image(spot.artwork).resizable().scaledToFill()
-        }
-        .scaleEffect(0.8 * unit)
-        .rotationEffect(.degrees(spot.tilt))
-        .opacity(0.95)
-        .position(x: spot.centre.x * unit, y: spot.centre.y * unit + bob)
-    }
-
-    /// A copy of the sky in front of the marker's lower part, faded in from
-    /// the top, so the marker sits in the cloud rather than on it.
-    private func wisp(_ rect: CGRect, unit: CGFloat, width: CGFloat, height: CGFloat) -> some View {
-        sky(width: width, height: height)
-            .mask(alignment: .topLeading) {
-                LinearGradient(stops: [.init(color: .clear, location: 0),
-                                       .init(color: .black, location: 0.45),
-                                       .init(color: .black, location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(width: rect.width * unit, height: rect.height * unit)
-                    .offset(x: rect.minX * unit, y: rect.minY * unit)
-            }
-    }
-}
-
-/// Where the frames put each marker and its wisp, in the 402-wide frame's
-/// points. Light and dark skies have their clouds in different places.
-struct OnboardingV3WelcomeLayout {
-    struct Marker {
-        var skin: MarkerSkin
-        var artwork: String
-        var centre: CGPoint
-        var tilt: Double
-        var wisp: CGRect
-        var phase: Double
-    }
-
-    var markers: [Marker]
-    var scrim: Color
-
-    init(_ scheme: ColorScheme) {
-        let dark = scheme == .dark
-        markers = [
-            Marker(skin: .eldertree, artwork: "WelcomeArtEldertree",
-                   centre: CGPoint(x: 80.7, y: dark ? 282.8 : 271.5), tilt: -8,
-                   wisp: CGRect(x: 38, y: dark ? 274 : 268, width: 90, height: 60), phase: 0),
-            Marker(skin: .cherryBlossom, artwork: "WelcomeArtCherry",
-                   centre: CGPoint(x: dark ? 322.3 : 315.8, y: dark ? 290.5 : 310.5), tilt: 7,
-                   wisp: CGRect(x: 280, y: dark ? 284 : 304, width: 90, height: 60), phase: 1.3)
-        ]
-        scrim = Color(red: 13 / 255, green: 26 / 255, blue: 64 / 255).opacity(dark ? 0.35 : 0.22)
-    }
-}
-
-/// Five cherry petals (the marker system's `FallingPetal`) drifting down
-/// along the light rays, slowly turning. Positions from the frames at time 0.
-private struct OnboardingV3Petals: View {
-    var time: Double
-    var unit: CGFloat
-
-    private struct Petal { var across, down, size, turn: Double }
-
-    private static let petals = [
-        Petal(across: 256, down: 126, size: 16, turn: 20), Petal(across: 311, down: 176, size: 12, turn: -14),
-        Petal(across: 221, down: 203, size: 15, turn: 11), Petal(across: 358, down: 101, size: 11, turn: -24),
-        Petal(across: 276, down: 234, size: 13, turn: 17)
-    ]
-    /// Points a second, down and to the left along the rays (about 30° below
-    /// horizontal), and how far one goes before it comes round again.
-    static let speed = 7.0
-    static let loop = 90.0
-
-    var body: some View {
-        Canvas { context, _ in
-            guard let petal = context.resolveSymbol(id: 0) else { return }
-            for (index, spec) in Self.petals.enumerated() {
-                // At time 0 (and held still) each petal is where the frame drew it.
-                let moving = (time * Self.speed + Self.loop / 2 + Double(index) * 23)
-                    .truncatingRemainder(dividingBy: Self.loop)
-                let travel = time == 0 ? Self.loop / 2 : moving
-                // In and out softly at each end of the loop.
-                let fade = min(1, min(travel, Self.loop - travel) / 15)
-                let along = travel - Self.loop / 2
-                let centre = CGPoint(x: (spec.across - along * cos(.pi / 6)) * unit,
-                                     y: (spec.down + along * sin(.pi / 6)) * unit)
-                var layer = context
-                layer.opacity = fade
-                layer.translateBy(x: centre.x, y: centre.y)
-                layer.rotate(by: .degrees(spec.turn * time + Double(index) * 40))
-                let size = spec.size * unit
-                layer.scaleBy(x: size / 6.5, y: size / 6.5)
-                layer.draw(petal, at: .zero)
-            }
-        } symbols: {
-            Image("FallingPetal").resizable().frame(width: 5.5, height: 6.5).tag(0)
-        }
-    }
 }
