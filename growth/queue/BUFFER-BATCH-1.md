@@ -10,7 +10,7 @@ Links. plantasong.com/beta is not deployed (facts.md O4), so every link is the p
 
 - [ ] Read every post aloud, rewrite into your own words, fill each `[REPLACE ...]` and `[CITY]` marker (X 22 Oct, X 29 Oct, X 31 Oct, LinkedIn 27 Oct, LinkedIn 4 Nov).
 - [ ] Deploy the website fix for "seven days" (O1, branch docs/0.3.1-plus-refresh) before 3 and 4 Nov.
-- [x] Rewritten 2026-10-16 for after the ~31 Oct paid launch: 3 Nov (X, now "How long should a song stay?"), 4 Nov (LinkedIn, why seeds expire), 5 Nov (X, Toronto invite) and 10 Nov (LinkedIn, now "An honest invite"). They use 5-day free seeds and 30-day Meadow+ seeds (F29), no beta wording, no prices. If paid launch slips past 3 Nov, hold these until it happens. Also check 5 Nov LinkedIn ("What's in the beta", 0.3.0, "Twelve marker skins"): after launch some skins are Meadow+ only and the build will be newer.
+- [x] Rewritten 2026-10-16 for after the ~31 Oct paid launch: 3 Nov (X, now "How long should a song stay?"), 4 Nov (LinkedIn, why seeds expire), 5 Nov (X, Toronto invite) and 10 Nov (LinkedIn, now "An honest invite"), plus 5 Nov LinkedIn (now "What's in Meadow"). They use 5-day free seeds and 30-day Meadow+ seeds (F29), no beta wording, no prices. If paid launch slips past 3 Nov, hold these until it happens.
 - [ ] Publish the Meadow+ terms page if you can, and add its link to the Founding posts (26 Oct X, 22 Oct LinkedIn).
 - [ ] Media you already have from the WEEK1 walk: reveal recording (shot C), empty-city map (H), compass and quests/skins screenshots (G). New media: one walk photo for X 31 Oct, one downtown landmark photo for LinkedIn 28 Oct.
 - [ ] Plant fresh seeds downtown the weekends of 24 Oct and 31 Oct, so the Toronto posts (LinkedIn 28 Oct, X 5 Nov) stay true.
@@ -42,7 +42,7 @@ Links. plantasong.com/beta is not deployed (facts.md O4), so every link is the p
 | 16 | LinkedIn | Thu 29 Oct 08:30 | Where would you leave a song | community | none | no | 51 words |
 | 17 | LinkedIn | Tue 03 Nov 08:30 | Privacy by distance | build | none | no | 99 words |
 | 18 | LinkedIn | Wed 04 Nov 12:00 | Why seeds expire | feature | none | no | 92 words |
-| 19 | LinkedIn | Thu 05 Nov 08:30 | What's in the beta | feature | screenshots | no | 79 words |
+| 19 | LinkedIn | Thu 05 Nov 08:30 | What's in Meadow | feature | screenshots | no | 79 words |
 | 20 | LinkedIn | Tue 10 Nov 08:30 | An honest invite | story | none | no | 93 words |
 
 ## Posts in load order
@@ -313,25 +313,25 @@ Genes: pillar feature, format text, hook rule, media none, length short, slot we
 
 Why: Explains a product decision; light CTA. Rewritten 2026-10-16 for after paid launch (F29).
 
-### 19. LinkedIn, Thu 05 Nov 08:30: What's in the beta
+### 19. LinkedIn, Thu 05 Nov 08:30: What's in Meadow
 
 File `2026-11-05-linkedin-buffer-li-whats-in-030.md`. Media: 2 to 3 screenshots: quests sheet, skin picker, compass (WEEK1 shot G). Link: TestFlight (in post).
 
-> What's in the Meadow beta right now (0.3.0 on TestFlight):
+> What's in Meadow right now? Here's the short version.
 >
 > Mystery seeds that show from 500 metres and reveal at 50.
 > A compass to the nearest song you haven't found, at any distance.
 > Daily and weekly quests, levels up to 50, rank badges from Seed to Old Grove.
-> Twelve marker skins for your seeds, from Matte to Vinyl.
+> Marker skins for your seeds, from Matte to Vinyl, with some saved for Meadow+.
 > Push notifications for likes, comments and follows.
 >
 > No Apple Music subscription needed for the previews. iPhone, iOS 26.2 or later.
 >
-> https://testflight.apple.com/join/YaWctb12
+> Which one would you try first? https://testflight.apple.com/join/YaWctb12
 
 Genes: pillar feature, format carousel, hook number, media screenshot, length medium, slot weekday_morning, cta try_beta, link_placement in_post, tone dry, place none, explore explore
 
-Why: A plain feature list for people who skipped earlier posts.
+Why: A plain feature list for people who skipped earlier posts. Rewritten 2026-10-16 to stay true after paid launch.
 
 ### 20. LinkedIn, Tue 10 Nov 08:30: An honest invite
 

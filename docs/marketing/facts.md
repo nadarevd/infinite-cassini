@@ -65,7 +65,7 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | X16 | Invite codes, Invite friends or the sign-up question as available, before 0.3.1 is on TestFlight | 0.3.1 is not released yet. | `docs/releases/0.3.1.md` (Status: open) |
 | X17 | "Join before 4 November" or any Meadow+ deadline | 038 removed the 2026-11-04 cut-off; the window stays open until paid launch is announced. | 038 |
 | X18 | Founding number or Founding/Meadow+ badge visible in the app, sky paywalls, a Meadow+ screen | Server-side only (042). The paywalls and badge UI are on build/0.3.1 or later branches, not on TestFlight. | `git log` build/0.3.1-paywall-v2; v0.3.0 has no Founding code |
-| X19 | Free-tier numbers beyond F29/F30 (auto-plant caps), any 3-day trial, a trial on monthly, a $0.99 first month, $3.99 monthly, $24.99 or $29.99 yearly | Monthly has no intro offer; the $0.99 month was not adopted; yearly is $35.99. | `Meadow/docs/PRICING.md` (owner decision 2026-10-15) |
+| X19 | Free-tier numbers beyond F29/F30 (auto-plant caps), any 3-day trial, a trial on monthly, a $0.99 first month, $3.99 monthly, $24.99 or $29.99 yearly | Monthly has no intro offer; the $0.99 month was not adopted; yearly is $35.99. | `Meadow/docs/PRICING.md` (owner decision 2026-10-16) |
 | X20 | Season skins, or skins beyond the twelve in F14 | Season skins do not exist. "Part of Meadow+" marker skins are owned only by Founding and Meadow+ members (F30). | `MarkerSkin.swift`; owner 2026-10-16 |
 | X21 | Buying Meadow+ in TestFlight | Sandbox and TestFlight purchases will not grant Meadow+ until public release. | sheepjet `fix/meadow-plus-guards` |
 
