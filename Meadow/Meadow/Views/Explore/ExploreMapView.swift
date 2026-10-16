@@ -355,7 +355,7 @@ struct ExploreMapView: View {
 
                         toolsMenu
 
-                        if BetaMode.showsPaidFeatures {
+                        if model.showsPaidFeatures {
                             mapButton("music.note.list", label: "Import to Apple Music") {
                                 showAppleMusic = true
                             }

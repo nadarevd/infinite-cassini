@@ -67,7 +67,14 @@ struct DropSeedSheet: View {
     /// to sell. Nil in the beta, where the honest answer is simply Monday.
     private var upsell: OutOfSeedsView.Action? {
         guard BetaMode.sellsSubscription else { return nil }
-        return .init(title: "Get unlimited seeds") { model.presentPaywall(.dropLimit) }
+        return .init(title: "Get unlimited seeds") {
+            // Present after this sheet is gone: never one sheet from another.
+            onPlanted()
+            Task {
+                try? await Task.sleep(for: .seconds(0.4))
+                model.presentPaywall(.dropLimit)
+            }
+        }
     }
 
     private var plantingForm: some View {

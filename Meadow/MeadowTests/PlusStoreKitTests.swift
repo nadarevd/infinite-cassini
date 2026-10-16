@@ -42,13 +42,13 @@ final class PlusStoreKitTests: XCTestCase {
         XCTAssertEqual(store.products.map(\.id), [SubscriptionPlanID.yearly, SubscriptionPlanID.monthly])
         let yearly = try XCTUnwrap(store.product(for: .yearly))
         let monthly = try XCTUnwrap(store.product(for: .monthly))
-        XCTAssertEqual(yearly.price, Decimal(string: "29.99"))
-        XCTAssertEqual(monthly.price, Decimal(string: "3.99"))
+        XCTAssertEqual(yearly.price, Decimal(string: "35.99"))
+        XCTAssertEqual(monthly.price, Decimal(string: "4.99"))
         XCTAssertEqual(yearly.subscription?.subscriptionGroupID, monthly.subscription?.subscriptionGroupID)
         XCTAssertTrue(store.isTrialEligible)
         XCTAssertEqual(yearly.offerCopy(trialEligible: true).trialDays, 7)
         XCTAssertNil(monthly.offerCopy(trialEligible: true).trialDays, "the trial is on yearly only")
-        XCTAssertEqual(yearly.monthlyEquivalent?.contains("2.50"), true)
+        XCTAssertEqual(yearly.monthlyEquivalent?.contains("3.00"), true)
     }
 
     func testYearlyStartsTheTrialSendsTheJWSAndCarriesTheAccount() async throws {
@@ -90,10 +90,20 @@ final class PlusStoreKitTests: XCTestCase {
         XCTAssertFalse(store.isSubscribed)
     }
 
+    /// `expireSubscription` is a no-op in this test environment, so the month
+    /// is let run out (auto-renew off, time sped up) and the store's own
+    /// expiry check has to notice. Monthly, not the yearly trial: the session
+    /// does not give an introductory offer back between tests.
     func testExpiryEndsTheLocalHint() async throws {
+        session.timeRate = .oneSecondIsOneDay
+        defer { session.timeRate = .realTime }
         _ = try await store.purchase(.monthly, account: UUID())
-        try session.expireSubscription(productIdentifier: SubscriptionPlanID.monthly)
+        XCTAssertTrue(store.isSubscribed)
+        let transaction = try XCTUnwrap(session.allTransactions().first)
+        try session.disableAutoRenewForTransaction(identifier: transaction.identifier)
         await store.refreshEntitlement()
+        let deadline = Date().addingTimeInterval(60)
+        while store.isSubscribed, Date() < deadline { try? await Task.sleep(for: .milliseconds(200)) }
         XCTAssertFalse(store.isSubscribed)
     }
 

@@ -6,7 +6,6 @@ struct MyProfileView: View {
     @Environment(AppModel.self) private var model
 
     @State private var showEdit = false
-    @State private var showPaywall = false
     @State private var followList: FollowListRoute?
     /// Bumped on pull-to-refresh, so the activity lanes reload with everything
     /// else rather than staying on whatever they fetched when you arrived.
@@ -117,9 +116,6 @@ struct MyProfileView: View {
                     .presentationContentInteraction(.resizes)
                     .presentationDragIndicator(.visible)
             }
-            .fullScreenCover(isPresented: $showPaywall) {
-                PaywallView()
-            }
                     }
     }
 
@@ -149,9 +145,9 @@ struct MyProfileView: View {
                      // is obviously a button, and "Get" made it wider than the
                      // name it sits next to.
                      title: "Meadow+",
-                     message: "Unlimited drops and longer-lived seeds.",
+                     message: "Unlimited seeds that last 30 days.",
                      actionLabel: "Get Meadow+") {
-            showPaywall = true
+            model.presentPaywall(.browsing)
         }
     }
 

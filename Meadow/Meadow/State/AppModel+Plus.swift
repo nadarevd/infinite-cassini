@@ -28,6 +28,9 @@ extension AppModel {
         subscriptions.onEntitlementChange = { [weak self] _ in
             Task { await self?.refreshPlus() }
         }
+        // Ask to Buy approvals and other devices' purchases celebrate too;
+        // the ledger still plays it once per account.
+        subscriptions.onNewSubscription = { [weak self] in self?.celebrate(.member) }
         subscriptions.start()
     }
 
@@ -99,11 +102,35 @@ extension AppModel {
 
     /// Plays a celebration once per account and variant.
     func celebrate(_ variant: PlusCelebration.Variant, ledger: PlusCelebrationLedger = .init()) {
-        guard let account = me?.id.uuidString ?? auth?.userID?.uuidString,
-              PlusCelebrationTrigger.shouldPlay(variant, ledger: ledger, account: account) else { return }
+        guard let account = celebrationAccount else {
+            // Bought before the profile loaded: play once the account is known.
+            if variant == .member { pendingMemberCelebration = true }
+            return
+        }
+        guard PlusCelebrationTrigger.shouldPlay(variant, ledger: ledger, account: account) else { return }
         ledger.markPlayed(variant, appleID: account)
         plusCelebration = variant
     }
+
+    /// Who the celebration ledger is kept for: the profile, else the session.
+    private var celebrationAccount: String? {
+        #if DEBUG
+        if let testAccountID { return testAccountID.uuidString }
+        #endif
+        return me?.id.uuidString ?? auth?.userID?.uuidString
+    }
+
+    #if DEBUG
+    /// Tests only: an account id for a test host with nobody signed in. Plays
+    /// a celebration that was waiting for it, as a profile load would.
+    func adoptAccountForTesting(_ id: UUID) {
+        testAccountID = id
+        if pendingMemberCelebration {
+            pendingMemberCelebration = false
+            celebrate(.member)
+        }
+    }
+    #endif
 
     /// An existing beta member's first look at their Founding badge: on
     /// their own profile, where the badge is.
@@ -117,7 +144,17 @@ extension AppModel {
     /// The plant-limit card to show instead of song search, if any.
     func plantLimit() -> PlantLimit? {
         PlantLimit.check(allowance, isMember: isPremium,
-                         enforcing: GameRules.weeklyPlantingLimitEnabled || BetaMode.paidLaunch)
+                         enforcing: PlantingAllowance.isEnforced)
+    }
+
+    /// "Plant this song" from the player: the same allowance check as the
+    /// plant tab, so the card shows instead of the confirm step.
+    func plantFromPlayer(_ track: MusicTrack) {
+        if let limit = plantLimit() {
+            plantLimitCard = limit
+        } else {
+            seedPlayer.planting = track
+        }
     }
 }
 

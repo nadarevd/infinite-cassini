@@ -37,11 +37,11 @@ final class PlusScreenshotTests: XCTestCase {
         if model.subscriptions.products.isEmpty {
             // No StoreKit test session on this machine: stage the offers with
             // `Meadow.storekit`'s own prices, so the layout can still be seen.
-            let yearly = PlusOfferCopy(price: "$29.99", period: .year, trialDays: 7)
-            let monthly = PlusOfferCopy(price: "$3.99", period: .month, trialDays: nil)
+            let yearly = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
+            let monthly = PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)
             model.subscriptions.stagedOffers = [
-                PlusPlanOffer(plan: .yearly, displayPrice: "$29.99", monthlyEquivalent: "$2.50/mo", copy: yearly),
-                PlusPlanOffer(plan: .monthly, displayPrice: "$3.99", monthlyEquivalent: nil, copy: monthly),
+                PlusPlanOffer(plan: .yearly, displayPrice: "$35.99", monthlyEquivalent: "$3.00/mo", copy: yearly),
+                PlusPlanOffer(plan: .monthly, displayPrice: "$4.99", monthlyEquivalent: nil, copy: monthly),
             ]
         }
         let window = try XCTUnwrap(UIApplication.shared.connectedScenes

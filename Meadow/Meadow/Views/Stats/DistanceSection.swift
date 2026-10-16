@@ -10,7 +10,6 @@ struct DistanceSection: View {
     @State private var timeframe: StatsTimeframe = .week
     @State private var pagesBack = 0
     @State private var scrubbed: Date?
-    @State private var showPaywall = false
     @Namespace private var segment
 
     private var interval: DateInterval { timeframe.interval(pagesBack: pagesBack) }
@@ -33,7 +32,6 @@ struct DistanceSection: View {
         .padding(16)
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .fullScreenCover(isPresented: $showPaywall) { PaywallView() }
         .onChange(of: timeframe) { _, _ in
             pagesBack = 0
             scrubbed = nil
@@ -44,10 +42,9 @@ struct DistanceSection: View {
 
     private var timeframeStrip: some View {
         HStack(spacing: 4) {
-            // Paid ranges are dropped from the strip rather than shown with a
-            // padlock: there is no way to unlock them in this build, and a
-            // control that can only ever refuse is worse than no control.
-            ForEach(StatsTimeframe.allCases.filter { BetaMode.showsPaidFeatures || !$0.requiresPremium }) { option in
+            // Before paid launch a free account's strip drops the paid ranges
+            // rather than padlocking them: nothing could unlock them yet.
+            ForEach(StatsTimeframe.shown(isMember: model.isPremium, sellsPlus: BetaMode.showsPaidFeatures)) { option in
                 let locked = option.requiresPremium && !model.isPremium
 
                 Button {
