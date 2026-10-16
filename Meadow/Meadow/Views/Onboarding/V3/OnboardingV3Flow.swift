@@ -55,7 +55,7 @@ struct OnboardingV3Flow: View {
                 .opacity(step == .account ? 1 : 0)
                 .allowsHitTesting(step == .account)
             if step == .welcome {
-                OnboardingV3WelcomePanel(homeCity: homeCity, onApple: { machine.start(.apple) },
+                OnboardingV3WelcomePanel(homeCity: homeCity, onApple: appleFinished,
                                          onTour: { act(.welcome) }, onLogIn: { showsLogIn = true })
                     .padding(.bottom, Meadow.Space.s)
                     .transition(Self.leaveFirst)

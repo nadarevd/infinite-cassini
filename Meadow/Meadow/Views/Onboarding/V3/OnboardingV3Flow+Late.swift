@@ -123,10 +123,9 @@ extension OnboardingV3Flow {
     /// returning planter goes straight in, as in the old flow; a new account
     /// carries on with only what Apple did not give.
     func appleFinished() {
-        guard let profile = model.me, profile.joinedAt > .now.addingTimeInterval(-10 * 60) else {
-            model.finishOnboarding()
-            return
-        }
+        // `AppleSignInButton` awaits `didSignIn`, so `me` is this account's.
+        // Without this, Apple on the welcome sent returning planters on the tour.
+        guard case .onboarding = model.gateSignedInAccount() else { return }
         showsLogIn = false
         model.logAccountCreated(method: "apple", flow: .guided)
         if machine.step == .welcome {

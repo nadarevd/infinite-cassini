@@ -218,7 +218,7 @@ struct OnboardingFlow: View {
     /// or they land on a profile with a server-made handle and nothing else.
     /// The account step is skipped because Apple already supplied credentials.
     private func finishAppleSignIn() {
-        guard let me = model.me, me.joinedAt > .now.addingTimeInterval(-10 * 60) else {
+        guard case .onboarding = model.gateSignedInAccount(), let me = model.me else {
             model.finishOnboarding()
             return
         }
