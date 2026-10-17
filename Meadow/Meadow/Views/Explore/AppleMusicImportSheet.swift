@@ -34,14 +34,19 @@ struct AppleMusicImportSheet: View {
     }
 
     @State private var window: Window = .month
-    @State private var playlistName = "Meadow — Collected Seeds"
+    @State private var playlistName = Self.defaultPlaylistName
     @State private var useExisting = false
     @State private var playlists: [AppleMusicPlaylistExporter.PlaylistSummary] = []
     @State private var selectedPlaylistID: String?
     @State private var isLoadingPlaylists = false
     @State private var isImporting = false
     @State private var playlistError: String?
-    @State private var showPaywall = false
+    /// Set after an export to a playlist not yet offered a cover: the sheet
+    /// stays up to show the cover card instead of closing.
+    @State private var coverOffer: CoverOffer?
+
+    /// The default name for a new export playlist, in the "My Meadow" family.
+    nonisolated static let defaultPlaylistName = "Meadow Collected Seeds"
 
     /// Unique tracks collected inside the window — the exact payload the
     /// import will send, so the count in the button is never a guess.
@@ -65,6 +70,18 @@ struct AppleMusicImportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let coverOffer {
+                    Section {
+                        CoverOfferCard(title: coverOffer.title) {
+                            Task { await model.saveMyMeadowCover(title: coverOffer.title) }
+                        } dismiss: {
+                            dismiss()
+                        }
+                        .listRowInsets(EdgeInsets())
+                    } header: {
+                        Text("Added to “\(coverOffer.title)”")
+                    }
+                }
                 if !isEntitled { premiumGate }
 
                 Section {
@@ -127,7 +144,6 @@ struct AppleMusicImportSheet: View {
             .onChange(of: useExisting) { _, wantsExisting in
                 if wantsExisting, playlists.isEmpty { Task { await loadPlaylists() } }
             }
-            .sheet(isPresented: $showPaywall) { PaywallView() }
         }
     }
 
@@ -141,10 +157,15 @@ struct AppleMusicImportSheet: View {
         MeadowUpsell(
             style: .row,
             title: "Playlist import is a Meadow+ perk",
-            message: "Set it up now — upgrade to run it.",
+            message: "Set it up now, then upgrade to run it.",
             actionLabel: "Upgrade"
         ) {
-            model.presentPaywall(.playlistImport)
+            // Present after this sheet is gone: never one sheet from another.
+            dismiss()
+            Task {
+                try? await Task.sleep(for: .seconds(0.4))
+                model.presentPaywall(.playlistImport)
+            }
         }
     }
 
@@ -203,9 +224,22 @@ struct AppleMusicImportSheet: View {
             var message = "Added \(summary.added) to “\(summary.playlistName)”"
             if summary.skipped > 0 { message += " · \(summary.skipped) skipped" }
             model.toasts.show(message, symbol: "music.note.list")
-            dismiss()
+            var ledger = CoverOfferLedger()
+            let key = Self.coverKey(destination: destination, name: summary.playlistName)
+            if summary.added > 0, ledger.claim(key) {
+                coverOffer = CoverOffer(playlistKey: key, title: summary.playlistName)
+            } else {
+                dismiss()
+            }
         } catch {
             model.toasts.error(error.localizedDescription)
         }
+    }
+
+    /// Which playlist a cover offer is for: the library ID for an existing
+    /// playlist, else the new playlist's name.
+    nonisolated static func coverKey(destination: AppleMusicPlaylistExporter.Destination, name: String) -> String {
+        if case .existing(let playlist) = destination { return "export." + playlist.id }
+        return "export.name." + name
     }
 }

@@ -109,7 +109,7 @@ struct ConfirmEmailStep: View {
         defer { isResending = false }
         do {
             try await auth.resendVerification(email: email)
-            model.toasts.show("Sent again — check your inbox", symbol: "envelope.fill")
+            model.toasts.show("Sent again. Check your inbox", symbol: "envelope.fill")
         } catch {
             failure = FriendlyError.message(for: error, context: .resendVerification)
         }

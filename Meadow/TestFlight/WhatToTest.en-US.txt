@@ -1,26 +1,25 @@
-Meadow 0.3.0
+Meadow 0.3.1
+
+Meadow+ arrives around 31 October. The date may move if Apple's review takes longer, and we'll let you know. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it, so as a beta tester you're a Founding member and nothing changes for you.
 
 New
-- Quests and levels. Daily and weekly quests earn XP, you level up to 50 and earn rank badges from Seed to Old Grove. Open them from the trophy on the map.
-- Marker skins. Your seeds can wear a skin, from Matte and Glossy to Eldertree, Sparkle, Cherry Blossom and Vinyl. Some skins animate when selected. Pick yours in Edit Profile, as a circle or a rounded square.
-- Seed compass. A small compass under the location button points to the nearest seed you have not collected, wherever it is.
-- Rustling grass shows where seeds are hiding further away.
-- Mystery seeds. Seeds within 500 m appear as a question mark. Walk within 50 m and the song reveals itself, and it stays revealed.
-- Markers now sprout when they appear, and you can feel it when you plant or collect.
-- Auto-plant can now be turned on from the tools button on the map.
-- Set your Home by searching an address and dragging the circle.
-- Push notifications for likes, comments, follows and more.
+- Founding members now get Month, 6 month and Year walking stats.
+- Export your garden to an Apple Music playlist.
+- Gold, Brushed Silver, Polished Chrome and Liquid Glass marker skins for Founding and Meadow+ members.
+- Invite friends from Settings with your own link.
+- A new welcome and tour when you first open Meadow.
+- Sign up asks how you heard about Meadow. You can skip it.
 
 Fixed
-- Seeds no longer disappear after a big jump in location.
-- Auto-plant waits until you have really listened to a song, and planted seeds now have their album cover.
-- Songs playing in Apple Music are recognised more reliably.
-- Messages no longer push the screen down.
-- Album covers in Now Playing and the feed no longer touch the edges.
+- Clearer Meadow+ screens in Settings, with your Founding member number.
+- Restoring purchases and cancelling a purchase behave properly.
+- Many smaller fixes to planting, the map and notifications.
 
 Please try
-- A walk with the compass. Does it lead you to seeds?
-- Revealing a mystery seed by walking up to it.
-- Picking a marker skin and selecting your seeds on the map.
+- Your stats with the new Month, 6 month and Year ranges.
+- Exporting your garden to Apple Music.
+- Wearing one of the new marker skins.
+
+Please don't buy Meadow+ in TestFlight. Test purchases don't count, and you already have it.
 
 Needs iOS 26.2 or later.

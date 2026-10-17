@@ -38,6 +38,9 @@ struct UserProfile: Identifiable, Codable, Hashable {
     var questLevel: Int?
     /// The rank badge, nil below level 5 or when its owner hides it.
     var questBadge: RankTier?
+    /// The server's `badge_kind` (Meadow+ or Founding), nil for free
+    /// accounts and for members who hide their badges.
+    var plusBadge: PlusBadgeKind?
 
     // Social counters.
     var followerCount: Int = 0
@@ -80,6 +83,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
         isOfficial      = value(.isOfficial, false)
         questLevel      = value(.questLevel, nil)
         questBadge      = value(.questBadge, nil)
+        plusBadge       = value(.plusBadge, nil)
         followerCount   = value(.followerCount, 0)
         followingCount  = value(.followingCount, 0)
         seedsPlanted    = value(.seedsPlanted, 0)

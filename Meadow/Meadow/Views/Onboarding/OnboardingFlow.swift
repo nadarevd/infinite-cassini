@@ -9,7 +9,9 @@ import SwiftUI
 struct OnboardingFlow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @Namespace private var signupArtwork
+    private let funnel = OnboardingFunnel(flow: .classic)
 
     enum Stage: Equatable {
         case hero
@@ -20,6 +22,18 @@ struct OnboardingFlow: View {
         case creating
         /// The account exists and is waiting on a confirmed email address.
         case confirmEmail
+
+        /// The funnel's name for this stage (`OnboardingFunnel`).
+        var analyticsName: String {
+            switch self {
+            case .hero: "hero"
+            case .tour: "tour"
+            case .signIn: "sign_in"
+            case .step(let step): step.rawValue
+            case .creating: "creating"
+            case .confirmEmail: "confirm_email"
+            }
+        }
     }
 
     @State private var stage: Stage = .hero
@@ -43,10 +57,14 @@ struct OnboardingFlow: View {
     /// Starts on whatever the app already uses, so the step confirms a default
     /// rather than demanding a decision.
     @State private var catalogProvider: MusicProviderKind = .previewCatalog
+    /// "How did you hear about Meadow?" and an invite code. Both optional.
+    @State private var attribution = SignupAttribution()
     @State private var failure: String?
     /// Guideline 1.2: an app with user content must have people accept terms
     /// that forbid objectionable content before they can post any.
     @State private var acceptedTerms = false
+    /// "I'm 13 or older". Required to make an account, by email or by Apple.
+    @State private var confirmedAge = AgeConfirmation.confirmedAt() != nil
 
     /// The server's last word on an address, and which address it was about.
     /// Kept as a pair so an answer for "bosdenis@hotmail.co" is never read as
@@ -80,7 +98,10 @@ struct OnboardingFlow: View {
                     onSignedIn: { finishAppleSignIn() })
 
             case .tour:
-                OnboardingTourView(onFinish: { startFunnel() }, onSignIn: { go(.signIn) })
+                OnboardingTourView(onFinish: {
+                    model.analytics.log(.onboardingTourDone, ["flow": .string("v1")])
+                    startFunnel()
+                }, onSignIn: { go(.signIn) })
 
             case .signIn:
                 SignInStep(onBack: back, initialEmail: normalizedEmail,
@@ -114,13 +135,22 @@ struct OnboardingFlow: View {
                     SignupProfileView(
                         displayName: $displayName, handle: $handle, handleEdited: $handleEdited,
                         avatarImage: $avatarImage, bannerImage: $bannerImage,
-                        onBack: back, onContinue: { advance(from: step) })
+                        // An Apple account skipped the account step, so it is
+                        // asked here, before anything else is set up.
+                        ageConfirmation: AgeConfirmation.confirmedAt() == nil ? $confirmedAge : nil,
+                        onBack: back, onContinue: {
+                            if confirmedAge, AgeConfirmation.confirmedAt() == nil { AgeConfirmation.record() }
+                            advance(from: step)
+                        })
                 case .song:
                     SignupSongView(track: $favoriteTrack, provider: catalogProvider,
                                    onBack: back, onContinue: { advance(from: step) })
                 case .catalog:
                     SignupCatalogView(provider: $catalogProvider,
                                       onBack: back, onContinue: { advance(from: step) })
+                case .heard:
+                    SignupHeardView(attribution: $attribution,
+                                    onBack: back, onContinue: { advance(from: step) })
                 case .permissions:
                     SignupPermissionsView(
                         displayName: displayName, avatarImage: avatarImage,
@@ -141,6 +171,24 @@ struct OnboardingFlow: View {
             insertion: .move(edge: goingForward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: goingForward ? .leading : .trailing).combined(with: .opacity)))
         .animation(reduceMotion ? nil : Meadow.Motion.move(0.3), value: stage)
+        .onAppear { model.analytics.log(.onboardingStarted, ["flow": .string("v1")]) }
+        .onChange(of: stage, initial: true) { old, new in
+            model.analytics.log(funnel.moved(from: old == new ? nil : old.analyticsName,
+                                             to: new.analyticsName, forward: goingForward))
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { model.analytics.log([funnel.entry(.onboardingAbandoned, step: stage.analyticsName)]) }
+        }
+        #if DEBUG
+        .onAppear {
+            // `MEADOW_SCREEN=signup-heard` (any step's raw name): opens that
+            // step directly, for screenshots against Figma.
+            guard Autopilot.scene == .onboarding, stage == .hero,
+                  let name = AppModel.debugScreen, name.hasPrefix("signup-"),
+                  let step = OnboardingStep.order.first(where: { "signup-\($0)" == name }) else { return }
+            stage = .step(step)
+        }
+        #endif
         .alert("Something went wrong", isPresented: .init(
             get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }
@@ -170,10 +218,11 @@ struct OnboardingFlow: View {
     /// or they land on a profile with a server-made handle and nothing else.
     /// The account step is skipped because Apple already supplied credentials.
     private func finishAppleSignIn() {
-        guard let me = model.me, me.joinedAt > .now.addingTimeInterval(-10 * 60) else {
+        guard case .onboarding = model.gateSignedInAccount(), let me = model.me else {
             model.finishOnboarding()
             return
         }
+        model.logAccountCreated(method: "apple", flow: .classic)
         // An Apple account, so whatever the email step decided about the
         // address it held is moot.
         emailVerdict = nil
@@ -186,11 +235,13 @@ struct OnboardingFlow: View {
     private func isSatisfied(_ step: OnboardingStep) -> Bool {
         switch step {
         case .account:
-            if case .taken = currentEmailStatus { return false }
-            return isEmailValid && password.count >= 8 && acceptedTerms
+            let taken = if case .taken = currentEmailStatus { true } else { false }
+            return AgeConfirmation.accountStepIsComplete(
+                emailIsValid: isEmailValid, emailIsTaken: taken, passwordLength: password.count,
+                acceptedTerms: acceptedTerms, confirmedAge: confirmedAge)
         case .profile:
             return SignupIdentity.isValid(name: displayName, handle: handle)
-        case .song, .catalog, .permissions, .launch:
+        case .song, .catalog, .heard, .permissions, .launch:
             return true
         }
     }
@@ -287,9 +338,12 @@ struct OnboardingFlow: View {
             }
             .staggered(1)
         }
-        SignupConsent(isAccepted: $acceptedTerms)
-            .padding(.top, -Meadow.Space.s)
-            .staggered(2)
+        VStack(spacing: 0) {
+            SignupAgeCheck(isConfirmed: $confirmedAge)
+            SignupConsent(isAccepted: $acceptedTerms)
+        }
+        .padding(.top, -Meadow.Space.s)
+        .staggered(2)
     }
 
     /// Swapping `SecureField` for `TextField` drops focus, so it is handed
@@ -373,6 +427,7 @@ struct OnboardingFlow: View {
             accountFocus = .email
             return
         }
+        AgeConfirmation.record()
         advance(from: .account)
     }
 
@@ -420,6 +475,7 @@ struct OnboardingFlow: View {
                         email: email.trimmingCharacters(in: .whitespacesAndNewlines),
                         password: password,
                         displayName: SignupIdentity.cleanName(displayName))
+                    model.logAccountCreated(method: "email", flow: .classic)
 
                     // The account exists but has no session until the address
                     // is confirmed, so there is nothing to write a profile
@@ -440,6 +496,7 @@ struct OnboardingFlow: View {
                             displayName: SignupIdentity.cleanName(displayName),
                             favoriteTrack: favoriteTrack,
                             provider: catalogProvider,
+                            attribution: attribution,
                             avatar: avatarImage,
                             banner: bannerImage)
                         stage = .confirmEmail
@@ -453,6 +510,10 @@ struct OnboardingFlow: View {
             try await applyProfileDetails()
             PendingProfileDraft.clear()
             model.finishOnboarding()
+            // After the profile, because it needs the account to exist; and
+            // in the background, because nothing about it should hold the map.
+            let attribution = attribution
+            Task { await model.applySignupAttribution(attribution) }
         } catch {
             if case AuthError.emailBlocked = error {
                 // Shown on the email field like the check's own answer, which
@@ -488,13 +549,13 @@ struct OnboardingFlow: View {
         me.handle = handle
         me.displayName = SignupIdentity.cleanName(displayName)
         if let avatarImage {
-            guard let data = avatarImage.jpegData(compressionQuality: 0.9) else {
+            guard let data = avatarImage.strippedJPEG(quality: 0.9) else {
                 throw SignupSaveError.photoUnavailable
             }
             me.avatarURL = try await model.media.store(data, kind: .avatar, for: me.id)
         }
         if let bannerImage {
-            guard let data = bannerImage.jpegData(compressionQuality: 0.9) else {
+            guard let data = bannerImage.strippedJPEG(quality: 0.9) else {
                 throw SignupSaveError.photoUnavailable
             }
             me.bannerURL = try await model.media.store(data, kind: .banner, for: me.id)

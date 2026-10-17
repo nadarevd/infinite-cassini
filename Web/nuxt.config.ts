@@ -31,6 +31,9 @@ export default defineNuxtConfig({
       // keyless raster basemap, so this is an upgrade rather than a hard
       // requirement — see Web/docs/demo.md.
       maptilerKey: '',
+      // Meadow's PostgREST, which /beta posts its two counts to
+      // (`log_beta_visit`, sheepjet 037). Override with NUXT_PUBLIC_MEADOW_API.
+      meadowApi: 'https://meadow-api.sheepjet.net',
     },
   },
 

@@ -96,6 +96,14 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
+            if let held = model.heldSeed {
+                Annotation("", coordinate: held.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
+                    HeldSeedMarker(held: held) { Task { await model.plantHeldSeed() } }
+                        .padding(MarkerGeometry.mapOverhang)
+                }
+                .annotationTitles(.hidden)
+            }
+
             // Under the markers: decoration, never in the way of a tap.
             ForEach(rustlePatches) { patch in
                 Annotation("", coordinate: patch.area.center, anchor: .center) {
@@ -347,7 +355,7 @@ struct ExploreMapView: View {
 
                         toolsMenu
 
-                        if BetaMode.showsPaidFeatures {
+                        if model.showsPaidFeatures {
                             mapButton("music.note.list", label: "Import to Apple Music") {
                                 showAppleMusic = true
                             }
@@ -407,6 +415,7 @@ struct ExploreMapView: View {
             Button("Not now", systemImage: "xmark") {
                 appleMusicPrompt.dismiss()
                 appleMusicPrompt.save()
+                model.analytics.log(.appleMusicResult, ["choice": .string("not_now")])
             }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)

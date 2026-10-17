@@ -12,7 +12,13 @@ struct SettingsView: View {
     }()
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
+    @State private var celebration: PlusCelebration.Variant?
+    @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = OnboardingV3Flag.isOn
+    @AppStorage(OnboardingV3Flag.serifKey) private var onboardingV3Serif = false
     @State private var showTour = false
+    /// The invite sheet's code while it is open. Presented here, not from the
+    /// row: a sheet on a list row is ignored when the screen has its own.
+    @State private var inviteCode: String?
 
     private let genreOptions = [
         "Alternative", "Hip-Hop/Rap", "R&B/Soul", "Pop", "Rock", "Electronic",
@@ -21,6 +27,28 @@ struct SettingsView: View {
 
     /// Debug screenshots of the lower sections: no scroll is reachable from
     /// a launch flag, so the first two sections step aside.
+    private var simulatedPlusName: String {
+        guard let simulated = model.simulatedPlus else { return "server" }
+        if simulated.status == .founding { return "founding" }
+        return simulated.inTrial ? "trial" : "free"
+    }
+
+    private var membershipLabel: String {
+        switch PlusSettingsView.shape(model.plus, storeKitActive: model.subscriptions.isSubscribed) {
+        case .founding: return "Founding"
+        case .paid: return "Meadow+"
+        case .free: return "Free"
+        }
+    }
+
+    /// Opens a paywall in preview: StoreKit starts, and the gate opens until
+    /// the app is relaunched.
+    private func previewPaywall(_ open: () -> Void) {
+        model.previewingPaywalls = true
+        model.startStore()
+        open()
+    }
+
     private var debugStartsLower: Bool {
         #if DEBUG
         AppModel.debugScreen == "settings-bottom"
@@ -81,6 +109,8 @@ struct SettingsView: View {
                         Task {
                             if enabled {
                                 let granted = await NotificationService.requestPermission()
+                                model.analytics.log(.notificationsResult,
+                                                    ["granted": .bool(granted), "surface": .string("settings")])
                                 if !granted { model.settings.notificationsEnabled = false }
                             }
                             // Registers, or takes this phone off the server when off.
@@ -172,19 +202,22 @@ struct SettingsView: View {
                 }
             }
 
-            // During the beta this section says what the build is instead of
-            // offering a plan. Leaving a "Subscription — Free" row in place
-            // would imply there is a paid row it could become.
-            if BetaMode.sellsSubscription {
+            Section {
+                InviteFriendsRow { inviteCode = $0 }
+            }
+
+            // Meadow+ has a home once the server knows your membership (every
+            // beta account is founding) or once it is on sale. Before either,
+            // the section says what the build is instead of offering a plan.
+            if model.plus != nil || BetaMode.sellsSubscription {
                 Section {
                     NavigationLink {
-                        SubscriptionSettingsView()
+                        PlusSettingsView()
                     } label: {
                         HStack {
-                            Label("Subscription", systemImage: "sparkles")
+                            Label("Meadow+", systemImage: "sparkles")
                             Spacer()
-                            Text(model.isPremium ? "Meadow+" : "Free")
-                                .foregroundStyle(.secondary)
+                            Text(membershipLabel).foregroundStyle(.secondary)
                         }
                     }
                 } header: {
@@ -244,6 +277,54 @@ struct SettingsView: View {
 
             if FeatureFlags.developerTools {
             Section("Developer") {
+                // Read when onboarding next shows (sign out to see it).
+                Toggle("Onboarding v3", isOn: $onboardingV3)
+                Toggle("Onboarding v3: serif headlines", isOn: $onboardingV3Serif)
+                Button {
+                    OnboardingV3Flag.replay(model)
+                } label: {
+                    Label("Replay onboarding v3", systemImage: "play.circle")
+                }
+                // Paywalls before paid launch, for the people asked to look.
+                // Purchases here go to the sandbox or the StoreKit file.
+                Menu {
+                    Button("Full paywall") { previewPaywall { model.presentPaywall(.browsing) } }
+                    Button("Locked season skin") { previewPaywall { model.presentMiniPaywall(.seasonSkin(.sparkle)) } }
+                    Button("Background auto-plant") { previewPaywall { model.presentMiniPaywall(.backgroundAutoPlant) } }
+                    Button("Stats") { previewPaywall { model.presentMiniPaywall(.stats) } }
+                    Button("Plant limit") {
+                        previewPaywall {
+                            model.plantLimitCard = PlantLimit(usedToday: 3, dailyLimit: 3, usedThisWeek: 7,
+                                                              weeklyLimit: 10, nextFreeAt: .now.addingTimeInterval(22_320))
+                        }
+                    }
+                } label: {
+                    Label("Preview paywalls", systemImage: "creditcard")
+                }
+                Picker("Meadow+ as", selection: Binding(
+                    get: { simulatedPlusName },
+                    set: { name in
+                        model.simulatedPlus = PlusMembership.simulated(name)
+                        Task { await model.refreshPlus() }
+                    })) {
+                    Text("Server").tag("server")
+                    Text("Free").tag("free")
+                    Text("Trial").tag("trial")
+                    Text("Founding").tag("founding")
+                }
+                #if DEBUG
+                Menu {
+                    ForEach(PlusCelebration.Variant.allCases) { variant in
+                        Button(variant.title) { celebration = variant }
+                    }
+                } label: {
+                    Label("Play Meadow+ celebration", systemImage: "rosette")
+                }
+                // Debug preview only: not wired to purchases yet.
+                .fullScreenCover(item: $celebration) { variant in
+                    PlusCelebrationView(variant: variant, profile: model.me) { celebration = nil }
+                }
+                #endif
                 Button {
                     Task { await model.rescatterDemoSeeds() }
                 } label: {
@@ -306,7 +387,17 @@ struct SettingsView: View {
         .toastSlotUnderBar()
         #if DEBUG
         .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
+        // `MEADOW_SCREEN=settings-plus`: Settings › Meadow+, for screenshots.
+        .navigationDestination(isPresented: .constant(AppModel.debugScreen == "settings-plus")) { PlusSettingsView() }
+        .task {
+            // `MEADOW_SCREEN=settings-invite`: the invite sheet, for screenshots.
+            guard AppModel.debugScreen == "settings-invite" else { return }
+            inviteCode = try? await model.referralCode()
+        }
         #endif
+        .sheet(isPresented: .init(get: { inviteCode != nil }, set: { if !$0 { inviteCode = nil } })) {
+            InviteSheet(code: inviteCode ?? "")
+        }
         .navigationTitle("Settings")
         .fullScreenCover(isPresented: $showTour) {
             OnboardingTourView(onFinish: { showTour = false }, onSignIn: {}, finishTitle: "Done")

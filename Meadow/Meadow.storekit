@@ -5,7 +5,8 @@
   "settings": {
     "_askToBuyEnabled": false,
     "_billingIssuesEnabled": false,
-    "_storeKitErrors": []
+    "_storeKitErrors": [],
+    "_storefront": "USA"
   },
   "subscriptionGroups": [
     {
@@ -17,25 +18,19 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "3.99",
+          "displayPrice": "4.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "C32CE7FE-387D-49CF-85C4-7EE5EA313C00",
-          "introductoryOffer": {
-            "internalID": "5E3DF336-3F08-44D5-BF95-7CBBCCFC401C",
-            "paymentMode": "payAsYouGo",
-            "subscriptionPeriod": "P1M",
-            "numberOfPeriods": 1,
-            "displayPrice": "0.99"
-          },
+          "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Unlimited planting, 30-day seeds, full history and playlist export.",
+              "description": "Plant freely, 30-day seeds, all your stats.",
               "displayName": "Meadow+ Monthly",
               "locale": "en_US"
             }
           ],
-          "productID": "com.dnadarevic.Meadow.plus.monthly",
+          "productID": "com.dnadarevic.meadow.plus.monthly",
           "recurringSubscriptionPeriod": "P1M",
           "referenceName": "Meadow+ Monthly",
           "subscriptionGroupID": "7EFD7816-D209-4F64-87E2-3690D959E084",
@@ -44,19 +39,23 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "24.99",
+          "displayPrice": "35.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "CAD443CC-B29B-472B-AC77-96CE56A5F1DF",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "internalID": "8B1C6E52-5D0B-4E8C-9F0A-2C7A3B1D4E61",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
           "localizations": [
             {
-              "description": "Unlimited planting, 30-day seeds, full history and playlist export.",
+              "description": "Plant freely, 30-day seeds, all your stats.",
               "displayName": "Meadow+ Yearly",
               "locale": "en_US"
             }
           ],
-          "productID": "com.dnadarevic.Meadow.plus.yearly",
+          "productID": "com.dnadarevic.meadow.plus.yearly",
           "recurringSubscriptionPeriod": "P1Y",
           "referenceName": "Meadow+ Yearly",
           "subscriptionGroupID": "7EFD7816-D209-4F64-87E2-3690D959E084",

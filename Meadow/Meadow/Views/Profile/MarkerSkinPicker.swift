@@ -17,7 +17,7 @@ struct MarkerSkinPicker: View {
 
     private var skins: [MarkerSkinDefinition] {
         MarkerSkinOrder.sorted(MarkerSkinCatalog.bundled.skins, owned: model.ownedMarkerSkins,
-                               equipped: equipped, showsPurchasable: BetaMode.showsPaidFeatures)
+                               equipped: equipped, showsPurchasable: model.showsPaidFeatures)
     }
 
     /// One column from AX1 up, so names and how-to-get lines never truncate.
@@ -69,6 +69,8 @@ struct MarkerSkinPicker: View {
                 replays[skin.id, default: 0] += 1
             } else {
                 lockedTaps += 1
+                // A Meadow+ skin answers with its mini paywall (after launch).
+                if skin.availability == .purchasable { model.presentMiniPaywall(.seasonSkin(skin.id)) }
             }
         } label: {
             VStack(alignment: .leading, spacing: 6) {

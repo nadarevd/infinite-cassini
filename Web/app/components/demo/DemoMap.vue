@@ -1,49 +1,41 @@
 <script setup lang="ts">
-import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
-import { DEMO_CENTRE, GAME_RULES } from "~/data/demoWorld";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { GAME_RULES } from "~/data/demoWorld";
 import { useDemoStore } from "~/stores/demo";
 import type { DemoSeed } from "~/stores/demo";
+import { demoMapStyle, type MapAppearance } from "~/utils/demoMapStyle";
 
 /**
  * The map, and the walking.
  *
- * MapLibre draws the basemap and the two radius circles; every marker is a Vue
- * component in an overlay above it, positioned from `map.project()` whenever
- * the map moves. Markers stay ordinary reactive components that way — no
- * rendering Vue into detached DOM nodes and re-rendering them by hand, which is
- * what the old Ionic app had to do with Mapbox.
+ * MapLibre draws the basemap; the reveal ring, your dot, the rustle and every
+ * marker are Vue components in an overlay above it, positioned from
+ * `map.project()` whenever the map moves. Markers stay ordinary reactive
+ * components that way.
  *
- * **The basemap is MapTiler's `streets-v4-dark`, with its labels and footpaths
- * removed.** Street names and pedestrian trails are noise here: the demo is
- * about one park and two radii, and a map covered in type competes with the
- * seeds for attention. They can only be removed from *vector* tiles — a raster
- * tile has the type burned into the image — which is why this is MapLibre and
- * not Leaflet.
- *
- * MapTiler needs a key (`NUXT_PUBLIC_MAPTILER_KEY`). Without one the map falls
- * back to Esri's Dark Gray Canvas raster, which is dark and nearly label-free,
- * so a checkout with no environment still gets a working demo.
+ * **The basemap is OpenStreetMap through OpenFreeMap, in our own Apple Maps
+ * style** (`utils/demoMapStyle.ts`): no key, no signup, light and dark. The
+ * credit line is the licence's one requirement and stays visible.
  */
 
-const emit = defineEmits<{ select: [seed: DemoSeed] }>();
+const props = defineProps<{ appearance: MapAppearance; selectedId?: string | null }>();
+const emit = defineEmits<{ select: [seed: DemoSeed]; userMoved: [] }>();
 
 const demo = useDemoStore();
-const config = useRuntimeConfig();
 
-const START_ZOOM = 15.4;
 /*
- * Zoom range.
+ * Zoom.
  *
- * The floor is where the 150 m discovery ring is still bigger than the puck
- * drawn at its centre; the ceiling is where the basemap's own tiles run out
- * and MapLibre starts upscaling. Both radius rings are drawn from
- * `metresPerPixel`, so they follow the zoom for free.
+ * The app's rules are 500 m to see a seed and 50 m to reveal and collect it,
+ * a 10:1 ratio no phone screen holds at street zoom. The demo opens at about
+ * 1.9 m per pixel, so the 50 m ring is ~26 px in radius, the 500 m band fills
+ * the screen with mysteries, and the rustle of the seeds past it shows near
+ * the edges. Real metres throughout: nothing is rescaled, so the compass and
+ * the sheet tell the truth. Zoom in to walk the last few metres.
  */
-const MIN_ZOOM = 13.5;
-const MAX_ZOOM = 18.5;
-
-/** Label layers, and the footpath layers that clutter a park at this zoom. */
-const DROP_LAYER = /label|place|poi|housenumber|path|pedestrian|footway|track|cycle/i;
+const START_ZOOM = 14.5;
+const MIN_ZOOM = 13;
+const MAX_ZOOM = 18;
 
 const container = ref<HTMLElement>();
 let map: MapLibreMap | undefined;
@@ -68,22 +60,6 @@ const metresPerPixel = ref(1);
  *  which already runs on every `move`, and a zoom is a move. */
 const zoom = ref(START_ZOOM);
 
-/** Esri's dark canvas: no key, no signup, and dark out of the box. */
-const fallbackStyle: StyleSpecification = {
-  version: 8,
-  sources: {
-    esri: {
-      type: "raster",
-      tiles: [
-        "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      attribution: "© Esri, HERE, Garmin, © OpenStreetMap contributors",
-    },
-  },
-  layers: [{ id: "esri", type: "raster", source: "esri" }],
-};
-
 function project() {
   if (!map) return;
   const next: Record<string, { x: number; y: number }> = {};
@@ -92,6 +68,10 @@ function project() {
     next[seed.id] = { x: p.x, y: p.y };
   }
   points.value = next;
+  for (const area of demo.rustleAreas) {
+    const p = map.project([area.lng, area.lat]);
+    next[`rustle:${area.id}`] = { x: p.x, y: p.y };
+  }
   const me = map.project([demo.you.lng, demo.you.lat]);
   youPoint.value = { x: me.x, y: me.y };
 
@@ -187,29 +167,22 @@ function centreOnYou() {
   });
 }
 
-/** Strip the type and the footpaths out of a vector style. */
-function simplify(instance: MapLibreMap) {
-  for (const layer of instance.getStyle().layers ?? []) {
-    if (layer.type === "symbol" || DROP_LAYER.test(layer.id)) {
-      instance.removeLayer(layer.id);
-    }
-  }
-}
-
 onMounted(async () => {
   // v6 is ESM with named exports and no default export.
-  const { Map: MapLibre } = await import("maplibre-gl");
+  const [{ Map: MapLibre, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
+    import("maplibre-gl"),
+    // Bundled as a worker of its own: MapLibre otherwise looks for it (and the
+    // chunk it imports) next to its own module, which Vite moves, and vector
+    // tiles never draw.
+    import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
+  ]);
+  setWorkerUrl(workerUrl);
   await import("maplibre-gl/dist/maplibre-gl.css");
   if (!container.value) return;
 
-  const key = config.public.maptilerKey;
-  const usingVector = Boolean(key);
-
   map = new MapLibre({
     container: container.value,
-    style: usingVector
-      ? `https://api.maptiler.com/maps/streets-v4-dark/style.json?key=${key}`
-      : fallbackStyle,
+    style: demoMapStyle(props.appearance),
     center: [demo.you.lng, demo.you.lat],
     zoom: START_ZOOM,
     minZoom: MIN_ZOOM,
@@ -223,20 +196,20 @@ onMounted(async () => {
     doubleClickZoom: false,
     dragRotate: false,
     pitchWithRotate: false,
-    // Pinch to zoom, but never twist: a rotated map would leave the compass-
-    // less markers and the radius key pointing the wrong way.
+    // Pinch to zoom, but never twist: the compass needle reads north as up.
     touchZoomRotate: true,
   });
 
   map.touchZoomRotate.disableRotation();
+  map.on("error", (event) => console.warn("[demo map]", event.error?.message ?? event));
 
   map.on("load", () => {
     if (!map) return;
-    if (usingVector) simplify(map);
     project();
   });
 
   map.on("move", project);
+  map.on("dragstart", () => emit("userMoved"));
   map.on("click", (event) => walkTo(event.lngLat.lat, event.lngLat.lng));
 
   // The phone can change size (page resize, orientation): the map needs telling.
@@ -249,6 +222,13 @@ onMounted(async () => {
   // Planting adds a seed without moving the map, and markers only render once
   // they have a projected point — so a new seed needs a projection of its own.
   watch(() => demo.seeds.length, () => nextTick(project));
+  // A hidden seed coming into the 500 m band (or leaving it) adds or removes
+  // a rustle patch, which needs projecting too.
+  watch(() => demo.rustleAreas.map((area) => area.id).join(), () => nextTick(project));
+  watch(
+    () => props.appearance,
+    (next) => map?.setStyle(demoMapStyle(next), { diff: true }),
+  );
 });
 
 onBeforeUnmount(() => {
@@ -258,7 +238,19 @@ onBeforeUnmount(() => {
   map = undefined;
 });
 
-defineExpose({ walkTo, centreOnYou, zoomBy, zoom, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM });
+/** Frame you and a seed together: the compass tap (`SeedCompass.framing`). */
+function frame(seed: DemoSeed) {
+  if (!map) return;
+  map.fitBounds(
+    [
+      [Math.min(seed.lng, demo.you.lng), Math.min(seed.lat, demo.you.lat)],
+      [Math.max(seed.lng, demo.you.lng), Math.max(seed.lat, demo.you.lat)],
+    ],
+    { padding: { top: 150, bottom: 190, left: 60, right: 60 }, maxZoom: 16.5, duration: 600 },
+  );
+}
+
+defineExpose({ walkTo, centreOnYou, zoomBy, frame, zoom, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM });
 </script>
 
 <template>
@@ -266,21 +258,30 @@ defineExpose({ walkTo, centreOnYou, zoomBy, zoom, minZoom: MIN_ZOOM, maxZoom: MA
     <div ref="container" class="map-canvas" />
 
     <div class="map-overlay">
+      <DemoRustle
+        v-for="area in demo.rustleAreas"
+        :key="area.id"
+        :point="points[`rustle:${area.id}`]"
+        :radius="(area.radius * 0.6) / metresPerPixel"
+        :index="area.index"
+        :area-id="area.id"
+      />
+
       <DemoMapYou
         :x="youPoint.x"
         :y="youPoint.y"
-        :discovery-radius="GAME_RULES.discoveryRadius / metresPerPixel"
         :reveal-radius="GAME_RULES.revealRadius / metresPerPixel"
-        :collect-radius="GAME_RULES.collectRadius / metresPerPixel"
       />
 
-      <DemoMapSeedMarker
-        v-for="seed in demo.seeds"
-        :key="seed.id"
-        :seed="seed"
-        :point="points[seed.id]"
-        @select="emit('select', seed)"
-      />
+      <template v-for="seed in demo.seeds" :key="seed.id">
+        <DemoMapSeedMarker
+          v-if="demo.visibility(seed) !== 'hidden'"
+          :seed="seed"
+          :point="points[seed.id]"
+          :selected="seed.id === selectedId"
+          @select="emit('select', seed)"
+        />
+      </template>
     </div>
   </div>
 </template>

@@ -1,123 +1,101 @@
 <script setup lang="ts">
-import { ArrowUpRight, BadgeCheck, CircleCheck, Clock, Hammer, MapPin, Sparkles, Sprout, Tag } from "@lucide/vue";
+import { ArrowUpRight, CircleCheck, Clock, Hammer, Sparkles, Sprout, Tag } from "@lucide/vue";
 
 useMeadowSeo({
   title: "Pricing — Meadow",
   description:
-    "Meadow is in beta in Toronto and charges nothing yet. Collecting stays free; Meadow+ is planned at $3.99 a month or $24.99 a year.",
+    "Meadow is in free public beta. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
 });
 
-const annually = ref(false);
-
 /**
- * Beta first, pricing second.
+ * Beta first, paid launch second.
  *
- * Nothing on this page can be bought yet: Meadow launches as a beta in Toronto
- * and there is no App Store listing. So the page leads with what is true today
- * (free, unfinished, one city) and presents the plans below it as the shape
- * of things once the beta ends, clearly labelled. The alternative is a pricing
- * table that quietly implies a product you can pay for, which is the fastest
- * way to lose the people who would have stuck around for the beta.
- *
- * These three lists are the honest version of "limitations". Keep them
- * accurate; a beta page that oversells is worse than no beta page.
+ * Nothing on this page can be bought. Paid launch is off
+ * (`BetaMode.paidLaunch = false`, server `meadow_paid_launch_date()` null), and
+ * every beta account is a Founding member with Meadow+, so beta seeds last
+ * 30 days. The "After paid launch" cards carry the owner's decided tiers and
+ * prices (PRICING.md, 2026-10-15/16): free seeds last 5 days, 3 plants a day
+ * within 10 a week; Meadow+ $4.99 a month or $35.99 a year (Save 40%) with a
+ * 1-week free trial on yearly. Every line here must match docs/marketing/facts.md.
  */
 const betaTruths = [
   {
     icon: Sparkles,
-    title: "Nothing to buy, nothing to cancel",
-    body: "The beta is the free version of Meadow, and that is the whole app for now. There is no subscription in it: no paywall, no trial clock, no card to enter.",
+    title: "Nothing to buy",
+    body: "The beta is free. There is no subscription in the app, no paywall and no card to enter.",
   },
   {
     icon: Hammer,
-    title: "Free-tier limits apply",
-    body: "Ten seeds a week, each living seven days. Collecting stays unlimited. The paid extras are not switched on for anyone yet, including us.",
+    title: "No planting limit",
+    body: "Plant as many seeds as you like while the beta runs. Collecting is unlimited too.",
   },
   {
     icon: Clock,
-    title: "Your garden is kept",
-    body: "Anything you collect in the beta stays yours when the beta ends. Pricing starts on a later build, not retroactively.",
+    title: "Seeds last 30 days",
+    body: "During the beta, every seed you plant stays on the map for 30 days. Songs you collect stay in your garden.",
   },
 ];
 
-/*
- * `soon` marks a feature that is not in the beta build yet.
- *
- * Listed anyway, and labelled, rather than hidden until it ships: the plan is
- * what the plan is, and a feature that quietly appears later looks less like
- * progress than one that was promised and then delivered.
- */
-/** The three things a beta planter keeps. Terms, so they are worded as terms. */
-/*
- * What a beta planter gets.
- *
- * Every line here has to be something the shipped build can actually honour.
- * An earlier version of this page promised "Meadow+ free for the whole beta
- * and three months after", written when the plan was to unlock the paid tier
- * for beta users. The plan changed: the beta ships as the free tier only, with
- * no subscription in the binary at all. A promise the app cannot keep is worse
- * than a smaller promise it can, so these three are deferred benefits and a
- * badge, all of which are settled after the beta rather than during it.
- */
 const foundingPerks = [
   {
-    icon: BadgeCheck,
-    title: "A founding planter badge,",
-    body: " kept on your profile for good.",
-  },
-  {
     icon: Sparkles,
-    title: "Three months of Meadow+ free",
-    body: " when the paid tier eventually launches. No card, no reminder to cancel.",
+    title: "Meadow+ for early members.",
+    body: " Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
   },
   {
     icon: Tag,
-    title: "Your seeds stay yours.",
-    body: " Everything you collect in the beta is still in your garden afterwards.",
+    title: "Your garden stays yours.",
+    body: " Songs you collect in the beta stay in your garden after it ends.",
   },
 ];
 
 const plusFeatures = [
-  { label: "Unlimited planting" },
-  { label: "Seeds live for 30 days" },
-  { label: "Apple Music playlist export", soon: true },
-  { label: "Month, 6-month, and year stats", soon: true },
-  { label: "Gold, Neon, and Vinyl markers", soon: true },
+  "Plant as often as you like",
+  "Seeds last 30 days",
+  "Auto-plant in the background, up to 20 a day",
+  "Month, 6-month and year walking stats",
+  "Export your garden to an Apple Music playlist",
+  "Part of Meadow+ marker skins",
+  "A + badge beside your name, which you can hide",
 ];
 
 const freeFeatures = [
-  "Unlimited collecting",
-  "Nearby discovery and 30-second previews",
-  "A weekly planting allowance",
-  "Seeds live for 7 days",
-  "Your garden and community feed",
+  "Unlimited collecting, garden, search and social",
+  "Quests, notifications, Day and Week stats",
+  "Plant 3 seeds a day, up to 10 a week",
+  "Seeds last 5 days",
 ];
 
 const questions = [
   {
-    question: "Meadow is in beta. What does that actually cost me?",
+    question: "What does the beta cost?",
     answer:
-      "Nothing, and there is nothing in the app to buy. The beta is the free version of Meadow: ten seeds a week, unlimited collecting, and the whole social side. The plans on this page are what pricing will look like once the beta ends, published early so none of it is a surprise later.",
+      "Nothing. The beta is free and there is nothing in the app to buy.",
   },
   {
     question: "What do I get for joining during the beta?",
     answer:
-      "Founding planters keep a permanent badge on their profile, and get three months of Meadow+ free whenever the paid tier launches. Nothing to claim and no card to enter: planting a seed during the beta is the whole qualification.",
+      "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it. The account you create during the beta is the one that qualifies.",
   },
   {
-    question: "Is collecting really free?",
+    question: "How long do seeds last?",
     answer:
-      "Yes. There is no daily collecting limit and no garden cap. Free accounts also get ten plants each week, and those seeds stay in the world for seven days.",
+      "During the beta, 30 days. After paid launch, seeds planted with Meadow+ last 30 days and seeds planted with a free account last 5 days. Songs you collect stay in your garden either way.",
+  },
+  {
+    question: "Is collecting free?",
+    answer:
+      "Yes. There is no collecting limit and no garden cap.",
   },
   {
     question: "Do I need an Apple Music subscription?",
     answer:
-      "No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription. Exporting your garden to an Apple Music playlist, planned for Meadow+, will need one.",
+      "No. Meadow plays 30-second previews from Apple’s catalogue, which needs no subscription.",
   },
   {
-    question: "Can I cancel whenever I want?",
+    question: "What will Meadow+ cost?",
     answer:
-      "Yes. Meadow+ is managed in the iOS app through Apple, so you can cancel from your Apple Account at any time. Anything you have already collected stays in your garden.",
+      "At paid launch, Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. Founding members who joined during the beta keep Meadow+ without paying.",
   },
 ];
 </script>
@@ -138,7 +116,7 @@ const questions = [
         </h1>
         <p class="mt-7 max-w-[440px] text-[17px] leading-[1.6]">
           
-          This app is still in <span class="text-[var(--primary)]">beta</span> but, don't worry, collecting stays free forever.
+          Meadow is in public <span class="text-[var(--primary)]">beta</span>, and the beta is free.
         </p>
 
         <!--
@@ -204,12 +182,12 @@ const questions = [
             <h2
               class="!mt-5 !text-[clamp(22px,2.2vw,27px)] !font-medium !leading-[1.15] tracking-[-0.025em]"
             >
-              One song a day =<br />A better future for the app.
+              Join before paid launch,<br />keep Meadow+.
             </h2>
             <p
               class="mt-3.5 max-w-[430px] text-[14px] leading-[1.7] text-[var(--muted-foreground)]"
             >
-              Establish yourself in the community and contribute to its growth. The team really believes in this app, and we hope you can too.
+              Paid launch has no date yet. We will announce it ahead of time.
             </p>
 
             <!-- An inset grouped list, hairline-separated: the same shape the
@@ -251,161 +229,89 @@ const questions = [
           </div>
         </article>
 
-        <!-- A quiet rule with a label on it, rather than a heading: what
-             follows is not a new section of the page, it is the same offer
-             seen at a later date. -->
         <div class="mb-5 mt-12 flex items-center gap-4">
           <h2
             class="!text-[12px] !font-medium uppercase tracking-[0.12em] text-[var(--muted-foreground)]"
           >
-            After the beta
+            After paid launch
           </h2>
           <span class="h-px flex-1 bg-[var(--border)]" />
         </div>
 
-        <div class="rounded-[26px] bg-[#f4f5f1] p-2">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
-            <button
-              role="switch"
-              :aria-checked="annually"
-              aria-label="Bill annually"
-              class="relative h-6 w-11 shrink-0 rounded-full border border-transparent transition-colors"
-              :class="annually ? 'bg-[var(--primary)]' : 'bg-[#dde1d8]'"
-              @click="annually = !annually"
-            >
-              <span
-                class="absolute top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-white shadow-[0_1px_3px_#1d2c2333] transition-all duration-200"
-                :class="annually ? 'left-[23px]' : 'left-[3px]'"
-              />
-            </button>
-            <span class="text-[15px]">Annually</span>
-            <span
-              class="rounded-lg bg-[#e4f1e2] px-2.5 py-1 text-[12px] font-medium text-[#2f7a3c]"
-              >Billed annually, save 48%</span
-            >
-          </div>
-
+        <div class="grid gap-4 sm:grid-cols-2">
           <article
-            class="rounded-[20px] bg-white p-7 shadow-[0_4px_20px_#1d2c230d] sm:p-8"
+            class="rounded-[26px] bg-white p-7 shadow-[0_4px_20px_#1d2c230d] ring-1 ring-[var(--border)]"
           >
-            <div
-              class="grid gap-9 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] sm:gap-9"
-            >
-              <div class="min-w-0">
-                <h2>
-                  <img
-                    src="/meadow-plus-logo-solid.svg"
-                    alt="Meadow+"
-                    width="129"
-                    height="26"
-                    class="block h-[26px] w-auto"
-                  />
-                </h2>
-                <p
-                  class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]"
-                >
-                  For the people who leave the songs, and want them to last.
-                </p>
-                <div class="mt-8">
-                  <div class="flex items-end gap-2.5">
-                    <span
-                      class="text-[42px] font-medium leading-[0.95] tracking-[-0.03em]"
-                      aria-live="polite"
-                      >{{ annually ? "$2.08" : "$3.99" }}</span
-                    >
-                    <span class="pb-[3px] text-[13px] leading-none"
-                      >monthly</span
-                    >
-                  </div>
-                  <p
-                    class="mt-2 text-[13px] leading-[1.5] text-[var(--muted-foreground)]"
-                  >
-                    {{
-                      annually ? "$24.99, billed yearly" : "$0.99 first month"
-                    }}
-                  </p>
-                </div>
-
+            <h2>
+              <img
+                src="/meadow-plus-logo-solid.svg"
+                alt="Meadow+"
+                width="129"
+                height="26"
+                class="block h-[26px] w-auto"
+              />
+            </h2>
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <div class="rounded-[16px] p-3.5 ring-1 ring-[var(--border)]">
+                <p class="text-[12px] text-[var(--muted-foreground)]">Monthly</p>
+                <p class="mt-1 text-[20px] font-medium leading-none">$4.99</p>
+                <p class="mt-1 text-[12px] text-[var(--muted-foreground)]">a month</p>
               </div>
-              <ul
-                class="flex list-none flex-col gap-4 p-0 sm:border-l sm:border-[var(--border)] sm:pl-9"
-              >
-                <li
-                  v-for="feature in plusFeatures"
-                  :key="feature.label"
-                  class="flex items-start gap-2.5 text-[14px] leading-[1.45]"
-                >
-                  <CircleCheck
-                    :size="18"
-                    class="mt-px shrink-0"
-                    :class="
-                      feature.soon
-                        ? 'text-[#b6bfb3]'
-                        : 'text-[var(--primary)]'
-                    "
-                  /><span>{{ feature.label }}</span>
-                </li>
-              </ul>
+              <div class="relative rounded-[16px] p-3.5 ring-2 ring-[var(--primary)]">
+                <span class="absolute -top-2.5 right-3 rounded-full bg-[var(--primary)] px-2 py-0.5 text-[11px] font-medium text-white">Save 40%</span>
+                <p class="text-[12px] text-[var(--muted-foreground)]">Yearly</p>
+                <p class="mt-1 text-[20px] font-medium leading-none">$35.99</p>
+                <p class="mt-1 text-[12px] text-[var(--muted-foreground)]">a year, 1-week free trial</p>
+              </div>
             </div>
+            <p class="mt-2.5 text-[13px] leading-[1.6] text-[var(--muted-foreground)]">
+              At paid launch. Founding members keep Meadow+ without paying.
+            </p>
+            <ul class="mt-6 flex list-none flex-col gap-3.5 p-0">
+              <li
+                v-for="feature in plusFeatures"
+                :key="feature"
+                class="flex items-start gap-2.5 text-[14px] leading-[1.45]"
+              >
+                <CircleCheck :size="18" class="mt-px shrink-0 text-[var(--primary)]" />{{ feature }}
+              </li>
+            </ul>
           </article>
-        </div>
 
-        <article
-          class="mt-4 rounded-[26px] border border-[var(--border)] p-9 sm:p-10"
-        >
-          <div
-            class="grid gap-9 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] sm:gap-9"
-          >
-            <div>
-              <h2>
-                <img
-                  src="/meadow-logo.svg"
-                  alt="Meadow"
-                  width="113"
-                  height="26"
-                  class="block h-[26px] w-auto opacity-[0.86] [filter:brightness(0)]"
-                />
-              </h2>
-              <p
-                class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]"
-              >
-                All the joy of finding something unexpected. Free, forever.
-              </p>
-              <p
-                class="mt-8 text-[12.5px] leading-[1.6] text-[var(--muted-foreground)]"
-              >
-                This is what the beta is. Free now, and free after it.
-              </p>
-            </div>
-            <ul
-              class="flex list-none flex-col gap-4 p-0 sm:border-l sm:border-[var(--border)] sm:pl-9"
-            >
+          <article class="rounded-[26px] border border-[var(--border)] p-7">
+            <h2>
+              <img
+                src="/meadow-logo.svg"
+                alt="Meadow"
+                width="113"
+                height="26"
+                class="block h-[26px] w-auto opacity-[0.86] [filter:brightness(0)]"
+              />
+            </h2>
+            <p class="mt-2.5 text-[14px] leading-[1.6] text-[var(--muted-foreground)]">
+              A free account. No card needed.
+            </p>
+            <ul class="mt-6 flex list-none flex-col gap-3.5 p-0">
               <li
                 v-for="feature in freeFeatures"
                 :key="feature"
                 class="flex items-start gap-2.5 text-[14px] leading-[1.45]"
               >
-                <CircleCheck
-                  :size="18"
-                  class="mt-px shrink-0 text-[var(--primary)]"
-                />{{ feature }}
+                <CircleCheck :size="18" class="mt-px shrink-0 text-[var(--primary)]" />{{ feature }}
               </li>
             </ul>
-          </div>
-        </article>
+          </article>
+        </div>
       </div>
     </div>
 
     <p
       class="mt-12 max-w-[460px] text-[11px] leading-[1.9] text-[var(--muted-foreground)]"
     >
-      Meadow is in public beta on TestFlight and is not yet on the App Store. The beta contains no
-      subscription at all, so nothing on this page can be bought today. Prices shown are the planned pricing once the beta ends and
-      may change before then. The founding-planter terms above will not.
-      Introductory offer is for eligible new subscribers on the monthly plan;
-      one offer per subscription group per Apple Account. Playlist export
-      requires an Apple Music subscription. Subscriptions are managed in the iOS
-      app through Apple.
+      Meadow is in public beta on TestFlight and is not on the App Store.
+      Nothing on this page can be bought today. Prices are in US dollars and
+      may change before paid launch; the Meadow+ promise for early members
+      will not.
     </p>
   </main>
 </template>

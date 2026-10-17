@@ -15,6 +15,8 @@ struct AppleSignInButton: View {
     /// forces light over its photo, so black is right there; the log-in and
     /// account screens sit on the v2 paper, which is near-black in dark mode.
     var adaptsToScheme = false
+    /// A capsule, as on the v3 welcome, rather than the rounded action.
+    var isPill = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -31,7 +33,7 @@ struct AppleSignInButton: View {
             // keeps the logo, the wording and black-on-white contrast.
             MeadowDarkButton(title: "Continue with Apple", systemImage: "apple.logo",
                              isLoading: isSigningIn,
-                             inverted: adaptsToScheme && colorScheme == .dark) {
+                             inverted: adaptsToScheme && colorScheme == .dark, isPill: isPill) {
                 appleRequest.start { handle($0) }
             }
             .accessibilityLabel("Continue with Apple")

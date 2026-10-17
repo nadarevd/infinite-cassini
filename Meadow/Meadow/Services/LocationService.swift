@@ -160,6 +160,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         if Autopilot.questsFrame != nil || Autopilot.scene == .funnel { return }
         #endif
         Self.note("requestWhenInUseAuthorization from \(file):\(line) \(caller)")
+        // iOS shows the prompt only while undecided; any other ask is silent.
+        if authorizationStatus == .notDetermined { prompted("when_in_use") }
         manager.requestWhenInUseAuthorization()
     }
 
@@ -168,7 +170,18 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// granted, so this is a second, later ask rather than part of the first.
     func requestAlwaysPermission(caller: String = #function, file: String = #fileID, line: Int = #line) {
         Self.note("requestAlwaysAuthorization from \(file):\(line) \(caller)")
+        if authorizationStatus == .authorizedWhenInUse { prompted("always") }
         manager.requestAlwaysAuthorization()
+    }
+
+    /// A permission prompt and its answer, for the funnel's analytics:
+    /// `granted` is nil when the prompt was shown, then true or false.
+    var onPrompt: ((_ level: String, _ granted: Bool?) -> Void)?
+    private var promptLevel: String?
+
+    private func prompted(_ level: String) {
+        promptLevel = level
+        onPrompt?(level, nil)
     }
 
     /// Called on every fix, on the main actor.
@@ -305,6 +318,13 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             // Meadow stops hearing about you the moment it leaves the screen.
             self.applyBackgroundAllowance()
             self.onAuthorizationChange?(status)
+            if let level = self.promptLevel, status != .notDetermined,
+               level == "when_in_use" || status != .authorizedWhenInUse {
+                self.promptLevel = nil
+                let granted = level == "always" ? status == .authorizedAlways
+                    : status == .authorizedWhenInUse || status == .authorizedAlways
+                self.onPrompt?(level, granted)
+            }
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 self.startTracking()
             }

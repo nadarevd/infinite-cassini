@@ -164,3 +164,94 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Light and dark, as the app follows the phone.
+ *
+ * The tokens above are the dark appearance. The interactive demo
+ * (`.demo-app`) also has the light one, chosen by `prefers-color-scheme`
+ * through `data-appearance`; the product tour scenes stay dark.
+ */
+.meadow-demo {
+  /* Tertiary and quaternary labels: the compass tail and its resting tip. */
+  --m-ink-3: rgb(235 235 245 / 0.6);
+  --m-ink-4: rgb(235 235 245 / 0.3);
+  /* `IllustrationPalette`: the mystery face's soil and its "?". */
+  --m-soil: #4a3424;
+  --m-soil-hi: #6b4a33;
+  --m-mystery-glyph: #ecd0a0;
+  /* Liquid Glass, dark. */
+  --m-lglass-fill: rgb(40 44 52 / 0.42);
+  --m-lglass-rim: rgb(255 255 255 / 0.22);
+  --m-lglass-rim-low: rgb(255 255 255 / 0.06);
+  --m-lglass-shadow: rgb(0 0 0 / 0.32);
+  --m-tab-selected: rgb(255 255 255 / 0.12);
+}
+
+.demo-app[data-appearance="light"] {
+  --m-paper: #f2f2f7;
+  --m-surface: #ffffff;
+  --m-surface-raised: #f2f2f7;
+  --m-field: #ececf0;
+  --m-border: #dcdce0;
+  --m-ink: #000000;
+  --m-ink-2: rgb(60 60 67 / 0.6);
+  --m-ink-3: rgb(60 60 67 / 0.45);
+  --m-ink-4: rgb(60 60 67 / 0.25);
+  /* The accent, as the app resolves it in light. */
+  --m-accent: #34c759;
+  --m-on-accent: #ffffff;
+  --m-soil: #8a6a4e;
+  --m-soil-hi: #a88566;
+  --m-mystery-glyph: #faeed6;
+  --m-lglass-fill: rgb(255 255 255 / 0.5);
+  --m-lglass-rim: rgb(255 255 255 / 0.9);
+  --m-lglass-rim-low: rgb(255 255 255 / 0.35);
+  --m-lglass-shadow: rgb(0 0 0 / 0.12);
+  --m-tab-selected: rgb(0 0 0 / 0.07);
+}
+
+/*
+ * Liquid Glass for the map chrome (iOS 26 `.glassEffect(.regular)`), in CSS:
+ * a light blur that keeps the map legible through it, a saturation lift, a
+ * bright rim on the top edge and a fainter one below, and a soft lift shadow.
+ */
+.m-lglass {
+  background: var(--m-lglass-fill);
+  backdrop-filter: blur(10px) saturate(190%) brightness(1.04);
+  -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.04);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0.5px var(--m-lglass-rim),
+    inset 0 -0.5px 0.5px var(--m-lglass-rim-low),
+    inset 0 0 0 0.5px var(--m-lglass-rim-low),
+    0 6px 18px var(--m-lglass-shadow),
+    0 1px 3px var(--m-lglass-shadow);
+}
+
+/* The credit line, where the app has "Maps · Legal": small, under the tab
+   bar on the left, on the map rather than on a band. Still readable, as the
+   OpenStreetMap licence asks. */
+.demo-app .maplibregl-ctrl-bottom-right,
+.demo-app .maplibregl-ctrl-bottom-left {
+  bottom: 3px;
+}
+
+.demo-app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib,
+.demo-app .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib {
+  padding: 0 24px;
+  background: none;
+  text-align: left;
+  color: var(--m-ink-2);
+  font-size: 8.5px;
+}
+
+.demo-app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib a,
+.demo-app .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib a {
+  color: var(--m-ink-2);
+  font-size: 8.5px;
+}
+
+.demo-app .maplibregl-map {
+  background: var(--m-paper);
+}

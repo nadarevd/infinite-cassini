@@ -19,6 +19,12 @@ enum StatsTimeframe: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// The strip's ranges: all of them for a member, and for everybody once
+    /// Meadow+ is sold (free then sees padlocks); free in the beta sees D/W.
+    static func shown(isMember: Bool, sellsPlus: Bool) -> [StatsTimeframe] {
+        allCases.filter { isMember || sellsPlus || !$0.requiresPremium }
+    }
+
     var requiresPremium: Bool {
         switch self {
         case .day, .week:                 return false

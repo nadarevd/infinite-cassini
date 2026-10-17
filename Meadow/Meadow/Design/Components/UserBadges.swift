@@ -6,21 +6,22 @@ import SwiftUI
 struct UserBadges: View {
     var isOfficial: Bool
     var isCurator: Bool
-    var isPremium: Bool = false
+    /// The server's `badge_kind`: nil for free accounts and hidden badges.
+    var plus: PlusBadgeKind?
     var size: CGFloat = 18
     /// For the always-dark player, where the curator disc turns white.
     var onDark: Bool = false
     /// Last slot. The art carries its own rim, so it needs no dark variant.
     var rank: RankTier?
-    /// Whose badges these are, so your own rank comes from `myRankBadge`.
+    /// Whose badges these are, so your own come from `myRankBadge`.
     var ownerID: UUID?
-    @Environment(\.myRankBadge) private var myRank
+    @Environment(\.myRankBadge) private var mine
 
-    init(isOfficial: Bool, isCurator: Bool, isPremium: Bool = false,
+    init(isOfficial: Bool, isCurator: Bool, plus: PlusBadgeKind? = nil,
          size: CGFloat = 18, onDark: Bool = false, rank: RankTier? = nil) {
         self.isOfficial = isOfficial
         self.isCurator = isCurator
-        self.isPremium = isPremium
+        self.plus = plus
         self.size = size
         self.onDark = onDark
         self.rank = rank
@@ -28,27 +29,33 @@ struct UserBadges: View {
 
     init(_ actor: ActivityActor, size: CGFloat = 15) {
         self.init(isOfficial: actor.isOfficial, isCurator: actor.isCurator,
-                  isPremium: actor.isPremium, size: size, rank: actor.badgeTier)
+                  plus: actor.plusBadge, size: size, rank: actor.badgeTier)
         ownerID = actor.id
     }
 
     init(_ profile: UserProfile, size: CGFloat = 18, onDark: Bool = false) {
         self.init(isOfficial: profile.isOfficial, isCurator: profile.isCurator,
-                  isPremium: profile.isPremium, size: size, onDark: onDark, rank: profile.questBadge)
+                  plus: profile.plusBadge, size: size, onDark: onDark, rank: profile.questBadge)
         ownerID = profile.id
     }
 
-    /// Whether anything would be drawn, so a caller can skip the spacing.
-    var isEmpty: Bool { !isOfficial && !isCurator && !showsMember && shownRank == nil }
-
-    private var shownRank: RankTier? {
-        if let myRank, myRank.userID == ownerID { return myRank.tier }
-        return rank
+    /// For the call sites that build badges from loose fields.
+    func owned(by id: UUID?) -> UserBadges {
+        var copy = self
+        copy.ownerID = id
+        return copy
     }
 
-    private var showsMember: Bool { isPremium && BetaMode.showsPaidFeatures }
+    private var shown: NameBadgeRules.Shown {
+        NameBadgeRules.shown(serverPlus: plus, serverRank: rank,
+                             isMe: ownerID != nil && mine?.userID == ownerID, mine: mine)
+    }
+
+    /// Whether anything would be drawn, so a caller can skip the spacing.
+    var isEmpty: Bool { !isOfficial && !isCurator && shown == .init() }
 
     var body: some View {
+        let shown = shown
         HStack(spacing: size * 0.25) {
             if isOfficial { OfficialBadge(size: size) }
             if isCurator {
@@ -56,8 +63,8 @@ struct UserBadges: View {
                              fill: onDark ? .white : .primary,
                              glyph: onDark ? .black : Color(.systemBackground))
             }
-            if showsMember { MemberBadge(size: size) }
-            if let shownRank { QuestRankBadge(tier: shownRank, size: size) }
+            if let plus = shown.plus { PlusBadge(kind: plus, size: size) }
+            if let rank = shown.rank { QuestRankBadge(tier: rank, size: size) }
         }
         // Never squeezed: a name gives way before its badges do.
         .fixedSize()
@@ -82,21 +89,6 @@ struct OfficialBadge: View {
             .background(Meadow.accent, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .accessibilityElement()
             .accessibilityLabel("Official Meadow account")
-    }
-}
-
-/// The "+" that marks a Meadow+ member, sitting next to their display name the
-/// way a verification badge would.
-struct MemberBadge: View {
-    var size: CGFloat = 18
-
-    var body: some View {
-        Image(systemName: "plus")
-            .font(.system(size: size * 0.6, weight: .black))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.meadowGreen, in: Circle())
-            .accessibilityLabel("Meadow Plus member")
     }
 }
 

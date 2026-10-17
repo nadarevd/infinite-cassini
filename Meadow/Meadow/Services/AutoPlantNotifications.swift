@@ -74,6 +74,10 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate, @
     /// post is news while you are on the map too.
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        notification.request.trigger is UNPushNotificationTrigger ? [.banner, .sound, .list] : []
+        // Onboarding's example notification is the one local notification
+        // meant to be seen while Meadow is open: it shows what a push looks like.
+        let isExample = notification.request.content.userInfo[NotificationService.exampleKey] != nil
+        return notification.request.trigger is UNPushNotificationTrigger || isExample
+            ? [.banner, .sound, .list] : []
     }
 }

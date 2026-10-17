@@ -100,7 +100,7 @@ struct AccountSettingsView: View {
             // Apple requires that an app tell people account deletion does not
             // stop billing, and where it actually stops.
             Text(BetaMode.sellsSubscription
-                 ? "Are you sure you want to permanently delete your Meadow account? This does not cancel a Meadow+ subscription — cancel that in Settings › Apple Account › Subscriptions."
+                 ? "Are you sure you want to permanently delete your Meadow account? This does not cancel a Meadow+ subscription. Cancel that in Settings › Apple Account › Subscriptions."
                  : "Are you sure you want to permanently delete your Meadow account? Your seeds, your garden and your posts are removed and cannot be brought back.")
         }
         .alert("Couldn't delete the account", isPresented: .init(

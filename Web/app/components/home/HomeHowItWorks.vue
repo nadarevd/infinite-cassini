@@ -23,7 +23,7 @@ const steps = [
     key: 'plant',
     reach: 'Where you stand',
     title: 'Plant a song',
-    body: 'Pick a track from Apple Music’s catalogue, add a note if you like, and drop it where you are. It stays on that spot for seven days.',
+    body: 'Pick a track from Apple Music’s catalogue, add a note if you like, and drop it where you are. It stays on that spot for 5 days on a free account, or 30 days with Meadow+, which everyone in the beta has.',
     label: 'Planting in Meadow: the sheet for Sunflower by Post Malone and Swae Lee with the note “A little sunshine for your walk.”, then your seed appearing on the map where you stand.',
   },
   {

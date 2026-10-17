@@ -2,14 +2,17 @@
 
 A guide to every part of the Meadow app, for a person who has never used it.
 
-This guide describes the **public beta build**. The beta is free. It has no
-subscription and no paid features. See section 14 for what the beta leaves out.
+This guide describes the **public beta build**. The beta is free. Nothing in
+the app can be bought. Every account that is made before paid launch is a
+**Founding member** and has Meadow+. See section 14 for the beta and for what
+changes at paid launch.
 
 **Written in Simplified Technical English (ASD-STE100).** Sentences are short.
 Each term has one meaning. The Glossary in section 1 gives that meaning. Where
 a rule has a number, this guide gives the number.
 
-**Verified against the code on 21 September 2026.**
+**Verified against the code on 21 September 2026. Radii, limits and seed
+lifetimes checked again on 16 October 2026.**
 
 ---
 
@@ -29,7 +32,7 @@ for these things.
 | **Pickup** | One person collected a seed. A seed counts its pickups. |
 | **Growth stage** | The size and colour of a seed on the map. Pickups control it. |
 | **Room** | A named place, such as a city. The social feed uses rooms. |
-| **Drop** | One use of your weekly planting allowance. |
+| **Drop** | One use of your planting allowance. |
 | **Preview** | The first 30 seconds of a song. Meadow plays previews only. |
 
 ---
@@ -37,9 +40,10 @@ for these things.
 ## 2. The Idea In Five Sentences
 
 1. A person plants a song at a real place.
-2. You see a seed on your map when you come within **150 metres** of it. You
-   see which song it is when you come within **80 metres** of it.
-3. You collect that song when you come within **50 metres** of it.
+2. You see a seed on your map as a mystery marker when you come within
+   **500 metres** of it. You see which song it is when you come within
+   **50 metres** of it.
+3. You collect that song inside the same **50 metres**.
 4. The song then stays in your garden. Nothing removes it.
 5. You plant songs of your own for the people who come after you.
 
@@ -106,7 +110,7 @@ Press the group to see the list. Zoom in to separate the seeds again.
 ### 4.5 The genre filter
 
 The genre list shows only the genres of the songs you can see near you now
-(within 80 metres, plus your own and collected seeds). The
+(within 50 metres, plus your own and collected seeds). The
 list is not a fixed menu. The list changes as you walk.
 
 ---
@@ -150,7 +154,9 @@ The time left turns orange when the seed has less than 24 hours.
 
 ## 6. Planting A Song
 
-You have **10 drops each week**. The count returns to 10 every Monday.
+During the beta, planting has no limit. After paid launch, a free account has
+**3 drops each day, and 10 drops each week**. The week starts again every
+Monday (UTC). Meadow+ has no limit.
 
 ### 6.1 The steps
 
@@ -168,13 +174,15 @@ choose a song and then find that you cannot plant it.
 
 - The seed appears on your map at once.
 - The seed appears at the top of the Planted list in your garden.
-- The seed stays in the world for **7 days**. Then it disappears.
+- The seed stays in the world for **30 days** with Meadow+ (every account in
+  the beta), or **5 days** with a free account after paid launch. Then it
+  disappears.
 - People who collected the seed keep the song. Expiry does not take it back.
 
 ### 6.3 When your drops are gone
 
-The app tells you that your drops return on Monday. The beta does not offer a
-way to buy more.
+This applies only after paid launch. The app tells you when your drops
+return. Meadow+ removes the limit.
 
 ---
 
@@ -329,7 +337,8 @@ genres discovered.
 - **Most popular seed.** Your seed with the most pickups.
 - **Last 7 days.** Planted and collected, as bars. Drag across the bars to read
   one day.
-- **Distance.** How far you walked. The beta shows **Day** and **Week**.
+- **Distance.** How far you walked. Free accounts see **Day** and
+  **Week**. Meadow+ adds **Month**, **6 months** and **Year**.
 
 The app counts your walking distance from GPS. The app ignores a movement below
 2 metres, because that is GPS error. The app ignores a movement above 120
@@ -371,19 +380,29 @@ Two more points:
 
 ---
 
-## 14. What The Beta Does Not Include
+## 14. The Beta And Paid Launch
 
-The beta is the free tier of Meadow, and nothing else. These parts are built
-but switched off:
+During the beta, nothing can be bought. Every account that is made before paid
+launch is a **Founding member** and has Meadow+ for as long as Meadow offers
+it. Limits are off. Paid launch is planned for about **31 October 2026**. The
+owner has not yet decided how Founding status is given after that.
 
-| Not in the beta | Why |
-|---|---|
-| The Meadow+ subscription | Nothing in the app can be bought. |
-| Unlimited planting | Everybody has 10 drops each week. |
-| 30-day seeds | Every seed lives 7 days. |
-| Export to an Apple Music playlist | Needs a paid Apple developer membership. |
-| Month, 6-month and year distance history | Day and Week only. |
-| Gold, Neon and Vinyl markers | Nothing draws them on the map yet. |
+After paid launch, this is the difference:
+
+| | Free ("Meadow") | Meadow+ |
+|---|---|---|
+| Collecting, garden, search, social, quests, notifications | Yes, no limit | Yes, no limit |
+| Planting | 3 each day, 10 each week | No limit |
+| Auto-plant | Only with the app open. Counts toward the 10. Max 3 each week. | Also in the background. Max 20 each day. |
+| Seed life | 5 days | 30 days |
+| Distance history | Day, Week | Day, Week, Month, 6 months, Year |
+| Export to an Apple Music playlist | No | Yes |
+| "Part of Meadow+" marker skins | No | Yes |
+| **+** badge | No | Yes. You can switch it off. |
+
+Prices: **$4.99 each month**, or **$35.99 each year** with a 1-week free trial. The
+yearly plan saves 40%. Founding members already have Apple Music export, the
+longer distance history and the Meadow+ marker skins in the beta.
 
 These parts do not work yet, for other reasons:
 

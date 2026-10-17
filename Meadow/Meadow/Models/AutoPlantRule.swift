@@ -97,15 +97,27 @@ enum AutoPlantRule {
     struct Conditions: Equatable {
         var enabled: Bool
         var showsAppleMusic: Bool
+        /// May this account auto-plant at all (free: 3 a week, counted by
+        /// the server inside the weekly 10).
         var isPremium: Bool
         var isForeground: Bool
         var isCollecting: Bool
+        /// Meadow+ and its "Background auto-plant" switch.
+        var plantsInBackground = true
+        /// Background plants since midnight, against `backgroundDailyCap`.
+        var backgroundPlantsToday = 0
 
         func allow(_ trigger: Trigger) -> Bool {
             guard enabled, showsAppleMusic, isPremium else { return false }
-            return isForeground || (isCollecting && trigger == .locationFix)
+            if isForeground { return true }
+            return plantsInBackground && backgroundPlantsToday < AutoPlantRule.backgroundDailyCap
+                && isCollecting && trigger == .locationFix
         }
     }
+
+    /// Background auto-plants a day, at most: a person who is not looking
+    /// must never leave a trail of hundreds of public seeds.
+    static let backgroundDailyCap = 20
 
     /// Where you are, and what of yours is already planted around you.
     struct Surroundings {

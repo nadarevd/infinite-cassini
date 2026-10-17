@@ -127,7 +127,8 @@ extension SeedComment {
     var author: ActivityActor {
         ActivityActor(id: authorID, displayName: authorDisplayName,
                       handle: authorHandle, avatarURL: authorAvatarURL,
-                      isCurator: authorIsCurator, isOfficial: authorIsOfficial)
+                      isCurator: authorIsCurator, isOfficial: authorIsOfficial,
+                      badgeTier: authorBadgeTier, plusBadge: authorPlusBadge)
     }
 }
 
@@ -135,7 +136,7 @@ extension UserProfile {
     var actor: ActivityActor {
         ActivityActor(id: id, displayName: displayName, handle: handle, avatarURL: avatarURL,
                       isPremium: isPremium, isCurator: isCurator, isOfficial: isOfficial,
-                      badgeTier: questBadge)
+                      badgeTier: questBadge, plusBadge: plusBadge)
     }
 }
 

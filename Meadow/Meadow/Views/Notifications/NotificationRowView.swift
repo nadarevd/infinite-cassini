@@ -74,6 +74,12 @@ struct NotificationRowView: View {
         let age = Text(notification.lastEventAt.ageCompact).foregroundStyle(.secondary)
         if notification.kind.hasActors {
             let names = Text(notification.actorPhrase).fontWeight(.semibold)
+            // One person: their Meadow+ badge rides after the name, as on a
+            // post. A group phrase ("Ana and 4 others") names no one person.
+            if notification.actorCount == 1, let kind = notification.actors.first?.plusBadge {
+                let badge = Text(Image(PlusBadge.asset(kind, size: 16)))
+                return Text("\(names) \(badge) \(action)  \(age)")
+            }
             return Text("\(names) \(action)  \(age)")
         }
         return Text("\(action)  \(age)")

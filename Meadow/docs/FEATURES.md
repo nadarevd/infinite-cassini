@@ -4,6 +4,16 @@ Everything the iOS app does today, as built. This is the reference document:
 if a feature is not in here, it does not exist yet.
 
 **Last verified:** 7 September 2026, against `Meadow/Meadow/` on `main`.
+Radii, planting limits, seed lifetimes, the premium gates (§10) and the
+subscription products (§22) were re-checked on **16 October 2026** against
+`build/0.3.1`. Other sections may be older than that.
+
+> **Beta status (16 October 2026).** Paid launch is off (`BetaMode.paidLaunch`
+> false, server `meadow_paid_launch_date()` null). Every account created before
+> paid launch is a Founding member with Meadow+, limits are off and nothing is
+> sold. Paid launch is planned for around 31 October 2026. How Founding is
+> assigned after that is pending an owner decision. The free-tier numbers below
+> are what applies **after** paid launch.
 
 Conventions used below:
 
@@ -22,12 +32,12 @@ Conventions used below:
 The whole product in five sentences:
 
 1. Songs ("seeds") are planted at real GPS coordinates by real people.
-2. You can only see them when you are within **150 m**, and only see which
-   song they are within **80 m**.
-3. You can only collect them when you are within **50 m**.
+2. You can only see them when you are within **500 m**, and only see which
+   song they are within **50 m**.
+3. You can collect them within that same **50 m** ring.
 4. Collected songs go to your **garden**, which is permanent.
-5. Free accounts can plant **10 a week**, and each planted song lives **7 days**
-   before it disappears.
+5. Free accounts can plant **3 a day within 10 a week**, and each planted song
+   lives **5 days** (30 days with Meadow+) before it disappears.
 
 Everything else in this document supports those five sentences.
 
@@ -39,13 +49,14 @@ All from `Meadow/Meadow/Models/Seed.swift` → `enum GameRules`.
 
 | Rule | Value | Free / paid |
 |---|---|---|
-| Discovery radius — seeds become visible | **150 m** | same for everyone |
-| Reveal radius — the song becomes visible | **80 m** | same for everyone |
+| Discovery radius — seeds appear as mystery markers | **500 m** | same for everyone |
+| Reveal radius — the song becomes visible | **50 m** (`= collectRadius`) | same for everyone |
 | Collect radius — seeds become collectable | **50 m** | same for everyone |
-| Refetch distance — walking this far reloads nearby seeds | **60 m** | same for everyone |
-| Weekly planting allowance | **10 per week** | free only; Meadow+ unlimited |
-| Seed lifetime | **7 days** free / **30 days** Meadow+ | the gate |
-| Allowance reset | **Monday 00:00 local** | `QuestFactory.currentWeekStart` |
+| Refetch distance — walking this far reloads nearby seeds | **150 m** | same for everyone |
+| Planting allowance | **3 a day within 10 a week** | free only, after paid launch; Meadow+ unlimited |
+| Auto-plant | foreground only, counts toward the 10, max 3 a week | free; Meadow+ adds background auto-plant, up to 20 a day |
+| Seed lifetime | **5 days** free / **30 days** Meadow+ | the gate |
+| Allowance reset | **Monday 00:00 UTC** | server, `meadow_weekly_drop_limit()` |
 
 **Growth stages** are driven by how many people have picked a seed up
 (`Seed.swift`):
@@ -136,7 +147,7 @@ reads "Too far away" and a toast says *"<distance> away — get within 50m to co
   glass ones.
 - **Follow mode** re-centres on you as you walk, preserving your zoom, heading
   and tilt; it breaks automatically once you pan more than **40 m** away.
-- **Discovery ring** — a translucent 150 m circle around you, so the rule is
+- **Discovery ring** — a translucent circle around you, so the rule is
   visible rather than explained.
 - **User dot** — blue dot with a pulsing halo.
 - **Locate button** — recentres, resumes following. (Resets zoom to 900 m,
@@ -169,7 +180,7 @@ top, up to two peeking behind it, and a count. Tapping opens a list.
 ### Genre filter 🟢
 
 Filters the map to one genre. The genre list is **only the genres actually
-visible to you right now** (revealed within 80 m, plus your own and collected seeds) — not a fixed menu. Ordered by your
+visible to you right now** (revealed within 50 m, plus your own and collected seeds) — not a fixed menu. Ordered by your
 Settings priorities.
 
 🟡 The filter is session-only and not persisted, and it survives walking into an
@@ -329,21 +340,24 @@ Follow / Following button.
 
 ## 10. Premium gates as they exist today
 
-This is the complete list. Five gates, one of which does nothing.
+Re-checked 16 October 2026. All gates are off during the beta (every account is
+a Founding member with Meadow+).
 
-| Gate | Free | Meadow+ | State |
+| Gate | Free (after paid launch) | Meadow+ | State |
 |---|---|---|---|
-| Weekly plantings | 10 / week | unlimited | 🟢 |
-| Seed lifetime | 7 days | 30 days | 🟢 |
+| Planting | 3 a day within 10 a week | unlimited | 🟢 |
+| Auto-plant | foreground only, counts toward the 10, max 3 a week | + background, up to 20 a day | 🟢 |
+| Seed lifetime | 5 days | 30 days | 🟢 |
 | Stats history | Day, Week | + Month, 6 Months, Year | 🟢 |
-| Apple Music playlist import | ✗ | ✓ | 🟡 needs a paid Apple developer membership |
-| Marker skins | Classic | Gold, Neon, Vinyl | 🔴 **see below** |
-| Member badge | ✗ | ✓ | 🟢 |
+| Apple Music playlist export | ✗ | ✓ | 🟢 |
+| Member **+** badge | ✗ | ✓ (can be switched off) | 🟢 |
+| "Part of Meadow+" marker skins | ✗ | ✓ owned by Founding and Meadow+ members | 🟢 |
 
-🔴 **Marker skins are inert.** The skin is selectable, premium-gated, persisted
-to the database, and advertised on the paywall — but neither `SeedMarkerView`
-nor `ClusterMarkerView` ever reads it. Choosing a skin changes nothing anyone
-can see. The map ring is driven entirely by growth stage and collected state.
+In the beta, Founding members already have Apple Music export, Month/6M/Year
+stats and the Meadow+ marker skins. There are no season skins. Yearly is framed
+as **Save 40%** against monthly. Known items still being fixed on
+`fix/0.3.1-plus-guardrails`: the seed counter and limit card at paid launch, the
+player's plant path, the upgrade buttons and trial-eligibility refresh.
 
 🔴 **Quest rewards are text only.** "Neon marker skin (7 days)", "Gold marker
 skin (7 days)", "+1 bonus drop this week", "Profile badge" — nothing in the
@@ -604,9 +618,11 @@ Seven sections, reached from the profile toolbar.
 **StoreKit 2**, fully implemented — this is one of the most complete parts of
 the app.
 
-- Two products, already defined:
-  - `com.dnadarevic.Meadow.plus.monthly` — **$3.99 / month**, 3-day free trial
-  - `com.dnadarevic.Meadow.plus.yearly` — **$24.99 / year**, 1-week free trial
+- Two products, already defined (ids are lowercase):
+  - `com.dnadarevic.meadow.plus.monthly` — **$4.99 / month**, no introductory offer
+  - `com.dnadarevic.meadow.plus.yearly` — **$35.99 / year**, 1-week free trial
+- Sandbox and TestFlight purchases will not grant Meadow+ until public release
+  (server flag in progress). See `PRICING.md`.
 - Live transaction listener for renewals, Ask-to-Buy and cross-device
   purchases.
 - Real entitlement checking including revoked, expired and billing-retry

@@ -8,26 +8,15 @@ import { ChevronRight } from "@lucide/vue";
  * of the way — it advances with the loop rather than sitting there as a
  * permanent instruction panel.
  *
- * Liquid Glass, on the tab bar's settings: these are the two things floating
- * over the map, and one refracting while the other only blurred read as two
- * different apps. It keeps a tint the tab bar does without, because this one
- * carries a sentence at 12.5px rather than three short labels.
+ * Liquid Glass, as the app's explainer cards under the top bar
+ * (`.glassEffect(.regular, in: .rect(cornerRadius: 20))`).
  */
 defineProps<{ text: string; action?: string }>();
 const emit = defineEmits<{ act: [] }>();
 </script>
 
 <template>
-  <BaseLiquidGlass
-    class="coach"
-    :radius="17"
-    :displacement="41"
-    :blur="0"
-    :saturation="150"
-    :aberration="0"
-    :elasticity="0.1"
-    tint="color-mix(in srgb, var(--m-surface) 58%, transparent)"
-  >
+  <div class="coach m-lglass" role="status">
     <div class="coach-inner">
       <p class="text">{{ text }}</p>
       <button v-if="action" class="action" @click="emit('act')">
@@ -35,17 +24,15 @@ const emit = defineEmits<{ act: [] }>();
         <ChevronRight :size="13" />
       </button>
     </div>
-  </BaseLiquidGlass>
+  </div>
 </template>
 
 <style scoped>
 .coach {
-  border-radius: 17px;
-}
-
-.coach :deep(.glass),
-.coach :deep(.glass__warp) {
-  border-radius: 17px !important;
+  border-radius: 20px;
+  color: var(--m-ink);
+  /* A sentence, not a glyph: more frost than the buttons so it stays legible. */
+  background: color-mix(in srgb, var(--m-surface) 78%, transparent);
 }
 
 .coach-inner {

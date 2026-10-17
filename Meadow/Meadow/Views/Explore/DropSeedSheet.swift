@@ -67,7 +67,14 @@ struct DropSeedSheet: View {
     /// to sell. Nil in the beta, where the honest answer is simply Monday.
     private var upsell: OutOfSeedsView.Action? {
         guard BetaMode.sellsSubscription else { return nil }
-        return .init(title: "Get unlimited seeds") { model.presentPaywall(.dropLimit) }
+        return .init(title: "Get unlimited seeds") {
+            // Present after this sheet is gone: never one sheet from another.
+            onPlanted()
+            Task {
+                try? await Task.sleep(for: .seconds(0.4))
+                model.presentPaywall(.dropLimit)
+            }
+        }
     }
 
     private var plantingForm: some View {
@@ -115,7 +122,8 @@ struct DropSeedSheet: View {
 
             if let remaining = model.remainingDropsThisWeek {
                 // Only ever positive here: none left shows `OutOfSeedsView`.
-                Label("\(remaining) of \(model.allowance.weeklyLimit ?? remaining) weekly drops remaining",
+                // No "weekly": a daily limit is planned beside the weekly one.
+                Label(remaining == 1 ? "1 seed left to plant" : "\(remaining) seeds left to plant",
                       systemImage: "leaf.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

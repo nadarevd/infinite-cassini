@@ -43,6 +43,13 @@ disagree, the code wins and you fix this file.
   slot-to-skin mapping lives in one table on the server
   (`quest_skin_slots`); the app never maps slots to skins itself.
 
+## Uploads
+
+- A photo leaves the device only as `UIImage.strippedJPEG(quality:)`
+  (`Services/StrippedJPEG.swift`): no GPS, camera or capture time. Never
+  upload `jpegData` or the picker's original bytes. Video goes through
+  `metadataItemFilter = .forSharing()`.
+
 ## Comments
 
 - Comments explain **why**, in full sentences, in the voice of the existing
@@ -88,6 +95,12 @@ disagree, the code wins and you fix this file.
   model, never in `@State`, and present sheets from outside it. A live drag
   lives in its own `@Observable` (`PlayerDrag`) read only by the view that
   moves, so the views around it do not re-render every frame.
+
+- The generated sky (welcome, Meadow+ paywalls) is one view, `SkyBackdrop`
+  (`Design/Components/SkyBackdrop.swift`): coordinates in the 402 × 600
+  raster's points, markers and wisps as data (`SkyMarkers`), anything else
+  floating passed in. Never copy the raster, petals or wisps into a screen.
+  The sky paywalls' colours are `Meadow.PlusSky.*`; green fills only their CTA.
 
 ## Map markers
 
@@ -153,3 +166,84 @@ disagree, the code wins and you fix this file.
   letter (`MWS01` for marker skins) rather than the next `MW0xx`, so two
   branches cannot hand out the same code.
 
+## Growth attribution (037)
+
+- Where people came from is three server facts, all written through RPCs
+  only: `set_signup_source` (the optional sign-up answer, `HeardFrom` raw
+  values are 037's check list), `my_referral_code` and
+  `redeem_referral_code` (one per account, refusals `MWG0x`). The code rules
+  live once in `SignupAttribution.normalizedCode`, mirroring 037's SQL.
+- Attribution never blocks sign-up: it is sent after the profile is saved
+  (or from `PendingProfileDraft` after email confirmation), the answer
+  silently, the invite code with a toast.
+
+
+## Onboarding v3
+
+- Back returns to the beat the guest came from (`OnboardingV3Machine`'s
+  trail), shown as it was left going forward: the demo undoes only what later
+  beats did (`OnboardingV3Demo.rewind`), and the camera and the song playing
+  are derived from the beat and the demo (`OnboardingV3Flow.restore`), never
+  left where a later beat put them.
+- The welcome's city drum is timed only by `OnboardingV3Drum` (pure, plain
+  seconds: hold, change, pause, land on the guest's city); the view sleeps
+  until `nextChange` and keyframes one change per `changes` bump. The city
+  list is the one array `OnboardingV3Drum.cities`. VoiceOver and accessibility
+  sizes get the static line (`Style.still`), Reduce Motion a cross-fade.
+
+## Talking to the server (0.3.1 fixes)
+
+- Every PostgREST request goes through `PostgRESTBackend.send`, which uses
+  `AuthorizedRequest`: signed in, a request never goes out anonymous, and a
+  401 mints a new token (`MeadowAuth.invalidateToken`) and retries once.
+  Token mints are single-flight in `BetterAuthClient`. Returning from the
+  background re-validates the session (`AppModel.didBecomeActive`).
+- RPCs that run `meadow_check_position` (nearby, reveal, nearest, areas,
+  collect) spend `PositionBudget`, keyed by path, under the server's 30 a
+  minute; a new one is a case in `PositionBudget.Use(path:)`. Past the
+  budget the call throws the server's own MW429, so callers handle one
+  refusal. Pace refusals (`PositionBudget.isPaceRefusal`) never toast for
+  something the app asked by itself. Location fixes are handled one pass at
+  a time (`FixCoalescer`).
+- The profile row has one writer: the auth service at sign-up. The app only
+  PATCHes it.
+
+## Analytics
+
+- A new event name is a case in `Analytics.Event` and a row in a numbered
+  migration's `analytics_event_names` (018, 041), deployed before the build
+  that sends it: the server refuses a whole batch with an unknown name.
+- Onboarding steps go through `OnboardingFunnel` (both flows), the plant
+  flow through `AppModel+Activation`. Props are enum strings, counts and
+  flags only, as the privacy policy's "Usage data" describes.
+
+## Celebrations (Meadow+ · 04 Bloom)
+
+- A one-off celebration is a pure timeline (`PlusCelebration`: beats, skip
+  rule, poses as functions of time, unit-tested) drawn by one view in a
+  `TimelineView(.animation(paused:))` that pauses when it ends. Haptics fire
+  from a `.task` at the beat times, never from the frame. Reduce Motion is a
+  cross-fade to the final frame, no particles.
+- It reuses Meadow's art (`RustleTuftArt`, `MarkerView`, the marker
+  particles); `MEADOW_PLUS_AT` freezes a frame for screenshots.
+
+## Meadow+ (042)
+
+- The server is the entitlement: `my_plus()` (`AppModel.plus`). StoreKit is
+  the fast local hint between paying and the server agreeing
+  (`PlusEntitlement.isMember`). Every verified transaction's JWS goes to
+  meadow-auth `POST /plus/sync` (purchase, restore, `Transaction.updates`)
+  before it is finished; purchases carry `appAccountToken` = the account id.
+- Names the app shares with the server live in `MeadowPlusContract`.
+- Badges: others' come only from the server's `badge_kind` (null for free
+  accounts and hidden badges; never `is_premium`). Your own come from
+  `MyRankBadge` in the environment. Which badges a name shows is
+  `NameBadgeRules`, nowhere else; free or hidden means no badge and no rank
+  by your name, with the rank shown privately on your own profile.
+- Selling waits for `BetaMode.paidLaunch`. Every paywall opens through
+  `presentPaywall` / `presentMiniPaywall` / `plantLimitCard`, gated by
+  `AppModel.sellsPlus` (paid launch, or Settings › Developer › Preview
+  paywalls). Prices and trial words come from StoreKit through
+  `PlusOfferCopy`, never typed.
+- Pollen gold (`Meadow.Pollen`) marks membership only: green is the only
+  action colour, and gold never fills a button.

@@ -14,7 +14,7 @@ import "~/assets/css/demo.css";
 useMeadowSeo({
   title: "The product — Meadow",
   description:
-    "Plant a song where you stand. Others see it within 150 m, hear it within 80 m, and collect it within 50 m to keep for good.",
+    "Plant a song where you stand. Others see a mystery seed within 500 m, and within 50 m it reveals the song and can be collected for good.",
 });
 
 const steps = [
@@ -23,14 +23,14 @@ const steps = [
     eyebrow: "Plant",
     title: "Leave a song",
     body: "Choose a track, drop it where you are standing, and add a note for whoever finds it. A favourite corner becomes a small discovery waiting for somebody else.",
-    note: "Ten plants a week on the free plan. Seeds live for seven days.",
+    note: "Plant as many as you like during the beta. Seeds expire, so the map keeps changing.",
     scene: "plant",
   },
   {
     icon: MapPin,
     eyebrow: "Discover",
     title: "Walk a little closer",
-    body: "A seed shows up as an anonymous dot within 150 metres, and stays one until you are within 80 metres of it. Get that close and it opens into the song, the note, and the person who left it.",
+    body: "A seed shows up as a mystery within 500 metres, and stays one until you are within 50 metres of it. Get that close and it opens into the song, the note, and the person who left it.",
     note: "No browsing distant streets from the sofa. The place is the point.",
     scene: "walk",
   },
@@ -39,7 +39,7 @@ const steps = [
     eyebrow: "Collect",
     title: "Keep it in your garden",
     body: "Stand within 50 metres, hear the preview, and take it. It joins a garden that remembers where every song came from, long after the seed itself has expired.",
-    note: "Unlimited collecting, no garden cap, free forever.",
+    note: "Unlimited collecting and no garden cap.",
     scene: "garden",
   },
 ];

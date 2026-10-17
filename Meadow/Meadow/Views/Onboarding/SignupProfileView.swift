@@ -13,6 +13,9 @@ struct SignupProfileView: View {
     @Binding var handleEdited: Bool
     @Binding var avatarImage: UIImage?
     @Binding var bannerImage: UIImage?
+    /// "I'm 13 or older", for an account that skipped the account step
+    /// (Apple). Nil when it was already answered.
+    var ageConfirmation: Binding<Bool>?
     let onBack: () -> Void
     let onContinue: () -> Void
 
@@ -69,13 +72,16 @@ struct SignupProfileView: View {
             title: OnboardingStep.profile.title,
             subtitle: OnboardingStep.profile.subtitle,
             continueLabel: OnboardingStep.profile.continueLabel,
-            canContinue: isValid,
+            canContinue: isValid && ageConfirmation?.wrappedValue != false,
             errorMessage: importError,
             onBack: onBack,
             onContinue: submit
         ) {
             header
             fields
+            if let ageConfirmation {
+                SignupAgeCheck(isConfirmed: ageConfirmation)
+            }
         }
         .onAppear {
             guard availability == nil else { return }
@@ -318,6 +324,7 @@ struct SignupProfileView: View {
             focusedField = SignupIdentity.cleanName(displayName).isEmpty ? .name : .handle
             return
         }
+        guard ageConfirmation?.wrappedValue != false else { focusedField = nil; return }
         displayName = SignupIdentity.cleanName(displayName)
         focusedField = nil
         onContinue()

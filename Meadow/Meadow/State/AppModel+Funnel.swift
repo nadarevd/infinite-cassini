@@ -51,6 +51,7 @@ extension AppModel {
         await prefetchArtwork(of: revealed)
         remember(revealed)
         applyReveals(revealed)
+        if !revealed.isEmpty { analytics.log(.seedRevealed, ["count": .int(revealed.count)]) }
         return needsRefetch
     }
 

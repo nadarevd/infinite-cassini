@@ -68,6 +68,7 @@ struct MeadowField<Input: View>: View {
     @ViewBuilder var input: () -> Input
 
     @ScaledMetric(relativeTo: .body) private var height = Meadow.controlHeight
+    @Environment(\.meadowFieldCorner) private var corner
 
     var state: FieldState {
         switch status {
@@ -79,7 +80,7 @@ struct MeadowField<Input: View>: View {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Meadow.fieldCorner, style: .continuous)
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
     }
 
     var body: some View {
@@ -247,4 +248,11 @@ struct MeadowField<Input: View>: View {
     }
     .padding(24)
     .background(Meadow.paper)
+}
+
+extension EnvironmentValues {
+    /// The field box's corner. Meadow's own forms keep `Meadow.fieldCorner`;
+    /// onboarding v3's full-screen account form uses the iOS inset-field
+    /// radius, so it reads as a system form rather than a stack of cards.
+    @Entry var meadowFieldCorner: CGFloat = Meadow.fieldCorner
 }

@@ -14,23 +14,98 @@ import Foundation
 struct PlantingAllowance: Equatable, Decodable {
     var used: Int
     var weeklyLimit: Int?
+    /// Meadow+ launch (free: 3 a day inside the 10 a week). Absent on a server
+    /// without the daily allowance, which then limits by the week only.
+    var usedToday: Int?
+    var dailyLimit: Int?
+    /// When the next free seed grows back (MW005's `next_free_at`).
+    var nextFreeAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case used
         case weeklyLimit = "weekly_limit"
+        case usedToday = "used_today"
+        case dailyLimit = "daily_limit"
+        case nextFreeAt = "next_free_at"
     }
 
     static let standard = PlantingAllowance(used: 0, weeklyLimit: GameRules.freeWeeklyDropLimit)
 
-    /// Seeds left this week, or `nil` when there is no limit.
-    var remaining: Int? { remaining(enforcing: GameRules.weeklyPlantingLimitEnabled) }
+    /// Said wherever planting is refused for the allowance. No day and no
+    /// number: the free limits are planned as 3 a day and 10 a week, so
+    /// "They come back Monday" would be wrong for the daily one.
+    static let outOfSeedsMessage = "You've planted all your seeds for now. More grow back soon."
+
+    /// Whether the client enforces the allowance: the `GameRules` switch or
+    /// paid launch, the same rule as the plant-limit card.
+    static var isEnforced: Bool { GameRules.weeklyPlantingLimitEnabled || BetaMode.paidLaunch }
+
+    /// Seeds left now, or `nil` when there is no limit.
+    var remaining: Int? { remaining(enforcing: Self.isEnforced) }
 
     var isUnlimited: Bool { remaining == nil }
 
     /// Seeds left with the client switch set either way, so the limited
-    /// behaviour stays tested while the switch is off.
+    /// behaviour stays tested while the switch is off. The lesser of what is
+    /// left this week and what is left today.
     func remaining(enforcing: Bool) -> Int? {
         guard enforcing, let weeklyLimit else { return nil }
-        return max(0, weeklyLimit - used)
+        let week = max(0, weeklyLimit - used)
+        guard let dailyLimit else { return week }
+        return min(week, max(0, dailyLimit - (usedToday ?? 0)))
+    }
+}
+
+/// The plant-limit card (Figma 553:1646), asked before song picking so
+/// nobody chooses a song only to be refused at the last step. Pure: the
+/// allowance in, the card (or nothing) out.
+struct PlantLimit: Equatable, Identifiable {
+    var usedToday: Int
+    var dailyLimit: Int?
+    var usedThisWeek: Int
+    var weeklyLimit: Int
+    var nextFreeAt: Date?
+
+    var id: String { "\(usedToday)/\(usedThisWeek)" }
+    var isDaily: Bool { dailyLimit.map { usedToday >= $0 } ?? false }
+
+    /// `enforcing` is the client's switch (`GameRules`) or paid launch; the
+    /// server refuses anyway, this only saves the wasted song pick.
+    static func check(_ allowance: PlantingAllowance, isMember: Bool, enforcing: Bool) -> PlantLimit? {
+        guard enforcing, !isMember, let weekly = allowance.weeklyLimit else { return nil }
+        let today = allowance.usedToday ?? 0
+        let dailyFull = allowance.dailyLimit.map { today >= $0 } ?? false
+        guard dailyFull || allowance.used >= weekly else { return nil }
+        return PlantLimit(usedToday: today, dailyLimit: allowance.dailyLimit,
+                          usedThisWeek: allowance.used, weeklyLimit: weekly,
+                          nextFreeAt: allowance.nextFreeAt)
+    }
+
+    /// "6 h 12 min", the wait until `nextFreeAt`.
+    static func countdown(to date: Date, from now: Date = .now) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        let hours = minutes / 60
+        if hours >= 24 { return "\(hours / 24) d \(hours % 24) h" }
+        return hours > 0 ? "\(hours) h \(minutes % 60) min" : "\(minutes) min"
+    }
+
+    /// "6h 12m", inside the plant-limit sheet's dashed next-seed slot.
+    static func shortCountdown(to date: Date, from now: Date = .now) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        let hours = minutes / 60
+        if hours >= 24 { return "\(hours / 24)d \(hours % 24)h" }
+        return hours > 0 ? "\(hours)h \(minutes % 60)m" : "\(minutes)m"
+    }
+
+    /// "6 hours 12 minutes", what VoiceOver reads for that slot.
+    static func spokenCountdown(to date: Date, from now: Date = .now) -> String {
+        let minutes = max(1, Int(date.timeIntervalSince(now) / 60))
+        var parts = DateComponents()
+        parts.hour = minutes / 60
+        parts.minute = minutes % 60
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = minutes >= 60 ? [.hour, .minute] : [.minute]
+        return formatter.string(from: parts)?.replacingOccurrences(of: ",", with: "") ?? countdown(to: date, from: now)
     }
 }

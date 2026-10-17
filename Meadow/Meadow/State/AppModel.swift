@@ -129,6 +129,9 @@ final class AppModel {
         /// Plant the Music app's song where you hear it. Off until asked for,
         /// and only acted on with `showsAppleMusic` on. See `AutoPlantRule`.
         var autoPlant = false
+        /// Meadow+: auto-plant keeps going with Meadow closed, during an
+        /// auto-collect walk. On by default, as the beta always did.
+        var backgroundAutoPlant = true
         /// Where auto-plant never plants. Nil until set; Meadow has no other
         /// idea of where home is (`homePlace` is a feed room, not a spot).
         var autoPlantHome: AutoPlantRule.HomeZone?
@@ -169,6 +172,7 @@ final class AppModel {
             lastBufferExportAt   = value(.lastBufferExportAt, nil)
             mapCamera            = value(.mapCamera, nil)
             autoPlant            = value(.autoPlant, false)
+            backgroundAutoPlant  = value(.backgroundAutoPlant, true)
             autoPlantHome        = value(.autoPlantHome, nil)
             multiRustle          = value(.multiRustle, FeatureFlags.isDevelopment)
             // Reads the old key too, but defaults to the server either way:
@@ -222,6 +226,29 @@ final class AppModel {
     /// and RootView presents it — so a blocked action never has to know how
     /// the paywall is wired up.
     var paywall: PaywallReason?
+    /// The contextual mini paywalls (Figma 553:*), presented by RootView.
+    var miniPaywall: MiniPaywall?
+    /// The "Add the Meadow cover" card after My Meadow is first made,
+    /// presented by RootView.
+    var coverOffer: CoverOffer?
+    /// The plant-limit card, shown before song picking.
+    var plantLimitCard: PlantLimit?
+    /// Your Meadow+ membership from the server (`my_plus()`); nil until it
+    /// answers, or on a server without it.
+    var plus: PlusMembership?
+    /// The one-off celebration on screen (`PlusCelebrationView`).
+    var plusCelebration: PlusCelebration.Variant?
+    /// Settings › Developer › Preview paywalls: lets the paywalls open
+    /// before paid launch, for the owner and testers who are asked to look.
+    var previewingPaywalls = false
+    /// Developer: read your membership as free (or `MEADOW_PLUS_STATE`'s
+    /// state), to see the free and paid screens on a founding account.
+    var simulatedPlus: PlusMembership? = PlusMembership.simulated(ProcessInfo.processInfo.environment["MEADOW_PLUS_STATE"])
+
+    /// A seed opened from the feed, a profile or the inbox that has not been
+    /// revealed to you: the server sent it without its song (040), so it opens
+    /// as its mystery card rather than the player. RootView presents it.
+    var mysterySeed: MysteryOpening?
 
     /// Opens a seed in the player. Every surface calls this rather than
     /// presenting its own sheet, which is what makes the container feel like
@@ -232,10 +259,22 @@ final class AppModel {
         // has it nearby, take the map's exact point, so reach and collecting
         // are judged from where the seed really is, and its reveal.
         var seed = seed
-        if let near = nearbySeeds.first(where: { $0.id == seed.id }) {
+        let near = nearbySeeds.first(where: { $0.id == seed.id })
+        if let near {
             seed.latitude = near.latitude
             seed.longitude = near.longitude
             seed.isRevealedToMe = seed.isRevealedToMe || near.isRevealedToMe
+            // The map may have revealed it since this copy was fetched.
+            if seed.isTrackWithheld && !near.isTrackWithheld {
+                seed.track = near.track
+                seed.message = near.message
+            }
+        }
+        // No song to play: the mystery card, with directions only when the
+        // spot is the map's exact one (seed_cards rounds a stranger's).
+        guard !seed.isTrackWithheld else {
+            mysterySeed = MysteryOpening(seed: seed, hasExactSpot: near != nil)
+            return
         }
         seedPlayer.open(seed)
     }
@@ -280,7 +319,9 @@ final class AppModel {
     /// The Settings picker. Any option but Off asks for permission first.
     func setAppleMusicInPlayer(_ mode: AppleMusicInPlayer) async {
         guard mode != .off else { settings.appleMusicInPlayer = .off; return }
-        guard await SystemMusicNowPlaying.requestAuthorization() else {
+        let granted = await SystemMusicNowPlaying.requestAuthorization()
+        analytics.log(.appleMusicResult, ["granted": .bool(granted)])
+        guard granted else {
             settings.appleMusicInPlayer = .off
             toasts.error("Meadow can't see Apple Music. Allow Media & Apple Music for Meadow in iOS Settings.")
             return
@@ -361,64 +402,42 @@ final class AppModel {
         }
     }
 
-    /// The single entitlement check. Reads the live StoreKit entitlement, with
-    /// a debug override so premium paths stay testable before enrolment.
-    ///
-    /// Hard `false` for the whole of the free beta. Everyone is on the free
-    /// tier, which means the free limits are the real limits and the beta
-    /// actually measures them. See `BetaMode`.
+    /// The single entitlement check: the server's `my_plus()`, with StoreKit
+    /// as the fast local hint while a purchase is on its way to the server
+    /// (`PlusEntitlement`). Every beta account is a founding member there.
     var isPremium: Bool {
-        guard BetaMode.plusEnabled else { return false }
         #if DEBUG
-        return subscriptions.isSubscribed || settings.devPremiumOverride
-        #else
-        return subscriptions.isSubscribed
+        if settings.devPremiumOverride { return true }
         #endif
+        return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed)
     }
 
-    /// Writes the entitlement onto the account, so everybody else's copy of
-    /// this profile knows about it.
-    ///
-    /// Without this the server believed every account was free: `is_premium`
-    /// existed in the schema and was read by the client, but nothing ever wrote
-    /// it. The visible symptom was that the Meadow+ badge never appeared on
-    /// anybody's profile or posts — including a subscriber's own, as seen by
-    /// everyone else — because those copies are drawn from the server.
-    private func mirrorEntitlement(_ entitled: Bool) async {
-        // Nothing to mirror while the tier does not exist, and no reason to
-        // write a column the beta never reads.
-        guard BetaMode.plusEnabled else { return }
-        guard auth?.isSignedIn == true else { return }
-        // Nothing to say if the account already agrees. Skips a write on every
-        // launch, which is the common case.
-        guard me?.isPremium != entitled else { return }
-        do {
-            try await backend.setPremium(entitled)
-            me?.isPremium = entitled
-        } catch {
-            // Silent on purpose: this is bookkeeping the person did not ask
-            // for, and it retries on the next launch or entitlement change.
-            // A toast here would blame them for a network failure.
-        }
-    }
+    /// Whether a Meadow+ feature appears at all: always for a member, and for
+    /// everybody after paid launch (free then meets the lock). Free accounts
+    /// see no selling surface before launch.
+    var showsPaidFeatures: Bool { isPremium || BetaMode.showsPaidFeatures }
+
+    /// Whether the paywalls may open: after paid launch, or in a preview.
+    var sellsPlus: Bool { BetaMode.sellsSubscription || previewingPaywalls }
 
     func presentPaywall(_ reason: PaywallReason) {
         // The backstop. Paid surfaces are removed from the UI one by one, but
         // this is the only door onto the paywall, so closing it here means a
         // call site missed anywhere else still cannot put it on screen.
-        guard BetaMode.sellsSubscription else { return }
+        guard sellsPlus else { return }
         paywall = reason
+    }
+
+    /// The same door for the contextual sheets.
+    func presentMiniPaywall(_ kind: MiniPaywall) {
+        guard sellsPlus else { return }
+        miniPaywall = kind
     }
 
     /// Gate for a premium action: returns false and shows the paywall when the
     /// user isn't entitled.
     @discardableResult
     func requirePremium(_ reason: PaywallReason) -> Bool {
-        // In the beta the answer is always no, silently: the feature behind
-        // this gate is not in the build, so the action simply does not happen.
-        // Deliberately not an `assertionFailure` — a missed call site should
-        // decline, not crash the app it is meant to be protecting.
-        guard BetaMode.plusEnabled else { return false }
         guard isPremium else {
             presentPaywall(reason)
             return false
@@ -428,7 +447,24 @@ final class AppModel {
 
     // MARK: - State
 
-    private(set) var me: UserProfile?
+    private(set) var me: UserProfile? {
+        didSet {
+            // Signed out: a wait for someone else's account ends here.
+            if me == nil, oldValue != nil { pendingMemberCelebration = false }
+            guard me != nil, pendingMemberCelebration else { return }
+            pendingMemberCelebration = false
+            celebrate(.member)
+        }
+    }
+    /// A Meadow+ purchase whose celebration waits for the account id.
+    var pendingMemberCelebration = false
+    #if DEBUG
+    /// `adoptAccountForTesting`: the celebration ledger's key in tests.
+    var testAccountID: UUID?
+    #endif
+    /// Onboarding v3's seed that a plant could not send yet: shown on the
+    /// map as waiting, with a tap to try again (`AppModel+HeldSeed`).
+    var heldSeed: OnboardingV3HeldSeed?
     /// Every change reaches `markerBeats`, which plays it on the map.
     private(set) var nearbySeeds: [Seed] = [] {
         didSet {
@@ -471,10 +507,21 @@ final class AppModel {
     private var nearbyFetchCount = 0
     private var nearbyFailures = 0
     private var nearbyRetry: Task<Void, Never>?
+    @ObservationIgnored private var fixes = FixCoalescer<CLLocationCoordinate2D>()
+    /// The plant sheet open now, for the funnel. See `AppModel+Activation`.
+    @ObservationIgnored var plantFlow: PlantFlowVisit?
     private var bootstrapped = false
     private var communityTimer: Timer?
 
     // MARK: - Init
+
+    #if DEBUG
+    /// Running inside an XCTest host.
+    static var isUnderTest: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
+    #endif
 
     init() {
         var loadedSettings: Settings
@@ -486,10 +533,13 @@ final class AppModel {
         }
         #if DEBUG
         // Testers walk signup here; on the server its last step creates a real account.
-        if Autopilot.scene == .onboarding {
+        if Autopilot.scene == .onboarding || Autopilot.scene == .onboardingV3 {
             loadedSettings.hasOnboarded = false
             loadedSettings.usesMeadowServer = false
         }
+        // Under XCTest (the test host and every AppModel a test builds) the
+        // app stays on the demo world: no test may reach the real server.
+        if Self.isUnderTest { loadedSettings.usesMeadowServer = false }
         #endif
         settings = loadedSettings
 
@@ -498,7 +548,10 @@ final class AppModel {
         // app offline or against a server mid-migration — but a shipped build
         // quietly serving invented seeds and invented walking history would be
         // worse than one that fails loudly.
-        let wantsServer = FeatureFlags.backendSwitch ? loadedSettings.usesMeadowServer : true
+        var wantsServer = FeatureFlags.backendSwitch ? loadedSettings.usesMeadowServer : true
+        #if DEBUG
+        if Self.isUnderTest { wantsServer = false }
+        #endif
 
         let resolvedBackend: MeadowBackend
         // Held in a local as well as on `self`: the analytics sink below is
@@ -665,33 +718,41 @@ final class AppModel {
         simulateAutoPlantIfAsked()
         showDebugToastsIfAsked()
         if let screen = Self.debugScreen { selectedTab = screen == "garden" ? .garden : .profile }
+        openDebugPaywallIfAsked()
         #endif
 
-        analytics.startSession()
-        analytics.log(.appOpened)
-        analytics.start()
+        location.onPrompt = { [weak self] level, granted in
+            guard let self else { return }
+            if let granted {
+                analytics.log(.locationResult, ["level": .string(level), "granted": .bool(granted)])
+            } else {
+                analytics.log(.locationPromptShown, ["level": .string(level)])
+            }
+        }
 
         // A stored session has to be revalidated before anything reads data.
         await auth?.restore()
+        // After the restore, so the launch's own events carry the account
+        // (they arrived with no user id before, and could not be joined).
         analytics.userID = auth?.userID
+        analytics.startSession()
+        analytics.log(.appOpened)
+        analytics.start()
+        // A session that survived a reinstall (the Keychain outlives
+        // UserDefaults) arrives with `hasOnboarded` false. Ask the account,
+        // not the device, before choosing a screen.
+        if auth?.isSignedIn == true && !settings.hasOnboarded {
+            await reloadProfile()
+            _ = gateSignedInAccount()
+        }
         // Only now does the app know which of the two screens is right. On a
         // fresh install `restore()` returns immediately, so this costs a
         // single frame rather than a visible wait.
         isRestoringSession = false
 
-        // Every later entitlement change — a renewal, a lapse, a purchase made
-        // on another device — arrives through the StoreKit listener and lands
-        // here, so the account follows the subscription without the person
-        // having to open the paywall again.
-        //
-        // Skipped entirely for the free beta: no product fetch, no entitlement
-        // listener, no purchase path anywhere in the process.
-        if BetaMode.plusEnabled {
-            subscriptions.onEntitlementChange = { [weak self] entitled in
-                Task { await self?.mirrorEntitlement(entitled) }
-            }
-            await subscriptions.load()
-        }
+        // StoreKit only starts once Meadow+ is on sale: before that a build
+        // fetches no products and holds no transaction listener.
+        if BetaMode.sellsSubscription { startStore() }
 
         // Don't ask for location over the sign-in screen: a permission prompt
         // with no context behind it is the one most people decline. It's
@@ -702,14 +763,11 @@ final class AppModel {
         }
         await reloadProfile()
         await refreshPushRegistration()
-        // After the profile, not before: `load()` only fires the callback on a
-        // *change*, and a relaunch starts from `false`, so a subscriber who was
-        // already entitled would never write it. Reconciled explicitly — and it
-        // needs `me` loaded to know whether the account already agrees.
-        await mirrorEntitlement(isPremium)
+        await refreshPlus()
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
+        Task { await nudgeIfOutdated() }
 
         // The demo world is planted around the *first GPS fix* (see
         // handleLocationChange). If no fix arrives — permission denied,
@@ -724,8 +782,32 @@ final class AppModel {
         }
     }
 
-    /// Called whenever the user's position changes (GPS or simulator).
+    /// The app came back to the foreground. A token that lapsed while it was
+    /// away is replaced before the first request rather than by its 401, and
+    /// a session the server has ended signs the person out here, once,
+    /// instead of failing every screen with an error.
+    func didBecomeActive() async {
+        guard let auth, auth.isSignedIn else { return }
+        await auth.restore()
+        if !auth.isSignedIn { forgetAccount(); return }
+        // A renewal, lapse or refund may have reached the server meanwhile,
+        // and StoreKit's local hint may have lapsed while the app slept.
+        if subscriptions.isStarted { await subscriptions.refreshEntitlement() }
+        await refreshPlus()
+    }
+
+    /// Called whenever the user's position changes (GPS or simulator). One
+    /// pass at a time, from the newest fix (`FixCoalescer`).
     func handleLocationChange(_ coordinate: CLLocationCoordinate2D) async {
+        guard fixes.arrive(coordinate) else { return }
+        var fix: CLLocationCoordinate2D? = coordinate
+        while let next = fix {
+            await handleFix(next)
+            fix = fixes.finished()
+        }
+    }
+
+    private func handleFix(_ coordinate: CLLocationCoordinate2D) async {
         // First, so a session past its end time never collects one more seed.
         collectSession.checkExpiry()
         if !bootstrapped {
@@ -804,7 +886,9 @@ final class AppModel {
             if let here = location.currentCoordinate {
                 nearbySeeds = NearbyRefetch.keptAfterFailure(nearbySeeds, at: here)
             }
-            if nearbyFailures == 0 { toasts.error(error.localizedDescription) }
+            // Pace refusals (MW429, MW430) are the app asking too fast, not
+            // something the person can act on: retried quietly.
+            if nearbyFailures == 0, !PositionBudget.isPaceRefusal(error) { toasts.error(error.localizedDescription) }
             nearbyFailures += 1
             scheduleNearbyRetry()
             return
@@ -905,6 +989,8 @@ final class AppModel {
         }
     }
 
+    /// Seeds left to plant now (this week's and today's allowance, whichever
+    /// is lower), or `nil` for a member or while limits are off.
     var remainingDropsThisWeek: Int? {
         isPremium ? nil : allowance.remaining
     }
@@ -919,33 +1005,49 @@ final class AppModel {
 
     /// `announce: false` skips the planted toast, for a caller with its own
     /// (auto-plant's, which carries Undo).
-    func plantSeed(track: MusicTrack, message: String?, announce: Bool = true) async -> PlantOutcome {
+    func plantSeed(track: MusicTrack, message: String?, announce: Bool = true, auto: Bool = false) async -> PlantOutcome {
         guard let coordinate = location.actionableCoordinate else {
             if location.currentCoordinate != nil && !location.isPrecise {
                 return .failed("Turn on Precise Location for Meadow in Settings to plant right where you are.")
             }
             return .failed("Waiting for an accurate location fix. Try again in a moment.")
         }
+        return await plantSeed(track: track, message: message, at: coordinate, announce: announce, auto: auto)
+    }
+
+    /// Plants at a chosen spot rather than the current fix: onboarding v3's
+    /// held seed, planted where the guest stood (or moved the pin to) once
+    /// the account exists.
+    func plantSeed(track: MusicTrack, message: String?, at coordinate: CLLocationCoordinate2D,
+                   announce: Bool = true, auto: Bool = false) async -> PlantOutcome {
         if let remaining = remainingDropsThisWeek, remaining <= 0 {
             analytics.log(.plantBlockedNoDrops)
-            return .failed("That's all \(allowance.weeklyLimit ?? 0) of your seeds for this week. They come back Monday.")
+            return .failed(PlantingAllowance.outOfSeedsMessage)
         }
+        let wasFirst = isFirstPlant
         do {
             let lifetime = isPremium ? GameRules.premiumSeedLifetime : GameRules.freeSeedLifetime
-            let seed = try await backend.plantSeed(
-                track: track, message: message,
-                at: WriteLocation(latitude: coordinate.latitude,
-                                  longitude: coordinate.longitude,
-                                  places: placeChain),
-                lifetime: lifetime)
+            let spot = WriteLocation(latitude: coordinate.latitude,
+                                     longitude: coordinate.longitude,
+                                     places: placeChain)
+            let seed = auto
+                ? try await backend.autoPlantSeed(track: track, at: spot, lifetime: lifetime)
+                : try await backend.plantSeed(track: track, message: message, at: spot, lifetime: lifetime)
             // Your own plant lands with a haptic; auto-plant's (`announce` off) quietly.
             markerBeats.expectPlant(seed.id, haptic: announce)
             nearbySeeds.append(seed)
             plantedSeeds.insert(seed, at: 0)
             allowance.used += 1
+            logPlanted(wasFirst: wasFirst, announce: announce)
             if announce { toasts.show("Planted “\(track.title)” right here 🌱", symbol: "leaf.circle.fill") }
             refreshQuests()
             return .planted
+        } catch BackendError.constraint(let code, let message)
+                    where code == MeadowPlusContract.weeklyLimitCode || code == MeadowPlusContract.dailyLimitCode {
+            // The server counted differently (another device, auto-plant):
+            // take its numbers, so the next tap shows the limit card first.
+            await refreshWeeklyCounters()
+            return .failed(message)
         } catch {
             return .failed(error.localizedDescription)
         }
@@ -998,11 +1100,11 @@ final class AppModel {
         case .tooFar(let metres):
             // The measurement is already in hand — saying how far beats
             // repeating the radius at somebody who can see they are not there.
-            toasts.show("\(metres.walkLabel) away — get within \(Int(GameRules.collectRadius))m to collect.",
+            toasts.show("\(metres.walkLabel) away. Get within \(Int(GameRules.collectRadius))m to collect.",
                         symbol: "figure.walk")
             return .tooFar
         case .locationUnknown:
-            toasts.show("Finding you first — hang on.", symbol: "location.slash")
+            toasts.show("Finding you first, hang on.", symbol: "location.slash")
             return .locationUnknown
         case .expired:
             toasts.show("That seed has expired.", symbol: "clock.badge.xmark")
@@ -1014,11 +1116,12 @@ final class AppModel {
         }
     }
 
-    private func performCollect(_ seed: Seed) async -> CollectResult {
+    private func performCollect(_ seed: Seed, auto: Bool = false) async -> CollectResult {
         do {
             guard let coordinate = location.actionableCoordinate else { return .locationUnknown }
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
             if result == .collected {
+                analytics.log(.seedCollected, ["auto": .bool(auto)])
                 markCollected(seed.id)
                 await refreshNearestSeed(around: coordinate)
                 collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
@@ -1033,7 +1136,9 @@ final class AppModel {
             // `.failed`, not `.tooFar`: the write broke, which says nothing
             // about where the person is standing.
             markerBeats.collectFailed(seed.id)
-            toasts.error(error.localizedDescription)
+            // Auto-collect asks again on the next fix; a pace refusal there
+            // is not news to anyone.
+            if !(auto && PositionBudget.isPaceRefusal(error)) { toasts.error(error.localizedDescription) }
             return .failed
         }
     }
@@ -1068,7 +1173,7 @@ final class AppModel {
             $0.visibility(viewer: viewer) == .revealed && $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
         for seed in candidates {
-            _ = await performCollect(seed)
+            _ = await performCollect(seed, auto: true)
         }
     }
 
@@ -1182,6 +1287,8 @@ final class AppModel {
         }
         await reloadProfile()
         await applyPendingDraft()
+        // A guest's seed from onboarding v3, held through email confirmation.
+        await plantHeldSeed()
         await loadGarden()
         await refreshWeeklyCounters()
         await refreshNearby(force: true)
@@ -1227,6 +1334,7 @@ final class AppModel {
             try await backend.updateProfile(profile)
             me = profile
             PendingProfileDraft.clear()
+            if let attribution = draft.attribution { await applySignupAttribution(attribution) }
         } catch {
             // Kept for the next launch. A handle collision is the likely cause
             // and it is recoverable in Edit Profile, so this must not become a
@@ -1301,9 +1409,29 @@ final class AppModel {
     func finishOnboarding() {
         selectedTab = .explore
         settings.hasOnboarded = true
+        // A replay that never reached the flow must not resurface later.
+        OnboardingV3Flag.clearReplay()
+    }
+
+    /// After a restore or a sign-in (with `me` already reloaded): a returning
+    /// account goes straight into the app, whatever this device remembers.
+    @discardableResult
+    func gateSignedInAccount() -> OnboardingGate.Decision {
+        let decision = OnboardingGate.decide(
+            isSignedIn: auth?.isSignedIn == true, profile: me,
+            hasOnboarded: settings.hasOnboarded,
+            replayRequested: OnboardingV3Flag.isReplayPending)
+        if decision == .app && !settings.hasOnboarded { finishOnboarding() }
+        return decision
     }
 
     // MARK: - Profile
+
+    /// Your membership, and the badge your own profile row carries with it.
+    func applyPlus(_ membership: PlusMembership) {
+        plus = membership
+        me?.plusBadge = membership.badge()
+    }
 
     func reloadProfile() async {
         // Only overwrite on success. This used to be `me = try?`, which meant a
@@ -1333,17 +1461,28 @@ final class AppModel {
 
     // MARK: - Marker skins
 
-    /// The marker skins you own, from `refreshOwnedMarkerSkins`.
-    private(set) var ownedMarkerSkins: Set<MarkerSkin> = []
+    /// The marker skins the server says you own, from `refreshOwnedMarkerSkins`.
+    private(set) var serverOwnedMarkerSkins: Set<MarkerSkin> = []
+
+    /// The marker skins you own. The Meadow+ ones ("Part of Meadow+") belong
+    /// to membership: a member (Founding or paid) owns them whether or not
+    /// the server lists them yet, and nobody else does even if it still does.
+    var ownedMarkerSkins: Set<MarkerSkin> {
+        MarkerSkinCatalog.owned(serverOwnedMarkerSkins, isMember: isPremium)
+    }
 
     func refreshOwnedMarkerSkins() async throws {
-        ownedMarkerSkins = try await backend.ownedMarkerSkins()
+        serverOwnedMarkerSkins = try await backend.ownedMarkerSkins()
     }
 
     /// Equips a skin and shape. Optimistic: your profile and your seeds on the
     /// map change at once, and roll back with a toast if the server refuses.
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async {
         guard let previous = me else { return }
+        guard ownedMarkerSkins.contains(skin) || skin == previous.markerSkin else {
+            presentMiniPaywall(.seasonSkin(skin))
+            return
+        }
         apply(skin: skin, shape: shape)
         do {
             try await backend.equipMarkerSkin(skin, shape: shape)
@@ -1367,7 +1506,7 @@ final class AppModel {
 
     func setProvider(_ kind: MusicProviderKind) {
         guard kind.isAvailable else {
-            toasts.show("\(kind.displayName) support is on the roadmap — payloads are already compatible.", symbol: "hourglass")
+            toasts.show("\(kind.displayName) support is on the roadmap, and payloads are already compatible.", symbol: "hourglass")
             return
         }
         settings.provider = kind
@@ -1387,7 +1526,7 @@ final class AppModel {
             toasts.show("Collect some seeds first 🌱", symbol: "basket")
             return
         }
-        let name = "Meadow — Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
+        let name = "Meadow Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
         do {
             let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, to: .newPlaylist(name: name))
             toasts.show("Added \(summary.added) songs to “\(summary.playlistName)” in Apple Music", symbol: "music.note.list")

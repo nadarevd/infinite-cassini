@@ -6,13 +6,21 @@ import UIKit
 extension AppModel {
 
     /// Whether this account may use auto-plant. The server's word on the
-    /// account, not `isPremium`, which is hard false for the whole free beta.
-    /// Every account made before 2026-11-04 is premium on the server (026).
+    /// account as well as `isPremium` (server membership or StoreKit), since
+    /// every account made before paid launch is premium on the server (026,
+    /// 038: `meadow_paid_launch_date()`, unset until the owner names the day).
     var canAutoPlant: Bool {
         #if DEBUG
         if settings.devPremiumOverride { return true }
         #endif
-        return me?.isPremium == true
+        // After paid launch everyone may, in the foreground: the free 3 a
+        // week are the server's to count.
+        return BetaMode.paidLaunch || isPremium || me?.isPremium == true
+    }
+
+    /// Background auto-plant is Meadow+, and its own switch.
+    var plantsInBackground: Bool {
+        settings.backgroundAutoPlant && (isPremium || (!BetaMode.paidLaunch && me?.isPremium == true))
     }
 
     /// The settings switch. Turning it on turns the Music app integration on
@@ -43,7 +51,9 @@ extension AppModel {
         var conditions = AutoPlantRule.Conditions(enabled: settings.autoPlant && settings.showsAppleMusic,
                                                   showsAppleMusic: systemMusic.isRunning,
                                                   isPremium: canAutoPlant, isForeground: foreground,
-                                                  isCollecting: collectSession.isRunning)
+                                                  isCollecting: collectSession.isRunning,
+                                                  plantsInBackground: plantsInBackground,
+                                                  backgroundPlantsToday: autoPlanter.backgroundPlants())
         #if DEBUG
         if let simulated = autoPlanter.simulatedListening {
             listening = simulated()
@@ -68,7 +78,8 @@ extension AppModel {
         guard let storeID = song.storeID else { return }
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
         // Quiet: the receipt below replaces the generic planted toast.
-        guard await plantSeed(track: track, message: nil, announce: false) == .planted else { return }
+        guard await plantSeed(track: track, message: nil, announce: false, auto: true) == .planted else { return }
+        if inBackground { autoPlanter.countBackgroundPlant() }
         let seed = plantedSeeds.first { $0.track.providerTrackID == storeID }
         announceAutoPlant(AutoPlanter.Planted(seedID: seed?.id, title: song.title, artist: song.artist,
                                               inBackground: inBackground))
@@ -93,8 +104,9 @@ extension AppModel {
     }
 
     #if DEBUG
-    /// `MEADOW_SCREEN=settings|settings-bottom|zone` opens Settings (and the
-    /// no-plant zone) from Profile, `garden` opens the Garden, and `MEADOW_TOAST=autoplant|cover|first|denied` raises
+    /// `MEADOW_SCREEN=settings|settings-bottom|settings-invite|zone` opens Settings
+    /// (and the invite sheet or the no-plant zone) from Profile, `signup-<step>`
+    /// starts the onboarding scene on that step, `garden` opens the Garden, and `MEADOW_TOAST=autoplant|cover|first|denied` raises
     /// that toast every 7 s, for screenshots. Debug builds only.
     static let debugScreen = ProcessInfo.processInfo.environment["MEADOW_SCREEN"]
 

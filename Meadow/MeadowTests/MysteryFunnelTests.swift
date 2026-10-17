@@ -90,6 +90,58 @@ final class MysteryFunnelTests: XCTestCase {
         check(!legacy.isRevealedToMe && !legacy.isTrackWithheld, "an old server's row has its song but no flag")
     }
 
+    // MARK: - Seed cards (040)
+
+    /// seed_cards from 040 on: a stranger's unrevealed seed has every song
+    /// field null and is_revealed false, which must decode as a mystery.
+    func testASeedCardWithoutItsSongDecodesAsAMystery() throws {
+        let json = """
+        {"id":"\(UUID().uuidString)","user_id":"\(UUID().uuidString)","provider":null,"provider_track_id":null,
+         "track_name":null,"artist_name":null,"album_name":null,"album_art_url":null,"preview_url":null,
+         "genre":null,"message":null,"lat":43.66,"lng":-79.38,"place_name":"Kensington",
+         "created_at":"2026-10-01T12:00:00Z","expires_at":"2026-10-08T12:00:00Z",
+         "deleted_author_tag":null,"is_revealed":false}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let card = try decoder.decode(PostgRESTBackend.SeedRow.self, from: Data(json.utf8)).asSeed()
+        check(card.isTrackWithheld && card.visibility(viewer: me) == .mystery, "no song: a mystery")
+        check(card.track.previewURL == nil && card.track.artworkURL == nil && card.message == nil, "nothing to play or show")
+    }
+
+    func testAMysteryFromTheFeedOpensItsCardNotThePlayer() {
+        let model = AppModel()
+        let mystery = seed(north: 2_000)
+        model.open(mystery)
+        check(model.seedPlayer.seed == nil, "the player does not open")
+        check(model.mysterySeed?.seed.id == mystery.id, "the mystery card does")
+        check(model.mysterySeed?.hasExactSpot == false, "a rounded spot gives no directions")
+    }
+
+    func testSharingAMysteryNamesNoSong() {
+        let mystery = seed(north: 2_000)
+        let activity = Activity(id: mystery.id,
+                                actor: ActivityActor(id: UUID(), displayName: "Ana", handle: "ana", avatarURL: nil,
+                                                     isPremium: false, isCurator: false, isOfficial: false, badgeTier: nil),
+                                createdAt: now, payload: .planted(mystery), counts: .init(likes: 0, comments: 0, reposts: 0),
+                                placeName: nil, isLikedByMe: false, isRepostedByMe: false, isPinned: false)
+        check(!activity.shareText.contains(MusicTrack.withheld.title) && !activity.shareText.contains("Get closer"),
+              "no placeholder song in the share")
+    }
+
+    func testTheDemoFeedAndProfilesHideUnrevealedSongs() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("cards-\(UUID().uuidString).json")
+        let backend = MockBackend(fileURL: file)
+        await backend.bootstrap(around: home, places: [])
+        let viewer = backend.currentUserID
+        let page = try await backend.activityFeed(scope: .place, place: nil, after: nil, limit: 200)
+        for item in page.items {
+            guard case .planted(let seed) = item.payload else { continue }
+            let known = seed.planterID == viewer || seed.isCollectedByMe || seed.isRevealedToMe
+            check(known != seed.isTrackWithheld, "a feed seed carries its song exactly when it is known")
+        }
+    }
+
     // MARK: - Guards
 
     func testAMysteryNeverReachesThePlayer() {

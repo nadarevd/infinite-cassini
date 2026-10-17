@@ -21,20 +21,32 @@ final class PostgRESTBackend: MeadowBackend {
     /// rest of the session goes straight to the old `nearby_seeds`.
     var lacksMysteryFunnel = false
     var mapsMysteries: Bool { !lacksMysteryFunnel }
+    /// Spent by every RPC that runs `meadow_check_position`; see `PositionBudget`.
+    private var positionBudget = PositionBudget()
 
     /// Stand-in id while signed out. Nothing writable accepts it — RLS compares
     /// the JWT's `sub` claim, and an anonymous request carries none.
     private static let anonymousID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
-    init(auth: any MeadowAuth) throws {
+    /// `network` is a parameter so tests can answer requests themselves.
+    init(auth: any MeadowAuth, network: URLSession = PostgRESTBackend.network) throws {
         guard APIConfig.isConfigured, let url = URL(string: APIConfig.apiURL) else {
             throw BackendError.notConfigured(
                 "No backend configured. Fill in APIConfig in MeadowAuth.swift, then deploy services/meadow on the server.")
         }
         baseURL = url
         self.auth = auth
+        self.network = network
 
-        decoder = JSONDecoder()
+        decoder = Self.serverDecoder()
+        encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+    }
+
+    /// Postgres timestamps, with or without fractional seconds. Shared with
+    /// the auth service's Meadow+ sync, which answers the same row.
+    nonisolated static func serverDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { d in
             let raw = try d.singleValueContainer().decode(String.self)
             let formatter = ISO8601DateFormatter()
@@ -43,8 +55,7 @@ final class PostgRESTBackend: MeadowBackend {
             formatter.formatOptions = [.withInternetDateTime]
             return formatter.date(from: raw) ?? .now
         }
-        encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        return decoder
     }
 
     // MARK: - HTTP plumbing
@@ -53,7 +64,9 @@ final class PostgRESTBackend: MeadowBackend {
     /// shares a parent domain with the auth service, so a session cookie set by
     /// one would be replayed by the other. Authentication here is the JWT in the
     /// Authorization header and nothing else.
-    private static let network: URLSession = {
+    private let network: URLSession
+
+    nonisolated static let network: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -90,19 +103,32 @@ final class PostgRESTBackend: MeadowBackend {
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
 
-        // Signed-out reads still work: PostgREST falls back to the `anon` role,
-        // which RLS limits to public content.
-        if let token = try? await auth.postgrestToken() {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
+        let positionUse = PositionBudget.Use(path: path)
+        if let positionUse, !positionBudget.take(positionUse) { throw PositionBudget.refusal }
 
-        let (data, response) = try await Self.network.data(for: request)
+        // Signed-out reads still work: PostgREST falls back to the `anon` role,
+        // which RLS limits to public content. Signed in, never anonymous, and
+        // an expired token is replaced and the request sent once more.
+        let auth = auth, network = network
+        let (data, response) = try await AuthorizedRequest.send(
+            signedIn: auth.isSignedIn,
+            token: { fresh in
+                if fresh { auth.invalidateToken() }
+                return try await auth.postgrestToken()
+            },
+            attempt: { bearer in
+                var attempt = request
+                if let bearer { attempt.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+                let (data, response) = try await network.data(for: attempt)
+                return ((data, response), (response as? HTTPURLResponse)?.statusCode ?? 0)
+            })
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = (json?["message"] as? String)
                 ?? String(data: data, encoding: .utf8)
                 ?? "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"
             let code = json?["code"] as? String
+            if positionUse != nil, let code { positionBudget.refused(code: code) }
             let message = Self.humanReadable(detail, code: code)
             // The code travels beside the message rather than inside it, so
             // callers that need to recognise a specific constraint still can.
@@ -111,7 +137,13 @@ final class PostgRESTBackend: MeadowBackend {
             }
             throw BackendError.network(message)
         }
+        if positionUse != nil { positionBudget.answered() }
         return (data, http)
+    }
+
+    private static func paceMessage(_ code: String) -> String {
+        code == "MW430" ? "Your location jumped. Give it a moment and try again."
+                        : "Slow down a little. Try again in a few minutes."
     }
 
     /// Turns the database's own words into somebody's.
@@ -267,6 +299,9 @@ final class PostgRESTBackend: MeadowBackend {
         // 028. Absent on an older server, so optional like the rest.
         var quest_level: Int?
         var quest_badge_tier: String?
+        /// Meadow+ (042): null when free or hidden; `quest_badge_tier`
+        /// follows it, except on your own row.
+        var badge_kind: String?
 
         func asProfile() -> UserProfile {
             var profile = UserProfile(
@@ -291,6 +326,7 @@ final class PostgRESTBackend: MeadowBackend {
                 seedsCollected: seeds_collected ?? 0)
             profile.questLevel = quest_level
             profile.questBadge = quest_badge_tier.flatMap(RankTier.init(rawValue:))
+            profile.plusBadge = badge_kind.flatMap(PlusBadgeKind.init(rawValue:))
             return profile
         }
     }
@@ -307,6 +343,8 @@ final class PostgRESTBackend: MeadowBackend {
         var created_at: Date
         var author_is_curator: Bool?
         var author_is_official: Bool?
+        var author_badge_kind: String?
+        var author_badge_tier: String?
 
         func asComment() -> SeedComment {
             SeedComment(
@@ -320,25 +358,20 @@ final class PostgRESTBackend: MeadowBackend {
                 authorAvatarURL: author_avatar_url.flatMap(URL.init(string:)),
                 text: text, createdAt: created_at,
                 authorIsCurator: author_is_curator ?? false,
-                authorIsOfficial: author_is_official ?? false)
+                authorIsOfficial: author_is_official ?? false,
+                authorPlusBadge: author_badge_kind.flatMap(PlusBadgeKind.init(rawValue:)),
+                authorBadgeTier: author_badge_tier.flatMap(RankTier.init(rawValue:)))
         }
     }
 
     // MARK: - MeadowBackend
 
-    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async {
-        // Ensure a profile row exists for this device identity.
-        let payload: [String: Any] = [
-            "id": currentUserID.uuidString,
-            "handle": "wanderer-\(currentUserID.uuidString.prefix(4).lowercased())",
-            "display_name": "Wanderer",
-        ]
-        if let body = try? JSONSerialization.data(withJSONObject: payload) {
-            _ = try? await request("profiles", method: "POST",
-                                   query: [URLQueryItem(name: "on_conflict", value: "id")],
-                                   body: body)
-        }
-    }
+    /// Nothing to do: the auth service makes the profile row when the account
+    /// is created (`auth.js`, `on conflict (id) do nothing`), and it is the
+    /// only writer. This used to insert one too, on every launch, which the
+    /// server refused as a duplicate key when signed in and by RLS when
+    /// signed out (17 and 26 refusals in the audit of 2026-10-15).
+    func bootstrap(around coordinate: CLLocationCoordinate2D?, places: [Place]) async {}
 
     /// The pre-036 read, for a server without `nearby_seeds_v3`: the caller
     /// comes from the JWT, songs are withheld beyond 80 m and the radius is
@@ -364,6 +397,19 @@ final class PostgRESTBackend: MeadowBackend {
     /// `lifetime` argument is only the mock backend's. Out of seeds arrives as
     /// MW004, with the server's own message.
     func plantSeed(track: MusicTrack, message: String?, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed {
+        try await plant("plant_seed", track: track, message: message, at: location)
+    }
+
+    /// A server without 042 has no `auto_plant_seed`: plant the old way.
+    func autoPlantSeed(track: MusicTrack, at location: WriteLocation, lifetime: TimeInterval) async throws -> Seed {
+        do {
+            return try await plant(MeadowPlusContract.autoPlant, track: track, message: nil, at: location)
+        } catch BackendError.constraint(let code, _) where Self.missingFunctionCodes.contains(code) {
+            return try await plant("plant_seed", track: track, message: nil, at: location)
+        }
+    }
+
+    private func plant(_ function: String, track: MusicTrack, message: String?, at location: WriteLocation) async throws -> Seed {
         let params: [String: Any] = [
             "provider": track.provider.rawValue,
             "provider_track_id": track.providerTrackID,
@@ -381,7 +427,7 @@ final class PostgRESTBackend: MeadowBackend {
             "place_ids": location.placeIDs,
             "place_name": location.placeName as Any,
         ]
-        let row: SeedRow = try await rpc("plant_seed", params: params)
+        let row: SeedRow = try await rpc(function, params: params)
         return row.asSeed()
     }
 
@@ -404,6 +450,8 @@ final class PostgRESTBackend: MeadowBackend {
             case "MW003": return .ownSeed
             case "23505": return .alreadyCollected // unique(user_id, seed_id)
             case "P0002": throw BackendError.notFound
+            // The server's own words say to wait, which is the useful part.
+            case "MW429", "MW430": throw BackendError.constraint(code: code, message: Self.paceMessage(code))
             default:      throw BackendError.constraint(code: code, message: "Couldn't collect that seed.")
             }
         }
@@ -614,6 +662,8 @@ final class PostgRESTBackend: MeadowBackend {
         var created_at: Date
         var author_is_curator: Bool?
         var author_is_official: Bool?
+        var author_badge_kind: String?
+        var author_badge_tier: String?
 
         func asComment() -> SeedComment {
             SeedComment(
@@ -623,7 +673,9 @@ final class PostgRESTBackend: MeadowBackend {
                 authorAvatarURL: author_avatar_url.flatMap(URL.init(string:)),
                 text: text, createdAt: created_at,
                 authorIsCurator: author_is_curator ?? false,
-                authorIsOfficial: author_is_official ?? false)
+                authorIsOfficial: author_is_official ?? false,
+                authorPlusBadge: author_badge_kind.flatMap(PlusBadgeKind.init(rawValue:)),
+                authorBadgeTier: author_badge_tier.flatMap(RankTier.init(rawValue:)))
         }
     }
 
@@ -720,6 +772,8 @@ final class PostgRESTBackend: MeadowBackend {
         var actor_is_official: Bool?
         var is_pinned: Bool?
         var actor_badge_tier: String?
+        /// The actor's Meadow+ badge (042); null when free or hidden.
+        var badge_kind: String?
 
         struct MediaRow: Decodable {
             var id: UUID
@@ -757,7 +811,8 @@ final class PostgRESTBackend: MeadowBackend {
                                      isPremium: actor_is_premium ?? false,
                                      isCurator: actor_is_curator ?? false,
                                      isOfficial: actor_is_official ?? false,
-                                     badgeTier: actor_badge_tier.flatMap(RankTier.init(rawValue:))),
+                                     badgeTier: actor_badge_tier.flatMap(RankTier.init(rawValue:)),
+                                     plusBadge: badge_kind.flatMap(PlusBadgeKind.init(rawValue:))),
                 createdAt: created_at,
                 payload: payload,
                 counts: .init(likes: like_count, comments: comment_count, reposts: repost_count),
@@ -1334,15 +1389,31 @@ final class PostgRESTBackend: MeadowBackend {
         return rows.isEmpty
     }
 
-    func setPremium(_ premium: Bool) async throws {
-        // RLS limits the write to the caller's own row, so the worst a forged
-        // claim buys is a badge. Receipt validation on the server is the
-        // rigorous version and belongs with App Store Server Notifications;
-        // until the tier is worth defending, this is the honest trade.
-        let body = try JSONSerialization.data(withJSONObject: ["is_premium": premium])
-        _ = try await request("profiles", method: "PATCH",
-                              query: [URLQueryItem(name: "id", value: "eq.\(currentUserID.uuidString)")],
-                              body: body)
+    // MARK: - Meadow+ (`MeadowPlusContract`)
+
+    func myPlus() async throws -> PlusMembership {
+        do {
+            let rows: [PlusMembership] = try await rpc(MeadowPlusContract.myPlus, body: NoParams())
+            return rows.first ?? .free
+        } catch BackendError.constraint(let code, _) where Self.missingFunctionCodes.contains(code) {
+            throw MeadowBackendError.unsupported(MeadowPlusContract.myPlus)
+        }
+    }
+
+    func setShowBadges(_ show: Bool) async throws {
+        struct Body: Encodable { var show: Bool }
+        do {
+            _ = try await request("rpc/\(MeadowPlusContract.setShowBadges)", method: "POST",
+                                  body: try JSONEncoder().encode(Body(show: show)))
+        } catch BackendError.constraint(let code, _) where Self.missingFunctionCodes.contains(code) {
+            throw MeadowBackendError.unsupported(MeadowPlusContract.setShowBadges)
+        }
+    }
+
+    /// Not PostgREST: the auth service holds Apple's root certificate and the
+    /// write to `profiles.plus_status`, which no client role may touch.
+    func syncPlusTransaction(jws: String) async throws -> PlusMembership {
+        try await auth.syncPlus(jws: jws)
     }
 
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile] {
@@ -1464,6 +1535,7 @@ private struct NotificationRow: Decodable {
         var display_name: String
         var handle: String
         var avatar_url: URL?
+        var badge_kind: String?
     }
 
     /// Nil for a row this build does not understand — a server that learns a
@@ -1476,7 +1548,8 @@ private struct NotificationRow: Decodable {
             subject: subject,
             actors: actors.map {
                 ActivityActor(id: $0.id, displayName: $0.display_name,
-                              handle: $0.handle, avatarURL: $0.avatar_url)
+                              handle: $0.handle, avatarURL: $0.avatar_url,
+                              plusBadge: $0.badge_kind.flatMap(PlusBadgeKind.init(rawValue:)))
             },
             actorCount: actor_count,
             lastEventAt: last_event_at,

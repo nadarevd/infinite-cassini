@@ -42,11 +42,17 @@ final class MockBackend: MeadowBackend {
         var notifications: [MeadowNotification] = []
         /// Your quest XP, claims and skins (028's ledger, kept locally).
         var questLedger = QuestLedger()
+        /// Meadow+ in the demo world: nil is the founding default.
+        var plus: PlusMembership?
+        var plusShowBadges = true
         var worldSeeded = false
         /// Skins granted beyond the free ones (029's `user_marker_skins`).
         var myMarkerSkins: Set<MarkerSkin> = []
         /// Seeds you revealed (036's `seed_reveals`): they keep their song at any distance.
         var myReveals: Set<UUID> = []
+        // Growth attribution (037), kept the way the server does.
+        var signupSource: HeardFrom?
+        var referredBy: UUID?
 
         init(me: UserProfile, profiles: [UserProfile], seeds: [Seed], comments: [SeedComment]) {
             self.me = me
@@ -83,9 +89,13 @@ final class MockBackend: MeadowBackend {
             pinnedPosts   = value(.pinnedPosts, [:])
             notifications = value(.notifications, [])
             questLedger   = value(.questLedger, QuestLedger())
+            plus          = value(.plus, nil)
+            plusShowBadges = value(.plusShowBadges, true)
             worldSeeded   = value(.worldSeeded, false)
             myMarkerSkins = value(.myMarkerSkins, [])
             myReveals     = value(.myReveals, [])
+            signupSource  = value(.signupSource, nil)
+            referredBy    = value(.referredBy, nil)
         }
     }
 
@@ -270,6 +280,13 @@ final class MockBackend: MeadowBackend {
         }
     }
 
+    /// What `seed_cards` sends (040): decorated, and without its song unless
+    /// you planted, collected or revealed it.
+    private func card(_ seed: Seed) -> Seed {
+        let seed = decorated(seed)
+        return seed.isRevealedToMe ? seed : seed.withholdingTrack()
+    }
+
     /// Adds the current user's relationship flags before handing a seed to the UI.
     private func decorated(_ seed: Seed) -> Seed {
         var seed = seed
@@ -415,7 +432,7 @@ final class MockBackend: MeadowBackend {
         guard let seed = db.seeds.first(where: { $0.id == id }) else {
             throw BackendError.notFound
         }
-        return decorated(seed)
+        return card(seed)
     }
 
     func plantingAllowance() async throws -> PlantingAllowance {
@@ -544,13 +561,13 @@ final class MockBackend: MeadowBackend {
         var stream = db.seeds.compactMap { seed -> Activity? in
             guard let planterID = seed.planterID, let author = byID[planterID] else { return nil }
             return activity(id: seed.id, author: author, at: seed.createdAt,
-                            payload: .planted(seed), place: seed.placeName,
+                            payload: .planted(card(seed)), place: seed.placeName,
                             likes: seed.likeCount, comments: seed.commentCount)
         }
 
         stream += db.posts.compactMap { post -> Activity? in
             guard let author = byID[post.authorID] else { return nil }
-            let seed = post.seedID.flatMap { id in db.seeds.first { $0.id == id } }
+            let seed = post.seedID.flatMap { id in db.seeds.first { $0.id == id } }.map(card)
             return activity(id: post.id, author: author, at: post.createdAt,
                             payload: .text(body: post.body, media: post.media.map(Self.media), seed: seed),
                             place: post.placeName,
@@ -954,9 +971,38 @@ final class MockBackend: MeadowBackend {
         return !allProfiles.contains { $0.handle.lowercased() == normalized }
     }
 
-    func setPremium(_ premium: Bool) async throws {
-        db.me.isPremium = premium
+    // MARK: - Meadow+
+
+    /// The demo account is a founding member, as every beta account is on
+    /// the server, so the badges, the Founding card and the celebration can
+    /// all be walked without a server. Debug's "Simulate free" reads as free.
+    func myPlus() async throws -> PlusMembership {
+        var plus = db.plus ?? Self.demoFounding(joined: db.me.joinedAt)
+        plus.showBadges = db.plusShowBadges
+        return plus
+    }
+
+    func setShowBadges(_ show: Bool) async throws {
+        db.plusShowBadges = show
+        db.me.plusBadge = show ? (db.plus ?? Self.demoFounding(joined: db.me.joinedAt)).badge() : nil
         save()
+    }
+
+    /// The demo world trusts the transaction it is handed: there is no Apple
+    /// signature to check without a server.
+    func syncPlusTransaction(jws: String) async throws -> PlusMembership {
+        try await myPlus()
+    }
+
+    /// The demo world's membership, for tests and previews; nil is Founding.
+    func setDemoPlus(_ plus: PlusMembership?) {
+        db.plus = plus
+        save()
+    }
+
+    static func demoFounding(joined: Date) -> PlusMembership {
+        PlusMembership(status: .founding, expiresAt: nil, foundingNumber: 142, foundingSince: joined,
+                       showBadges: true, inTrial: false, willRenew: false, productID: nil)
     }
 
     // MARK: - Marker skins
@@ -968,7 +1014,11 @@ final class MockBackend: MeadowBackend {
     func ownedMarkerSkins() async throws -> Set<MarkerSkin> {
         let free = MarkerSkinCatalog.bundled.skins.filter { $0.availability == .free }.map(\.id)
         let earned = db.questLedger.skins.compactMap { QuestLevels.skinBySlot[$0.slot] }
-        return Set(free).union(db.myMarkerSkins).union(earned).union([db.me.markerSkin])
+        let owned = Set(free).union(db.myMarkerSkins).union(earned).union([db.me.markerSkin])
+        // The Meadow+ skins are the membership's, not a grant: owned while a
+        // member (Founding or paid), never otherwise.
+        let member = (db.plus ?? Self.demoFounding(joined: db.me.joinedAt)).isMember()
+        return MarkerSkinCatalog.owned(owned, isMember: member)
     }
 
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws {
@@ -1049,7 +1099,7 @@ final class MockBackend: MeadowBackend {
     func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed] {
         Array(db.seeds
             .filter { $0.planterID == userID && (before == nil || $0.createdAt < before!) }
-            .map(decorated)
+            .map(card)
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(limit))
     }
@@ -1104,6 +1154,36 @@ final class MockBackend: MeadowBackend {
     func setQuestBadgeVisible(_ visible: Bool) async throws {
         db.questLedger.showBadge = visible
         save()
+    }
+
+    // MARK: - Growth attribution (037)
+
+    /// The demo account's code. Any other well-formed code belongs to the
+    /// first other person in the demo world, so the whole flow can be walked.
+    static let demoReferralCode = "DEM0C0DE"
+
+    func setSignupSource(_ source: HeardFrom, detail: String?) async throws {
+        db.signupSource = source
+        save()
+    }
+
+    func myReferralCode() async throws -> String { Self.demoReferralCode }
+
+    /// The demo world has no TestFlight to be behind.
+    func latestAppVersion() async throws -> String? { nil }
+
+    func redeemReferralCode(_ code: String) async throws -> String? {
+        if db.referredBy != nil {
+            throw BackendError.constraint(code: "MWG03", message: "You've already used an invite code.")
+        }
+        guard let code = SignupAttribution.normalizedCode(code) else { return nil }
+        if code == Self.demoReferralCode {
+            throw BackendError.constraint(code: "MWG02", message: "That's your own invite code.")
+        }
+        guard let friend = db.profiles.first(where: { $0.id != db.me.id }) else { return nil }
+        db.referredBy = friend.id
+        save()
+        return friend.handle
     }
 
     // MARK: - Notifications
@@ -1283,7 +1363,7 @@ final class MockBackend: MeadowBackend {
             }
 
             let milestone = [5, 10, 25, 50].contains(seed.pickUpCount)
-                ? " — that's \(seed.pickUpCount) pickups! 🎉" : ""
+                ? ", that's \(seed.pickUpCount) pickups! 🎉" : ""
             return ("Your seed was picked up! 🌱",
                     "\(persona.displayName) picked up “\(seed.track.title)”\(milestone)", seed, true)
         } else {

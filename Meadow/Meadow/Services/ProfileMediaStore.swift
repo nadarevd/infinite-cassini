@@ -109,7 +109,7 @@ enum ProfileMediaFiles {
             image.draw(in: CGRect(origin: .zero, size: size))
         }
 
-        guard let jpeg = resized.jpegData(compressionQuality: 0.85) else {
+        guard let jpeg = resized.strippedJPEG(quality: 0.85) else {
             throw ProfileMediaError.unreadableImage
         }
         return jpeg

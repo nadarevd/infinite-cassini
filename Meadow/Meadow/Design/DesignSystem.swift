@@ -71,9 +71,58 @@ enum Meadow {
     /// The hairline that gives an `onGlass` panel an edge without a fill.
     static let onGlassEdge = Color.primary.opacity(0.07)
 
-    /// Meadow+. The paid tier's own colour, so the upsell never has to borrow
-    /// the accent and read like an ordinary action.
-    static let plus = adaptive(light: (0.78, 0.60, 0.16), dark: (0.95, 0.78, 0.30))
+    /// Meadow+ "Pollen" (Figma `Meadow/Meadow+` · 00 Identity). Gold marks
+    /// membership, never an action: green stays the only button colour, and
+    /// gold never sits edge to edge with green (they share a lightness, 1.5:1).
+    enum Pollen {
+        /// The fill: badges, the trial tag, the hero. 1.4:1 on paper, so never
+        /// text or a thin line in light mode.
+        static let fill = Color(red: 0.961, green: 0.827, blue: 0.361)
+        /// Gold text and the wordmark's "+": #7A5800 on paper (6.3:1), the
+        /// fill itself on black (14:1).
+        static let ink = adaptive(light: (0.478, 0.345, 0.0), dark: (0.961, 0.827, 0.361))
+        /// A label set on the fill (9.5:1).
+        static let onFill = Color(red: 0.227, green: 0.165, blue: 0.0)
+        /// The quiet tint behind gold content.
+        static let soft = adaptive(light: (0.984, 0.945, 0.800), dark: (0.169, 0.141, 0.063))
+
+        /// The paywall's page and its plan cards (`background/paper`,
+        /// `surface/raised` in the Meadow+ frames).
+        static let paper = adaptive(light: (0.965, 0.969, 0.957), dark: (0.043, 0.059, 0.047))
+        static let card = adaptive(light: (1.0, 1.0, 1.0), dark: (0.078, 0.102, 0.086))
+        /// The hero's two hills, back and front (552:1531).
+        static let hillBack = adaptive(light: (0.827, 0.925, 0.843), dark: (0.114, 0.231, 0.161))
+        static let hillFront = adaptive(light: (0.663, 0.867, 0.702), dark: (0.141, 0.337, 0.227))
+        /// The mini paywalls' little map (`map/land` and friends).
+        static let mapLand = adaptive(light: (0.949, 0.941, 0.918), dark: (0.122, 0.153, 0.133))
+        static let mapRoad = adaptive(light: (1.0, 1.0, 1.0), dark: (0.200, 0.235, 0.212))
+        static let mapPark = adaptive(light: (0.827, 0.918, 0.784), dark: (0.149, 0.231, 0.180))
+    }
+
+    /// The sky paywalls (Figma `Meadow/Meadow+`, "Paywalls v2 · sky", 581:4091):
+    /// the full paywall, the founding page and the mini sheets. Their page is
+    /// the welcome sky's paper, and the one green fill is `cta`.
+    enum PlusSky {
+        static let page = adaptive(light: (0.957, 0.953, 0.937), dark: (0.043, 0.047, 0.063))
+        static let sheet = adaptive(light: (0.957, 0.953, 0.937), dark: (0.075, 0.078, 0.090))
+        static let ink = adaptive(light: (0.078, 0.078, 0.078), dark: (0.957, 0.953, 0.937))
+        static let secondary = adaptive(light: (0.420, 0.420, 0.439), dark: (0.620, 0.620, 0.651))
+        /// The quiet "Free: …" notes, the legal line and the founding date.
+        static let tertiary = adaptive(light: (0.561, 0.561, 0.580), dark: (0.478, 0.478, 0.510))
+        static let hairline = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.10, 0.12))
+        static let cardEdge = adaptive(light: (0, 0, 0), dark: (1, 1, 1), alpha: (0.14, 0.17))
+        static let cta = Color(red: 0.263, green: 0.780, blue: 0.478)
+        static let selectedTint = adaptive(light: (0.263, 0.780, 0.478), dark: (0.263, 0.780, 0.478),
+                                           alpha: (0.07, 0.12))
+        static let trialTag = adaptive(light: (0.161, 0.561, 0.329), dark: (0.263, 0.780, 0.478))
+        /// "Got it" and the allowance meters on the plant-limit sheet.
+        static let neutralFill = adaptive(light: (0.463, 0.463, 0.502), dark: (0.463, 0.463, 0.502),
+                                          alpha: (0.12, 0.24))
+        static let meterTrack = adaptive(light: (0.463, 0.463, 0.502), dark: (0.463, 0.463, 0.502),
+                                         alpha: (0.19, 0.38))
+        static let meterFill = adaptive(light: (0.078, 0.078, 0.078), dark: (0.957, 0.953, 0.937),
+                                        alpha: (0.85, 0.85))
+    }
 
     /// The one accent. Meadow green in both appearances, lifted slightly in
     /// dark so it holds contrast against near-black.
@@ -144,6 +193,12 @@ enum Meadow {
         /// The top of the hero field, which fades to clear.
         static let hero = adaptive(light: (0.839, 0.937, 0.867), dark: (0.059, 0.227, 0.133))
         static let track = adaptive(light: (0.886, 0.894, 0.875), dark: (0.173, 0.173, 0.180))
+    }
+
+    /// The invite card (Figma `Meadow/Growth` S3): its sky is `Quest.hero`.
+    enum Invite {
+        static let hill = adaptive(light: (0.659, 0.871, 0.718), dark: (0.110, 0.302, 0.180))
+        static let ground = adaptive(light: (0.776, 0.855, 0.800), dark: (0.075, 0.165, 0.110))
     }
 
     // MARK: - Type
@@ -402,6 +457,7 @@ struct MeadowDarkButton: View {
     /// would disappear. Apple's guidelines allow either for its sign-in
     /// button, as long as the contrast is that strong.
     var inverted = false
+    var isPill = false
     var action: () -> Void
 
     var body: some View {
@@ -423,7 +479,8 @@ struct MeadowDarkButton: View {
             .foregroundStyle(inverted ? .black : .white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(inverted ? Color.white : Color.black, in: Meadow.buttonShape)
+            .background(inverted ? Color.white : Color.black,
+                        in: RoundedRectangle(cornerRadius: isPill ? 29 : 20, style: .continuous))
         }
         .buttonStyle(.pressable)
         .disabled(isLoading)
