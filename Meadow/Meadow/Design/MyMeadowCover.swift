@@ -31,14 +31,15 @@ struct MyMeadowCover: View {
                 .shadow(color: Color(red: 0, green: 0.251, blue: 0.078).opacity(0.22),
                         radius: 340 * unit, y: 492 * unit)
                 .offset(x: 374 * unit, y: -40 * unit)
-            // Bottom-anchored where the design's one line sits (y 825), so a
-            // longer export name wraps upwards instead of off the cover.
+            // One line, bottom-anchored where the design's line sits (y 825),
+            // below the glyph (which ends at y 780). A longer export name
+            // shrinks to fit rather than wrapping up into the note.
             Text(verbatim: title)
                 .font(.system(size: 112 * unit, weight: .bold))
                 .tracking(-3.36 * unit)
                 .foregroundStyle(.white)
-                .lineLimit(2)
-                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
                 .frame(width: 856 * unit, height: 1000 * unit - 41 * unit, alignment: .bottomLeading)
                 .offset(x: 72 * unit)
         }
