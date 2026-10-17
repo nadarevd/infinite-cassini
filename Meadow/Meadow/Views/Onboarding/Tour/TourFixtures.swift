@@ -82,7 +82,7 @@ enum TourFixtures {
               top: (0.70, 0.14, 0.16), bottom: (0.16, 0.04, 0.06),
               offset: (-190, 40), pickUps: 8, likes: 6),
         .init(asset: "TourArtVolumeAlpha", title: "Sweden", artist: "C418",
-              album: "Minecraft — Volume Alpha", alsoOn: ["Subwoofer Lullaby", "Wet Hands"],
+              album: "Minecraft - Volume Alpha", alsoOn: ["Subwoofer Lullaby", "Wet Hands"],
               genre: "Electronic",
               top: (0.36, 0.58, 0.32), bottom: (0.08, 0.16, 0.08),
               offset: (60, 190), pickUps: 17, likes: 9),

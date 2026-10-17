@@ -228,6 +228,9 @@ final class AppModel {
     var paywall: PaywallReason?
     /// The contextual mini paywalls (Figma 553:*), presented by RootView.
     var miniPaywall: MiniPaywall?
+    /// The "Add the Meadow cover" card after My Meadow is first made,
+    /// presented by RootView.
+    var coverOffer: CoverOffer?
     /// The plant-limit card, shown before song picking.
     var plantLimitCard: PlantLimit?
     /// Your Meadow+ membership from the server (`my_plus()`); nil until it
@@ -1097,11 +1100,11 @@ final class AppModel {
         case .tooFar(let metres):
             // The measurement is already in hand — saying how far beats
             // repeating the radius at somebody who can see they are not there.
-            toasts.show("\(metres.walkLabel) away — get within \(Int(GameRules.collectRadius))m to collect.",
+            toasts.show("\(metres.walkLabel) away. Get within \(Int(GameRules.collectRadius))m to collect.",
                         symbol: "figure.walk")
             return .tooFar
         case .locationUnknown:
-            toasts.show("Finding you first — hang on.", symbol: "location.slash")
+            toasts.show("Finding you first, hang on.", symbol: "location.slash")
             return .locationUnknown
         case .expired:
             toasts.show("That seed has expired.", symbol: "clock.badge.xmark")
@@ -1503,7 +1506,7 @@ final class AppModel {
 
     func setProvider(_ kind: MusicProviderKind) {
         guard kind.isAvailable else {
-            toasts.show("\(kind.displayName) support is on the roadmap — payloads are already compatible.", symbol: "hourglass")
+            toasts.show("\(kind.displayName) support is on the roadmap, and payloads are already compatible.", symbol: "hourglass")
             return
         }
         settings.provider = kind
@@ -1523,7 +1526,7 @@ final class AppModel {
             toasts.show("Collect some seeds first 🌱", symbol: "basket")
             return
         }
-        let name = "Meadow — Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
+        let name = "Meadow Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
         do {
             let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, to: .newPlaylist(name: name))
             toasts.show("Added \(summary.added) songs to “\(summary.playlistName)” in Apple Music", symbol: "music.note.list")

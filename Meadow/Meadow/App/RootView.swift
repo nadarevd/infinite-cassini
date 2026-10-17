@@ -44,6 +44,16 @@ struct RootView: View {
         .sheet(item: $model.miniPaywall) { kind in
             MiniPaywallSheet(kind: kind)
         }
+        .sheet(item: $model.coverOffer) { offer in
+            CoverOfferCard(title: offer.title) {
+                model.coverOffer = nil
+                Task { await model.saveMyMeadowCover(title: offer.title) }
+            } dismiss: {
+                model.coverOffer = nil
+            }
+            .presentationDetents([.height(190)])
+            .presentationDragIndicator(.visible)
+        }
         .fullScreenCover(item: $model.plusCelebration) { variant in
             PlusCelebrationView(variant: variant, profile: model.me) { model.plusCelebration = nil }
         }

@@ -62,30 +62,26 @@ extension AppModel {
 
     // MARK: Cover
 
-    private static let coverOfferedKey = "meadow.myMeadow.coverOffered"
-
-    /// The first time an add creates the playlist, says so and offers the
-    /// cover, once per install. True when it did, in place of the usual toast.
+    /// The first time an add creates the playlist, offers the cover card
+    /// (RootView shows `coverOffer`), once per playlist. True when it did,
+    /// in place of the usual toast.
     @discardableResult
     private func offerCoverIfFirst(hadPlaylist: Bool) -> Bool {
-        let defaults = UserDefaults.standard
-        guard !hadPlaylist, myMeadow.playlistID != nil,
-              !defaults.bool(forKey: Self.coverOfferedKey) else { return false }
-        defaults.set(true, forKey: Self.coverOfferedKey)
-        toasts.show("Made \(MyMeadowPlaylist.name) in Apple Music", symbol: "leaf.fill",
-                    action: .init(title: "Add cover") { [weak self] in
-                        Task { await self?.saveMyMeadowCover() }
-                    })
+        guard !hadPlaylist, let id = myMeadow.playlistID else { return false }
+        var ledger = CoverOfferLedger()
+        guard ledger.claim(id, isMyMeadow: true) else { return false }
+        toasts.show("Made \(MyMeadowPlaylist.name) in Apple Music", symbol: "leaf.fill")
+        coverOffer = CoverOffer(playlistKey: id, title: MyMeadowPlaylist.name)
         return true
     }
 
-    /// Settings' "Save to Photos" and the first-add toast's "Add cover".
-    /// iOS lets no app set playlist art, so the picture goes to Photos and
-    /// the toast says how to set it in Music.
-    func saveMyMeadowCover() async {
-        switch await MyMeadowCoverSaver.save() {
+    /// Settings' "Save to Photos" and the cover card. iOS lets no app set
+    /// playlist art, so the picture goes to Photos and the toast says how to
+    /// set it in Music.
+    func saveMyMeadowCover(title: String = MyMeadowPlaylist.name) async {
+        switch await MyMeadowCoverSaver.save(title: title) {
         case .saved:
-            toasts.show("Cover saved to Photos.\nIn Music: \(MyMeadowPlaylist.name) › Edit › choose it.",
+            toasts.show("Cover saved to Photos.\nIn Music: \(title) › Edit › choose it.",
                         symbol: "leaf.fill", action: .init(title: "Open Music") { Self.open("music://") })
         case .denied:
             toasts.show("Meadow can't save to Photos", symbol: nil,

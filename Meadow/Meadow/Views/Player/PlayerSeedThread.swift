@@ -123,7 +123,7 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
                         .frame(minHeight: 22)
 
                     if note == nil && comments.isEmpty {
-                        Text("No comments yet — say something nice.")
+                        Text("No comments yet. Say something nice.")
                             .scaledFont(13)
                             .foregroundStyle(.white.opacity(0.5))
                     } else {

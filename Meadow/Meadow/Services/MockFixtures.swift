@@ -204,7 +204,7 @@ enum MockFixtures {
 
     /// Sample comments sprinkled on the busier demo seeds.
     static let commentTemplates: [(personaIndex: Int, text: String)] = [
-        (1, "Picked this up on my lunch walk — instant add."),
+        (1, "Picked this up on my lunch walk, instant add."),
         (0, "Whoever planted this has taste 🌱"),
         (3, "This block just got 10x better."),
         (2, "Been sleeping on this artist, thanks for the wake-up."),

@@ -344,33 +344,31 @@ private struct PlanCard: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         Button(action: select) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(offer.plan.title)
-                        .scaledFont(13, weight: .semibold, relativeTo: .footnote)
-                        .foregroundStyle(Meadow.PlusSky.secondary)
-                    if let savings = offer.savings {
-                        Text(savings)
-                            .scaledFont(12, weight: .semibold, relativeTo: .caption)
-                            .foregroundStyle(Meadow.PlusSky.cta)
-                    }
-                    Spacer(minLength: 4)
-                    if let tag = copy.trialTag {
-                        Text(tag)
-                            .scaledFont(12, weight: .semibold, relativeTo: .caption)
-                            .foregroundStyle(Meadow.PlusSky.trialTag)
-                    }
+                // Title and savings chip, stacked when a narrow card or a
+                // large text size can't fit them side by side.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { title; savings }
+                    VStack(alignment: .leading, spacing: 2) { title; savings }
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) { price; detail }
                     VStack(alignment: .leading, spacing: 2) { price; detail }
                 }
+                // The trial tag has its own line (Figma 581:4092, 90 pt cards).
+                if let tag = copy.trialTag {
+                    Text(tag)
+                        .scaledFont(12, weight: .semibold, relativeTo: .caption)
+                        .foregroundStyle(Meadow.PlusSky.trialTag)
+                        .padding(.top, 3)
+                }
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.85)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 15)
+            .padding(.leading, 16)
             .padding(.trailing, 14)
-            .padding(.vertical, 12)
-            .frame(minHeight: 72)
+            .padding(.vertical, 13)
+            .frame(minHeight: 90, alignment: .top)
             .background(isSelected ? Meadow.PlusSky.selectedTint : .clear, in: shape)
             .overlay {
                 shape.strokeBorder(isSelected ? Meadow.PlusSky.cta : Meadow.PlusSky.cardEdge,
@@ -383,6 +381,21 @@ private struct PlanCard: View {
         .accessibilityLabel([offer.plan.title, offer.displayPrice, copy.perPeriod, offer.savings, copy.trialTag]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var title: some View {
+        Text(offer.plan.title)
+            .scaledFont(13, weight: .semibold, relativeTo: .footnote)
+            .foregroundStyle(Meadow.PlusSky.secondary)
+    }
+
+    @ViewBuilder
+    private var savings: some View {
+        if let savings = offer.savings {
+            Text(savings)
+                .scaledFont(12, weight: .semibold, relativeTo: .caption)
+                .foregroundStyle(Meadow.PlusSky.cta)
+        }
     }
 
     private var price: some View {
