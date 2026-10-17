@@ -34,6 +34,12 @@ const paused = ref(false)
     </div>
 
     <div class="hero-copy">
+      <!-- Product Hunt's own badge, copied from producthunt.com/posts/meadow-3/embed. -->
+      <a class="ph-badge" href="https://www.producthunt.com/products/meadow-3?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-meadow-3"
+        target="_blank" rel="noopener noreferrer">
+        <img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1258465&theme=light&t=1792213546560"
+          alt="Meadow - Hidden songs on your walk, chosen by people, not algorithms | Product Hunt" width="250" height="54" />
+      </a>
       <h1 id="hero-title">Every song<br />has a place.</h1>
       <p class="hero-summary">Real people plant songs across the city.<br class="wide-break" /> You have to walk to them. That's it.</p>
       <div class="hero-actions">
@@ -120,6 +126,8 @@ h1 {
   color: #ffffffeb;
   text-shadow: 0 1px 16px #0f2f4a55;
 }
+.ph-badge { display: block; margin-bottom: 20px; line-height: 0; }
+.ph-badge img { display: block; width: 167px; height: 36px; filter: drop-shadow(0 6px 18px #0f2f4a33); }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
 .hero-actions .button-app { min-width: 210px; box-shadow: 0 10px 30px #0f2f4a26; }
 .hero-note { margin: 16px 0 0; text-wrap: balance; font-size: 13px; color: #ffffffd9; text-shadow: 0 1px 12px #0f2f4a66; }
