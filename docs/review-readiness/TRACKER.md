@@ -19,7 +19,7 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 | C | Review prompts, onboarding, sign-in (4.8, 5.1.1v deletion) | build/0.3.2-review-onboarding (760635a) | ✅ |
 | D | Privacy: data collection, consent, manifest, labels, permissions | build/0.3.2-review-privacy (817790b) | ✅ |
 | E | UGC safety (1.2): report, block, filter, contact | build/0.3.2-review-ugc (36ac20a, 24a03f2) | ✅ |
-| F | Devices and robustness: all iPhones, iPad, offline/bad network, spinners, crashes | build/0.3.2-review-devices | 🟡 |
+| F | Devices and robustness: all iPhones, iPad, offline/bad network, spinners, crashes | build/0.3.2-review-devices (4ec30c9) | ✅ |
 | G | Backend security (sheepjet services/meadow) | sheepjet review/backend-security (f130f10, ed49fde, not shipped) | ✅ |
 | H | Submission package: review notes, demo account, metadata accuracy (2.3.1), web claims | build/0.3.2-review-submission (4f5623f, 4eea6fb) | ✅ |
 
@@ -73,10 +73,10 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - ⬜ E4 Onboarding V3 (dev-only) lets Apple sign-in skip the terms tick; fix before V3 ships
 
 ### F · Devices and robustness
-- ⬜ F1 Runs on the smallest and largest iPhones (SE, mini, Pro Max) with no clipped UI
-- ⬜ F2 iPad run (2.4.1): no endless spinners, layouts usable
-- ⬜ F3 No network and bad network: every spinner times out with retry
-- ⬜ F4 Crash and warning sweep; tests pass
+- ✅ F1 Runs on the smallest and largest iPhones (SE, mini, Pro Max) with no clipped UI
+- ✅ F2 iPad run (2.4.1): no endless spinners, layouts usable
+- ✅ F3 No network and bad network: every spinner times out with retry
+- ✅ F4 Crash and warning sweep; tests pass
 
 ### G · Backend security
 - ✅ G1 Authz/IDOR on every endpoint and RPC (RLS / owner checks)
@@ -97,9 +97,19 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - 🟡 H5 Both texts are in hand (Lane A disclosure, 329 characters; Lane E moderation summary); the orchestrator merges them into review-notes.md. Was: Fill the review-notes placeholders: the switch disclosure (waiting on Lane A); the moderation summary from Lane E is in, the orchestrator merges it
 - ✅ H6 Remove "beta" from the PlusSettingsView footer (→ Lane B)
 - ✅ H7 The store build must never show the "newer Meadow in TestFlight" toast (→ Lane A)
-- ⬜ H8 Videos picked for posts never play (→ Lane F)
-- ⬜ H9 Quests may name rewards that are never granted (→ Lane F)
+- ✅ H8 Videos picked for posts never play (→ Lane F)
+- ✅ H9 Quests may name rewards that are never granted (→ Lane F)
 - 🧑 H10 Create the demo account, seed Apple Park (backup first, dry run first), record the walk video, test the support email
 - 🧑 H11 Deploy the Web fixes (the /meadow-plus-beta link in the app returns 404 until then)
 - 🧑 H12 Release day: App Store buttons on the site, new terms and FAQ, check the scheduled X/Buffer posts (one says 5-day seeds in the present tense)
 - 🧑 H13 Decide about the 18 real album covers on the website (IP risk)
+
+### Z · Cleanup on build/0.3.2-review (🟡 running)
+- ⬜ Z1 Feed rows at the largest text size
+- ⬜ Z2 Mini paywall links visible without scrolling (was B7)
+- ⬜ Z3 Onboarding V3 terms agreement (was E4)
+- ⬜ Z4 Quest reward labels truthful
+- ⬜ Z5 Docs list only rewards that exist
+- 🧑 Z6 Real-device checks: largest text on an SE or mini, a Pro Max, iPad sign-in on TestFlight, airplane mode at launch, posting and playing a video against the real server
+- 🧑 Z7 Decide new free skins for levels 3, 8, 18 and 25 (they currently give Meadow+ skins)
+- ⬜ Z8 Later: move place lookup off the deprecated geocoder (its own change)
