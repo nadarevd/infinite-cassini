@@ -21,10 +21,33 @@ struct PublicProfileView: View {
     @State private var isCollapsed = false
     @State private var postCount: Int?
     @State private var isSearching = false
+    /// Somebody you blocked: their bio, avatar and links stay hidden until
+    /// you unblock them, the same as their posts and seeds.
+    @State private var isBlocked = false
 
     var body: some View {
         ScrollView {
-            if let profile {
+            if isBlocked, let profile {
+                ContentUnavailableView {
+                    Label("You blocked \(profile.handleFormatted)", systemImage: "hand.raised")
+                } description: {
+                    Text("You won't see each other's posts, seeds or profiles.")
+                } actions: {
+                    Button("Unblock") {
+                        Task {
+                            do {
+                                try await model.backend.setBlocked(false, userID: profile.id)
+                                isBlocked = false
+                                await model.refreshNearby(force: true)
+                            } catch {
+                                model.toasts.error("That didn't go through. Try again.")
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding(.top, 80)
+            } else if let profile {
                 VStack(spacing: 0) {
                     ProfileHeaderView(
                         profile: profile,
@@ -113,6 +136,7 @@ struct PublicProfileView: View {
         loadFailed = false
         do {
             profile = try await model.backend.profile(userID)
+            isBlocked = (try? await model.backend.moderationState(for: userID))?.isBlocked ?? false
         } catch is CancellationError {
             return
         } catch {

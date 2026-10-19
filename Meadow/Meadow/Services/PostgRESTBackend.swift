@@ -410,6 +410,7 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     private func plant(_ function: String, track: MusicTrack, message: String?, at location: WriteLocation) async throws -> Seed {
+        try ObjectionableText.check(message)
         let params: [String: Any] = [
             "provider": track.provider.rawValue,
             "provider_track_id": track.providerTrackID,
@@ -612,6 +613,7 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment {
+        try ObjectionableText.check(text)
         let body = try JSONSerialization.data(withJSONObject: [
             "user_id": currentUserID.uuidString,
             "activity_id": seedID.uuidString,
@@ -706,7 +708,8 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     func addComment(_ text: String, on repeatSong: RepeatSong) async throws -> SeedComment {
-        try await repeatThread {
+        try ObjectionableText.check(text)
+        return try await repeatThread {
             let body = try JSONSerialization.data(withJSONObject: [
                 "owner_id": repeatSong.owner.id.uuidString,
                 "track_id": repeatSong.track.id,
@@ -878,6 +881,7 @@ final class PostgRESTBackend: MeadowBackend {
 
     @discardableResult
     func post(_ body: String, media: [PostMedia], seedID: UUID?, at location: WriteLocation?) async throws -> Activity {
+        try ObjectionableText.check(body)
         var payload: [String: Any] = [
             "actor_id": currentUserID.uuidString,
             "kind": "post",
@@ -1125,7 +1129,21 @@ final class PostgRESTBackend: MeadowBackend {
                           isCurator: $0.is_curator ?? false,
                           isOfficial: $0.is_official ?? false)
         }
-        return PeopleSearchQuery.ranked(actors, for: term)
+        let blocked = await blockedIDs()
+        return PeopleSearchQuery.ranked(actors.filter { !blocked.contains($0.id) }, for: term)
+    }
+
+    /// The people the viewer has blocked. `profiles` and `profiles_with_stats`
+    /// are not filtered by the server, so search and follow lists drop these
+    /// here. The other direction (people who blocked the viewer) needs the
+    /// server, since RLS only shows the viewer their own blocks.
+    private func blockedIDs() async -> Set<UUID> {
+        guard let data = try? await request("user_blocks", query: [
+            URLQueryItem(name: "select", value: "blocked_id"),
+            URLQueryItem(name: "blocker_id", value: "eq.\(currentUserID.uuidString)"),
+        ]) else { return [] }
+        let rows = (try? decoder.decode([[String: UUID]].self, from: data)) ?? []
+        return Set(rows.compactMap { $0["blocked_id"] })
     }
 
     func postCount(of userID: UUID) async throws -> Int {
@@ -1245,6 +1263,10 @@ final class PostgRESTBackend: MeadowBackend {
 
     func updateProfile(_ profile: UserProfile) async throws {
         cachedSelfActor = nil   // handle, name and avatar all live on it
+        // Everything on a profile that another person reads.
+        try ObjectionableText.checkHandle(profile.handle)
+        try ObjectionableText.check(profile.displayName, profile.bio,
+                                    profile.website?.absoluteString, profile.location)
         // TODO(media): profile photos currently live in the app container, so
         // their file URLs mean nothing to another device. Only remote URLs are
         // written here; a `RemoteProfileMediaStore` on the auth service is the
@@ -1438,7 +1460,10 @@ final class PostgRESTBackend: MeadowBackend {
         let profileData = try await request("profiles_with_stats", query: [
             URLQueryItem(name: "id", value: "in.(\(list))"),
         ])
-        var profiles = try decoder.decode([ProfileRow].self, from: profileData).map { $0.asProfile() }
+        let blocked = await blockedIDs()
+        var profiles = try decoder.decode([ProfileRow].self, from: profileData)
+            .map { $0.asProfile() }
+            .filter { !blocked.contains($0.id) }
 
         // Which of them the viewer follows, in one query rather than one per
         // row. Without it every row read "Follow", even on your own list.
