@@ -104,12 +104,12 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - 🧑 H12 Release day: App Store buttons on the site, new terms and FAQ, check the scheduled X/Buffer posts (one says 5-day seeds in the present tense)
 - 🧑 H13 Decide about the 18 real album covers on the website (IP risk)
 
-### Z · Cleanup on build/0.3.2-review (🟡 running)
-- ⬜ Z1 Feed rows at the largest text size
-- ⬜ Z2 Mini paywall links visible without scrolling (was B7)
-- ⬜ Z3 Onboarding V3 terms agreement (was E4)
-- ⬜ Z4 Quest reward labels truthful
-- ⬜ Z5 Docs list only rewards that exist
+### Z · Cleanup on build/0.3.2-review (✅ 34ac4d1…cb0052b; audit passes, 622 tests pass)
+- ✅ Z1 Feed rows at the largest text size
+- ✅ Z2 Mini paywall links visible without scrolling (was B7)
+- ✅ Z3 Onboarding V3 terms agreement (was E4)
+- ✅ Z4 Quest reward labels truthful
+- ✅ Z5 Docs list only rewards that exist
 - 🧑 Z6 Real-device checks: largest text on an SE or mini, a Pro Max, iPad sign-in on TestFlight, airplane mode at launch, posting and playing a video against the real server
-- 🧑 Z7 Decide new free skins for levels 3, 8, 18 and 25 (they currently give Meadow+ skins)
+- 🧑 Z7 Pick option A (recommended: remove the Meadow+ skins from levels 3, 8, 18 and 25) or B (give them to everyone who reaches the level) in docs/review-readiness/quest-rewards.md; the server migration and the app's QuestLevels.skinBySlot change together
 - ⬜ Z8 Later: move place lookup off the deprecated geocoder (its own change)

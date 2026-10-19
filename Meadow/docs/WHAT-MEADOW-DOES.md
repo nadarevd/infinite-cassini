@@ -403,13 +403,13 @@ Prices: **$4.99 each month**, or **$35.99 each year** with a 1-week free trial. 
 yearly plan saves 40%. Founding members already have Apple Music export, the
 longer distance history and the Meadow+ marker skins in the beta.
 
-These parts do not work yet, for other reasons:
+Status of parts that used to be unfinished (checked 2026-10-19):
 
-- **Videos in posts.** The app stores a video and shows the first frame. The
-  app does not play it.
-- **The Replies list on your profile.** It is always empty.
-- **Password reset.** There is no way to recover a lost password in the app.
-- **Sign in with Apple.** Built, but it needs a paid developer membership.
+- **Videos in posts.** Videos play in the feed and the viewer. Still to check on
+  a real device against the real server.
+- **The Replies list on your profile.** Loads your replies from the server.
+- **Password reset.** "Forgot password" on the sign-in screen sends a reset email.
+- **Sign in with Apple.** Live. Account deletion revokes it.
 
 ---
 
