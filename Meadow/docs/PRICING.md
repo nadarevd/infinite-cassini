@@ -68,7 +68,7 @@ feel they were using a demo.
 - Your profile: photo, banner, bio, and one song pinned to it.
 
 **Everything else**
-- All five weekly quests.
+- All daily, weekly and milestone quests, their XP, levels, rank badges and earned skins.
 - Day and Week walking history.
 - Notifications.
 
@@ -190,7 +190,7 @@ take money until those land.
 | 3 | **Terms of Use and Privacy Policy do not exist.** The paywall links `sheepjet.net/meadow/terms` and `/privacy`; neither page is live. | **App Store Guideline 3.1.2 rejection.** Not optional. | S |
 | 4 | `is_premium` has no column on the server, so the **+ badge can never appear** on a real profile. | You would be selling a badge nobody else can see. | S |
 | 5 | Playlist export needs a **paid Apple Developer membership** and MusicKit enabled. | It is one of the five perks and it is currently dormant. You need the membership to ship at all, so this resolves itself — but confirm it before the copy promises it. | — |
-| 6 | Quest rewards promise marker skins and bonus drops that **nothing grants**. | Free-tier dishonesty poisons paid-tier trust. Either implement them or rewrite the reward strings as flavour. | M |
+| 6 | *(Resolved: quests grant XP on the server; the timed skins and bonus drops are gone.)* Levels 3, 8, 18 and 25 still map to Meadow+ skins a free user cannot see; see `docs/review-readiness/quest-rewards.md`. | A reward that never arrives breaks trust. | S |
 
 ---
 

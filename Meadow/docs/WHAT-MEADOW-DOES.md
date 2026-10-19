@@ -304,22 +304,21 @@ Settings holds the list of the people you muted and the people you blocked.
 
 Press the trophy button on the Explore map.
 
-There are **five quests**. They are the same every week for every person. They
-reset on Monday.
+There are three **daily** quests, six **weekly** quests (they reset on
+Monday) and five **milestones**. When you finish one, press Claim to get its XP.
 
-| Quest | Goal |
-|---|---|
-| Forager | Collect 5 seeds this week. |
-| Green Thumb | Plant 3 seeds this week. |
-| Wanderer | Walk 2 kilometres with Meadow open. |
-| Eclectic Ears | Collect songs from 3 different genres. |
-| Good Neighbour | Like 5 seeds from other planters. |
+| Quest | Goal | Reward |
+|---|---|---|
+| Forager | Collect 5 seeds this week | 60 XP |
+| Green Thumb | Plant 3 seeds this week | 60 XP |
+| Wanderer | Walk 2 km with Meadow open | 80 XP, plus a rare skin (Frosted Glass) the first time only |
+| Eclectic Ears | Collect from 3 different genres | 50 XP |
+| Good Neighbour | Like 5 seeds from other planters | 40 XP |
+| All five done | Finish the five weekly quests | 50 XP |
 
-A progress bar shows each quest. The app shows a message when you complete one.
-
-> **Important:** the quests name a reward, but the beta does not give the
-> reward. Nothing in the app grants a marker skin or an extra drop. Treat the
-> quests as a list of suggestions, not as a prize.
+XP raises your level, up to 50. Levels bring rank badges, from Seed to Old
+Grove, and some levels and milestones give a marker skin. A quest gives its
+skin only once. Quests never give extra plants, extra drops or timed skins.
 
 ---
 
@@ -406,7 +405,6 @@ longer distance history and the Meadow+ marker skins in the beta.
 
 These parts do not work yet, for other reasons:
 
-- **Quest rewards.** The text names a reward. No code gives it.
 - **Videos in posts.** The app stores a video and shows the first frame. The
   app does not play it.
 - **The Replies list on your profile.** It is always empty.
