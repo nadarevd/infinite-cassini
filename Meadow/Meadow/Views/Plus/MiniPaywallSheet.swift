@@ -32,18 +32,27 @@ struct MiniPaywallSheet: View {
             }
             MiniSkyTitle(text: title)
             MiniSkyBody(text: message)
-            PlusPrimaryButton(title: offer?.button ?? "See Meadow+", isBusy: purchase.isBusy,
-                              fill: Meadow.PlusSky.cta) {
-                Task { if await purchase.buy(.yearly, model: model) { dismiss() } }
-            }
-            .disabled(store.offer(for: .yearly) == nil)
-            .padding(.top, 22)
             if let offer {
-                Text(offer.shortDisclosure)
-                    .scaledFont(12, relativeTo: .caption)
+                // The price billed, larger than anything else about money here.
+                Text(offer.barLine)
+                    .scaledFont(17, weight: .semibold, relativeTo: .headline)
+                    .foregroundStyle(Meadow.PlusSky.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 20)
+                PlusPrimaryButton(title: offer.button, isBusy: purchase.isBusy, fill: Meadow.PlusSky.cta) {
+                    Task { if await purchase.buy(.yearly, model: model) { dismiss() } }
+                }
+                .padding(.top, 10)
+                Text(offer.disclosure)
+                    .scaledFont(11, relativeTo: .caption2)
+                    .lineSpacing(2)
                     .foregroundStyle(Meadow.PlusSky.tertiary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
+            } else {
+                unavailable.padding(.top, 22)
             }
             PlusQuietButton(title: quietTitle,
                             tint: kind.isSeasonSkin ? Meadow.link : Meadow.PlusSky.secondary) { quietAction() }
@@ -54,6 +63,25 @@ struct MiniPaywallSheet: View {
         .task { await store.load() }
         .onChange(of: model.isPremium) { _, member in if member { dismiss() } }
         .plusPurchaseAlert(purchase)
+    }
+
+    /// Before StoreKit answers: a spinner, then (on failure or after the
+    /// 15 s timeout) the reason and Try again. Never a dead button.
+    @ViewBuilder private var unavailable: some View {
+        VStack(spacing: 8) {
+            if store.isLoading || store.unavailableReason == nil {
+                ProgressView().accessibilityLabel("Loading plans")
+            } else {
+                Text(store.unavailableReason ?? "Plans couldn't be loaded right now.")
+                    .font(.footnote)
+                    .foregroundStyle(Meadow.PlusSky.secondary)
+                    .multilineTextAlignment(.center)
+                Button("Try again") { Task { await store.load() } }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Meadow.link)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 72)
     }
 
     // MARK: - Copy

@@ -124,7 +124,7 @@ struct PlusLegalLinks: View {
             Task { if await purchase.restore(model: model) { dismiss() } }
         }
         .disabled(purchase.isBusy)
-        Link("Terms of Use", destination: MeadowPlusContract.termsURL)
-        Link("Privacy", destination: MeadowPlusContract.privacyURL)
+        Link("Terms of Use (EULA)", destination: MeadowPlusContract.eulaURL)
+        Link("Privacy Policy", destination: MeadowPlusContract.privacyURL)
     }
 }

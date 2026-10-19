@@ -252,3 +252,28 @@ and the $99/year Apple Developer Program.
 either profit or a reason to move off the mini. That is a comfortable position
 to be in and it means the pricing does not have to be aggressive — which is
 exactly why it should not be.
+
+---
+
+## App Review checklist for the paywalls (0.3.2)
+
+Every surface that sells (the full paywall and the three mini paywalls) shows,
+from StoreKit's live `displayPrice`, never typed prices:
+
+- The price billed as the largest price text: the plan card's price with its
+  period ("$35.99 a year"), and above the button "1 week free, then $35.99 a
+  year". "Works out to $3.00/mo" and "Save 40%" are smaller, secondary lines.
+- The terms (Schedule 2): "Meadow+ Yearly. Free for 1 week, then $35.99 a
+  year, charged when the trial ends. Renews automatically every year until you
+  cancel. Cancel at least 24 hours before it renews in Settings › Apple
+  Account › Subscriptions." Pinned by `PlusMembershipTests`.
+- Restore Purchases, Terms of Use (EULA) and Privacy Policy. Terms of Use
+  points to Apple's standard EULA, because plantasong.com/terms still says
+  Meadow+ is not on sale. Switch it to /terms once that page describes the
+  subscription, and put the same EULA link in the App Store description.
+- The close button from the first frame; a spinner while plans load, then the
+  reason and Try again (the fetch gives up after 15 seconds).
+
+Settings › Meadow+ hands cancelling, plan changes and refunds to Apple
+(`manageSubscriptionsSheet`). Neither product is Family Sharing enabled in
+`Meadow.storekit`; enable it in both places together or not at all.

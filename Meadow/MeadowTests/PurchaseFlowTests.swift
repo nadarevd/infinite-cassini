@@ -286,7 +286,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         XCTAssertEqual(yearly.copy.trialTag, "1 week free")
         XCTAssertEqual(yearly.copy.button, "Try free for 1 week")
         XCTAssertEqual(yearly.copy.barLine, "1 week free, then $35.99 a year")
-        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Free for 1 week, then $35.99 a year."))
+        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Meadow+ Yearly. Free for 1 week, then $35.99 a year, charged when the trial ends."))
         XCTAssertNil(monthly.copy.trialDays)
         XCTAssertEqual(monthly.copy.button, "Subscribe for $4.99 a month")
         XCTAssertNil(monthly.copy.trialTag)
@@ -401,15 +401,14 @@ final class PurchaseFlowCopyTests: XCTestCase {
         XCTAssertEqual(copy.button, "Try free for 1 week")
         XCTAssertEqual(copy.barLine, "1 week free, then $35.99 a year")
         XCTAssertEqual(copy.disclosure,
-                       "Free for 1 week, then $35.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
-        XCTAssertEqual(copy.shortDisclosure, "Then $35.99 a year, renews automatically. Cancel any time.")
+                       "Meadow+ Yearly. Free for 1 week, then $35.99 a year, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
     }
 
     func testIneligibleAndMonthlyShowNoFreeWording() {
         for copy in [PlusOfferCopy(price: "$35.99", period: .year, trialDays: nil),
                      PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)] {
             XCTAssertNil(copy.trialTag)
-            for line in [copy.button, copy.disclosure, copy.shortDisclosure, copy.barLine] {
+            for line in [copy.button, copy.disclosure, copy.barLine] {
                 XCTAssertFalse(line.localizedCaseInsensitiveContains("free"), line)
             }
         }

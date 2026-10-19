@@ -159,15 +159,32 @@ final class PlusMembershipTests: XCTestCase {
         XCTAssertEqual(yearly.button, "Try free for 1 week")
         XCTAssertEqual(yearly.trialTag, "1 week free")
         XCTAssertEqual(yearly.disclosure,
-                       "Free for 1 week, then $35.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
-        XCTAssertEqual(yearly.shortDisclosure, "Then $35.99 a year, renews automatically. Cancel any time.")
+                       "Meadow+ Yearly. Free for 1 week, then $35.99 a year, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
+    }
+
+    /// Schedule 2 on one line: title, length, price billed, auto-renewal,
+    /// how to cancel. No em dashes, no "forever".
+    func testDisclosureCarriesEverySchedule2Term() {
+        for copy in [PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7),
+                     PlusOfferCopy(price: "$35.99", period: .year, trialDays: nil),
+                     PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)] {
+            let text = copy.disclosure
+            XCTAssertTrue(text.hasPrefix(copy.title), text)
+            XCTAssertTrue(text.contains("\(copy.price) \(copy.perPeriod)"), text)
+            XCTAssertTrue(text.contains("Renews automatically"), text)
+            XCTAssertTrue(text.contains("until you cancel"), text)
+            XCTAssertTrue(text.contains("Settings › Apple Account › Subscriptions"), text)
+            XCTAssertFalse(text.contains("—"), text)
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("forever"), text)
+        }
+        XCTAssertEqual(PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil).title, "Meadow+ Monthly")
     }
 
     func testNoTrialNeverSaysFree() {
         let monthly = PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)
         XCTAssertFalse(monthly.button.lowercased().contains("free"))
         XCTAssertNil(monthly.trialTag)
-        XCTAssertTrue(monthly.disclosure.hasPrefix("$4.99 a month."))
+        XCTAssertTrue(monthly.disclosure.hasPrefix("Meadow+ Monthly. $4.99 a month, charged when you subscribe."))
     }
 
     // MARK: - Settings shapes
