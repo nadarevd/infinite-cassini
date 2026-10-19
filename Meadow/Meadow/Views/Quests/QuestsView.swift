@@ -161,7 +161,7 @@ private struct QuestSectionsView: View {
     private func rows(_ quests: [Quest]) -> some View {
         ForEach(Array(quests.enumerated()), id: \.element.id) { index, quest in
             if index > 0 { QuestDivider() }
-            QuestRow(quest: quest, newcomer: board.isNewcomer, grantsRewards: board.grantsRewards,
+            QuestRow(quest: board.offering(quest), newcomer: board.isNewcomer, grantsRewards: board.grantsRewards,
                      isClaiming: model.quests.claiming.contains(quest.id)) {
                 Task {
                     let skinsBefore = model.quests.board?.progress.skins.count ?? 0

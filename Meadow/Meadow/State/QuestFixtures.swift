@@ -32,7 +32,9 @@ enum QuestFixtures {
 
     static func celebration(_ frame: Autopilot.QuestsFrame) -> QuestCelebration? {
         switch frame {
-        case .levelUp: .levelUp(level: 25, xpToNext: 700, skins: [SkinReward(slot: "level-25", tier: .epic, skinID: "polished-chrome")])
+        // No skin: level 25's slot maps to polished chrome, a Meadow+ skin,
+        // which must not be drawn as a free level reward (quest-rewards.md).
+        case .levelUp: .levelUp(level: 25, xpToNext: 700, skins: [])
         case .tierUp: .tierUp(.sapling, level: 30)
         default: nil
         }
@@ -46,8 +48,8 @@ enum QuestFixtures {
 
     private static func filled(_ now: Date) -> QuestBoard {
         let progress = QuestProgress(xp: QuestLevels.totalXP(toReach: 23) + 480, questsDone: 41, weekStreak: 6,
-                                     skins: [.init(slot: "level-3", tier: .common),
-                                             .init(slot: "level-8", tier: .common),
+                                     skins: [.init(slot: "level-3", tier: .rare),
+                                             .init(slot: "level-8", tier: .rare),
                                              .init(slot: "level-12", tier: .rare)],
                                      recentClaims: completed(now))
         return QuestBoard(quests: filledQuests(now), progress: progress, grantsRewards: true, syncedAt: now)

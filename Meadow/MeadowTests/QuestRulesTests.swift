@@ -95,6 +95,19 @@ final class QuestRulesTests: XCTestCase {
         check(Set(levelSlots.compactMap { QuestLevels.skinBySlot[$0] }).count == 8, "each level gives a different skin")
         check(questSlots.allSatisfy { catalogue[QuestLevels.skinBySlot[$0]!]?.availability == .earned },
               "quest slots give earned skins only")
+        for (level, tier) in QuestLevels.skinSlots {
+            let skin = QuestLevels.skinBySlot["level-\(level)"].flatMap { catalogue[$0] }
+            check(skin?.rarity.rawValue == tier.rawValue, "level \(level)'s tier is its skin's rarity")
+        }
+    }
+
+    /// A weekly skin quest promises its skin until the slot is granted, then XP only.
+    func testRepeatSkinQuestStopsPromisingTheSkin() {
+        let quest = QuestFactory.definition("walk-2000")!.quest(progress: 0, claimedAt: nil)
+        var board = QuestBoard(quests: [quest], progress: QuestProgress(), grantsRewards: true, syncedAt: .now)
+        check(board.offering(quest).skinTier == .rare, "first week promises the rare skin")
+        board.progress.skins = [SkinReward(slot: "quest-walk-2000", tier: .rare)]
+        check(board.offering(quest).skinTier == nil, "later weeks promise XP only")
     }
 
     func testDailyPick() {
@@ -167,7 +180,7 @@ final class QuestRulesTests: XCTestCase {
         ledger.entries = [.init(questID: "seed", period: .distantPast, xp: 200, claimedAt: monday)]
         let claim = try ledger.claim("plant-3", activity: activity(plants: 3, at: monday), now: monday)
         check(claim.previousLevel == 2 && claim.level == 3, "260 XP is level 3")
-        check(claim.newSkins == [SkinReward(slot: "level-3", tier: .common, skinID: "brushed-silver")],
+        check(claim.newSkins == [SkinReward(slot: "level-3", tier: .rare, skinID: "brushed-silver")],
               "level 3 grants a Common slot, Brushed Silver")
         check(claim.newTier == nil, "no badge until 5")
     }

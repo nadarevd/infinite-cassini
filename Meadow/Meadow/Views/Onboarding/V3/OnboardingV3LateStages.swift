@@ -209,7 +209,7 @@ struct OnboardingV3LandPanel: View {
         VStack(spacing: Meadow.Space.m) {
             if let board = model.quests.board,
                let quest = board.quests.first(where: { $0.state == .inProgress }) ?? board.quests.first {
-                QuestRow(quest: quest, newcomer: true, grantsRewards: board.grantsRewards,
+                QuestRow(quest: board.offering(quest), newcomer: true, grantsRewards: board.grantsRewards,
                          isClaiming: false, onClaim: {})
                     .padding(Meadow.Space.m)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))

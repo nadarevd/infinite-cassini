@@ -49,8 +49,10 @@ enum QuestLevels {
     }
 
     /// Levels that grant a marker skin, and the tier of each.
-    static let skinSlots: [Int: SkinTier] = [3: .common, 8: .common, 12: .rare, 18: .rare,
-                                              25: .epic, 35: .epic, 45: .legendary, 50: .legendary]
+    /// Each tier is the mapped skin's catalogue rarity (MarkerSkins.json), so
+    /// the label never promises more or less than the skin that arrives.
+    static let skinSlots: [Int: SkinTier] = [3: .rare, 8: .rare, 12: .rare, 18: .epic,
+                                              25: .epic, 35: .epic, 45: .epic, 50: .legendary]
 
     /// The skin each reward slot grants. Mirrors 030's `quest_skin_slots`
     /// (the mapping table and its reasons are there); change one, change both.
