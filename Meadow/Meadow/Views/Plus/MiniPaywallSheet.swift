@@ -315,6 +315,10 @@ private struct MiniSkySheet<Object: View, Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     @State private var height: CGFloat = 460
+    /// The home indicator's inset. The scroll view pads its content by it, so
+    /// a detent of the content's height alone left the last links (Restore,
+    /// Terms, Privacy) just under the fold.
+    @State private var bottomInset: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -329,7 +333,8 @@ private struct MiniSkySheet<Object: View, Content: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .ignoresSafeArea(edges: .top)
-        .presentationDetents([.height(height), .large])
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+        .presentationDetents([.height(height + bottomInset), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Meadow.PlusSky.sheet)
     }
