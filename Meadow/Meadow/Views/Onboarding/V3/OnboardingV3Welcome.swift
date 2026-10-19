@@ -42,6 +42,14 @@ struct OnboardingV3WelcomePanel: View {
     private var actions: some View {
         VStack(spacing: 10) {
             AppleSignInButton(onFinished: onApple, adaptsToScheme: true, isPill: true)
+            // Apple sign-in skips the account form's checkbox, so the
+            // agreement is stated where the tap happens, as in the release flow.
+            Text(TermsAgreement.text(prefix: "By continuing, you agree to the"))
+                .font(.caption)
+                .foregroundStyle(Meadow.inkSecondary)
+                .tint(Meadow.link)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             Button(action: onTour) {
                 Text("Take a quick tour")
                     .font(.headline)

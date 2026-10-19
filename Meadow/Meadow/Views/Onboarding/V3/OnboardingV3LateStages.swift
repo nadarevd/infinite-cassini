@@ -80,6 +80,13 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
                 }
                 if fields.contains(.apple) {
                     AppleSignInButton(onFinished: onApple, adaptsToScheme: true)
+                    // The terms checkbox below is for email; Apple goes
+                    // straight through, so the agreement is stated here.
+                    Text(TermsAgreement.text(prefix: "By continuing with Apple, you agree to the"))
+                        .font(.caption)
+                        .foregroundStyle(Meadow.inkSecondary)
+                        .tint(Meadow.link)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button("Use email instead") { withAnimation { session.draft.usesEmail = true } }
                         .font(.footnote.weight(.semibold)).foregroundStyle(Meadow.link)
                         .frame(maxWidth: .infinity, minHeight: 32)
@@ -131,16 +138,18 @@ struct OnboardingV3AccountPanel<Seed: View>: View {
     }
 
     private func identity(showsPhoto: Bool) -> some View {
-        HStack(alignment: .top, spacing: Meadow.Space.m) {
+        // Read on the main actor: the picker's label closure is Sendable.
+        let name = session.draft.name, avatar = session.draft.avatar
+        return HStack(alignment: .top, spacing: Meadow.Space.m) {
             if showsPhoto {
                 PhotosPicker(selection: $photo, matching: .images) {
-                    SignupPortrait(name: session.draft.name, image: session.draft.avatar, size: 56)
+                    SignupPortrait(name: name, image: avatar, size: 56)
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "camera.fill").font(.caption2.weight(.bold))
                                 .padding(5).background(Meadow.raised, in: Circle())
                         }
                 }
-                .accessibilityLabel(session.draft.avatar == nil ? "Add a profile photo, optional" : "Change your photo")
+                .accessibilityLabel(avatar == nil ? "Add a profile photo, optional" : "Change your photo")
             }
             VStack(alignment: .leading, spacing: Meadow.Space.s) {
                 MeadowField(label: "Name", hasText: !session.draft.name.isEmpty, isFocused: focus == .name,
