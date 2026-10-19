@@ -1,0 +1,38 @@
+# Strings that match forbidden.txt but are not hidden features. One extended
+# regex per line, matched against the whole hit. Say why above each entry.
+# Keep entries narrow: an allowlist that excuses a word excuses every future
+# leak of it too.
+
+# System and toolchain strings (Swift runtime, ObjC protocols, simulator SDK).
+^debugDescription$
+-ios-simulator\.swiftinterface$
+^LLVM Profile Note: Override old profile path
+^IPHONE_SIMULATOR_ROOT$
+^(_\$s)?.*[0-9]debugDescription
+^_\$s.*s23CustomDebugStringConvertibleP
+
+# The onboarding tour's illustrative seeds, shown to everyone who opens
+# Settings > How Meadow works. User-visible, not a test fixture.
+TourFixtures
+
+# Swift runtime conformances every Codable type gets (CodingKeys are
+# CustomDebugStringConvertible); in symbol tables only.
+CustomDebugStringConvertible
+CustomDebugE[0-9]+Convertible
+
+# LLVM profiling runtime, in a build made with code coverage on (the scheme
+# gathers coverage for tests); the audit builds without it. Not app code.
+^_+lprof
+
+# The player's layout stage (`PlayerStaging`), a SwiftUI environment value.
+[Pp]layerStaging
+[0-9]StagingV
+^_staging$
+
+# The SDK a simulator build was made with, in Info.plist (DTPlatformName,
+# DTSDKName). An archive says iphoneos.
+^[[:space:]]*<string>(iPhoneSimulator|iphonesimulator[0-9.]*)</string>$
+
+# Push notification environment names (RemotePush): sandbox tokens come from
+# development builds, production from TestFlight and the App Store.
+^sandbox$

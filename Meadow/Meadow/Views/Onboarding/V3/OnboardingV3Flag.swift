@@ -1,8 +1,10 @@
+#if DEBUG
 import SwiftUI
 
-/// Development switch for onboarding v3 while it is built. Release builds
-/// never see v3; Xcode debug builds show it by default so the owner can try
-/// it on a phone, and the Settings Developer toggle turns it off.
+/// Development switch for onboarding v3 while it is built. Every v3 file is
+/// Debug only, so a Release build does not contain the flow at all
+/// (Guideline 2.5.19); Xcode debug builds show it by default so the owner can
+/// try it on a phone, and the Settings Developer toggle turns it off.
 ///
 /// Also on with `MEADOW_ONBOARDING=v3` at launch or the `onboarding-v3`
 /// autopilot scene.
@@ -14,17 +16,10 @@ enum OnboardingV3Flag {
     static let replayKey = "meadow.dev.onboardingV3Replay"
 
     static var isOn: Bool {
-        guard FeatureFlags.isDevelopment else { return false }
-        #if DEBUG
         if Autopilot.scene == .onboardingV3 { return true }
-        #endif
         if ProcessInfo.processInfo.environment["MEADOW_ONBOARDING"] == "v3" { return true }
-        #if DEBUG
         // On unless the Developer toggle was turned off.
         return UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true
-        #else
-        return UserDefaults.standard.bool(forKey: defaultsKey)
-        #endif
     }
 
     /// Replays v3 for the signed-in account: nothing is deleted. Only the
@@ -53,3 +48,4 @@ enum OnboardingV3Flag {
               : .system(.largeTitle, design: .default, weight: .bold)
     }
 }
+#endif

@@ -77,6 +77,7 @@ extension PlusMembership: Codable {
     }
 }
 
+#if DEBUG
 extension PlusMembership {
     /// Developer states for screenshots and previews: "free", "trial",
     /// "plus", "founding". Nil for anything else (the server's answer).
@@ -100,6 +101,7 @@ extension PlusMembership {
         }
     }
 }
+#endif
 
 enum SubscriptionPlanID {
     static let yearly = "com.dnadarevic.meadow.plus.yearly"

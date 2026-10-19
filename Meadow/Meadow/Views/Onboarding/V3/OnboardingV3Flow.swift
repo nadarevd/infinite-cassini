@@ -1,3 +1,4 @@
+#if DEBUG
 import MapKit
 import CoreLocation
 import SwiftUI
@@ -411,4 +412,5 @@ extension OnboardingV3Flow {
         await autopilotLateBeats(wait)
     }
 }
+#endif
 #endif

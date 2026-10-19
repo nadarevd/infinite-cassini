@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 // Onboarding v3 plants as a guest: the seed is held on the device until there
@@ -25,3 +26,4 @@ extension AppModel {
         }
     }
 }
+#endif

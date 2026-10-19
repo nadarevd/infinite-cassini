@@ -37,8 +37,10 @@ extension AppModel {
     /// Asks the server for your membership. A server without `my_plus()`
     /// leaves it unknown, and the app behaves as it did before Meadow+.
     func refreshPlus() async {
+        #if DEBUG
         if let simulatedPlus { applyPlus(simulatedPlus); return }
-        guard auth?.isSignedIn == true || backend is MockBackend else { return }
+        #endif
+        guard auth?.isSignedIn == true || isOnDemoWorld else { return }
         do {
             applyPlus(try await backend.myPlus())
         } catch MeadowBackendError.unsupported {
@@ -54,7 +56,7 @@ extension AppModel {
     /// stays current in StoreKit, and the next launch, restore or renewal
     /// sends it again. A toast would blame the person for our network.
     func syncPlus(jws: String) async {
-        guard auth?.isSignedIn == true || backend is MockBackend else { return }
+        guard auth?.isSignedIn == true || isOnDemoWorld else { return }
         do {
             applyPlus(try await backend.syncPlusTransaction(jws: jws))
         } catch let refusal as PlusSyncError {

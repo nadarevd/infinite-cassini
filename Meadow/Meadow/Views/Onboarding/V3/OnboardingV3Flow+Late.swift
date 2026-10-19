@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreLocation
 import SwiftUI
 
@@ -176,3 +177,4 @@ extension OnboardingV3Flow {
     }
     #endif
 }
+#endif

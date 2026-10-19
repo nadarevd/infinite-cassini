@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreLocation
 import Foundation
 
@@ -323,3 +324,4 @@ extension OnboardingV3Demo {
                                       longitude: ((lons.min() ?? 0) + (lons.max() ?? 0)) / 2)
     }()
 }
+#endif

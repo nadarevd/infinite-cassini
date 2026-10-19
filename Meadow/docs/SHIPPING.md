@@ -70,6 +70,54 @@ bytes.
 **1 day.** Not a guideline violation, but for a social app it is close to fatal,
 and it is the largest remaining gap in the app itself.
 
+### 4. Nothing hidden in the binary — Guideline 2.5.19
+
+Apple removes apps, and can end the developer account, for hidden, dormant or
+undocumented features, even unreachable ones. Reviewers run `strings` on the
+binary: a test switch that is only "turned off" still reads as hidden.
+
+**Rule.** Dev-only code is `#if DEBUG` around the definition *and* every call
+site, so a Release build does not contain it at all. A runtime flag that is
+false in Release is not enough.
+
+**Before every upload** (TestFlight or App Store), audit the archive:
+
+```sh
+Meadow/scripts/audit-release-binary.sh --archive ~/Library/Developer/Xcode/Archives/<date>/Meadow*.xcarchive
+# the build for App Review:
+Meadow/scripts/audit-release-binary.sh --store --archive <archive>
+```
+
+With no arguments it builds Release for the iOS Simulator and audits that. It
+runs `strings` and `nm` over the app and the Live Activity extension and fails
+on anything in `scripts/release-audit/forbidden.txt` (mock, autopilot, debug,
+simulate, fixture, unlock, screenshot, backend switch, localhost, staging, test
+accounts, `MEADOW_*` launch variables...). Only a string that is not a feature
+goes in `allowlist.txt`, with a reason.
+
+What Debug builds have and Release builds do not contain: the demo world
+(`MockBackend`, `MockFixtures`, demo music library and queue, invented walking
+history, the community simulation), every autopilot scene and its `MEADOW_*`
+environment variables, `MarkerGallery`, `QuestFixtures`, the walk simulator and
+walk speed sheet, the multi-area rustle experiment, onboarding v3 (all of
+`Views/Onboarding/V3`), Settings › Backend and Settings › Developer (paywall
+previews, "Meadow+ as", premium override, re-scatter, reset), and the
+`meadow.dev.*` defaults.
+
+**Selling.** With `BetaMode.paidLaunch == false` the paywall and purchase path
+are in the binary but unreachable, which is fine on TestFlight and dormant on
+the App Store. So the build submitted to App Review is the paid-launch build:
+`paidLaunch = true`, both subscriptions attached to the submission, "Manually
+release this version", released on launch day. `--store` fails until then.
+Selling is never switched on by the server. Before submitting it:
+
+1. Set `meadow_paid_launch_date()` to the launch date (a migration).
+2. Make the review demo account a *free* member (`plus_status = 'free'`), or
+   it is Founding and never meets the paywall the reviewer must test.
+3. Put that account's user id in `MEADOW_APPSTORE_SANDBOX_ACCOUNTS`, since App
+   Review buys in the sandbox.
+4. Paste the server-switch disclosure into the review notes.
+
 ---
 
 ## Needs a card or a browser

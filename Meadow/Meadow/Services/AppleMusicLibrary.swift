@@ -128,6 +128,7 @@ struct AppleMusicLibrary: MusicLibraryWriting {
     }
 }
 
+#if DEBUG
 /// The demo world's library: always available, remembers in memory, never
 /// touches Apple Music. Lets the feature be seen and driven on a simulator.
 actor DemoMusicLibrary: MusicLibraryWriting {
@@ -142,3 +143,4 @@ actor DemoMusicLibrary: MusicLibraryWriting {
                                     added: fresh.count, skipped: 0)
     }
 }
+#endif

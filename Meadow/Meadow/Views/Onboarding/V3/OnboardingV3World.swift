@@ -1,3 +1,4 @@
+#if DEBUG
 import MapKit
 import SwiftUI
 
@@ -186,3 +187,4 @@ struct OnboardingV3World: View {
         .onTapGesture { onTapSeed(seed.id) }
     }
 }
+#endif

@@ -17,16 +17,28 @@ import Foundation
 /// ## What `paidLaunch == false` does
 ///
 /// - `presentPaywall` and the mini paywalls stop doing anything, except from
-///   Settings › Developer › Preview paywalls (`AppModel.previewPaywall`).
+///   Settings › Developer › Preview paywalls (`AppModel.previewPaywall`),
+///   which only Debug builds contain.
 /// - StoreKit is not started at launch: no product fetch and no transaction
 ///   listener until a preview opens a paywall.
 /// - Paid-only surfaces stay out of the UI; see each `sellsSubscription` /
 ///   `showsPaidFeatures` call site.
 /// - Limits are the server's: it applies none until its own paid-launch date.
+///
+/// ## App Review (Guideline 2.5.19)
+///
+/// With this false, a Release binary still carries the whole paywall and
+/// purchase path, unreachable: a dormant feature. That is acceptable for
+/// TestFlight but not for the App Store, so the build submitted to App Review
+/// has this true, its subscriptions attached to the submission, and is
+/// released by hand on launch day. `scripts/audit-release-binary.sh --store`
+/// fails while it is false. Selling is decided here, in the binary Apple
+/// reviews, and never by the server: `meadow_paid_launch_date()` only moves
+/// free limits and the founding grant, and the review notes say so.
 enum BetaMode {
 
     /// The single switch. Flip it in the build that ships paid launch, after
-    /// App Store Connect has the products (see the hand-off notes).
+    /// App Store Connect has the products (see docs/SHIPPING.md, "Selling").
     static let paidLaunch = false
 
     /// Whether the app may show, sell or mention a subscription.
