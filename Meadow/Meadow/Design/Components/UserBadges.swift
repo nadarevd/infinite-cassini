@@ -102,25 +102,45 @@ struct UserNameLine: View {
     var font: Font = .subheadline
     var badgeSize: CGFloat = 15
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 4) {
-            Text(actor.displayName)
-                .font(font.weight(.semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .frame(minWidth: 28, alignment: .leading)
-            UserBadges(actor, size: badgeSize)
-            Text(actor.handleFormatted)
-                .font(font)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .layoutPriority(1)
-            if let date {
-                Text("·").font(font).foregroundStyle(.tertiary)
-                Text(date.relativeShort)
+        // At accessibility sizes one line cannot hold name, handle and date:
+        // the name was squeezed to a letter. Stack them instead.
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text(actor.displayName)
+                        .font(font.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    UserBadges(actor, size: badgeSize)
+                }
+                Text(date.map { "\(actor.handleFormatted) · \($0.relativeShort)" } ?? actor.handleFormatted)
                     .font(font)
                     .foregroundStyle(.secondary)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(spacing: 4) {
+                Text(actor.displayName)
+                    .font(font.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .frame(minWidth: 28, alignment: .leading)
+                UserBadges(actor, size: badgeSize)
+                Text(actor.handleFormatted)
+                    .font(font)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                if let date {
+                    Text("·").font(font).foregroundStyle(.tertiary)
+                    Text(date.relativeShort)
+                        .font(font)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
             }
         }
     }

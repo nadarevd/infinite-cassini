@@ -14,6 +14,7 @@ struct SeedCard: View {
     var onOpen: (() -> Void)? = nil
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var palette: ArtworkPalette
 
     static let height: CGFloat = 50
@@ -43,15 +44,24 @@ struct SeedCard: View {
         // The cover clears the capsule's curve, not just its top and bottom.
         .padding(.leading, 9)
         .padding(.trailing, 9)
-        .frame(height: Self.height)
+        // At accessibility sizes the title and artist wrap, so the pill grows
+        // instead of clipping them; its corners stay the 50pt capsule's.
+        .frame(height: typeSize.isAccessibilitySize ? nil : Self.height)
+        .frame(minHeight: Self.height)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
         .background {
-            Capsule()
+            pill
                 .fill(LinearGradient(colors: [palette.colors.first ?? palette.dominant, palette.dominant],
                                      startPoint: .leading, endPoint: .trailing))
-                .overlay(Capsule().fill(.black.opacity(0.22)))
+                .overlay(pill.fill(.black.opacity(0.22)))
         }
-        .overlay(Capsule().strokeBorder(.white.opacity(0.09), lineWidth: 1))
+        .overlay(pill.strokeBorder(.white.opacity(0.09), lineWidth: 1))
         .task(id: track.artworkURL) { palette = await ArtworkPaletteStore.shared.palette(for: track.artworkURL) }
+    }
+
+    /// A capsule at the standard height; a rounded card once the text wraps.
+    private var pill: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Self.height / 2, style: .circular)
     }
 
     /// Cover, title and artist.
@@ -68,7 +78,8 @@ struct SeedCard: View {
                     .foregroundStyle(.white.opacity(0.72))
             }
             .foregroundStyle(.white)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(.rect)
