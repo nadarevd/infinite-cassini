@@ -16,7 +16,9 @@ is where it is.
 | Advertising identifiers | None. No IDFA, no SKAdNetwork. |
 | Location in analytics | Never. The database rejects it. |
 | Free text in analytics | Never. The database rejects it. |
-| Opt-out | Settings → Privacy → Share anonymous usage data. |
+| Opt-out | Settings → Privacy → Share usage data. On by default, disclosed in the Settings footer and the privacy policy. Not called "anonymous": signed-in rows carry `user_id`. |
+| Country | Not sent by the app. The owner dashboard derives a country from the Better Auth session IP on the server (sheepjet `044_dashboard_role.sql`). Declared as Coarse Location, Analytics, linked. |
+| App Privacy label | `docs/review-readiness/app-privacy-label.md`. Change it in the same release as any change here. |
 | Retention | 180 days of raw events. `meadow_purge_analytics(180)` deletes older ones; the owner runs it by hand or from a cron. |
 
 Files: `docs/sql/003_analytics.sql`, `Meadow/Services/Analytics.swift`.
@@ -120,9 +122,10 @@ If one person in the EU installs the beta, GDPR applies to them.
   to a person *and shared with another company*, or joined with data from one.
   Nothing here leaves your server. Do not add an SDK without revisiting this.
 - **Privacy nutrition labels are required.** In App Store Connect declare
-  *Product Interaction* and *Other Usage Data*, linked to identity, **not**
-  used for tracking. Meadow also separately collects precise location for the
-  product itself, which must be declared too.
+  *Product Interaction*, linked to identity, **not** used for tracking, plus
+  *Coarse Location* for the session-IP country. Meadow also separately
+  collects precise location for the product itself, which must be declared
+  too. The full answer set is `docs/review-readiness/app-privacy-label.md`.
 - **Guideline 5.1.1(v)** — account deletion must delete the data. It does.
 
 ### Children

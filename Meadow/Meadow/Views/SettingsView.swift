@@ -152,11 +152,13 @@ struct SettingsView: View {
             // location — because those are the questions a location app has
             // to answer before it is believed.
             Section {
-                Toggle("Share anonymous usage data", isOn: $model.settings.analyticsEnabled)
+                // Not "anonymous": a signed-in record carries the account id,
+                // and the App Privacy label says linked. Keep the two in step.
+                Toggle("Share usage data", isOn: $model.settings.analyticsEnabled)
             } header: {
                 Text("Privacy")
             } footer: {
-                Text("Counts which features get used, so the ones nobody uses can be fixed or removed. It goes to Meadow's own server and no one else's. It never includes your location, your notes, what you search for, or the songs you plant.")
+                Text("Records which features get used, so the ones nobody uses can be fixed or removed. It is linked to your account, goes only to Meadow's own server, is not used for ads, and is deleted after 180 days. It does not include your location, your notes, what you search for, or the songs you plant.")
             }
 
             Section {
