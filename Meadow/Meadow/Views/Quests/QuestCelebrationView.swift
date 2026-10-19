@@ -199,7 +199,7 @@ private struct SkinRewardRow: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
-                Text("Yours to keep").font(.footnote).foregroundStyle(.secondary)
+                Text(subtitle).font(.footnote).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -209,6 +209,15 @@ private struct SkinRewardRow: View {
     }
 
     private var shape: MarkerShape { model.me?.markerShape ?? .circle }
+
+    /// A Meadow+ skin on a level slot only counts as owned while you are a
+    /// member (server 043), so it is not promised as yours to keep.
+    private var subtitle: String {
+        if let skin, MarkerSkinCatalog.plusSkins.contains(skin), !model.ownedMarkerSkins.contains(skin) {
+            return "Part of Meadow+"
+        }
+        return "Yours to keep"
+    }
 
     private var title: String {
         let tier = "\(reward.tier.rawValue.capitalized) marker skin"

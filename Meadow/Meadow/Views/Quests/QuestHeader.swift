@@ -47,7 +47,8 @@ struct QuestHeader: View {
     /// One Text, so at large sizes it wraps between words, never inside one.
     private func tierLine(level: Int) -> some View {
         let next = RankTier.next(after: level).map { Text(" · \($0.title) at \($0.minLevel)").foregroundStyle(.secondary) }
-        return (Text(progress.badge?.title ?? "No\u{00A0}badge\u{00A0}yet").fontWeight(.semibold) + (next ?? Text("")))
+        let badge = Text(progress.badge?.title ?? "No\u{00A0}badge\u{00A0}yet").fontWeight(.semibold)
+        return Text("\(badge)\(next ?? Text(""))")
             .font(.subheadline)
     }
 

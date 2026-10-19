@@ -124,7 +124,8 @@ struct ITunesCatalog: MusicCatalog {
     private static func get(_ endpoint: String, _ query: [URLQueryItem]) async throws -> SearchResponse {
         var components = URLComponents(string: "https://itunes.apple.com/\(endpoint)")!
         components.queryItems = query
-        let (data, response) = try await URLSession.shared.data(from: components.url!)
+        let request = URLRequest(url: components.url!, timeoutInterval: chartTimeout)
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw MusicCatalogError.badResponse
         }
