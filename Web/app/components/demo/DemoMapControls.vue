@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { Bell, Minus, Plus, RotateCcw, SlidersHorizontal, Trophy } from "@lucide/vue";
+import { Minus, Plus, RotateCcw, SlidersHorizontal, Trophy } from "@lucide/vue";
+import { vGlass } from "~/utils/demoGlass";
 
 /**
- * The map's top bar (`ExploreMapView.topBar`): your avatar on the left; on the
- * right a row of 40 pt Liquid Glass circles (activity, auto-plant, map tools,
- * quests) and the 44 pt Locate button, with the seed compass hanging under
- * Locate.
+ * The map's controls (web Figma 688:1264 / 688:1655): the seed compass, map
+ * tools, quests and Locate, as round clear-glass buttons.
  *
- * In the demo, activity and quests only say they live in the app; auto-plant
- * toggles its tint; the tools menu holds zoom and reset, which the app does
- * not need (it has pinch) but a desktop visitor does.
+ * On a desktop they sit in one row at the top right. On a phone the compass
+ * leads its own row on the left, under the Home pill, and the rest stay
+ * right, which is where the thumb is not.
+ *
+ * Quests only says it lives in the app. The tools menu holds zoom and reset,
+ * which the app does not need (it has pinch) but a desktop visitor does.
  */
 defineProps<{ following: boolean; canZoomIn: boolean; canZoomOut: boolean }>();
 const emit = defineEmits<{
@@ -21,7 +23,6 @@ const emit = defineEmits<{
   unavailable: [name: string];
 }>();
 
-const autoPlant = ref(false);
 const toolsOpen = ref(false);
 const tools = ref<HTMLElement>();
 
@@ -38,164 +39,97 @@ function pick(action: () => void) {
 </script>
 
 <template>
-  <div class="top-bar">
-    <button class="avatar m-lglass" aria-label="Your profile" @click="emit('unavailable', 'Profile')">
-      <span class="avatar-face">
-        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
-          <path fill="currentColor" d="M9 18.5a3 3 0 1 1-1.6-2.7V5.6c0-.5.3-.9.8-1l8.3-2.1c.6-.2 1.2.3 1.2.9v2.7c0 .5-.3.9-.8 1L10.5 8.6v9.9Z" />
-        </svg>
-      </span>
+  <div class="controls">
+    <DemoCompass class="compass-slot" @frame="emit('frame')" @collect="emit('collect')" />
+
+    <div ref="tools" class="tools">
+      <button
+        v-glass="{ radius: 'circle' }"
+        class="round m-lglass m-press"
+        aria-label="Map tools"
+        aria-haspopup="menu"
+        :aria-expanded="toolsOpen ? 'true' : 'false'"
+        @click="toolsOpen = !toolsOpen"
+        @keydown.esc="toolsOpen = false"
+      >
+        <SlidersHorizontal :size="20" :stroke-width="2" />
+      </button>
+      <Transition name="menu">
+        <!-- Solid rather than glass: it opens over the other glass controls,
+             and glass on glass is the one combination the rules forbid. -->
+        <div v-if="toolsOpen" class="menu" role="menu" @keydown.esc="toolsOpen = false">
+          <button role="menuitem" :disabled="!canZoomIn" @click="pick(() => emit('zoom', 1))">
+            <Plus :size="16" /> Zoom in
+          </button>
+          <button role="menuitem" :disabled="!canZoomOut" @click="pick(() => emit('zoom', -1))">
+            <Minus :size="16" /> Zoom out
+          </button>
+          <button role="menuitem" @click="pick(() => emit('reset'))"><RotateCcw :size="15" /> Reset the demo</button>
+        </div>
+      </Transition>
+    </div>
+
+    <button
+      v-glass="{ radius: 'circle' }"
+      class="round m-lglass m-press"
+      aria-label="Quests"
+      @click="emit('unavailable', 'Quests')"
+    >
+      <Trophy :size="20" :stroke-width="2" />
     </button>
 
-    <div class="row">
-      <button class="round m-lglass" aria-label="Activity" @click="emit('unavailable', 'Activity')">
-        <Bell :size="22" :stroke-width="1.8" />
-      </button>
-
-      <button
-        class="round m-lglass"
-        :class="{ tinted: autoPlant }"
-        aria-label="Auto-plant"
-        :aria-pressed="autoPlant ? 'true' : 'false'"
-        @click="autoPlant = !autoPlant"
-      >
-        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" aria-hidden="true">
-          <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          <path d="M18.6 3.4v3.8h-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="M9 15.6c0-3.6 2.4-6 6-6 0 3.6-2.4 6-6 6Zm0 0 3.4-3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-
-      <div ref="tools" class="tools">
-        <button
-          class="round m-lglass"
-          aria-label="Map tools"
-          aria-haspopup="menu"
-          :aria-expanded="toolsOpen ? 'true' : 'false'"
-          @click="toolsOpen = !toolsOpen"
-        >
-          <SlidersHorizontal :size="22" :stroke-width="1.8" />
-        </button>
-        <Transition name="menu">
-          <div v-if="toolsOpen" class="menu m-lglass" role="menu">
-            <button role="menuitem" :disabled="!canZoomIn" @click="pick(() => emit('zoom', 1))">
-              <Plus :size="16" /> Zoom in
-            </button>
-            <button role="menuitem" :disabled="!canZoomOut" @click="pick(() => emit('zoom', -1))">
-              <Minus :size="16" /> Zoom out
-            </button>
-            <button role="menuitem" @click="pick(() => emit('reset'))"><RotateCcw :size="15" /> Reset the demo</button>
-          </div>
-        </Transition>
-      </div>
-
-      <button class="round m-lglass" aria-label="Quests" @click="emit('unavailable', 'Quests')">
-        <Trophy :size="22" :stroke-width="1.8" />
-      </button>
-
-      <div class="locate-column">
-        <button
-          class="locate m-lglass"
-          :class="{ tinted: following }"
-          aria-label="Follow my location"
-          :aria-pressed="following ? 'true' : 'false'"
-          @click="emit('locate')"
-        >
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path
-              :fill="following ? 'currentColor' : 'none'"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linejoin="round"
-              d="M20.6 3.4 3.8 10.6c-.6.3-.5 1.1.1 1.2l7.2 1.1 1.1 7.2c.1.6.9.7 1.2.1Z"
-            />
-          </svg>
-        </button>
-        <DemoCompass @frame="emit('frame')" @collect="emit('collect')" />
-      </div>
-    </div>
+    <button
+      v-glass="following ? { radius: 'circle', tint: 'rgb(63 217 104 / 0.42)' } : { radius: 'circle', tint: null }"
+      class="round m-lglass m-press"
+      :class="{ tinted: following }"
+      aria-label="Follow my location"
+      :aria-pressed="following ? 'true' : 'false'"
+      @click="emit('locate')"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path
+          :fill="following ? 'currentColor' : 'none'"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linejoin="round"
+          d="M20.6 3.4 3.8 10.6c-.6.3-.5 1.1.1 1.2l7.2 1.1 1.1 7.2c.1.6.9.7 1.2.1Z"
+        />
+      </svg>
+    </button>
   </div>
 </template>
 
 <style scoped>
-.top-bar {
+.controls {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 0 16px;
+  align-items: center;
+  gap: 10px;
   pointer-events: none;
 }
 
-.top-bar button,
-.top-bar .menu {
+.controls > *,
+.menu {
   pointer-events: auto;
 }
 
-.row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-/* The 40 pt circles centre on the 44 pt Locate (`alignmentGuide(.topBarRow)`). */
-.round,
-.avatar {
+.round {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-top: 2px;
+  width: 48px;
+  height: 48px;
   padding: 0;
-  border-radius: 50%;
-  color: var(--m-accent);
-  cursor: pointer;
-  transition:
-    transform 160ms var(--m-enter),
-    background-color 200ms var(--m-enter);
-}
-
-.round:active,
-.avatar:active,
-.locate:active {
-  transform: scale(0.94);
-}
-
-.avatar-face {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #8e8e93;
-  color: #fff;
-}
-
-.locate-column {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.locate {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+  border: 0;
   border-radius: 50%;
   color: var(--m-ink);
   cursor: pointer;
-  transition: transform 160ms var(--m-enter);
 }
 
-/* `.glassEffect(.regular.tint(accent.opacity(0.5)))`. */
-.tinted {
-  background: color-mix(in srgb, var(--m-accent) 50%, var(--m-lglass-fill));
+/* Before the glass library arrives the CSS frost carries the tint. */
+.tinted:not([data-liquid]) {
+  background: color-mix(in srgb, var(--m-accent) 42%, var(--m-lglass-fill));
 }
 
 .round:focus-visible,
-.avatar:focus-visible,
-.locate:focus-visible,
 .menu button:focus-visible {
   outline: 2px solid #0a84ff;
   outline-offset: 2px;
@@ -207,15 +141,18 @@ function pick(action: () => void) {
 
 .menu {
   position: absolute;
-  top: 50px;
-  right: -60px;
+  top: 58px;
+  right: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  min-width: 190px;
+  min-width: 200px;
   padding: 6px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--m-surface) 80%, transparent);
+  border-radius: 20px;
+  background: var(--m-surface);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 12px 28px rgb(0 0 0 / 0.45);
 }
 
 .menu button {
@@ -254,5 +191,19 @@ function pick(action: () => void) {
 .menu-leave-to {
   transform: scale(0.9);
   opacity: 0;
+}
+
+/* Phone: the compass leads the row on the left, the rest pin right. */
+@media (max-width: 760px) {
+  .controls {
+    gap: 8px;
+  }
+  .compass-slot {
+    margin-right: auto;
+  }
+  .round {
+    width: 44px;
+    height: 44px;
+  }
 }
 </style>

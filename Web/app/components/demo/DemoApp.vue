@@ -2,6 +2,7 @@
 import { GAME_RULES } from "~/data/demoWorld";
 import { useDemoStore } from "~/stores/demo";
 import { distanceLabel, type DemoSeed } from "~/stores/demo";
+import { vGlass } from "~/utils/demoGlass";
 
 /**
  * The app itself: screens, sheets, and the loop that joins them.
@@ -11,7 +12,10 @@ import { distanceLabel, type DemoSeed } from "~/stores/demo";
  * pixel lives in a child, so this file stays readable as the demo grows.
  */
 const demo = useDemoStore();
-const appearance = useDemoAppearance();
+const emit = defineEmits<{ boot: [step: "style" | "tiles" | "seeds"] }>();
+/** Always dark: the full-screen demo is drawn dark (web Figma 688:1264), and a
+ *  white map behind white-on-glass chrome would be unreadable. */
+const appearance = "dark" as const;
 /** Locate is tinted while the map follows you; dragging the map ends it. */
 const following = ref(true);
 
@@ -47,38 +51,71 @@ onMounted(() => demo.start());
 onBeforeUnmount(() => clearTimeout(toastTimer));
 
 /**
- * The coach line, derived from where the person actually is in the loop —
- * not a fixed tour. Order matters: the first true branch wins, so the most
- * urgent thing to say is at the top.
+ * The guide card, derived from where the person actually is in the loop, not
+ * a fixed tour. Order matters: the first true branch wins, so the most urgent
+ * thing to say is at the top. Four steps: walk, collect, plant, explore.
  */
-const coach = computed(() => {
+const COACH_STEPS = 4;
+const coach = computed<{ step?: number; title: string; text: string; action?: string } | null>(() => {
   if (tab.value === "garden") {
-    return { text: "Everything you take stays here, even after it expires out on the map." };
+    return { title: "Your garden", text: "Everything you take stays here, even after it expires out on the map." };
   }
-  if (plantOpen.value || selected.value) {
+  // Before the world exists there is nothing nearby, and "You found them
+  // all" would flash under the loading screen.
+  if (plantOpen.value || selected.value || !demo.seeds.length) {
     return null;
   }
   const nearest = demo.nearestCollectable;
   if (!demo.garden.length && nearest) {
     if (nearest.metres <= GAME_RULES.collectRadius) {
-      return { text: "You're on top of a seed. Tap it, or the green compass, to take it." };
+      return { step: 2, title: "Collect it.", text: "You're on top of a seed. Collect it and the song is yours for good." };
     }
     return {
-      text: `Every "?" is a song someone left. Walk within ${GAME_RULES.revealRadius} m to reveal it. Tap the map to walk.`,
+      step: 1,
+      title: "Walk to a question mark.",
+      text: `Click the map to move. Get within ${GAME_RULES.revealRadius} m of a seed and its song plays.`,
       action: "Walk there",
     };
   }
   if (demo.garden.length && !demo.myPlantedSeeds.length) {
-    return { text: "That one's yours now. Leave one of your own where you're standing.", action: "Plant" };
+    return { step: 3, title: "Plant one of your own.", text: "Leave a song where you're standing for whoever walks by next.", action: "Plant" };
   }
   if (demo.rustleAreas.length && nearest && nearest.metres > GAME_RULES.discoveryRadius) {
-    return { text: "Past 500 m, only the grass rustles where a seed is. Walk toward it." };
+    return { step: 4, title: "Follow the rustle.", text: "Past 500 m, only the grass moves where a seed is. Walk toward it." };
   }
   if (nearest) {
-    return { text: `Nearest seed is ${distanceLabel(nearest.metres)} away. The compass points to it.` };
+    return { step: 4, title: "Keep walking.", text: `The nearest seed is ${distanceLabel(nearest.metres)} away. The compass points to it.` };
   }
-  return { text: "You've collected everything nearby. Plant one for whoever comes next." };
+  return { step: 4, title: "You found them all.", text: "Everything nearby is collected. Plant one for whoever comes next." };
 });
+
+/** Closing the card hides the current tip only; the next one still arrives
+ *  when it is earned. Keyed by title, which is unique per tip. */
+const dismissedCoach = ref<string | null>(null);
+const visibleCoach = computed(() => (coach.value && coach.value.title !== dismissedCoach.value ? coach.value : null));
+
+/** The seed you are standing on, if any: what the reach card offers. */
+const inReach = computed(() => {
+  if (tab.value !== "map" || selected.value || plantOpen.value) return null;
+  const nearest = demo.nearestCollectable;
+  if (!nearest || nearest.metres > GAME_RULES.collectRadius) return null;
+  return { seed: nearest.seed, metres: Math.round(nearest.metres) };
+});
+
+function openInReach() {
+  if (inReach.value) onSelect(inReach.value.seed);
+}
+
+/** Collect from the card, then open the seed so the reveal is seen: taking a
+ *  song you never looked at is not much of a find. */
+function collectInReach() {
+  const target = inReach.value;
+  if (!target) return;
+  onCollect(target.seed);
+  if (demo.seeds.find((entry) => entry.id === target.seed.id)?.isCollectedByMe) {
+    selected.value = demo.seeds.find((entry) => entry.id === target.seed.id) ?? null;
+  }
+}
 
 function runCoachAction() {
   const action = coach.value?.action;
@@ -171,6 +208,7 @@ function restart() {
   demo.reset();
   selected.value = null;
   plantOpen.value = false;
+  dismissedCoach.value = null;
   tab.value = "map";
   locate();
   say("Session reset.");
@@ -179,8 +217,6 @@ function restart() {
 
 <template>
   <div class="app meadow-demo demo-app" :data-appearance="appearance">
-    <DemoStatusBar />
-
     <!-- Explore -->
     <div v-show="tab === 'map'" class="screen">
       <ClientOnly>
@@ -190,32 +226,54 @@ function restart() {
           :selected-id="selected?.id"
           @select="onSelect"
           @user-moved="following = false"
+          @boot="(step) => emit('boot', step)"
         />
-        <template #fallback>
-          <div class="map-loading">Loading map…</div>
-        </template>
       </ClientOnly>
 
-      <div class="top-stack">
-        <DemoMapControls
-          :following="following"
-          :can-zoom-in="canZoomIn"
-          :can-zoom-out="canZoomOut"
-          @locate="locate"
-          @zoom="(delta) => map?.zoomBy(delta)"
-          @reset="restart"
-          @frame="onCompassFrame"
-          @collect="onCompassCollect"
-          @unavailable="(name) => say(`${name} is in the app. The demo is the map.`)"
-        />
+      <div class="chrome">
+        <div class="brand-row">
+          <NuxtLink v-glass="{ radius: 'capsule' }" to="/" class="pill home m-lglass m-press">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            </svg>
+            Home
+          </NuxtLink>
+          <div v-glass="{ radius: 'capsule' }" class="pill brand m-lglass">
+            <img src="/apple-touch-icon.png" alt="" width="32" height="32" />
+            Meadow
+          </div>
+        </div>
 
-        <DemoCoach
-          v-if="coach"
-          class="coach-line"
-          :text="coach.text"
-          :action="coach.action"
-          @act="runCoachAction"
-        />
+        <div class="controls-row">
+          <AppStoreLink class="m-button m-button-primary testflight">Join on TestFlight</AppStoreLink>
+          <DemoMapControls
+            class="controls"
+            :following="following"
+            :can-zoom-in="canZoomIn"
+            :can-zoom-out="canZoomOut"
+            @locate="locate"
+            @zoom="(delta) => map?.zoomBy(delta)"
+            @reset="restart"
+            @frame="onCompassFrame"
+            @collect="onCompassCollect"
+            @unavailable="(name) => say(`${name} is in the app. The demo is the map.`)"
+          />
+        </div>
+
+        <Transition name="coach">
+          <DemoCoach
+            v-if="visibleCoach"
+            :key="visibleCoach.title"
+            class="coach-card"
+            :step="visibleCoach.step"
+            :total="visibleCoach.step ? COACH_STEPS : undefined"
+            :title="visibleCoach.title"
+            :text="visibleCoach.text"
+            :action="visibleCoach.action"
+            @act="runCoachAction"
+            @close="dismissedCoach = visibleCoach.title"
+          />
+        </Transition>
       </div>
     </div>
 
@@ -224,15 +282,28 @@ function restart() {
       <DemoGarden @select="onSelect" @explore="tab = 'map'" />
     </div>
 
-    <DemoNowPlaying v-if="!selected && !plantOpen" @open="openPlaying" />
-
-    <DemoTabBar
-      v-model="tab"
-      :garden-count="demo.garden.length"
-      :can-plant="demo.plantsLeft > 0"
-      @plant="plantOpen = true"
-      @unavailable="(name) => say(`${name} is in the app. The demo is the map.`)"
-    />
+    <!-- The bottom of the screen, stacked so each piece sits on the one under
+         it whether or not the others are showing. -->
+    <div class="dock">
+      <Transition name="reach">
+        <DemoReach
+          v-if="inReach"
+          class="dock-wide"
+          :metres="inReach.metres"
+          @collect="collectInReach"
+          @open="openInReach"
+        />
+      </Transition>
+      <DemoNowPlaying v-if="!selected && !plantOpen" class="dock-narrow" @open="openPlaying" />
+      <DemoTabBar
+        v-model="tab"
+        class="dock-narrow"
+        :garden-count="demo.garden.length"
+        :can-plant="demo.plantsLeft > 0"
+        @plant="plantOpen = true"
+        @unavailable="(name) => say(`${name} is in the app. The demo is the map.`)"
+      />
+    </div>
 
     <DemoSeedSheet
       :seed="selected"
@@ -261,36 +332,184 @@ function restart() {
   inset: 0;
 }
 
-.map-loading {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: var(--m-ink-2);
-  font-size: 13px;
-}
-
-.top-stack {
+/*
+ * The top chrome (web Figma 688:1264). Desktop: Home and Meadow at the top
+ * left with the guide card under them, the controls and TestFlight at the top
+ * right. The grid's middle column is empty map and must not eat clicks.
+ */
+.chrome {
   position: absolute;
   z-index: 34;
-  inset: 62px 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  inset: 24px 24px auto;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "brand . controls"
+    "coach . .";
+  align-items: start;
+  row-gap: 18px;
   pointer-events: none;
 }
 
-/* The app's explainer card sits under the button row (and the compass
-   hanging under Locate), inset 16 pt. */
-.coach-line {
-  margin: 0 16px;
+.brand-row {
+  grid-area: brand;
+  display: flex;
+  gap: 12px;
+}
+
+.controls-row {
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.coach-card {
+  grid-area: coach;
+  width: 320px;
+}
+
+.brand-row > *,
+.controls-row > :not(.controls),
+.coach-card {
   pointer-events: auto;
 }
 
-/* Bare mode: no status bar above, but the site's own header floats over the
-   map here, so the stack clears that instead. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 14px;
+  border-radius: 999px;
+  color: var(--m-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  text-decoration: none;
+}
+
+.home:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
+}
+
+.brand {
+  gap: 10px;
+  padding: 0 20px 0 8px;
+}
+
+.brand img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  /* glassy-liquid renders images in a glass host as monochrome glyphs; this
+     one is the real app icon and keeps its colour. */
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+.controls-row .testflight {
+  height: 48px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+/* The bottom stack: reach card, Now Playing, tab bar. */
+.dock {
+  position: absolute;
+  z-index: 35;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(428px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.dock > * {
+  pointer-events: auto;
+}
+
+.dock-wide {
+  width: 100%;
+}
+
+.dock-narrow {
+  width: min(356px, 100%);
+}
+
+.coach-enter-active,
+.reach-enter-active {
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.3, 0.64, 1),
+    opacity 200ms ease;
+}
+
+.coach-leave-active,
+.reach-leave-active {
+  transition:
+    transform 160ms var(--m-enter),
+    opacity 140ms ease;
+}
+
+.coach-leave-active {
+  position: absolute;
+}
+
+.coach-enter-from,
+.coach-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.reach-enter-from,
+.reach-leave-to {
+  opacity: 0;
+  transform: translateY(12px) scale(0.97);
+}
+
+/*
+ * Phone (web Figma 688:1655): Home and Meadow, then the compass on the left
+ * with the other controls on the right, then the guide, each full width.
+ * No TestFlight button: the site's own pages carry it, and here it would
+ * crowd the controls off a 390 pt screen.
+ */
 @media (max-width: 760px) {
-  .top-stack {
-    inset: 78px 0 auto;
+  .chrome {
+    inset: max(16px, env(safe-area-inset-top)) 16px auto;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "brand"
+      "controls"
+      "coach";
+    row-gap: 14px;
+  }
+  .controls-row {
+    width: 100%;
+  }
+  .controls {
+    flex: 1;
+  }
+  .controls-row .testflight {
+    display: none;
+  }
+  .coach-card {
+    width: auto;
+  }
+  .pill {
+    height: 44px;
+  }
+  .dock {
+    width: calc(100% - 32px);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .dock-narrow {
+    width: 100%;
   }
 }
 </style>

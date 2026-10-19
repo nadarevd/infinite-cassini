@@ -42,7 +42,9 @@ const solid = ref(false)
 let frame = 0
 function measureSky() {
   frame = 0
-  const hero = route.path === '/' ? document.querySelector('.discovery-hero') : null
+  // Any page whose hero is the painted sky marks it with data-sky-hero (the
+  // home page and /beta today), so the header needs no list of routes.
+  const hero = document.querySelector('[data-sky-hero]')
   overSky.value = !solid.value && !!hero && hero.getBoundingClientRect().bottom > 76
 }
 function onScroll() { if (!frame) frame = requestAnimationFrame(measureSky) }
@@ -57,7 +59,7 @@ watch(() => route.path, () => nextTick(measureSky))
 </script>
 
 <template>
-  <div class="landing" :class="{ 'immersive-home': route.path === '/', 'immersive-demo': route.path === '/demo' }"
+  <div class="landing" :class="{ 'immersive-home': route.path === '/' || route.path === '/beta', 'immersive-demo': route.path === '/demo' }"
     @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
     <div ref="headerShell" class="header-shell" :class="{ 'over-sky': overSky, 'solid-header': solid }">
@@ -419,6 +421,17 @@ input:focus-visible {
   color: white;
   font-weight: 600;
   height: 100%;
+}
+
+/* The glass package wraps the pill's content in an element with `text-white`,
+   so anything that does not set its own colour inherits white and vanishes on
+   the white pill. Set the normal ink here; the over-sky rules below win. */
+.site-header .nav-link:not(.router-link-exact-active),
+.site-header .mobile-toggle {
+  color: var(--foreground);
+}
+.site-header .nav-link:not(.router-link-exact-active):hover {
+  color: var(--primary);
 }
 
 /* Over the hero sky: white content on a deep frost (see overSky in the script). */

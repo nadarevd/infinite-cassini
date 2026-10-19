@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
-import BaseLiquidGlass from "~/components/BaseLiquidGlass.vue";
+import { vGlass } from "~/utils/demoGlass";
 
 /**
  * The bottom sheet every modal in the demo is built on.
@@ -9,7 +9,7 @@ import BaseLiquidGlass from "~/components/BaseLiquidGlass.vue";
  * the glass, so a sheet added later cannot invent its own. Presented inside the
  * phone, never the page — the parent is `position: relative`.
  *
- * `glass` opts into real refraction (`BaseLiquidGlass`); without it the sheet
+ * `glass` opts into real refraction (glassy-liquid, `utils/demoGlass.ts`); without it the sheet
  * uses the flat CSS treatment, which is enough for a sheet that covers whatever
  * was behind it anyway.
  *
@@ -174,16 +174,11 @@ function onGrabKey(event: KeyboardEvent) {
         @keydown.esc="emit('close')"
       >
         <!--
-          One surface, drawn by the glass package or by a plain div. Written as
-          a dynamic component rather than a `v-if` pair so the grabber and the
-          body exist once: duplicating them meant a fix to the drag handlers had
-          two places to land, and one of them would eventually be missed.
+          One surface, with the glass laid behind it or not. A directive value
+          rather than a `v-if` pair so the grabber and the body exist once: a
+          fix to the drag handlers has one place to land.
         -->
-        <component
-          :is="glass ? BaseLiquidGlass : 'div'"
-          class="surface"
-          v-bind="glass ? { radius: 28 } : {}"
-        >
+        <div v-glass="glass ? { radius: 28, fill: 'rgb(18 20 22 / 0.72)' } : false" class="surface">
           <div class="inner">
             <span
               class="grab"
@@ -198,7 +193,7 @@ function onGrabKey(event: KeyboardEvent) {
             ><span class="grabber" aria-hidden="true" /></span>
             <div class="sheet-body"><slot /></div>
           </div>
-        </component>
+        </div>
 
         <button v-if="showClose" class="close" aria-label="Close" @click="emit('close')">
           <X :size="15" :stroke-width="2.6" />
@@ -226,9 +221,13 @@ function onGrabKey(event: KeyboardEvent) {
 .sheet {
   position: absolute;
   inset: auto 0 0;
+  /* Full screen on a desktop is 1440 px wide; a sheet that wide is a page,
+     not a sheet. It keeps a phone's reading width, centred. */
+  width: min(480px, 100%);
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
-  border-radius: 28px 28px 45px 45px;
+  border-radius: 28px 28px 0 0;
   overflow: hidden;
   pointer-events: auto;
   transition: transform 340ms var(--m-enter);
@@ -255,9 +254,10 @@ function onGrabKey(event: KeyboardEvent) {
   padding: 0;
 }
 
-.sheet.is-glass :deep(.glass),
-.sheet.is-glass :deep(.glass__warp) {
-  border-radius: 28px 28px 45px 45px !important;
+/* Only the top corners round: the sheet rises from the window's edge. */
+.surface {
+  flex: 1;
+  border-radius: 28px 28px 0 0;
 }
 
 .surface,
@@ -365,17 +365,9 @@ function onGrabKey(event: KeyboardEvent) {
   }
 }
 
-/* Bare mode: no bezel to round off against. */
 @media (max-width: 760px) {
-  .sheet {
-    border-radius: 28px 28px 0 0;
-  }
-  .sheet.is-glass :deep(.glass),
-  .sheet.is-glass :deep(.glass__warp) {
-    border-radius: 28px 28px 0 0 !important;
-  }
   .sheet-body {
-    padding-bottom: 22px;
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
   }
 }
 </style>

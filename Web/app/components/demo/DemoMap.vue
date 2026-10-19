@@ -19,7 +19,12 @@ import { demoMapStyle, type MapAppearance } from "~/utils/demoMapStyle";
  */
 
 const props = defineProps<{ appearance: MapAppearance; selectedId?: string | null }>();
-const emit = defineEmits<{ select: [seed: DemoSeed]; userMoved: [] }>();
+const emit = defineEmits<{
+  select: [seed: DemoSeed];
+  userMoved: [];
+  /** Real load milestones for the loading screen, each sent once. */
+  boot: [step: "style" | "tiles" | "seeds"];
+}>();
 
 const demo = useDemoStore();
 
@@ -188,9 +193,9 @@ onMounted(async () => {
     minZoom: MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     attributionControl: { compact: false },
-    // The phone is the viewport: a wheel over the map should scroll the page,
-    // not zoom it. The buttons and pinch are the way in. See `zoomBy`.
-    scrollZoom: false,
+    // The map is the whole window and nothing behind it scrolls, so a wheel
+    // or trackpad zoom has nothing else it could mean.
+    scrollZoom: true,
     // Off because a click is how you walk: the two clicks of a double-click
     // would send you somewhere before the zoom resolved.
     doubleClickZoom: false,
@@ -203,9 +208,21 @@ onMounted(async () => {
   map.touchZoomRotate.disableRotation();
   map.on("error", (event) => console.warn("[demo map]", event.error?.message ?? event));
 
+  map.once("style.load", () => emit("boot", "style"));
   map.on("load", () => {
     if (!map) return;
     project();
+  });
+  // The first idle is the first moment every visible tile has drawn. Seeds
+  // count as ready only after that, once their markers have a projected
+  // point, so the loading screen never lifts onto an empty map.
+  map.once("idle", () => {
+    emit("boot", "tiles");
+    project();
+    nextTick(() => {
+      if (demo.seeds.length) emit("boot", "seeds");
+      else watch(() => demo.seeds.length, () => nextTick(() => emit("boot", "seeds")), { once: true });
+    });
   });
 
   map.on("move", project);

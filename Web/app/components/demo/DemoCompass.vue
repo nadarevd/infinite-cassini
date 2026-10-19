@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { compassLabel, useDemoStore } from "~/stores/demo";
+import { vGlass } from "~/utils/demoGlass";
 
 /**
  * The seed compass (Figma `Map/Seed Compass v2`, 461:262; `SeedCompassButton`):
@@ -48,7 +49,8 @@ function tap() {
 
 <template>
   <button
-    class="compass m-lglass"
+    v-glass="state.kind === 'inRange' ? { radius: 'circle', tint: 'rgb(63 217 104 / 0.85)' } : { radius: 'circle', tint: null }"
+    class="compass m-lglass m-press"
     :class="{ 'in-range': state.kind === 'inRange' }"
     :aria-label="`${speech.label}: ${speech.value}`"
     @click="tap"
@@ -74,34 +76,36 @@ function tap() {
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
+  border: 0;
   border-radius: 50%;
   color: var(--m-ink);
   cursor: pointer;
-  transition:
-    transform 160ms var(--m-enter),
-    background-color 240ms var(--m-enter);
 }
 
-.compass:active {
-  transform: scale(0.94);
+.compass:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
 }
 
-.in-range {
+/* Before the glass library arrives the CSS frost carries the green. */
+.in-range:not([data-liquid]) {
   background: color-mix(in srgb, var(--m-accent) 82%, transparent);
 }
 
 .needle {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   transition: transform 450ms cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 
 .distance {
-  width: 34px;
-  font-size: 9px;
+  width: 38px;
+  font-size: 10px;
   font-weight: 600;
   text-align: center;
   white-space: nowrap;
@@ -113,6 +117,13 @@ function tap() {
   height: 4px;
   border-radius: 50%;
   background: var(--m-ink-4);
+}
+
+@media (max-width: 760px) {
+  .compass {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
