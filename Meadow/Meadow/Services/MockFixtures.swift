@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import CoreLocation
 
@@ -260,3 +261,4 @@ enum MockFixtures {
     /// matching the sound-seed test data.
     static let torontoAnchor = CLLocationCoordinate2D(latitude: 43.6626, longitude: -79.3874)
 }
+#endif

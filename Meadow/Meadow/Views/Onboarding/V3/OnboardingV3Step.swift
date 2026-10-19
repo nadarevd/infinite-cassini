@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// The nine beats of onboarding v3, in order (plan of 2026-10-14).
@@ -141,3 +142,4 @@ struct OnboardingV3Machine: Equatable {
         direction = .forward
     }
 }
+#endif

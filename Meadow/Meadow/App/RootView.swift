@@ -19,7 +19,11 @@ struct RootView: View {
             } else if isOnboarding {
                 // One flow covers both cases: a first run and a signed-out
                 // return land in the same place, at different stages.
+                #if DEBUG
                 if OnboardingV3Flag.isOn { OnboardingV3Flow() } else { OnboardingFlow() }
+                #else
+                OnboardingFlow()
+                #endif
             } else {
                 MainTabView()
             }

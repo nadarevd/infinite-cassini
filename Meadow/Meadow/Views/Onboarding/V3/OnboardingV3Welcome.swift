@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// Beat 1, "Welcome v4.1 · cities + markers" (Figma `Meadow/Onboarding`,
@@ -267,3 +268,4 @@ struct OnboardingV3WelcomeSky: View {
 
     private var isStill: Bool { reduceMotion || scenePhase != .active || isLeaving }
 }
+#endif

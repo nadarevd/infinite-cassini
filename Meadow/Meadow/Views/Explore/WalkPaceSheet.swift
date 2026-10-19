@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// Development only: speed and fix rate of the simulated walk, opened from
@@ -66,3 +67,4 @@ struct WalkPaceSheet: View {
         return "\(name)\(speed) m/s · \(Int(pace.kilometresPerHour.rounded())) km/h"
     }
 }
+#endif

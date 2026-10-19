@@ -77,6 +77,7 @@ final class DistanceLog {
     /// can tell fabricated walking from a real user's and throw it away.
     private static let demoFlagKey = "meadow.distance.isDemoSeeded"
 
+    #if DEBUG
     func seedDemoHistoryIfEmpty() {
         guard metersByHour.isEmpty else { return }
         UserDefaults.standard.set(true, forKey: Self.demoFlagKey)
@@ -108,6 +109,7 @@ final class DistanceLog {
         }
         save()
     }
+    #endif
 
     // MARK: - Persistence
 

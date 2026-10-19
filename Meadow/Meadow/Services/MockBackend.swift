@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import UIKit
 import CoreLocation
@@ -1425,3 +1426,4 @@ extension MockBackend.StoredPost {
             media: value(.media, []))
     }
 }
+#endif

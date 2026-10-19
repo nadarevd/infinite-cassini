@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// The sky of the dive: what the clouds close into on the way down from
@@ -147,3 +148,4 @@ struct OnboardingV3DiveVeil: View {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// The progress indicator: a thin stem that grows, not dots.
@@ -71,3 +72,4 @@ struct OnboardingV3Chrome: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
+#endif

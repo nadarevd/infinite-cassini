@@ -1,3 +1,4 @@
+#if DEBUG
 import PhotosUI
 import SwiftUI
 
@@ -213,3 +214,4 @@ struct OnboardingV3LandPanel: View {
         .onAppear { model.refreshQuests() }
     }
 }
+#endif

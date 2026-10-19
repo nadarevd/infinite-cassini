@@ -68,19 +68,30 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// Where distance goes for charting. Set by AppModel at startup.
     weak var distanceLog: DistanceLog?
 
-    // Simulation
+    // Simulation (Debug only: a Release build has no walk simulator)
+    #if DEBUG
     private(set) var isSimulating = false
     private var simulatedCoordinate: CLLocationCoordinate2D?
     private var simulationTarget: CLLocationCoordinate2D?
     private var simulationTimer: Timer?
-    /// Speed and fix rate of the walk simulator. Changes apply to the next fix.
+    #endif
+    /// Speed and fix rate of the walk simulator, and the map's follow
+    /// animation. Changes apply to the next fix.
     var walkPace = WalkPace.standard {
-        didSet { if walkPace.interval != oldValue.interval, isSimulating { scheduleSimulationTimer() } }
+        didSet {
+            #if DEBUG
+            if walkPace.interval != oldValue.interval, isSimulating { scheduleSimulationTimer() }
+            #endif
+        }
     }
 
     /// What the rest of the app should treat as the user's position.
     var currentCoordinate: CLLocationCoordinate2D? {
+        #if DEBUG
         isSimulating ? simulatedCoordinate : gpsCoordinate
+        #else
+        gpsCoordinate
+        #endif
     }
 
     /// How far off the last real fix may be, in metres (negative: invalid).
@@ -100,7 +111,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// `currentCoordinate`, but only when it is good enough to plant or
     /// collect from. The map can follow a rough fix; these two cannot.
     var actionableCoordinate: CLLocationCoordinate2D? {
+        #if DEBUG
         if isSimulating { return simulatedCoordinate }
+        #endif
         guard isPrecise, gpsAccuracy >= 0, gpsAccuracy <= Self.actionableAccuracy else { return nil }
         return gpsCoordinate
     }
@@ -346,7 +359,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         stillness.record(location)
         gpsCoordinate = location.coordinate
         gpsAccuracy = location.horizontalAccuracy
+        #if DEBUG
         guard !isSimulating else { return }
+        #endif
         onFix?(location.coordinate)
         if let last = lastOdometerLocation {
             let delta = location.distance(from: last)
@@ -365,6 +380,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     // MARK: - Walk simulator (dev)
+
+    #if DEBUG
 
     /// Wanders toward random waypoints at `walkPace`, one fix per interval.
     /// Discovery, auto-collect and refetch logic all react to it exactly as
@@ -428,6 +445,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
                                                east: cos(bearing) * distance,
                                                north: sin(bearing) * distance)
     }
+    #endif
 }
 
 /// When the phone last moved for real.

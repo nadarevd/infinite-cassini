@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreLocation
 import MapKit
 import SwiftUI
@@ -293,3 +294,4 @@ final class OnboardingV3CameraDirector {
         position = .camera(shot.pose.camera)
     }
 }
+#endif

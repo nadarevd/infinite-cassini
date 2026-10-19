@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreLocation
 import SwiftUI
 import UIKit
@@ -208,3 +209,4 @@ extension OnboardingV3Planting {
         return planting
     }
 }
+#endif

@@ -167,7 +167,12 @@ final class CollectSession {
     func checkExpiry() {
         guard isRunning else { return }
         let stillFor = Date.now.timeIntervalSince(location.stillness.movedAt)
-        if !location.isSimulating, stillFor >= Self.stationaryLimit {
+        #if DEBUG
+        let simulating = location.isSimulating
+        #else
+        let simulating = false
+        #endif
+        if !simulating, stillFor >= Self.stationaryLimit {
             end(.stationary)
             return
         }
