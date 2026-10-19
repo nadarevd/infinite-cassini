@@ -19,7 +19,7 @@ enum MeadowPlusContract {
     /// against the free 3 a week and the 20 a day.
     static let autoPlant = "auto_plant_seed"
     /// The founding-member terms ("Read the promise").
-    static let promiseURL = URL(string: "\(APIConfig.webURL)/meadow-plus-beta")!
+    static let promiseURL = URL(string: "\(APIConfig.webURL)/terms#meadow-plus")!
     static let termsURL = URL(string: "\(APIConfig.webURL)/terms")!
     /// The paywalls' "Terms of Use (EULA)": Apple's standard licensed
     /// application EULA, which covers subscriptions. Meadow's own /terms still

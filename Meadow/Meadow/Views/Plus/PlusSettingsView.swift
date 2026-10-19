@@ -113,7 +113,7 @@ struct PlusSettingsView: View {
             Link("Read the promise", destination: MeadowPlusContract.promiseURL)
                 .foregroundStyle(Meadow.link)
         } footer: {
-            Text("You joined during the beta, so you keep Meadow+ for as long as Meadow offers it.")
+            Text("You joined before Meadow+ went on sale, so you keep Meadow+ for as long as Meadow offers it.")
         }
         // Nothing to restore through until StoreKit is listening.
         if store.isStarted { Section { restoreButton } }
