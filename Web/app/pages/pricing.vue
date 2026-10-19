@@ -53,7 +53,7 @@ const questions = [
   {
     question: "What will Meadow+ cost?",
     answer:
-      "At paid launch, Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. Members who joined during the beta keep Meadow+ without paying.",
+      "At paid launch, Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
   },
 ];
 </script>
@@ -70,7 +70,7 @@ const questions = [
       <div class="pricing-hero-inner">
         <PricingSheet />
         <p class="pricing-free">
-          Meadow stays free to use: collecting is unlimited and free seeds last 5 days.
+          Meadow stays free to use: collecting is unlimited, and after paid launch free seeds last 5 days.
         </p>
       </div>
     </section>

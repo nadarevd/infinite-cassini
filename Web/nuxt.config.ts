@@ -50,6 +50,15 @@ export default defineNuxtConfig({
     plugins: [tailwindcss()],
   },
 
+  // The app's "Read the promise" link (MeadowPlusContract.promiseURL) points
+  // at /meadow-plus-beta, which had no page and returned 404, a broken URL
+  // for App Review (Guideline 2.1). Until the owner publishes the full terms
+  // page (docs/marketing/meadow-plus-beta-terms.md), send it to the section of
+  // the live terms that carries the promise.
+  routeRules: {
+    '/meadow-plus-beta': { redirect: { to: '/terms#meadow-plus', statusCode: 302 } },
+  },
+
   devtools: { enabled: true },
 
   // No nitro preset set on purpose: Vercel detects Nuxt and picks its own.
