@@ -119,7 +119,7 @@ final class SubscriptionStore {
         defer { isLoading = false }
 
         do {
-            let fetched = try await Product.products(for: Plan.allCases.map(\.rawValue))
+            let fetched = try await Self.fetchProducts(timeout: .seconds(15))
             products = Plan.allCases.compactMap { plan in fetched.first { $0.id == plan.rawValue } }
             unavailableReason = fetched.isEmpty ? Self.noProductsMessage : nil
         } catch {
@@ -131,6 +131,20 @@ final class SubscriptionStore {
             #endif
         }
         await refreshEntitlement()
+    }
+
+    /// The products, or a failure after `timeout`: a paywall shows Try again
+    /// rather than a spinner that never ends.
+    private nonisolated static func fetchProducts(timeout: Duration) async throws -> [Product] {
+        try await withThrowingTaskGroup(of: [Product].self) { group in
+            group.addTask { try await Product.products(for: Plan.allCases.map(\.rawValue)) }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw URLError(.timedOut)
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? []
+        }
     }
 
     /// Asks StoreKit again whether the yearly free week is still on offer:
@@ -361,31 +375,35 @@ struct PlusOfferCopy: Equatable {
         return trialDays % 7 == 0 ? "Try free for \(weeks(trialDays))" : "Try free for \(trialDays) days"
     }
 
-    /// The disclosure by the button (Guideline 3.1.2): price, period, trial
-    /// terms and auto-renewal.
+    /// The subscription's title, as App Store Connect names it.
+    var title: String { period == .year ? "Meadow+ Yearly" : "Meadow+ Monthly" }
+
+    private var every: String { period == .year ? "every year" : "every month" }
+
+    /// The terms by the button on every surface that sells (Guideline 3.1.2,
+    /// Schedule 2): title, period, the price billed, when a trial turns into
+    /// a charge, auto-renewal and how to cancel.
     var disclosure: String {
-        let renews = "Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings."
-        guard let trialDays else { return "\(price) \(perPeriod). \(renews)" }
-        let free = trialDays % 7 == 0 ? weeks(trialDays) : "\(trialDays) days"
-        return "Free for \(free), then \(price) \(perPeriod). \(renews)"
+        let renews = "Renews automatically \(every) until you cancel. "
+            + "Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions."
+        guard let trialDays else { return "\(title). \(price) \(perPeriod), charged when you subscribe. \(renews)" }
+        return "\(title). Free for \(trialLength(trialDays)), then \(price) \(perPeriod), "
+            + "charged when the trial ends. \(renews)"
     }
 
-    /// The mini paywalls' one line under the button.
-    var shortDisclosure: String {
-        trialDays == nil
-            ? "\(price) \(perPeriod), renews automatically. Cancel any time."
-            : "Then \(price) \(perPeriod), renews automatically. Cancel any time."
-    }
-
-    /// The pinned purchase bar's line at accessibility sizes (584:6251).
+    /// The price billed, in words: the largest price line on every paywall
+    /// (above the button), larger than any per-month figure or saving.
     var barLine: String {
         guard let trialDays else { return "\(price) \(perPeriod)" }
-        let free = trialDays % 7 == 0 ? weeks(trialDays) : "\(trialDays) days"
-        return "\(free) free, then \(price) \(perPeriod)"
+        return "\(trialLength(trialDays)) free, then \(price) \(perPeriod)"
     }
 
     /// The trial tag on the yearly card.
-    var trialTag: String? { trialDays.map { $0 % 7 == 0 ? "\(weeks($0)) free" : "\($0) days free" } }
+    var trialTag: String? { trialDays.map { "\(trialLength($0)) free" } }
+
+    private func trialLength(_ days: Int) -> String {
+        days % 7 == 0 ? weeks(days) : "\(days) days"
+    }
 
     private func weeks(_ days: Int) -> String {
         days == 7 ? "1 week" : "\(days / 7) weeks"
@@ -409,7 +427,8 @@ extension Product {
         return PlusOfferCopy(price: displayPrice, period: period, trialDays: days)
     }
 
-    /// "$3.00/mo" for the yearly card, from the live price.
+    /// "$3.00/mo" for the yearly card, from the live price. Secondary only:
+    /// the card draws it smaller than the price billed.
     var monthlyEquivalent: String? {
         guard subscription?.subscriptionPeriod.unit == .year else { return nil }
         return (price / 12).formatted(priceFormatStyle) + "/mo"

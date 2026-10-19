@@ -21,6 +21,10 @@ enum MeadowPlusContract {
     /// The founding-member terms ("Read the promise").
     static let promiseURL = URL(string: "\(APIConfig.webURL)/meadow-plus-beta")!
     static let termsURL = URL(string: "\(APIConfig.webURL)/terms")!
+    /// The paywalls' "Terms of Use (EULA)": Apple's standard licensed
+    /// application EULA, which covers subscriptions. Meadow's own /terms still
+    /// says Meadow+ is not on sale, so it cannot be the purchase terms yet.
+    static let eulaURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     static let privacyURL = URL(string: "\(APIConfig.webURL)/privacy")!
 }
 

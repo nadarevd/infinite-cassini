@@ -97,7 +97,7 @@ struct PaywallView: View {
                 .tracking(-0.5)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .accessibilityAddTraits(.isHeader)
-            Text("You were here from the start. Everything is included, for good.")
+            Text("You were here from the start. Everything is included for as long as Meadow offers it.")
                 .scaledFont(16, relativeTo: .body)
                 .foregroundStyle(Meadow.PlusSky.secondary)
                 .padding(.top, 10)
@@ -128,7 +128,8 @@ struct PaywallView: View {
     private var dock: some View {
         VStack(spacing: 0) {
             plans
-            cta.padding(.top, 16)
+            if let copy = offer { billed(copy).padding(.top, 14) }
+            cta.padding(.top, 10)
             if let copy = offer { disclosure(copy).padding(.top, 12) }
             PlusLegalLinks(purchase: purchase, tint: Meadow.PlusSky.secondary).padding(.top, 11)
         }
@@ -142,12 +143,7 @@ struct PaywallView: View {
     /// while everything else scrolls under them.
     private var pinnedBar: some View {
         VStack(spacing: 12) {
-            if let copy = offer {
-                Text(copy.barLine)
-                    .scaledFont(15, weight: .medium, relativeTo: .subheadline)
-                    .foregroundStyle(Meadow.PlusSky.ink)
-                    .multilineTextAlignment(.center)
-            }
+            if let copy = offer { billed(copy) }
             cta
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -189,6 +185,16 @@ struct PaywallView: View {
         store.offer(for: selected)?.copy
     }
 
+    /// The price billed for the selected plan, right above the button.
+    private func billed(_ copy: PlusOfferCopy) -> some View {
+        Text(copy.barLine)
+            .scaledFont(17, weight: .semibold, relativeTo: .headline)
+            .foregroundStyle(Meadow.PlusSky.ink)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func disclosure(_ copy: PlusOfferCopy) -> some View {
         Text(copy.disclosure)
             .scaledFont(11, relativeTo: .caption2)
@@ -203,8 +209,11 @@ struct PaywallView: View {
     @ViewBuilder private var plans: some View {
         if !store.hasOffers {
             VStack(spacing: 8) {
-                if store.isLoading {
+                // Loading until StoreKit answers or the fetch times out
+                // (15 s); then the reason and Try again, never a spinner forever.
+                if store.isLoading || store.unavailableReason == nil {
                     ProgressView()
+                        .accessibilityLabel("Loading plans")
                 } else {
                     Text(store.unavailableReason ?? "Plans couldn't be loaded right now.")
                         .font(.footnote)
@@ -354,6 +363,7 @@ private struct PlanCard: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) { price; detail }
                     VStack(alignment: .leading, spacing: 2) { price; detail }
                 }
+                perMonth
                 // The trial tag has its own line (Figma 581:4092, 90 pt cards).
                 if let tag = copy.trialTag {
                     Text(tag)
@@ -378,7 +388,8 @@ private struct PlanCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([offer.plan.title, offer.displayPrice, copy.perPeriod, offer.savings, copy.trialTag]
+        .accessibilityLabel([offer.plan.title, "\(offer.displayPrice) \(copy.perPeriod)", copy.trialTag, offer.savings,
+                             offer.monthlyEquivalent.map { "works out to \($0)" }]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
@@ -404,9 +415,20 @@ private struct PlanCard: View {
             .foregroundStyle(Meadow.PlusSky.ink)
     }
 
+    /// The billing period beside the price billed ("a year"), never the
+    /// per-month figure: that is secondary and smaller (`perMonth`).
     private var detail: some View {
-        Text(offer.monthlyEquivalent ?? offer.copy.perPeriod)
+        Text(offer.copy.perPeriod)
             .scaledFont(13, relativeTo: .footnote)
             .foregroundStyle(Meadow.PlusSky.tertiary)
+    }
+
+    @ViewBuilder
+    private var perMonth: some View {
+        if let monthly = offer.monthlyEquivalent {
+            Text("Works out to \(monthly)")
+                .scaledFont(11, relativeTo: .caption2)
+                .foregroundStyle(Meadow.PlusSky.tertiary)
+        }
     }
 }
