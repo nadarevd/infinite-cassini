@@ -17,6 +17,9 @@ struct MyProfileView: View {
     @State private var postCount: Int?
     @State private var isSearching = false
     @State private var showQuests = false
+    /// The first profile fetch failed (offline at launch), so the screen offers
+    /// a retry instead of a spinner that nothing will ever stop.
+    @State private var profileLoadFailed = false
 
     var body: some View {
         NavigationStack {
@@ -40,6 +43,22 @@ struct MyProfileView: View {
                         ProfileActivityView(userID: me.id, reloadToken: reloadToken,
                                         pinnedTop: topInset)
                     }
+                } else if profileLoadFailed {
+                    ContentUnavailableView {
+                        Label("Couldn't load your profile", systemImage: "person.crop.circle.badge.exclamationmark")
+                    } description: {
+                        Text("Check your connection and try again.")
+                    } actions: {
+                        Button("Try Again") {
+                            Task {
+                                profileLoadFailed = false
+                                await model.reloadProfile()
+                                profileLoadFailed = model.me == nil
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(.top, 80)
                 } else {
                     ProgressView()
                         .padding(.top, 80)
@@ -84,6 +103,7 @@ struct MyProfileView: View {
             .refreshable {
                 reloadToken += 1
                 await model.reloadProfile()
+                if model.me != nil { profileLoadFailed = false }
                 await loadPostCount()
                 await model.loadGarden()
             }
@@ -92,6 +112,7 @@ struct MyProfileView: View {
                 if Autopilot.scene == .editProfile { showEdit = true }
                 #endif
                 await model.reloadProfile()
+                profileLoadFailed = model.me == nil && !Task.isCancelled
                 await loadPostCount()
                 await model.loadGarden(maxAge: 60)
                 if model.quests.board == nil { model.refreshQuests() }

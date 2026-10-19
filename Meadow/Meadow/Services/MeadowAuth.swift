@@ -195,6 +195,10 @@ final class BetterAuthClient: MeadowAuth {
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
+        // Short idle timeout so sign-in fails fast on a dead network; the
+        // resource limit leaves room for a video upload on a slow one.
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 120
         return URLSession(configuration: configuration)
     }()
 
@@ -400,6 +404,9 @@ final class BetterAuthClient: MeadowAuth {
         var request = URLRequest(url: authURL.appending(path: "token"))
         request.httpMethod = "POST"
         request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        // The launch screen waits on this (`restore`). A tiny answer, so a
+        // short limit; a failure keeps the session and the app opens.
+        request.timeoutInterval = 10
 
         let (data, response) = try await Self.network.data(for: request)
         // 401 alone means the stored session was refused. A 403 can come from

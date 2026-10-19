@@ -71,6 +71,11 @@ final class PostgRESTBackend: MeadowBackend {
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
+        // A stalled connection (a lift, a dead zone, captive Wi-Fi) fails in
+        // seconds instead of the default minute, so every screen waiting on
+        // the data API reaches its error and retry state instead of spinning.
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 30
         return URLSession(configuration: configuration)
     }()
 
