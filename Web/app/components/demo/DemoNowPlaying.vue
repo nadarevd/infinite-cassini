@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDemoStore } from "~/stores/demo";
+import { vGlass } from "~/utils/demoGlass";
 
 /**
  * The Now Playing pill (Figma `Now Playing/Accessory` 282:24, Placement =
@@ -23,7 +24,7 @@ const track = computed(() => (seed.value ? demo.track(seed.value.trackId) : unde
 
 <template>
   <Transition name="pill">
-    <div v-if="seed && track" class="pill m-lglass">
+    <div v-if="seed && track" v-glass="{ radius: 'capsule' }" class="pill m-lglass">
       <button class="open" :aria-label="`Now playing: ${track.title} by ${track.artist}. Open`" @click="emit('open', seed.id)">
         <img class="cover" :src="`/images/${track.art}.webp`" alt="" width="32" height="32" />
         <span class="text">
@@ -49,12 +50,10 @@ const track = computed(() => (seed.value ? demo.track(seed.value.trackId) : unde
 </template>
 
 <style scoped>
+/* Placed by DemoApp's dock, which stacks it between the reach card and the
+   tab bar. */
 .pill {
-  position: absolute;
-  z-index: 35;
-  left: 18px;
-  right: 18px;
-  bottom: 92px;
+  width: 100%;
   display: flex;
   align-items: center;
   height: 48px;
@@ -123,6 +122,11 @@ const track = computed(() => (seed.value ? demo.track(seed.value.trackId) : unde
   background: none;
   color: var(--m-ink);
   cursor: pointer;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.play:active {
+  transform: scale(0.88);
 }
 
 .open:focus-visible,

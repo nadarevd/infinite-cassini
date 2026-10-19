@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, CircleCheck, Clock, Hammer, Sparkles, Sprout, Tag } from "@lucide/vue";
+import PricingSheet from "~/components/pricing/PricingSheet.vue";
+import PricingWalk from "~/components/pricing/PricingWalk.vue";
 
 useMeadowSeo({
   title: "Pricing — Meadow",
@@ -101,24 +103,27 @@ const questions = [
 </script>
 
 <template>
-  <main id="main" class="content-page">
+  <main id="main" class="pricing-page">
+    <!--
+      The redesign's top: a quiet map with one walker on it, and the Meadow+
+      sheet as the single bold element. Pulled up under the sticky header so
+      the map runs behind it instead of starting below a blank strip.
+    -->
+    <section class="pricing-hero" aria-label="Meadow+">
+      <PricingWalk />
+      <div class="pricing-hero-inner">
+        <PricingSheet />
+        <p class="pricing-free">
+          Meadow stays free to use: collecting is unlimited and free seeds last 5 days.
+        </p>
+      </div>
+    </section>
+
+    <div class="content-page">
     <div
       class="grid gap-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20"
     >
       <div>
-        <SectionBadge :icon="Tag" class="mb-7"
-          >Plans &amp; pricing</SectionBadge
-        >
-        <h1
-          class="!text-[clamp(34px,3.9vw,50px)] !font-medium !leading-[1.04] tracking-[-0.035em]"
-        >
-          Free while<br />we are in beta.
-        </h1>
-        <p class="mt-7 max-w-[440px] text-[17px] leading-[1.6]">
-          
-          Meadow is in public <span class="text-[var(--primary)]">beta</span>, and the beta is free.
-        </p>
-
         <!--
           What the beta actually is.
 
@@ -251,19 +256,6 @@ const questions = [
                 class="block h-[26px] w-auto"
               />
             </h2>
-            <div class="mt-4 grid grid-cols-2 gap-2.5">
-              <div class="rounded-[16px] p-3.5 ring-1 ring-[var(--border)]">
-                <p class="text-[12px] text-[var(--muted-foreground)]">Monthly</p>
-                <p class="mt-1 text-[20px] font-medium leading-none">$4.99</p>
-                <p class="mt-1 text-[12px] text-[var(--muted-foreground)]">a month</p>
-              </div>
-              <div class="relative rounded-[16px] p-3.5 ring-2 ring-[var(--primary)]">
-                <span class="absolute -top-2.5 right-3 rounded-full bg-[var(--primary)] px-2 py-0.5 text-[11px] font-medium text-white">Save 40%</span>
-                <p class="text-[12px] text-[var(--muted-foreground)]">Yearly</p>
-                <p class="mt-1 text-[20px] font-medium leading-none">$35.99</p>
-                <p class="mt-1 text-[12px] text-[var(--muted-foreground)]">a year, 1-week free trial</p>
-              </div>
-            </div>
             <p class="mt-2.5 text-[13px] leading-[1.6] text-[var(--muted-foreground)]">
               At paid launch. Founding members keep Meadow+ without paying.
             </p>
@@ -313,5 +305,49 @@ const questions = [
       may change before paid launch; the Meadow+ promise for early members
       will not.
     </p>
+    </div>
   </main>
 </template>
+
+<style scoped>
+.pricing-page {
+  flex: 1;
+}
+
+.pricing-hero {
+  position: relative;
+  overflow: hidden;
+  margin-top: -88px;
+  padding: 120px 24px 72px;
+  background: #f2efe9;
+}
+
+.pricing-hero::after {
+  /* Lets the map end softly into the page below instead of at a hard edge. */
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 160px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0), var(--background, #fff));
+  pointer-events: none;
+}
+
+.pricing-hero-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.pricing-free {
+  margin: 28px auto 0;
+  max-width: 560px;
+  text-align: center;
+  font-size: 15px;
+  color: #5f5a52;
+}
+
+@media (max-width: 760px) {
+  .pricing-hero {
+    padding: 300px 16px 48px;
+  }
+}
+</style>

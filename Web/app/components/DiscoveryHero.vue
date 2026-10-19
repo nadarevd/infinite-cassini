@@ -27,7 +27,7 @@ const paused = ref(false)
     the grass are map markers as the app draws them, two revealed and two
     still a mystery, which is how a walk looks from 500 m out.
   -->
-  <section class="discovery-hero" aria-labelledby="hero-title">
+  <section class="discovery-hero" data-sky-hero aria-labelledby="hero-title">
     <div class="hero-scene" aria-hidden="true">
       <HeroSky :paused="paused" />
       <div class="scene-wash" />

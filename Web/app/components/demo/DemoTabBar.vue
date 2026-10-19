@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { vGlass } from "~/utils/demoGlass";
+
 /**
  * The app's tab bar, as iOS 26 draws it: one Liquid Glass capsule holding
  * Explore, Garden, Feed and Profile, the selected tab on a soft pill of its
@@ -32,7 +34,7 @@ function choose(id: (typeof TABS)[number]["id"], label: string) {
 
 <template>
   <nav class="tabs" aria-label="App tabs">
-    <div class="bar m-lglass">
+    <div v-glass="{ radius: 'capsule' }" class="bar m-lglass">
       <button
         v-for="item in TABS"
         :key="item.id"
@@ -60,7 +62,7 @@ function choose(id: (typeof TABS)[number]["id"], label: string) {
       </button>
     </div>
 
-    <button class="compose m-lglass" :disabled="!canPlant" aria-label="Plant a seed here" @click="emit('plant')">
+    <button v-glass="{ radius: 'circle' }" class="compose m-lglass m-press" :disabled="!canPlant" aria-label="Plant a seed here" @click="emit('plant')">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
       </svg>
@@ -69,12 +71,9 @@ function choose(id: (typeof TABS)[number]["id"], label: string) {
 </template>
 
 <style scoped>
+/* Placed by DemoApp's dock. */
 .tabs {
-  position: absolute;
-  z-index: 35;
-  left: 21px;
-  right: 21px;
-  bottom: 22px;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -104,12 +103,22 @@ function choose(id: (typeof TABS)[number]["id"], label: string) {
   color: var(--m-ink);
   font-family: inherit;
   font-size: 10px;
+  position: relative;
   font-weight: 600;
   letter-spacing: 0.01em;
   cursor: pointer;
   transition:
     color 160ms var(--m-enter),
-    background-color 200ms var(--m-enter);
+    background-color 150ms ease,
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tab:hover:not(.active) {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.tab:active {
+  transform: scale(0.96);
 }
 
 .tab.active {
@@ -151,14 +160,10 @@ function choose(id: (typeof TABS)[number]["id"], label: string) {
   place-items: center;
   height: 62px;
   padding: 0;
+  border: 0;
   border-radius: 50%;
   color: var(--m-ink);
   cursor: pointer;
-  transition: transform 160ms var(--m-enter);
-}
-
-.compose:active {
-  transform: scale(0.94);
 }
 
 .compose:disabled {
