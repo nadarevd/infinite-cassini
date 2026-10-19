@@ -15,10 +15,10 @@ Placeholders to fill before pasting:
 | Marker | Who fills it | Where it comes from |
 |---|---|---|
 | `[DEMO EMAIL]`, `[DEMO PASSWORD]` | Owner | `docs/review-readiness/demo-account.md` |
-| `[LANE A: SERVER SWITCHES]` | Lane A | Disclosure of every server-driven switch (expected: `meadow_paid_launch_date()`, the sandbox purchase allowlist, `latest_app_version()`, Invite friends needing server 037, the Membership section reading `my_plus()`) |
-| `[LANE E: MODERATION]` | Lane E | UGC moderation summary (report, block, mute, filter, response time, ban) |
+| ~~`[LANE A: SERVER SWITCHES]`~~ filled | Lane A | Disclosure of every server-driven switch (expected: `meadow_paid_launch_date()`, the sandbox purchase allowlist, `latest_app_version()`, Invite friends needing server 037, the Membership section reading `my_plus()`) |
+| ~~`[LANE E: MODERATION]`~~ filled | Lane E | UGC moderation summary (report, block, mute, filter, response time, ban) |
 | `[VIDEO LINK]` | Owner | The screen recording (see demo-account.md, section 6) |
-| `PURCHASES` variant | Owner | Keep **variant 1** if the build ships with `BetaMode.paidLaunch = false`; keep **variant 2** if it ships with `paidLaunch = true` and the two products are attached to the version |
+| `PURCHASES` variant | Owner | Keep **variant 2** (decided: the review build is the paid-launch build, see SHIPPING.md section 4). Variant 1 only applies if the build ships with `BetaMode.paidLaunch = false`; keep **variant 2** if it ships with `paidLaunch = true` and the two products are attached to the version |
 
 Check the final paste with `wc -c`: the Notes field holds 4000 characters.
 With placeholders the block is about 3,350 characters (variant 2) or 3,000
@@ -55,7 +55,7 @@ FEATURES AND WHERE TO FIND THEM
 - Meadow+ (Settings > Membership): see PURCHASES.
 
 SERVER-DRIVEN BEHAVIOUR
-[LANE A: SERVER SWITCHES]
+Server-side settings, disclosed: a paid-launch date sets free-tier limits, and accounts created before it keep Meadow+ at no cost. Sandbox purchases count only for allowlisted accounts, including this demo account. Membership and Invite friends appear when the server supports them. TestFlight builds alone may suggest an update.
 
 WHY AN ACCOUNT IS REQUIRED
 Planting, collecting, the garden, profiles, likes, comments and follows all belong to an account. Before signing in, a person sees a short preview tour. Sign-in is Sign in with Apple or email and password. There are no review prompts in the app.
@@ -64,7 +64,7 @@ LOCATION
 "While Using" powers the map, planting and collecting. "Always" is optional and only used for auto-collect, which can be turned off in Settings. Other users never see coordinates.
 
 USER-GENERATED CONTENT (1.2)
-[LANE E: MODERATION]
+Every seed, post, reply, comment and profile has a "..." menu to Report (9 reasons), Mute or Block. Blocking is mutual and hides all of that person's content. Slurs are filtered before text is posted. Reports reach our team within 15 minutes and are resolved within 24 hours.
 
 ACCOUNT DELETION
 Profile > gear icon (Settings) > Account > Delete account. The server deletes the account, its content and photos, and revokes the Sign in with Apple token.
