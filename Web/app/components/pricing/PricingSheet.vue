@@ -29,12 +29,10 @@ const selected = ref<"yearly" | "monthly">("yearly");
   <article class="sheet">
     <div class="sky" aria-hidden="true">
       <img
-        src="/images/sky/noon-800.webp"
-        srcset="/images/sky/noon-800.webp 800w, /images/sky/noon-1920.webp 1920w"
-        sizes="560px"
+        src="/images/sky/paywall-sky.jpg"
         alt=""
-        width="800"
-        height="1700"
+        width="848"
+        height="1264"
         fetchpriority="high"
       />
       <span class="puff puff-1" />
