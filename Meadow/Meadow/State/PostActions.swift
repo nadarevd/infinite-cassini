@@ -49,6 +49,13 @@ final class PostActions {
     /// The optimistic path, with the write passed in so tests can fail it.
     func publish(_ draft: Draft, by author: ActivityActor, placeIDs: [String]?, placeName: String?,
                  send: @escaping () async throws -> Activity) -> Task<Void, Never> {
+        // Checked before the post appears, so it is never shown and then
+        // taken back. The backend checks again on the way out.
+        if ObjectionableText.contains(draft.text) {
+            failedDraft = draft
+            toasts.error(ObjectionableText.message)
+            return Task {}
+        }
         let pending = Activity(id: UUID(), actor: author, createdAt: .now,
                                payload: .text(body: draft.text, media: draft.media, seed: draft.seed),
                                counts: .init(), placeName: placeName, isPending: true)
@@ -61,7 +68,9 @@ final class PostActions {
             } catch {
                 announce(.removed(pending))
                 failedDraft = draft
-                toasts.error("Your post didn't send. It's saved in the composer.")
+                toasts.error(error is ObjectionableText.Refused
+                             ? ObjectionableText.message
+                             : "Your post didn't send. It's saved in the composer.")
             }
         }
     }
@@ -121,6 +130,10 @@ final class PostActions {
     /// at once. `send` writes it and returns the server's comment.
     func reply(_ text: String, to parent: Activity, by author: ActivityActor,
                send: @escaping () async throws -> SeedComment) -> Task<SeedComment?, Never> {
+        if ObjectionableText.contains(text) {
+            toasts.error(ObjectionableText.message)
+            return Task { nil }
+        }
         let pending = Activity(id: UUID(), actor: author, createdAt: .now,
                                payload: .reply(text: text, parent: parent),
                                counts: .init(), placeName: parent.placeName, isPending: true)
@@ -136,7 +149,8 @@ final class PostActions {
                 return comment
             } catch {
                 announce(.unreplied(pending))
-                toasts.error("Your reply didn't send. Try again.")
+                toasts.error(error is ObjectionableText.Refused ? ObjectionableText.message
+                                                                : "Your reply didn't send. Try again.")
                 return nil
             }
         }

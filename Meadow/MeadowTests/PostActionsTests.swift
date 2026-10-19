@@ -53,6 +53,28 @@ final class PostActionsTests: XCTestCase {
         XCTAssertEqual(count, 0, "the post count ends where it started")
     }
 
+    /// The server's text filter (MWT01) refuses after the row is shown: it
+    /// is taken back, the draft kept, and the person told why.
+    func testAServerTextRefusalRollsBackWithTheFilterMessage() async {
+        let toasts = ToastCenter()
+        let posts = PostActions(backend: MockBackend(), toasts: toasts) { [weak self] in self?.announced.append($0) }
+        let draft = PostActions.Draft(text: "fine words", media: [], seed: nil)
+        await posts.publish(draft, by: me, placeIDs: nil, placeName: nil) { throw ObjectionableText.Refused() }.value
+        check(wall().isEmpty, "the pending post is taken back")
+        XCTAssertEqual(posts.failedDraft, draft)
+        XCTAssertEqual(toasts.toasts.last?.text, ObjectionableText.message)
+    }
+
+    func testARefusedReplyIsTakenBackWithTheFilterMessage() async {
+        let toasts = ToastCenter()
+        let posts = PostActions(backend: MockBackend(), toasts: toasts) { [weak self] in self?.announced.append($0) }
+        let parent = written("parent")
+        let comment = await posts.reply("fine words", to: parent, by: me) { throw ObjectionableText.Refused() }.value
+        XCTAssertNil(comment)
+        XCTAssertEqual(announced.count, 2, "announced, then taken back")
+        XCTAssertEqual(toasts.toasts.last?.text, ObjectionableText.message)
+    }
+
     func testDeleteRemovesAtOnceAndOnlyAFailurePutsItBack() async {
         let keep = written("keep")
         let target = written("bye")
