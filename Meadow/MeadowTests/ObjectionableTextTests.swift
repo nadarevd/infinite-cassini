@@ -24,4 +24,10 @@ final class ObjectionableTextTests: XCTestCase {
         XCTAssertNoThrow(try ObjectionableText.checkHandle("pakistan_beats"))
         XCTAssertNoThrow(try ObjectionableText.checkHandle("mia"))
     }
+
+    /// The server refuses with the same sentence (sheepjet 048).
+    func testTheServerCodeMatchesMigration048() {
+        XCTAssertEqual(ObjectionableText.serverCode, "MWT01")
+        XCTAssertEqual(ObjectionableText.Refused().localizedDescription, ObjectionableText.message)
+    }
 }

@@ -132,6 +132,9 @@ final class PostgRESTBackend: MeadowBackend {
             let message = Self.humanReadable(detail, code: code)
             // The code travels beside the message rather than inside it, so
             // callers that need to recognise a specific constraint still can.
+            // The server's own text filter (048) refuses with the same
+            // sentence the app uses, so both read as one rule.
+            if code == ObjectionableText.serverCode { throw ObjectionableText.Refused() }
             if let code, !code.isEmpty {
                 throw BackendError.constraint(code: code, message: message)
             }
@@ -1114,29 +1117,25 @@ final class PostgRESTBackend: MeadowBackend {
             var is_curator: Bool?
             var is_official: Bool?
         }
-        // `profiles` is readable by everyone (009), so nobody who exists is
-        // hidden here, unlike the activity search, which needs a post.
-        let data = try await request("profiles", query: [
-            URLQueryItem(name: "select", value: "id,handle,display_name,avatar_url,is_premium,is_curator,is_official"),
-            URLQueryItem(name: "or", value: PeopleSearchQuery.orFilter(for: term)),
-            URLQueryItem(name: "order", value: "handle.asc"),
-            URLQueryItem(name: "limit", value: "\(limit)"),
+        // The RPC (046) hides anybody blocked or muted in either direction,
+        // which reading `profiles` could not: RLS only shows the viewer
+        // their own blocks. It caps at 50 rows.
+        let rows: [Row] = try await rpc("search_profiles", params: [
+            "term": term,
+            "max_rows": min(limit, 50),
         ])
-        let actors = try decoder.decode([Row].self, from: data).map {
+        let actors = rows.map {
             ActivityActor(id: $0.id, displayName: $0.display_name, handle: $0.handle,
                           avatarURL: $0.avatar_url.flatMap(URL.init(string:)),
                           isPremium: $0.is_premium ?? false,
                           isCurator: $0.is_curator ?? false,
                           isOfficial: $0.is_official ?? false)
         }
-        let blocked = await blockedIDs()
-        return PeopleSearchQuery.ranked(actors.filter { !blocked.contains($0.id) }, for: term)
+        return PeopleSearchQuery.ranked(actors, for: term)
     }
 
-    /// The people the viewer has blocked. `profiles` and `profiles_with_stats`
-    /// are not filtered by the server, so search and follow lists drop these
-    /// here. The other direction (people who blocked the viewer) needs the
-    /// server, since RLS only shows the viewer their own blocks.
+    /// The people the viewer has blocked, dropped from follow lists here too
+    /// so they go even against a server without 046.
     private func blockedIDs() async -> Set<UUID> {
         guard let data = try? await request("user_blocks", query: [
             URLQueryItem(name: "select", value: "blocked_id"),

@@ -19,8 +19,9 @@ place a person can put something other people see, and the controls on each.
   (`ObjectionableText`), for seed notes, posts, replies, comments, and the
   display name, handle, bio, website and location on a profile. A refused
   write says "That includes words Meadow doesn't allow. Change it and try
-  again." and is never shown. The list holds slurs only; everything else
-  goes through reports.
+  again." and is never shown. The server applies the same filter to every
+  write, so text cannot get past it by skipping the app. The list holds
+  slurs only; everything else goes through reports.
 - **Report.** The "..." menu on every seed, post, reply, comment and profile
   opens Report with nine reasons (spam, harassment, hate, sexual, violence,
   self-harm, illegal, impersonation, other) and an optional note. The item

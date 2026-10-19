@@ -17,6 +17,9 @@ enum ObjectionableText {
     /// Shown when a write is refused. Says what to do, not what was found.
     static let message = "That includes words Meadow doesn't allow. Change it and try again."
 
+    /// The SQLSTATE the server's text filter raises (sheepjet 048).
+    static let serverCode = "MWT01"
+
     struct Refused: HumanReadableError {
         var errorDescription: String? { ObjectionableText.message }
     }

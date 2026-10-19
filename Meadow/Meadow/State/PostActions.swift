@@ -68,7 +68,9 @@ final class PostActions {
             } catch {
                 announce(.removed(pending))
                 failedDraft = draft
-                toasts.error("Your post didn't send. It's saved in the composer.")
+                toasts.error(error is ObjectionableText.Refused
+                             ? ObjectionableText.message
+                             : "Your post didn't send. It's saved in the composer.")
             }
         }
     }
