@@ -29,16 +29,12 @@ const selected = ref<"yearly" | "monthly">("yearly");
   <article class="sheet">
     <div class="sky" aria-hidden="true">
       <img
-        src="/images/sky/paywall-sky.jpg"
+        src="/images/sky/pricing-sheet-sky.jpg"
         alt=""
-        width="848"
-        height="1264"
+        width="1680"
+        height="1140"
         fetchpriority="high"
       />
-      <span class="puff puff-1" />
-      <span class="puff puff-2" />
-      <span class="puff puff-3" />
-      <span class="puff puff-4" />
     </div>
 
     <div class="body">
@@ -122,7 +118,8 @@ const selected = ref<"yearly" | "monthly">("yearly");
 .sky {
   position: absolute;
   inset: 0 0 auto;
-  height: 330px;
+  height: auto;
+  aspect-ratio: 560 / 380;
 }
 
 .sky img {
@@ -132,33 +129,8 @@ const selected = ref<"yearly" | "monthly">("yearly");
   object-position: 50% 0;
 }
 
-/* A long eased fade so the sky dissolves into the sheet instead of ending. */
-.sky::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgb(255 255 255 / 0) 30%,
-    rgb(255 255 255 / 0.12) 48%,
-    rgb(255 255 255 / 0.4) 62%,
-    rgb(255 255 255 / 0.72) 76%,
-    rgb(255 255 255 / 0.92) 88%,
-    #fff 100%
-  );
-}
-
-/* Cloud puffs that break over the sky's lower edge into the white. */
-.puff {
-  position: absolute;
-  z-index: 1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #fff 55%, rgb(255 255 255 / 0));
-}
-.puff-1 { left: -40px; bottom: 30px; width: 220px; height: 110px; }
-.puff-2 { left: 120px; bottom: 6px; width: 200px; height: 90px; }
-.puff-3 { right: 90px; bottom: 18px; width: 230px; height: 100px; }
-.puff-4 { right: -50px; bottom: 44px; width: 200px; height: 110px; }
+/* Sky, clouds and the fade into white are one image exported from the
+   Figma sheet at 3x, so the web card matches the design exactly. */
 
 .body {
   position: relative;
@@ -336,7 +308,7 @@ const selected = ref<"yearly" | "monthly">("yearly");
 
 @media (max-width: 520px) {
   .sheet { border-radius: 32px; }
-  .sky { height: 280px; }
+  
   .body { padding: 36px 20px 24px; }
   .medal { width: 76px; height: 76px; }
   .title { margin-top: 84px; font-size: 44px; }
