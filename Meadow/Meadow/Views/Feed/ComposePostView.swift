@@ -17,12 +17,11 @@ struct ComposePostView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var text = ""
-    @State private var media: [PostMedia] = []
+    @State private var attachments: ComposeAttachmentQueue?
     @State private var attached: Seed?
     @State private var picking: [PhotosPickerItem] = []
     @State private var showSeedPicker = false
     @State private var isSending = false
-    @State private var isAttaching = false
     @State private var failure: String?
     @FocusState private var writing: Bool
 
@@ -30,8 +29,10 @@ struct ComposePostView: View {
     private static let mediaLimit = 4
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var list: ComposeAttachmentList { attachments?.list ?? ComposeAttachmentList() }
     private var canSend: Bool {
-        (!trimmed.isEmpty || !media.isEmpty) && trimmed.count <= Self.limit && !isSending
+        (!trimmed.isEmpty || !list.isEmpty) && trimmed.count <= Self.limit && !isSending
+            && list.isPostable
     }
 
     var body: some View {
@@ -51,8 +52,15 @@ struct ComposePostView: View {
                             .accessibilityIdentifier("compose.body")
                     }
 
-                    if !media.isEmpty { mediaStrip }
+                    if !list.isEmpty { mediaStrip }
                     if let attached { seedAttachment(attached) }
+
+                    if let attachmentNote {
+                        Label(attachmentNote, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
                     if let failure {
                         Label(failure, systemImage: "exclamationmark.circle")
@@ -93,26 +101,39 @@ struct ComposePostView: View {
         }
         .onAppear {
             writing = true
+            guard attachments == nil else { return }
+            let queue = ComposeAttachmentQueue(store: { [model] in model.media },
+                                               userID: { [model] in model.backend.currentUserID })
+            attachments = queue
             // Once, on open: a failed post comes back as it was written.
-            if let initial, text.isEmpty, media.isEmpty, attached == nil {
+            if let initial, text.isEmpty, attached == nil {
                 text = initial.text
-                media = initial.media
+                queue.restore(initial.media)
                 attached = initial.seed
             }
         }
+        .onDisappear { attachments?.discard() }
     }
 
     // MARK: - Attachments
 
     private var attachmentBar: some View {
         HStack(spacing: 20) {
+            // `.current` hands over the file as it is in the library. The
+            // default, `.automatic`, transcodes HEVC to full-resolution H.264
+            // before giving anything back, which for a 4K clip is a long wait
+            // for a file that is compressed again to 720p straight after.
             PhotosPicker(selection: $picking,
-                         maxSelectionCount: Self.mediaLimit,
-                         matching: .any(of: [.images, .videos])) {
+                         maxSelectionCount: max(Self.mediaLimit - list.count, 1),
+                         matching: .any(of: [.images, .videos]),
+                         preferredItemEncoding: .current) {
                 Image(systemName: "photo.on.rectangle.angled")
             }
+            .disabled(list.count >= Self.mediaLimit)
             .onChange(of: picking) { _, items in
-                Task { await attach(items) }
+                guard !items.isEmpty else { return }
+                attachments?.add(Array(items.prefix(Self.mediaLimit - list.count)))
+                picking = []
             }
 
             Button { showSeedPicker = true } label: {
@@ -120,8 +141,6 @@ struct ComposePostView: View {
             }
             .accessibilityLabel("Attach a seed")
             .disabled(model.plantedSeeds.isEmpty)
-
-            if isAttaching { ProgressView().controlSize(.small) }
 
             Spacer(minLength: 0)
 
@@ -139,46 +158,22 @@ struct ComposePostView: View {
     private var mediaStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                ForEach(media) { item in
-                    ArtworkView(url: ProfileMediaFiles.resolve(item.url) ?? item.url, size: 108, cornerRadius: 14)
-                        .overlay(alignment: .topTrailing) {
-                            Button {
-                                media.removeAll { $0.id == item.id }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 24, height: 24)
-                                    .background(.black.opacity(0.6), in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .padding(6)
-                            .accessibilityLabel("Remove attachment")
-                        }
-                        .overlay(alignment: .bottomLeading) { badge(item) }
+                ForEach(list.items) { item in
+                    AttachmentTile(item: item,
+                                   onRemove: { attachments?.remove(item.id) },
+                                   onRetry: { attachments?.retry(item.id) })
                 }
             }
         }
         .scrollClipDisabled()
     }
 
-    @ViewBuilder
-    private func badge(_ item: PostMedia) -> some View {
-        if let badge = item.kind.badge {
-            Group {
-                if item.kind.isBadgeSymbol {
-                    Image(systemName: badge)
-                } else {
-                    Text(badge)
-                }
-            }
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(.black.opacity(0.6), in: Capsule())
-            .padding(6)
+    /// Why Post is greyed out, or what went wrong, in words.
+    private var attachmentNote: String? {
+        for item in list.items {
+            if case .failed(let message, _) = item.phase { return message }
         }
+        return nil
     }
 
     private func seedAttachment(_ seed: Seed) -> some View {
@@ -202,48 +197,12 @@ struct ComposePostView: View {
 
     // MARK: - Work
 
-    @MainActor
-    private func attach(_ items: [PhotosPickerItem]) async {
-        guard !items.isEmpty else { return }
-        isAttaching = true
-        defer {
-            isAttaching = false
-            picking = []
-        }
-        for item in items.prefix(Self.mediaLimit - media.count) {
-            do {
-                let prepared = try await PostMediaImport.prepare(item)
-                let me = model.backend.currentUserID
-
-                // Poster first, so a failed video upload does not leave a row
-                // pointing at a movie with nothing to draw while it loads.
-                let posterURL = try await model.media.store(prepared.posterData, kind: .post, for: me)
-
-                var videoURL: URL?
-                if let videoData = prepared.videoData {
-                    videoURL = try await model.media.storeVideo(videoData, for: me)
-                }
-
-                media.append(PostMedia(kind: prepared.kind,
-                                       url: posterURL,
-                                       aspectRatio: prepared.aspectRatio,
-                                       videoURL: videoURL))
-            } catch let error as PostMediaImport.Failure {
-                // These say something actionable — too long, wrong format — so
-                // they are worth more than "couldn't be added".
-                failure = error.errorDescription
-            } catch {
-                failure = "That attachment couldn't be added."
-            }
-        }
-    }
-
     private func send() async {
         guard canSend else { return }
         isSending = true
         failure = nil
         do {
-            try await onPublish(PostActions.Draft(text: trimmed, media: media, seed: attached))
+            try await onPublish(PostActions.Draft(text: trimmed, media: list.media, seed: attached))
             dismiss()
         } catch {
             failure = error.localizedDescription
@@ -252,8 +211,124 @@ struct ComposePostView: View {
     }
 }
 
-private extension UTType {
-    var conformsToVideo: Bool { conforms(to: .movie) }
+/// One attachment in the composer: the picture, a bar while it uploads, an
+/// X to take it back, and Retry when it failed.
+private struct AttachmentTile: View {
+    let item: ComposeAttachment
+    let onRemove: () -> Void
+    let onRetry: () -> Void
+
+    private static let side: CGFloat = 108
+
+    var body: some View {
+        picture
+            .frame(width: Self.side, height: Self.side)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay { if item.isFailed { failedOverlay } }
+            .overlay(alignment: .bottom) { progressBar }
+            .overlay(alignment: .bottomLeading) { badge }
+            .overlay(alignment: .topTrailing) { removeButton }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(accessibilityText)
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if let poster = item.poster {
+            Image(uiImage: poster).resizable().scaledToFill()
+        } else if let media = item.media {
+            ArtworkView(url: ProfileMediaFiles.resolve(media.url) ?? media.url,
+                        size: Self.side, cornerRadius: 14)
+        } else {
+            ZStack {
+                Color(.secondarySystemBackground)
+                if !item.isFailed { ProgressView() }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var progressBar: some View {
+        if item.isBusy {
+            Group {
+                if let progress = item.progress {
+                    ProgressView(value: progress)
+                } else {
+                    ProgressView(value: 0).opacity(0.4)
+                }
+            }
+            .progressViewStyle(.linear)
+            .tint(.white)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
+            .shadow(color: .black.opacity(0.4), radius: 2)
+        }
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if item.kind == .video, !item.isFailed {
+            HStack(spacing: 3) {
+                Image(systemName: "play.fill")
+                if let duration = item.duration {
+                    Text(ComposeAttachment.durationText(duration)).monospacedDigit()
+                }
+            }
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.6), in: Capsule())
+            .padding(6)
+            .padding(.bottom, item.isBusy ? 12 : 0)
+        }
+    }
+
+    private var failedOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+            VStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.title3)
+                if case .failed(_, let canRetry) = item.phase, canRetry {
+                    Button("Retry", action: onRetry)
+                        .font(.caption.weight(.bold))
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.mini)
+                        .accessibilityIdentifier("compose.attachment.retry")
+                } else {
+                    Text("Can't add").font(.caption.weight(.semibold))
+                }
+            }
+            .foregroundStyle(.white)
+        }
+    }
+
+    private var removeButton: some View {
+        Button(action: onRemove) {
+            Image(systemName: "xmark")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(.black.opacity(0.6), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .padding(6)
+        .accessibilityLabel(item.isBusy ? "Cancel and remove attachment" : "Remove attachment")
+    }
+
+    private var accessibilityText: String {
+        let what = item.kind == .video ? "Video" : "Photo"
+        switch item.phase {
+        case .ready: return what
+        case .failed(let message, _): return "\(what), failed. \(message)"
+        default:
+            if let progress = item.progress {
+                return "\(what), uploading, \(Int(progress * 100)) percent"
+            }
+            return "\(what), preparing"
+        }
+    }
 }
 
 /// Choosing which of your own seeds to attach.

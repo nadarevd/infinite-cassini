@@ -612,9 +612,10 @@ final class AppModel {
                     guard let client else { throw AuthError.notSignedIn }
                     return try await client.uploadMedia(data, kind: kind, mimeType: "image/jpeg")
                 },
-                uploadVideo: { [weak client] data in
+                uploadVideo: { [weak client] fileURL, progress in
                     guard let client else { throw AuthError.notSignedIn }
-                    return try await client.uploadMedia(data, kind: .post, mimeType: "video/mp4")
+                    return try await client.uploadMediaFile(at: fileURL, kind: .post,
+                                                            mimeType: "video/mp4", progress: progress)
                 })
         } else {
             // Only a development build may land on the demo world. A shipped
