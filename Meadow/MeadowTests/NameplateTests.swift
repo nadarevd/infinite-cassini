@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import Meadow
 
 /// Nameplates in 1.0 (docs/nameplates/CONTRACT.md): decoding, the picker's
@@ -144,5 +145,48 @@ final class NameplateTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(PostgRESTBackend.ProfileRow.self, from: Data(json.utf8))
+    }
+}
+
+/// Badges ride inside the plate, right after the name, at both sizes.
+@MainActor
+final class NameplateBadgeLayoutTests: XCTestCase {
+    private final class Box { var badge: CGRect = .null; var plate: CGRect = .null }
+
+    private func layout(_ size: NameplateSize, width: CGFloat, name: String) -> Box {
+        let box = Box()
+        let view = NameplateView(nameplateID: nil, name: name, avatar: Color.gray, size: size, time: 0) {
+            Color.red.frame(width: 15, height: 15)
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { box.badge = $0 }
+        }
+        .frame(width: width)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { box.plate = $0 }
+        let host = UIHostingController(rootView: view.fixedSize(horizontal: false, vertical: true))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.frame = window.bounds
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        window.isHidden = true
+        return box
+    }
+
+    /// The badge sits just after the name inside the plate, not at the
+    /// trailing edge; a long name truncates and the badge stays inside.
+    func testBadgeSitsBesideTheNameInsideThePlate() {
+        for (size, width) in [(NameplateSize.full, CGFloat(360)), (.compact, CGFloat(300))] {
+            let short = layout(size, width: width, name: "Ava")
+            XCTAssertFalse(short.badge.isNull, "\(size): badge not laid out")
+            XCTAssertEqual(short.plate.height, width * size.layout.height / size.layout.width, accuracy: 1)
+            let x = short.badge.minX - short.plate.minX
+            XCTAssertGreaterThan(x, size.layout.nameX, "\(size): badge must follow the name")
+            XCTAssertLessThan(x, width / 2, "\(size): badge drifted to the trailing edge")
+            XCTAssertTrue(short.plate.contains(short.badge), "\(size)")
+
+            let long = layout(size, width: width, name: String(repeating: "Maximiliana ", count: 6))
+            XCTAssertTrue(long.plate.insetBy(dx: -0.5, dy: -0.5).contains(long.badge), "\(size): long name pushed badge out")
+        }
     }
 }

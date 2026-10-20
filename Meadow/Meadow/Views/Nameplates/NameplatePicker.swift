@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Choose the nameplate under your name on seeds and your profile. A live
+/// Choose the nameplate under your name on the seeds you plant. A live
 /// preview on top, then Weather, Nature, Cities and Fantasy. Equips on tap,
 /// at once; a refusal puts the old one back with a toast (`equipNameplate`).
 struct NameplatePicker: View {
@@ -53,13 +53,23 @@ struct NameplatePicker: View {
     private var preview: some View {
         NameplateView(nameplateID: equipped, name: model.me?.displayName ?? "",
                       subtitle: "Planted just now",
-                      avatar: AvatarView(profile: model.me, size: 31), size: .full)
+                      avatar: AvatarView(profile: model.me, size: 31), size: .full) { myBadges }
             .padding(14)
             .background(Color(white: 0.11), in: .rect(cornerRadius: 20))
             .padding(.top, 8)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Preview, \(store.definition(equipped)?.name ?? "no nameplate")")
             .animation(.easeInOut(duration: 0.2), value: equipped)
+    }
+
+    /// Your badges, as they show beside your name on the planter row.
+    @ViewBuilder
+    private var myBadges: some View {
+        let me = model.me
+        let badges = UserBadges(isOfficial: me?.isOfficial ?? false, isCurator: me?.isCurator ?? false,
+                                plus: me?.plusBadge, size: 15, onDark: true, rank: me?.questBadge)
+            .owned(by: me?.id)
+        if !badges.isEmpty { badges }
     }
 
     private var noneTile: some View {
@@ -102,7 +112,7 @@ struct NameplatePicker: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 NameplateView(nameplateID: item.id, name: model.me?.displayName ?? item.name, subtitle: nil,
-                              avatar: AvatarView(profile: model.me, size: 31), size: .compact)
+                              avatar: AvatarView(profile: model.me, size: 31), size: .compact) { myBadges }
                     .frame(maxWidth: .infinity)
                     .saturation(state == .locked ? 0.2 : 1)
                     .opacity(state == .locked ? 0.6 : 1)

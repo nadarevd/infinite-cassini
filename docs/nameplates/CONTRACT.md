@@ -6,7 +6,7 @@ Design reference: design/quests-2 docs/quests-2/SPEC.md; art source: scratchpad 
 ## Scope
 - 25 nameplates. FREE for everyone (owned by every account): Weather (Sunset, Snowfall, Thunderstorm, Aurora, Night Stars, Golden Hour, Fog), Nature (Clouds, Rain, Meadow), Cities (Toronto, Chicago, New York, Baltimore, Montreal, Vancouver, Seattle, San Francisco, Boston, Los Angeles, Miami, Washington DC).
 - EARNED through quests: Fantasy (Sakura Branch, Ember, Starfield).
-- Shown: seed author row on the full Now Playing page (SeedPlayerView), the user's own profile header and public profiles. Picker: profile settings (next to marker skins), with live preview; locked ones show how to earn.
+- Shown: only the seed author row on the full Now Playing page (SeedPlayerView), with the planter's badges right after the name inside the plate. Not on profile headers in 1.0. Picker: profile settings (next to marker skins), with live preview; locked ones show how to earn.
 - Not in 1.0: Dew/Water, mission redesign, nameplates in feed rows/comments (can come after).
 - Names: city nameplates are named by city only, never by landmark, everywhere.
 
@@ -28,7 +28,7 @@ sunset, snowfall, thunderstorm, aurora, nightstars, golden, fog, clouds, rain, m
 
 ## UI (app, lane U)
 - SeedPlayerView author row → NameplateView with the planter's nameplate_id.
-- MyProfileView / PublicProfileView header → NameplateView.
+- MyProfileView / PublicProfileView header: no nameplate in 1.0.
 - Settings › Profile › Nameplate picker (grid by group, previews, locked fantasy with earn_hint, equip via RPC, optimistic with rollback).
 - Quests: reward chip on the quests that grant a fantasy nameplate, and a reveal when earned (reuse the existing reward celebration).
 

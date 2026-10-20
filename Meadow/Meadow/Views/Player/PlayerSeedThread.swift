@@ -49,17 +49,16 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             Button(action: openPlanter) {
                 NameplateView(nameplateID: row.nameplateID, name: row.name,
                               subtitle: row.subtitle, avatar: AvatarView(profile: planter, size: 31),
-                              size: .full)
+                              size: .full) {
                     // Meadow's own seed says so beside the name, so the
                     // team's pick never reads as a stranger's.
-                    .overlay(alignment: .trailing) {
-                        let badges = UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
-                                                isCurator: planter?.isCurator ?? seed.planterIsCurator,
-                                                plus: planter?.plusBadge,
-                                                size: 15, onDark: true, rank: planter?.questBadge)
-                            .owned(by: planter?.id)
-                        if !badges.isEmpty { badges.padding(.trailing, 10) }
-                    }
+                    let badges = UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
+                                            isCurator: planter?.isCurator ?? seed.planterIsCurator,
+                                            plus: planter?.plusBadge,
+                                            size: 15, onDark: true, rank: planter?.questBadge)
+                        .owned(by: planter?.id)
+                    if !badges.isEmpty { badges }
+                }
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
