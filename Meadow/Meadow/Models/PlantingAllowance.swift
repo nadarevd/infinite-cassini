@@ -40,6 +40,29 @@ struct PlantingAllowance: Equatable, Decodable {
     /// paid launch, the same rule as the plant-limit card.
     static var isEnforced: Bool { GameRules.weeklyPlantingLimitEnabled || BetaMode.paidLaunch }
 
+    /// When the server starts the free limits (`meadow_paid_launch_date()`,
+    /// sheepjet 050). The server does not publish the date to the app, so it
+    /// is named here; whether the limits are on yet comes from the server.
+    static let freeLimitsStart = "4 November"
+
+    /// Whether the free limits shown on the paywall and in Settings are not
+    /// on yet, so the app must say when they start (2.3.1). True only when
+    /// the server answered for a free account with no weekly limit, which it
+    /// does until paid launch (042 `planting_allowance`). Unknown is false.
+    static func freeLimitsPending(server: PlantingAllowance?, isMember: Bool) -> Bool {
+        guard !isMember, let server else { return false }
+        return server.weeklyLimit == nil
+    }
+
+    /// The paywall's note beside each benefit: "Free: 3 a day", or before
+    /// the limits start, "Free from 4 November: 3 a day".
+    static func freeNote(_ limit: String, pending: Bool) -> String {
+        pending ? "Free from \(freeLimitsStart): \(limit)" : "Free: \(limit)"
+    }
+
+    /// Settings' footer under the free plan while the limits are not on yet.
+    static let pendingFooter = "These limits start on \(freeLimitsStart). Until then, planting has no limit."
+
     /// Seeds left now, or `nil` when there is no limit.
     var remaining: Int? { remaining(enforcing: Self.isEnforced) }
 

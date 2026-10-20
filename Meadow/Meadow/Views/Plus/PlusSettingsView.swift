@@ -181,6 +181,8 @@ struct PlusSettingsView: View {
             LabeledContent("Auto-plant", value: "3 a week")
         } header: {
             Text("Your plan")
+        } footer: {
+            if model.freeLimitsPending { Text(PlantingAllowance.pendingFooter) }
         }
         if model.sellsPlus {
             Section {

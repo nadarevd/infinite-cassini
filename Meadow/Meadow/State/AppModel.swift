@@ -519,6 +519,13 @@ final class AppModel {
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
     private(set) var allowance = PlantingAllowance.standard
+    /// The server's last answer, kept apart from the `.standard` fallback so
+    /// the app can tell "not limited yet" from "not loaded".
+    private(set) var serverAllowance: PlantingAllowance?
+    /// The free limits are not on yet: copy says when they start.
+    var freeLimitsPending: Bool {
+        PlantingAllowance.freeLimitsPending(server: serverAllowance, isMember: isPremium)
+    }
     var plantsThisWeek: Int { allowance.used }
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
@@ -1602,7 +1609,9 @@ final class AppModel {
     // MARK: - Quests
 
     private func refreshWeeklyCounters() async {
-        allowance = (try? await backend.plantingAllowance()) ?? .standard
+        let answer = try? await backend.plantingAllowance()
+        if let answer { serverAllowance = answer }
+        allowance = answer ?? .standard
     }
 
     /// Reloads the quest board. Counting happens on the server; the app only
