@@ -27,7 +27,11 @@ enum UpdateNudge {
         }
     }
 
-    static func shouldShow(current: String, latest: String?, lastShown: Date?, now: Date = .now) -> Bool {
+    /// Never in a paid-launch build: App Review installs run in the sandbox
+    /// too, so `isTestFlightInstall` alone cannot keep the toast from them.
+    static func shouldShow(current: String, latest: String?, lastShown: Date?, now: Date = .now,
+                           paidLaunch: Bool = BetaMode.paidLaunch) -> Bool {
+        guard !paidLaunch else { return false }
         guard let latest, isOlder(current, than: latest) else { return false }
         guard let lastShown else { return true }
         return now.timeIntervalSince(lastShown) >= interval

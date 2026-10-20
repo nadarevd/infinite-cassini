@@ -77,12 +77,19 @@ final class FunnelAnalyticsTests: XCTestCase {
 
     func testTheNudgeShowsAtMostOnceADay() {
         let now = Date(timeIntervalSince1970: 2_000_000)
-        XCTAssertTrue(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1", lastShown: nil, now: now))
+        XCTAssertTrue(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1", lastShown: nil, now: now, paidLaunch: false))
         XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1",
-                                              lastShown: now.addingTimeInterval(-3600), now: now))
+                                              lastShown: now.addingTimeInterval(-3600), now: now, paidLaunch: false))
         XCTAssertTrue(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1",
-                                             lastShown: now.addingTimeInterval(-UpdateNudge.interval), now: now))
-        XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.1", latest: nil, lastShown: nil, now: now))
+                                             lastShown: now.addingTimeInterval(-UpdateNudge.interval), now: now, paidLaunch: false))
+        XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.1", latest: nil, lastShown: nil, now: now, paidLaunch: false))
+    }
+
+    func testTheNudgeNeverShowsInAPaidLaunchBuild() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.0", latest: "9.9.9", lastShown: nil, now: now,
+                                              paidLaunch: true),
+                       "App Review installs are sandbox too; a paid build never points at TestFlight")
     }
 
     func testOutOfSeedsCopyNamesNoDayAndNoNumber() {
