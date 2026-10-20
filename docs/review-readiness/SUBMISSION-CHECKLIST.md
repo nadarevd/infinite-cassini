@@ -30,11 +30,12 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
 - ⬜ W2 /pricing, FAQ, hero, footer, JSON-LD: nothing that contradicts a paid App Store app; stay true before and after release
 - ⬜ W3 /meadow-plus-beta redirect + #meadow-plus terms anchor live
 ### Review notes and listing
-- ⬜ N1 Review notes paths: "Feed (tab 3)", "Settings > Membership > Meadow+ > See Meadow+", Plant = "+ button at the bottom right (Plant a seed)", auto-collect toggle name + map button
-- ⬜ N2 Notes: free limits start 4 Nov; accounts made before then are complimentary Founding; use the demo account to test purchase
-- ⬜ N3 Description: mark playlist export as Meadow+, add subscription terms + Terms of Use (EULA) and Privacy links [2.3.2, 3.1.2]
-- ⬜ N4 Support URL → https://www.plantasong.com/resources
-- 🟡 N5 iPhone screenshots (0 of 10 uploaded) [required]
+- ✅ N1 Review notes paths: "Feed (tab 3)", "Settings > Membership > Meadow+ > See Meadow+", Plant = "+ button at the bottom right (Plant a seed)", auto-collect toggle name + map button
+- ✅ N2 Notes: free limits start 4 Nov; accounts made before then are complimentary Founding; use the demo account to test purchase
+- ✅ N3 Description: mark playlist export as Meadow+, add subscription terms + Terms of Use (EULA) and Privacy links [2.3.2, 3.1.2]
+- ✅ N4 Support URL → https://www.plantasong.com/resources
+- ✅ N5 iPhone screenshots: 2 uploaded (map, paywall), which meets the minimum
+- 🧑 N6 Better screenshots: 3 or 4 from your phone with real seeds, artwork and posts (seed card, garden, feed, profile); the demo world lacks artwork
 ### Owner
 - 🧑 O1 Sign the Paid Apps Agreement + banking + tax (Business). Without it no subscription can be bought, not even in review [2.1b] BLOCKER
 - 🧑 O2 Content Rights: "Yes, contains third-party content" (Apple previews/artwork) and you have the rights through Apple's terms
