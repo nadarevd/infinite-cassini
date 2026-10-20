@@ -42,7 +42,7 @@ if [[ -z "$app" ]]; then
   echo "Building Release (generic iOS Simulator) into $DERIVED ..."
   xcodebuild -project "$MEADOW/Meadow.xcodeproj" -scheme Meadow -configuration Release \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DERIVED" \
-    CLANG_COVERAGE_MAPPING=NO CLANG_ENABLE_CODE_COVERAGE=NO build -quiet
+    build -quiet
   app="$DERIVED/Build/Products/Release-iphonesimulator/Meadow.app"
 fi
 [[ -d "$app" ]] || { echo "No app at $app" >&2; exit 2; }
@@ -87,6 +87,19 @@ for binary in "${binaries[@]}"; do
   # Demangled, so a hit names the Swift type rather than its mangling.
   nm -U -j "$binary" 2>/dev/null | xcrun swift-demangle --simplified --compact >> "$out" || true
   audit "${binary#"$app"/}" "$out"
+  # Coverage instrumentation (__llvm_prf_* sections and symbols) must never
+  # ship: the Release configs set CLANG_ENABLE_CODE_COVERAGE = NO, and the
+  # build above uses them as they are, with no override to hide a regression.
+  # Sections (__llvm_prf_cnts, _data, _names) and the counters' symbols
+  # (___profc_, ___profd_). Into a file first: `grep -q` closing the pipe
+  # early would fail the pipeline under pipefail and hide a hit.
+  { otool -l "$binary"; nm -a "$binary" 2>/dev/null || true; } > "$scratch/prf.txt"
+  if grep -qE '__llvm_prf|___prof[cd]_' "$scratch/prf.txt"; then
+    echo "FAIL ${binary#"$app"/} contains code coverage (__llvm_prf)"
+    failures=$((failures + 1))
+  else
+    echo "ok   ${binary#"$app"/} has no code coverage"
+  fi
 done
 
 # Info.plists and the privacy manifest: launch keys, URL schemes, ATS holes.
