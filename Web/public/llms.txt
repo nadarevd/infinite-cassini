@@ -1,0 +1,23 @@
+# Meadow
+
+> Meadow is an iPhone app for leaving songs in real places. You plant a song at the spot where you stand, with an optional note. Other people see it on their map as a mystery when they are within 500 m, and have to walk within 50 m to hear a 30 second preview and keep it. It is for people who like music and walking around their city.
+
+As of October 2026, Meadow is in public beta on TestFlight (iPhone, iOS 26.2 or later). It is not on the App Store yet. There is no Android, iPad or web app. Most seeds are in downtown Toronto; almost everywhere else the map is empty, so you can be first. Built by one person in Toronto.
+
+## Key facts (as of October 2026)
+
+- Collecting songs is free and unlimited. Planting is unlimited during the beta.
+- No Apple Music subscription needed: previews come from Apple's free catalogue. The full song opens in Apple Music.
+- During the beta a seed lasts 30 days. Collected songs stay in your garden.
+- Nothing is sold during the beta. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.
+- Also included: daily and weekly quests, levels up to 50, marker skins, a feed with comments, push notifications, optional auto-collect and auto-plant.
+
+## Pages
+
+- [Home](https://www.plantasong.com/): what Meadow is and how it works
+- [Product](https://www.plantasong.com/product): features in detail
+- [Pricing](https://www.plantasong.com/pricing): free tier and Meadow+ after paid launch
+- [Try it in your browser](https://www.plantasong.com/demo): interactive demo map
+- [Join the beta](https://www.plantasong.com/beta)
+- [Resources](https://www.plantasong.com/resources): help and FAQs
+- [Privacy](https://www.plantasong.com/privacy)
