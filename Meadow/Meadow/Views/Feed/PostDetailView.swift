@@ -143,6 +143,11 @@ struct PostDetailView: View {
             }
             if !media.isEmpty { MediaGrid(media: media) }
             if let seed { seedCard(seed) }
+        case .plantedDay(let day):
+            // The Feed opens a day's songs one by one; this is only a
+            // fallback, so it lists them rather than showing nothing.
+            verb(day.summary(place: live.placeName), symbol: "leaf.fill")
+            ForEach(day.seeds) { seedCard($0) }
         case .reply(let text, let parent):
             // Reached only if something opens a reply directly — the profile
             // lane opens what it answers instead. See `Activity.openTarget`.

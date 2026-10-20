@@ -16,9 +16,22 @@ struct ActivityRow: View {
     /// The row has been blocked, muted or reported away. The list drops it now
     /// rather than leaving a row that vanishes on the next refresh.
     var onHidden: () -> Void = {}
+    /// A song in a day's strip was tapped: open it as a planted row opens.
+    var onOpenSeed: (Seed) -> Void = { _ in }
+
+    /// Art in a day's strip. Grows with Dynamic Type, within reason, so the
+    /// strip stays a strip at the largest sizes.
+    @ScaledMetric(relativeTo: .body) private var stripArt: CGFloat = 52
 
     private var isReply: Bool {
         if case .reply = activity.payload { return true }
+        return false
+    }
+
+    /// A day of plantings is not one post: there is nothing to like, repost
+    /// or reply to as a whole, so it carries no action bar.
+    private var isPlantingDay: Bool {
+        if case .plantedDay = activity.payload { return true }
         return false
     }
 
@@ -50,7 +63,7 @@ struct ActivityRow: View {
                     // would silently act on the parent post instead — a heart
                     // under your own words that likes somebody else's.
                     // A pending post has no server id yet: nothing can act on it.
-                    if !isReply { actions.padding(.top, 10).disabled(activity.isPending) }
+                    if !isReply && !isPlantingDay { actions.padding(.top, 10).disabled(activity.isPending) }
                 }
                 // An overlay, not a sibling in the header row.
                 //
@@ -148,6 +161,8 @@ struct ActivityRow: View {
             verb(activity.placeName.map { "planted a seed in \($0)" } ?? "planted a seed",
                  symbol: "leaf.fill")
             trackCard(seed).padding(.top, 8)
+        case .plantedDay(let day):
+            plantingDayBody(day)
         case .collected(let seed):
             verb(activity.placeName.map { "collected a seed in \($0)" } ?? "collected a seed",
                  symbol: "basket.fill")
@@ -176,6 +191,68 @@ struct ActivityRow: View {
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             parentQuote(parent).padding(.top, 6)
+        }
+    }
+
+    /// "planted 23 songs today in the GTA", then the newest songs' covers.
+    ///
+    /// The place is the room name the feed already prints, never a point.
+    /// Songs the reader may not see (gone, or hidden from them) were dropped
+    /// when the page resolved; when none are left the sentence stands alone.
+    @ViewBuilder
+    private func plantingDayBody(_ day: PlantingDay) -> some View {
+        Label {
+            Text(day.summary(place: activity.placeName))
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "leaf.fill").foregroundStyle(Meadow.accent)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(activity.actor.displayName) \(day.summary(place: activity.placeName))")
+        if !day.seeds.isEmpty {
+            plantingStrip(day).padding(.top, 8)
+        }
+    }
+
+    private func plantingStrip(_ day: PlantingDay) -> some View {
+        let side = min(stripArt, 88)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(day.seeds) { seed in
+                    Button { onOpenSeed(seed) } label: {
+                        stripCover(seed, side: side)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(PlantingDay.spokenTitle(seed))
+                    .accessibilityHint("Opens the song")
+                }
+                if day.hiddenCount > 0 {
+                    Text("+\(day.hiddenCount)")
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: side, minHeight: side)
+                        .background(Color.secondary.opacity(0.12),
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityLabel("\(day.hiddenCount) more \(day.hiddenCount == 1 ? "song" : "songs")")
+                }
+            }
+        }
+        .scrollClipDisabled()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Songs")
+    }
+
+    @ViewBuilder
+    private func stripCover(_ seed: Seed, side: CGFloat) -> some View {
+        if seed.isTrackWithheld {
+            MysteryFace()
+                .frame(width: side, height: side)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        } else {
+            ArtworkView(url: seed.track.artworkURL, size: side, cornerRadius: 8)
+                .frame(width: side, height: side)
         }
     }
 
@@ -322,6 +399,8 @@ extension Activity {
             return [song, seed.track.externalURL?.absoluteString].compactMap { $0 }.joined(separator: "\n")
         case .reply(let text, _):
             return "\(actor): “\(text)”"
+        case .plantedDay(let day):
+            return "\(actor) \(day.summary(place: placeName)) on Meadow"
         case .questCompleted(let title, _):
             return "\(actor) finished “\(title)” on Meadow"
         }

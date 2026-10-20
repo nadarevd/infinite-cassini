@@ -95,6 +95,12 @@ struct NotificationPreview: Hashable {
 
         case .questCompleted(let title, _):
             return NotificationPreview(quote: title)
+
+        // Never the subject of a notification (only the Feed groups), but
+        // named sensibly if it ever were.
+        case .plantedDay(let day):
+            return NotificationPreview(subjectNoun: "your seeds",
+                                       thumbnail: day.seeds.first.map { .artwork($0.track.artworkURL) })
         }
     }
 

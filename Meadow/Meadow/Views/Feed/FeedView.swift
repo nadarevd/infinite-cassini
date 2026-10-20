@@ -269,6 +269,34 @@ struct FeedView: View {
         .refreshable { await feed.refresh() }
     }
 
+    /// A day of plantings opens its newest song; anything else opens itself.
+    private func open(_ activity: Activity) {
+        guard case .plantedDay(let day) = activity.payload else {
+            openPost = activity
+            return
+        }
+        if let newest = day.seeds.first {
+            open(newest, plantedBy: activity)
+        } else {
+            openProfile = activity.actor.id
+        }
+    }
+
+    /// One song from a day's strip, opened as its own planted row opens.
+    ///
+    /// A planting's activity id is its seed's id (002), so the real row, with
+    /// its likes and replies, is fetched by that id. Until it lands, or if it
+    /// cannot, a planted row built from the seed opens instead.
+    private func open(_ seed: Seed, plantedBy day: Activity) {
+        let fallback = Activity(id: seed.id, actor: day.actor, createdAt: seed.createdAt,
+                                payload: .planted(seed), counts: .init(),
+                                placeName: day.placeName)
+        Task {
+            let real = try? await model.backend.activities(ids: [seed.id]).first
+            openPost = real ?? fallback
+        }
+    }
+
     private func list(_ feed: ActivityFeed) -> some View {
         ScrollViewReader { proxy in
         ScrollView {
@@ -278,9 +306,10 @@ struct FeedView: View {
                             activity: activity,
                             onLike: { feed.toggleLike(activity) },
                             onRepost: { feed.toggleRepost(activity) },
-                            onOpen: { openPost = activity },
+                            onOpen: { open(activity) },
                             onOpenProfile: { openProfile = activity.actor.id },
-                            onHidden: { feed.hide(activity) })
+                            onHidden: { feed.hide(activity) },
+                            onOpenSeed: { seed in open(seed, plantedBy: activity) })
                         .id(activity.timelineID)
                         .onAppear { feed.loadMoreIfNeeded(currentItem: activity) }
 

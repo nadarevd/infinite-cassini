@@ -76,6 +76,9 @@ struct Activity: Identifiable, Hashable, Sendable {
         /// `indirect` because the parent is an `Activity` and this case lives
         /// inside one.
         indirect case reply(text: String, parent: Activity)
+        /// One person's plantings on one day, folded into one Feed item
+        /// (052). Only the Feed tab carries this; see `PlantingDay`.
+        case plantedDay(PlantingDay)
     }
 
     struct Counts: Hashable, Sendable {
@@ -93,7 +96,8 @@ struct Activity: Identifiable, Hashable, Sendable {
         // The seed being talked about, so the track card under a reply plays
         // the song the conversation is about.
         case .reply(_, let parent): return parent.seed
-        case .questCompleted: return nil
+        // Many songs, so no single one. The strip opens each on its own.
+        case .questCompleted, .plantedDay: return nil
         }
     }
 

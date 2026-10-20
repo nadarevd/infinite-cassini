@@ -842,7 +842,12 @@ final class PostgRESTBackend: MeadowBackend {
     /// hands back a lookup. Without this every row carrying a seed would be its
     /// own round trip.
     private func seeds(for rows: [ActivityRow]) async throws -> [UUID: Seed] {
-        let ids = Set(rows.compactMap(\.seed_id))
+        try await seedCards(ids: Set(rows.compactMap(\.seed_id)))
+    }
+
+    /// `seed_cards` for these ids, in one request. Ids the reader may not see
+    /// are simply absent, exactly as the feed has always resolved them.
+    private func seedCards(ids: Set<UUID>) async throws -> [UUID: Seed] {
         guard !ids.isEmpty else { return [:] }
         let list = ids.map(\.uuidString).joined(separator: ",")
         let data = try await request("seed_cards", query: [
@@ -850,6 +855,65 @@ final class PostgRESTBackend: MeadowBackend {
         ])
         let seeds = try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
         return Dictionary(seeds.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// What `activity_feed_days` (052) adds to an `activity_feed` row.
+    private struct PlantingDayColumns: Decodable {
+        var seed_count: Int?
+        var seed_ids: [UUID]?
+        var planted_day: String?
+    }
+
+    private struct PlantingDayParams: Encodable {
+        var in_before: String?
+        var in_limit: Int
+        var in_place_id: String?
+        var in_following: Bool
+        var in_time_zone: String
+    }
+
+    func plantingDayFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
+                         timeZone: TimeZone) async throws -> ActivityPage {
+        let params = PlantingDayParams(
+            in_before: cursor, in_limit: limit,
+            in_place_id: scope == .place ? place?.id : nil,
+            in_following: scope == .following,
+            in_time_zone: timeZone.identifier)
+        let data: Data
+        do {
+            data = try await request("rpc/activity_feed_days", method: "POST",
+                                     body: try JSONEncoder().encode(params))
+        } catch BackendError.constraint(let code, _) where code == "PGRST202" {
+            // A server without 052 yet: the old feed, one row per planting.
+            return try await activityFeed(scope: scope, place: place, after: cursor, limit: limit)
+        }
+        let rows = try decoder.decode([ActivityRow].self, from: data)
+        let extras = try decoder.decode([PlantingDayColumns].self, from: data)
+
+        var ids = Set(rows.compactMap(\.seed_id))
+        for extra in extras { ids.formUnion(extra.seed_ids ?? []) }
+        let seeds = try await seedCards(ids: ids)
+
+        let items = zip(rows, extras).map { row, extra -> Activity in
+            var item = row.asActivity(seed: row.seed_id.flatMap { seeds[$0] })
+            if row.kind == "planted_day" {
+                let listed = extra.seed_ids ?? []
+                item.payload = .plantedDay(PlantingDay(
+                    day: extra.planted_day ?? PlantingDay.key(for: row.created_at, calendar: Self.calendar(timeZone)),
+                    count: extra.seed_count ?? listed.count,
+                    seeds: listed.compactMap { seeds[$0] },
+                    seedIDs: listed))
+            }
+            return item
+        }
+        let next = items.count == limit ? items.last.map { Self.cursorString($0.createdAt) } : nil
+        return ActivityPage(items: items, nextCursor: next)
+    }
+
+    private static func calendar(_ zone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
     }
 
     private func page(_ query: [URLQueryItem], limit: Int) async throws -> ActivityPage {
