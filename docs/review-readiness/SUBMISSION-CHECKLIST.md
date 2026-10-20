@@ -26,9 +26,9 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
 - ⬜ F8 Code coverage on in Release; turn off and make the audit script fail on __llvm_prf
 - ⬜ F9 Delete stale Meadow/Meadow.entitlements at the project root
 ### Website (deploys with main; the reviewer opens these)
-- ⬜ W1 /terms, /privacy: no "public beta, nothing to buy", no "Meadow+ not available" [2.3, 3.1.2]
-- ⬜ W2 /pricing, FAQ, hero, footer, JSON-LD: nothing that contradicts a paid App Store app; stay true before and after release
-- ⬜ W3 /meadow-plus-beta redirect + #meadow-plus terms anchor live
+- ✅ W1 /terms, /privacy: no "public beta, nothing to buy", no "Meadow+ not available" [2.3, 3.1.2]
+- ✅ W2 /pricing, FAQ, hero, footer, JSON-LD: nothing that contradicts a paid App Store app; stay true before and after release
+- ✅ W3 /meadow-plus-beta redirect + #meadow-plus terms anchor live
 ### Review notes and listing
 - ✅ N1 Review notes paths: "Feed (tab 3)", "Settings > Membership > Meadow+ > See Meadow+", Plant = "+ button at the bottom right (Plant a seed)", auto-collect toggle name + map button
 - ✅ N2 Notes: free limits start 4 Nov; accounts made before then are complimentary Founding; use the demo account to test purchase
