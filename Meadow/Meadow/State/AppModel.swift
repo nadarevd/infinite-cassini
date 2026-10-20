@@ -824,6 +824,8 @@ final class AppModel {
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
+        // Nameplate art and ownership: the bundled scenes draw until this lands.
+        Task { await nameplates.load() }
         Task { await nudgeIfOutdated() }
 
         // The demo world is planted around the *first GPS fix* (see
