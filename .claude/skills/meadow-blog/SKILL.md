@@ -26,7 +26,7 @@ The person who builds Meadow, in first person. Music is their life, and they are
 
 - Grange Park bench: first heard *4 Your Eyes Only* by J. Cole start to finish, like a story about his father.
 - College Park: *Fogbound* by Kenshi Yonezu on repeat.
-- Halid Bešlić (died Oct 7, 2025): the Toronto community gathering downtown by the waterfront near the CN Tower (owner to confirm exact spot); the owner wants his music planted there.
+- Halid Bešlić (died Oct 7, 2025): the Toronto community gathered downtown; the owner wants his music planted next to the BeaverTails at Harbourfront (145 Queens Quay W).
 - Loves BTS.
 - Places they go: Sonic Boom Records (vinyl), Kensington Market, Yorkville (ice cream), Union Chicken at Union Station, Markham (all-you-can-eat Chinese barbecue), Trinity Bellwoods in early spring, Evergreen Brick Works.
 

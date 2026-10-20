@@ -34,9 +34,9 @@ That's the thing about Toronto. Songs stick to places here. You just don't usual
 
 ## A song for Halid
 
-On October 7, 2025, the Bosnian legend Halid Bešlić died. A few days later, Bosnians all over the world gathered in more than sixty cities to sing his songs together. Toronto was one of them. Dozens and dozens of people came downtown, by the waterfront near the CN Tower [OWNER: confirm the exact spot], to remember him.
+On October 7, 2025, the Bosnian legend Halid Bešlić died. A few days later, Bosnians all over the world gathered in more than sixty cities to sing his songs together. Toronto was one of them. Dozens and dozens of Bosnians came downtown to remember him, singing the songs they grew up with.
 
-I want his music planted right there. So that one day, someone walks along the water, sees a question mark, follows it, and hears the voice that an entire community stood together to say goodbye to. That's what Meadow is for.
+I want his music planted on the waterfront, right next to the BeaverTails at Harbourfront. So that one day, someone grabs a pastry, walks along the water, sees a question mark, follows it, and hears the voice that an entire community stood together to say goodbye to. That's what Meadow is for.
 
 ## Toronto's own, planted where they belong
 

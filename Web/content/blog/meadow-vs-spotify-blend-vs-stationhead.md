@@ -26,7 +26,7 @@ Meadow is the one that asks you to go outside.
 
 Someone planted a song on a corner, maybe with a note about why. Within 500 m you see a mystery on your map. Within 50 m it reveals itself. The song becomes part of the place, and the place becomes part of the song.
 
-[REPLACE WITH REAL MOMENT: a seed where the place made the song better]
+I know exactly how that feels. The first time I heard *4 Your Eyes Only* by J. Cole, I was on a bench in Grange Park, and I listened to the whole thing like a story. A son trying to make sense of his father's life, verse after verse. No playlist could have given me that moment the way that bench did. Now I want to leave songs like that for other people, in the exact spots where they hit hardest.
 
 What excites me most is who's choosing. Blend and Stationhead are wonderful, and both still lean on what you already like or who you already follow. In Meadow, the recommendation comes from a stranger who stood exactly where you're standing and thought, *someone should hear this here.*
 
@@ -36,8 +36,8 @@ What excites me most is who's choosing. Blend and Stationhead are wonderful, and
 |---|---|---|---|
 | Where you listen | Out walking, at the spot | Anywhere | Anywhere, live |
 | Who picks the music | People who were there | Your listening and your friend's | The host |
-| Needs a subscription | No, previews are free | [OWNER: check] | [OWNER: check] |
-| Platforms | iPhone only, public beta | [OWNER: check] | [OWNER: check] |
+| Needs a subscription | No, previews are free | No, works on free and Premium | Yes, Spotify Premium or Apple Music |
+| Platforms | iPhone only, public beta | Spotify's apps | iPhone, Android and web (Android is Spotify only) |
 
 Spotify and Stationhead change often, so check their sites for the latest.
 
