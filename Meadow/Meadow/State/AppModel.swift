@@ -539,6 +539,8 @@ final class AppModel {
     private var seedAreasAsked: (at: Date, from: CLLocationCoordinate2D)?
     /// The quest board, claims and celebrations. See there.
     private(set) var quests: QuestCenter
+    /// Nameplates: the catalog and what you own (docs/nameplates/CONTRACT.md).
+    private(set) var nameplates: NameplateStore
     private(set) var activity: [DailyActivity] = []
 
     private var lastFetchCoordinate: CLLocationCoordinate2D?
@@ -651,6 +653,7 @@ final class AppModel {
         notifications = NotificationInbox(backend: resolvedBackend)
         posts = PostActions(backend: resolvedBackend, toasts: toasts)
         quests = QuestCenter(backend: resolvedBackend)
+        nameplates = NameplateStore(backend: resolvedBackend)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
         #if DEBUG
@@ -1562,6 +1565,11 @@ final class AppModel {
             apply(skin: previous.markerSkin, shape: previous.markerShape)
             toasts.error(error.localizedDescription)
         }
+    }
+
+    /// The optimistic half of `equipNameplate` (AppModel+Nameplates).
+    func applyNameplate(_ nameplateID: String?) {
+        me?.nameplateID = nameplateID
     }
 
     private func apply(skin: MarkerSkin, shape: MarkerShape) {

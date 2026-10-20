@@ -45,26 +45,26 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             planterIdentity(name: gone.label, handle: nil, badges: nil) { AvatarPlaceholder(size: 31) }
                 .accessibilityElement(children: .combine)
         } else {
+            let row = PlanterRow(seed: seed, planter: planter)
             Button(action: openPlanter) {
-                HStack(spacing: 4) {
-                    planterIdentity(name: planter?.displayName ?? " ",
-                                    handle: planter?.handleFormatted,
-                                    badges: UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
-                                                       isCurator: planter?.isCurator ?? seed.planterIsCurator,
-                                                       plus: planter?.plusBadge,
-                                                       size: 15, onDark: true, rank: planter?.questBadge)
-                                        .owned(by: planter?.id)) {
-                        AvatarView(profile: planter, size: 31)
+                NameplateView(nameplateID: row.nameplateID, name: row.name,
+                              subtitle: row.subtitle, avatar: AvatarView(profile: planter, size: 31),
+                              size: .full)
+                    // Meadow's own seed says so beside the name, so the
+                    // team's pick never reads as a stranger's.
+                    .overlay(alignment: .trailing) {
+                        let badges = UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
+                                                isCurator: planter?.isCurator ?? seed.planterIsCurator,
+                                                plus: planter?.plusBadge,
+                                                size: 15, onDark: true, rank: planter?.questBadge)
+                            .owned(by: planter?.id)
+                        if !badges.isEmpty { badges.padding(.trailing, 10) }
                     }
-                    Image(systemName: "chevron.right")
-                        .scaledFont(15, weight: .bold)
-                        .foregroundStyle(.white)
-                        .frame(width: 14, height: 20)
-                }
-                .contentShape(.rect)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
+            .accessibilityLabel(row.accessibilityLabel)
             .accessibilityHint("Opens their profile")
         }
     }
@@ -155,5 +155,24 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             onScrollOffset(offset)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+/// What the planter row shows: their nameplate, or the plain row while the
+/// profile loads or when they wear none. A deleted planter never gets here.
+struct PlanterRow: Equatable {
+    var nameplateID: String?
+    var name: String
+    var subtitle: String
+    var accessibilityLabel: String
+
+    init(seed: Seed, planter: UserProfile?) {
+        let profile = planter?.id == seed.planterID ? planter : nil
+        nameplateID = profile?.nameplateID
+        name = profile?.displayName ?? " "
+        let when = seed.createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide))
+        subtitle = "Planted \(when)"
+        let handle = profile.map { ", \($0.handleFormatted)" } ?? ""
+        accessibilityLabel = "\(profile?.displayName ?? "Planter")\(handle), \(subtitle)"
     }
 }

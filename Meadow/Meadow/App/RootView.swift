@@ -292,7 +292,13 @@ struct MainTabView: View {
             model.collectSession.start(.oneHour)
         case .garden: model.selectedTab = .garden
         case .feed, .activity: model.selectedTab = .feed
-        case .profile, .editProfile: model.selectedTab = .profile
+        case .profile, .editProfile:
+            model.selectedTab = .profile
+            // `MEADOW_NAMEPLATE=<id>` puts one on, for header shots.
+            if let plate = ProcessInfo.processInfo.environment["MEADOW_NAMEPLATE"] {
+                try? await Task.sleep(for: .seconds(2))
+                await model.equipNameplate(plate)
+            }
         case .plant, .search: showPlant = true
         case .pill: await openPillScene()
         case .seed, .expanded: await openSeedScene(page: scene == .expanded)
@@ -306,8 +312,10 @@ struct MainTabView: View {
         for _ in 0..<40 where model.nearbySeeds.isEmpty {
             try? await Task.sleep(for: .milliseconds(250))
         }
+        // `MEADOW_SEED_PLANTER=1` skips anonymous seeds, for planter-row shots.
+        let needsPlanter = ProcessInfo.processInfo.environment["MEADOW_SEED_PLANTER"] != nil
         return model.nearbySeeds
-            .filter { $0.message != nil }
+            .filter { needsPlanter ? $0.planterID != nil && !$0.isTrackWithheld : $0.message != nil }
             .max { $0.likeCount < $1.likeCount }
     }
 
@@ -317,7 +325,8 @@ struct MainTabView: View {
         // A demo world scattered somewhere else has nothing nearby; a
         // collected seed still shows the player.
         if seed == nil, model.collectedSeeds.isEmpty { await model.loadGarden() }
-        if let seed = seed ?? model.collectedSeeds.first {
+        let needsPlanter = ProcessInfo.processInfo.environment["MEADOW_SEED_PLANTER"] != nil
+        if let seed = seed ?? model.collectedSeeds.first(where: { !needsPlanter || $0.planterID != nil }) {
             model.open(seed)
             try? await Task.sleep(for: .seconds(0.7))
             model.seedPlayer.set(page ? .page : .card)

@@ -5,7 +5,8 @@ import SwiftUI
 /// `Meadow/Markers` (02 materials, 03 states, 07 taper QA, 05 motion) for
 /// side-by-side checks. `MEADOW_MARKERS_PAGE` picks the page:
 /// `materials` (default), `states`, `taper`, `motion`, `adjust` (10 · the set
-/// on a dark or light map), or `picker` (11 · the skin picker on the demo world).
+/// on a dark or light map), `picker` (11 · the skin picker on the demo world), or `nameplates`
+/// (the nameplate picker).
 struct MarkerGallery: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -18,6 +19,10 @@ struct MarkerGallery: View {
     var body: some View {
         if page == "picker" {
             NavigationStack { MarkerSkinPicker() }
+                .task { await model.start() }
+        } else if page == "nameplates" {
+            // The nameplate picker on the demo world, for screenshots.
+            NavigationStack { NameplatePicker() }
                 .task { await model.start() }
         } else {
             gallery

@@ -175,6 +175,11 @@ protocol MeadowBackend: AnyObject {
     func ownedMarkerSkins() async throws -> Set<MarkerSkin>
     /// Equips a skin you own, in a shape. Refused with MWS01 otherwise (029).
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws
+    /// The nameplates you own, free ones included (`my_nameplates()`).
+    func ownedNameplates() async throws -> Set<String>
+    /// Equips a nameplate you own, or none with nil (`equip_nameplate`).
+    /// Refused with MWN01 when not owned or inactive.
+    func equipNameplate(_ nameplateID: String?) async throws
     /// Whether a handle is free. Advisory, never a guarantee — somebody can
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.
@@ -297,6 +302,14 @@ enum MeadowBackendError: LocalizedError {
 }
 
 extension MeadowBackend {
+    func ownedNameplates() async throws -> Set<String> {
+        throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
+    }
+
+    func equipNameplate(_ nameplateID: String?) async throws {
+        throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
+    }
+
     /// Search across everyone.
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
         try await searchActivity(query, author: nil, limit: limit)

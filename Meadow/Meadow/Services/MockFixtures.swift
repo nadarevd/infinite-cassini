@@ -11,6 +11,14 @@ enum MockFixtures {
 
     // MARK: - Personas
 
+    /// The demo world's planters wear nameplates, so the player and
+    /// profiles show them: personas in order, every fourth one plain.
+    static func demoNameplate(for id: UUID) -> String? {
+        guard let index = personas.firstIndex(where: { $0.id == id }), index % 4 != 3 else { return nil }
+        let ids = ["sunset", "toronto", "aurora", "meadow", "chicago", "snowfall", "rain", "newyork"]
+        return ids[index % ids.count]
+    }
+
     static let personas: [UserProfile] = [
         UserProfile(
             id: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
