@@ -1,7 +1,7 @@
 /**
  * Where "Get Meadow" goes.
  *
- * Meadow is not on the App Store yet, but there is a public TestFlight beta,
+ * Meadow is on the App Store from 4 November 2026; until then there is a public TestFlight beta,
  * so every call-to-action opens the TestFlight invite in a new tab. When the
  * App Store listing exists: paste the real id, flip `APP_STORE_RELEASED`, and
  * `CTA_URL` switches every button on the site at once.
