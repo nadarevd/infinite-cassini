@@ -481,6 +481,13 @@ final class AppModel {
     }
     /// A Meadow+ purchase whose celebration waits for the account id.
     var pendingMemberCelebration = false
+    /// Counts server membership answers, so a purchase can tell whether the
+    /// server answered while it ran (`purchasePlus`).
+    var plusAnswers = 0
+    /// The server's last refusal of a transaction, for the purchase alert.
+    var lastPlusSyncRefusal: PlusSyncError?
+    /// A purchase is in flight: its alert speaks for sync refusals, not a toast.
+    var isPurchasingPlus = false
     #if DEBUG
     /// `adoptAccountForTesting`: the celebration ledger's key in tests.
     var testAccountID: UUID?
@@ -1486,6 +1493,7 @@ final class AppModel {
     /// Your membership, and the badge your own profile row carries with it.
     func applyPlus(_ membership: PlusMembership) {
         plus = membership
+        plusAnswers += 1
         me?.plusBadge = membership.badge()
     }
 

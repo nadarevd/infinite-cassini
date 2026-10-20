@@ -28,9 +28,19 @@ enum MeadowPlusContract {
     static let privacyURL = URL(string: "\(APIConfig.webURL)/privacy")!
 }
 
-enum PlusSyncError: LocalizedError {
+enum PlusSyncError: LocalizedError, Equatable {
     case otherAccount
+    /// StoreKit took the payment but the server did not turn Meadow+ on
+    /// (an error, a refusal or no answer). Never celebrated (2.1).
+    case notConfirmed
+
     var errorDescription: String? {
-        "This Apple Account's Meadow+ belongs to another Meadow account. Sign in to that account to use it."
+        switch self {
+        case .otherAccount:
+            return "This Apple Account's Meadow+ belongs to another Meadow account. Sign in to that account to use it."
+        case .notConfirmed:
+            return "Your purchase went through, but Meadow couldn't turn on Meadow+ yet. "
+                + "Try Restore Purchases, or contact support@plantasong.com."
+        }
     }
 }
