@@ -77,7 +77,7 @@ struct PaywallView: View {
                 .scaledFont(16, relativeTo: .body)
                 .foregroundStyle(Meadow.PlusSky.secondary)
                 .padding(.top, 10)
-            PlusBenefits(showsFree: true, large: large)
+            PlusBenefits(showsFree: true, large: large, limitsPending: model.freeLimitsPending)
                 .padding(.top, large ? 20 : 23)
             if large {
                 plans.padding(.top, 20)
@@ -296,6 +296,8 @@ enum PlusSkyText {
 struct PlusBenefits: View {
     var showsFree: Bool
     var large: Bool
+    /// The free limits are not on yet: each note says when they start.
+    var limitsPending = false
 
     static let rows: [(benefit: String, free: String)] = [
         ("Plant without a daily limit", "3 a day"),
@@ -328,14 +330,16 @@ struct PlusBenefits: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .multilineTextAlignment(.leading)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(showsFree ? "\(row.benefit). Free: \(row.free)." : row.benefit)
+                .accessibilityLabel(showsFree
+                    ? "\(row.benefit). \(PlantingAllowance.freeNote(row.free, pending: limitsPending))."
+                    : row.benefit)
             }
         }
         .foregroundStyle(Meadow.PlusSky.ink)
     }
 
     private func note(_ free: String) -> some View {
-        Text("Free: \(free)")
+        Text(PlantingAllowance.freeNote(free, pending: limitsPending))
             .scaledFont(14, relativeTo: .subheadline)
             .foregroundStyle(Meadow.PlusSky.tertiary)
     }

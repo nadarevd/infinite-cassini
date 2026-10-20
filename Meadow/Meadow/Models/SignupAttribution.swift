@@ -81,11 +81,11 @@ struct SignupAttribution: Codable, Equatable {
         return "\(code.prefix(4)) \(code.suffix(4))"
     }
 
-    /// The link a code is shared as. The tags let the web page's counts tell
+    /// The link a code is shared as: the site root, which reads `ref`. The tags let the web page's counts tell
     /// invites apart from posts.
     static func inviteLink(for code: String) -> URL {
         // swiftlint:disable:next force_unwrapping
-        let page = URL(string: APIConfig.webURL)!.appending(path: "beta")
+        let page = URL(string: APIConfig.webURL)!.appending(path: "/")
         return page.appending(queryItems: [URLQueryItem(name: "ref", value: code),
                                            URLQueryItem(name: "utm_source", value: "invite"),
                                            URLQueryItem(name: "utm_medium", value: "referral")])

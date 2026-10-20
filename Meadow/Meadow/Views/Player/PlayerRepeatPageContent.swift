@@ -108,7 +108,7 @@ struct PlayerRepeatPageContent: View, Equatable {
                     case .loading:
                         EmptyView()
                     case .unavailable:
-                        placeholder("Comments on repeat songs are coming soon.")
+                        placeholder("Comments aren't available for this song.")
                     case .failed:
                         placeholder("Couldn't load comments. Try again in a moment.")
                     case .loaded(let comments) where comments.isEmpty:

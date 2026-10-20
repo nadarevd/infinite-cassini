@@ -72,7 +72,7 @@ final class SignupAttributionTests: XCTestCase {
         let link = SignupAttribution.inviteLink(for: "ABCDEFGH")
         let parts = try XCTUnwrap(URLComponents(url: link, resolvingAgainstBaseURL: false))
         XCTAssertEqual(parts.host, "plantasong.com")
-        XCTAssertEqual(parts.path, "/beta")
+        XCTAssertEqual(parts.path, "/")
         let query = Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         XCTAssertEqual(query, ["ref": "ABCDEFGH", "utm_source": "invite", "utm_medium": "referral"])
     }

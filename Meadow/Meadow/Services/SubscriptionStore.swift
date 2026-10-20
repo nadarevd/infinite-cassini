@@ -372,7 +372,7 @@ struct PlusOfferCopy: Equatable {
     /// The call to action. Never "free" unless a free trial is really on offer.
     var button: String {
         guard let trialDays else { return "Subscribe for \(price) \(perPeriod)" }
-        return trialDays % 7 == 0 ? "Try free for \(weeks(trialDays))" : "Try free for \(trialDays) days"
+        return "Start \(trialAdjective(trialDays)) free trial"
     }
 
     /// The subscription's title, as App Store Connect names it.
@@ -387,7 +387,7 @@ struct PlusOfferCopy: Equatable {
         let renews = "Renews automatically \(every) until you cancel. "
             + "Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions."
         guard let trialDays else { return "\(title). \(price) \(perPeriod), charged when you subscribe. \(renews)" }
-        return "\(title). Free for \(trialLength(trialDays)), then \(price) \(perPeriod), "
+        return "\(title). \(price) \(perPeriod) after a \(trialAdjective(trialDays)) free trial, "
             + "charged when the trial ends. \(renews)"
     }
 
@@ -395,7 +395,8 @@ struct PlusOfferCopy: Equatable {
     /// (above the button), larger than any per-month figure or saving.
     var barLine: String {
         guard let trialDays else { return "\(price) \(perPeriod)" }
-        return "\(trialLength(trialDays)) free, then \(price) \(perPeriod)"
+        // The billed price leads; the trial follows (Guideline 3.1.2).
+        return "\(price) \(perPeriod) after a \(trialAdjective(trialDays)) free trial"
     }
 
     /// The trial tag on the yearly card.
@@ -403,6 +404,11 @@ struct PlusOfferCopy: Equatable {
 
     private func trialLength(_ days: Int) -> String {
         days % 7 == 0 ? weeks(days) : "\(days) days"
+    }
+
+    /// "1-week", "2-week", "3-day": the trial's length before "free trial".
+    private func trialAdjective(_ days: Int) -> String {
+        days % 7 == 0 ? "\(days / 7)-week" : "\(days)-day"
     }
 
     private func weeks(_ days: Int) -> String {

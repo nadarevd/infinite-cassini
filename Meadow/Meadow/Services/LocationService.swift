@@ -136,7 +136,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         // No `manager.authorizationStatus` here: it waits on a synchronous
         // reply from locationd, and a slow one kept launch on a white screen
         // for minutes. The delegate reports it moments after this returns.
-        Self.endSessionsFromOlderBuilds()
+        // Ending stale background sessions waits for that report too: creating
+        // a CLBackgroundActivitySession before authorization is decided makes
+        // iOS show the location prompt over the welcome screen (5.1.1).
         isForeground = UIApplication.shared.applicationState != .background
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(enteredBackground),
@@ -151,6 +153,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// once ends it for good (CLBackgroundActivitySession.h, `invalidate`).
     /// Live updates need nothing: never asking again stops them
     /// (CLLocationUpdater.h, "CoreLocation will automatically stop the flow").
+    private var endedOlderSessions = false
+
     private static func endSessionsFromOlderBuilds() {
         note("stale CLBackgroundActivitySession: created and invalidated")
         CLBackgroundActivitySession().invalidate()
@@ -339,6 +343,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
                 self.onPrompt?(level, granted)
             }
             if status == .authorizedWhenInUse || status == .authorizedAlways {
+                if !self.endedOlderSessions {
+                    self.endedOlderSessions = true
+                    Self.endSessionsFromOlderBuilds()
+                }
                 self.startTracking()
             }
         }

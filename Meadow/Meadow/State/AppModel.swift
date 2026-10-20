@@ -481,6 +481,13 @@ final class AppModel {
     }
     /// A Meadow+ purchase whose celebration waits for the account id.
     var pendingMemberCelebration = false
+    /// Counts server membership answers, so a purchase can tell whether the
+    /// server answered while it ran (`purchasePlus`).
+    var plusAnswers = 0
+    /// The server's last refusal of a transaction, for the purchase alert.
+    var lastPlusSyncRefusal: PlusSyncError?
+    /// A purchase is in flight: its alert speaks for sync refusals, not a toast.
+    var isPurchasingPlus = false
     #if DEBUG
     /// `adoptAccountForTesting`: the celebration ledger's key in tests.
     var testAccountID: UUID?
@@ -512,6 +519,13 @@ final class AppModel {
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
     private(set) var allowance = PlantingAllowance.standard
+    /// The server's last answer, kept apart from the `.standard` fallback so
+    /// the app can tell "not limited yet" from "not loaded".
+    private(set) var serverAllowance: PlantingAllowance?
+    /// The free limits are not on yet: copy says when they start.
+    var freeLimitsPending: Bool {
+        PlantingAllowance.freeLimitsPending(server: serverAllowance, isMember: isPremium)
+    }
     var plantsThisWeek: Int { allowance.used }
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
@@ -1486,6 +1500,7 @@ final class AppModel {
     /// Your membership, and the badge your own profile row carries with it.
     func applyPlus(_ membership: PlusMembership) {
         plus = membership
+        plusAnswers += 1
         me?.plusBadge = membership.badge()
     }
 
@@ -1594,7 +1609,9 @@ final class AppModel {
     // MARK: - Quests
 
     private func refreshWeeklyCounters() async {
-        allowance = (try? await backend.plantingAllowance()) ?? .standard
+        let answer = try? await backend.plantingAllowance()
+        if let answer { serverAllowance = answer }
+        allowance = answer ?? .standard
     }
 
     /// Reloads the quest board. Counting happens on the server; the app only
