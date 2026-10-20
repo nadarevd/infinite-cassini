@@ -12,7 +12,7 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 
 | # | Claim (safe wording) | Evidence |
 |---|---|---|
-| F1 | Meadow is an iPhone app in public beta through TestFlight (0.3.0 is the current public build). It is not on the App Store. | `Meadow/TestFlight/WhatToTest.en-US.txt`, TestFlight link in `docs/marketing/testflight-launch.md` |
+| F1 | Meadow is an iPhone app in public beta through TestFlight now, and on the App Store from 4 November 2026 (paid launch). Before that day say "on the App Store from 4 November", never "on the App Store" in the present tense. | Owner decision 2026-10-19; `sheepjet/sql/050_paid_launch_date.sql`; `Web/app/pages/terms.vue` |
 | F2 | Needs iOS 26.2 or later. | `Meadow/TestFlight/WhatToTest.en-US.txt` (last line) |
 | F3 | You plant a song at the spot where you stand, with an optional note. | `sheepjet/sql/026_unlimited_planting_and_tester_pro.sql` (`plant_seed` takes `lat`, `lon`, `message`) |
 | F4 | Within 500 m a seed appears on your map as a mystery (a question mark). | `Meadow/Meadow/Models/Seed.swift` `GameRules.discoveryRadius = 500`; `sheepjet/sql/036_mystery_funnel.sql` |
@@ -51,7 +51,7 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | X2 | "within 150 m / 80 m" | Old 0.2.0 radii. Now 500 m mystery, 50 m reveal and collect. | `GameRules` in `Seed.swift` |
 | X3 | "10 songs a week" or any planting limit | Unlimited in the beta (026). | F11 |
 | X4 | "7 days" or any seed lifetime other than 30 days in the beta / with Meadow+, and 5 days for free accounts after paid launch | Beta seeds last 30 days (F12); free seeds after launch last 5 days (F29). | 038, owner decision |
-| X5 | "On the App Store", App Store badge, "Download on the App Store" | TestFlight beta only. | F1 |
+| X5 | "On the App Store" in the present tense, App Store badge, "Download on the App Store" before 4 November 2026 | TestFlight until paid launch; "on the App Store from 4 November" is fine. | F1 |
 | X6 | "Free forever", "lifetime", "for life" | Use the exact Meadow+ promise (F25). | Owner decision 2026-10-14 |
 | X7 | Meadow+ prices or the trial in posts, Meadow+ as something you can buy today | Nothing is sold until paid launch. Prices ($4.99 a month; $35.99 a year, Save 40%, with a 1-week free trial) appear on /pricing and in the paid-launch notice (`docs/marketing/paid-launch-notice.md`) only; posts wait for the paid-launch announcement. | `BetaMode.swift` (`paidLaunch = false`); `Meadow/docs/PRICING.md` |
 | X8 | "Lots of songs in [city other than Toronto]" | Map is empty outside downtown Toronto. | F20 |
@@ -63,7 +63,7 @@ Note: `Meadow/docs/FEATURES.md` was last verified on 2026-09-07 and is stale on 
 | X14 | The new onboarding (globe, Music Garden tour, falling seed) as available | In development on build/0.3.1 branches, not in any TestFlight build. | `git log` onboarding-v3 merges, developer flag |
 | X15 | Rewards for inviting friends, "invite and earn", referral perks | Referrals are recorded only; no reward exists (037 leaves a future `referral_rewards` table). | 037 header |
 | X16 | Invite codes, Invite friends or the sign-up question as available, before 0.3.1 is on TestFlight | 0.3.1 is not released yet. | `docs/releases/0.3.1.md` (Status: open) |
-| X17 | "Join before 4 November" or any Meadow+ deadline | 038 removed the 2026-11-04 cut-off; the window stays open until paid launch is announced. | 038 |
+| X17 | "Join before 4 November" framed as a deadline or urgency | The paid-launch date is public (F1), but the promise is stated only with the F25 wording, never as a countdown. | 050 |
 | X18 | Founding number or Founding/Meadow+ badge visible in the app, sky paywalls, a Meadow+ screen | Server-side only (042). The paywalls and badge UI are on build/0.3.1 or later branches, not on TestFlight. | `git log` build/0.3.1-paywall-v2; v0.3.0 has no Founding code |
 | X19 | Free-tier numbers beyond F29/F30 (auto-plant caps), any 3-day trial, a trial on monthly, a $0.99 first month, $3.99 monthly, $24.99 or $29.99 yearly | Monthly has no intro offer; the $0.99 month was not adopted; yearly is $35.99. | `Meadow/docs/PRICING.md` (owner decision 2026-10-16) |
 | X20 | Season skins, or skins beyond the twelve in F14 | Season skins do not exist. "Part of Meadow+" marker skins are owned only by Founding and Meadow+ members (F30). | `MarkerSkin.swift`; owner 2026-10-16 |
