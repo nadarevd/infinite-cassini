@@ -19,7 +19,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "Is collecting really free?",
     answer:
-      "Yes. There is no collecting limit and no garden cap, and the beta costs nothing. During the beta every seed stays on the map for 30 days. After paid launch, seeds from free accounts last 5 days and Meadow+ seeds last 30. Anyone who collects a seed keeps it.",
+      "Yes. There is no collecting limit and no garden cap, and Meadow is free to use. Meadow+ is an optional subscription. During the beta every seed stays on the map for 30 days. After paid launch, seeds from free accounts last 5 days and Meadow+ seeds last 30. Anyone who collects a seed keeps it.",
   },
   {
     question: "Can I browse songs in another city?",
@@ -34,7 +34,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "When can I get Meadow?",
     answer:
-      "Right now, through the public beta on TestFlight. Install Apple's free TestFlight app on an iPhone with iOS 26.2 or later, then open the Meadow invite link from this site. There is no App Store listing yet, and Android is not currently planned.",
+      "On the App Store from 4 November 2026. Until then, join the public beta on TestFlight: install Apple's free TestFlight app on an iPhone with iOS 26.2 or later, then open the Meadow invite link from this site. Android is not currently planned.",
   },
 ];
 

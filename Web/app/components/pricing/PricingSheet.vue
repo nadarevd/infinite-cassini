@@ -3,8 +3,8 @@
  * The Meadow+ sheet: the one bold element on /pricing.
  *
  * Prices and the promise follow docs/marketing/facts.md (F25, X7, X19).
- * Nothing is sold during the beta, so the plan cards only toggle a visual
- * selection and the button joins the beta like every other CTA.
+ * The website sells nothing (Meadow+ is bought in the app, through Apple), so
+ * the plan cards only toggle a visual selection and the button follows CTA_URL.
  *
  * The "Free:" column follows Meadow/docs/PRICING.md. Free accounts have no
  * background auto-plant at all, so that row says "Not included" rather than
@@ -73,11 +73,12 @@ const selected = ref<"yearly" | "monthly">("yearly");
       <AppStoreLink class="join">Join the beta and get Meadow+</AppStoreLink>
 
       <p class="promise">
-        Nothing is for sale during the beta. Everyone who joins before paid
-        launch keeps Meadow+ for as long as Meadow offers it.
+        Meadow+ is sold by Apple in the app from 4 November 2026 and renews
+        automatically until you cancel. Everyone who joins before paid launch
+        keeps Meadow+ for as long as Meadow offers it.
       </p>
       <p class="links">
-        Prices after paid launch, in USD ·
+        Prices in USD ·
         <NuxtLink to="/terms">Terms of Use</NuxtLink> ·
         <NuxtLink to="/privacy">Privacy</NuxtLink>
       </p>

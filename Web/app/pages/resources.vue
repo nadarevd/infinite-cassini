@@ -5,7 +5,7 @@ const questions = [
   { question: 'Do I need Apple Music?', answer: 'No. Meadow plays 30-second previews from Apple’s free catalogue, which needs no subscription. To hear the whole song, open it in Apple Music from the seed.' },
   { question: 'Can I listen to full songs?', answer: 'Meadow plays 30-second previews, not full recordings. It does not host or sell music.' },
   { question: 'Can I explore seeds in another city?', answer: 'Seeds appear on your map as mysteries once you are within 500 metres, and reveal their song within 50 metres. Further away, rustling grass shows where seeds are and the compass points to the nearest one, in any city.' },
-  { question: 'Where can I get Meadow?', answer: 'Right now, through the public beta on TestFlight. Tap Join the beta anywhere on this site from your iPhone. There is no App Store listing yet.' },
+  { question: 'Where can I get Meadow?', answer: 'On the App Store from 4 November 2026. Until then, tap Join the beta anywhere on this site from your iPhone to get it through TestFlight.' },
 ]
 </script>
 

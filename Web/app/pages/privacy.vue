@@ -91,8 +91,8 @@ const sections: LegalSection[] = [
         the personal information described in this policy.
       </p>
       <p>
-        Meadow is currently a public beta distributed through Apple's
-        TestFlight. You can contact us about this policy or your information
+        Meadow is available as a public beta through Apple's TestFlight now,
+        and on the App Store from 4 November 2026. You can contact us about this policy or your information
         at <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a>.
       </p>
     </template>
@@ -272,7 +272,8 @@ const sections: LegalSection[] = [
       </p>
       <p>
         The page at plantasong.com/beta counts visits and taps on its
-        TestFlight button. Each count includes the campaign tags in the link
+        TestFlight button, and the home page counts visits that arrive
+        through a link with campaign tags or an invite code. Each count includes the campaign tags in the link
         you followed (such as <code>utm_source</code>) and an invite code if
         the link had one, and is sent to our server. The count does not
         include an identifier for you or your IP address, and its time is
@@ -375,13 +376,13 @@ const sections: LegalSection[] = [
       </p>
       <ul>
         <li>
-          <strong>Apple</strong>: TestFlight distribution (Apple may share
+          <strong>Apple</strong>: App Store and TestFlight distribution (Apple may share
           with us the feedback, screenshots and crash reports you choose to
           send, with device information), Sign in with Apple, push
           notification delivery (notification content, such as a person's
           name and the text of a post, passes through Apple), Apple Music and
           iTunes search and previews, maps, place names and address search,
-          and, when offered, in-app purchases.
+          and Meadow+ subscription purchases, which Apple processes and bills.
         </li>
         <li>
           <strong>Cloudflare</strong>, which carries all traffic between the
@@ -429,15 +430,15 @@ const sections: LegalSection[] = [
       <p>
         We keep your account, profile and content for as long as your account
         exists. Seeds disappear from the map when they expire (after 5 days
-        on a free account, or 30 days with Meadow+, which every beta account
-        has), but the seed record stays in our database, and
+        on a free account, or 30 days with Meadow+, which every account created before paid
+        launch has), but the seed record stays in our database, and
         in the gardens of people who collected it, until you delete the seed
         or your account.
       </p>
       <ul>
         <li>Usage records are deleted automatically after 180 days.</li>
         <li>
-          Campaign counts from the /beta page contain no personal identifiers
+          Campaign counts from the /beta and home pages contain no personal identifiers
           and are kept for up to about a year.
         </li>
         <li>
