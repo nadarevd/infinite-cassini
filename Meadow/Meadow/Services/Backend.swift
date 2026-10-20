@@ -87,6 +87,12 @@ protocol MeadowBackend: AnyObject {
     /// chain, so scoping to a city costs the same as scoping to a street.
     func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage
 
+    /// The Feed tab's page: `activityFeed`, with each person's plantings on
+    /// one day of `timeZone` folded into one `.plantedDay` item (052). Same
+    /// cursor. Everything else reads `activityFeed`, one row per planting.
+    func plantingDayFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
+                         timeZone: TimeZone) async throws -> ActivityPage
+
     /// Write a post. Media is already stored; `seedID` attaches one of your
     /// own seeds to it.
     @discardableResult

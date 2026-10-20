@@ -614,6 +614,24 @@ final class MockBackend: MeadowBackend {
         return ActivityPage(items: page, nextCursor: next)
     }
 
+    /// The server's grouping (052) over the whole stream, then the same
+    /// cursor: an item's time is its newest planting, so a day is never cut
+    /// across two pages.
+    func plantingDayFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
+                         timeZone: TimeZone) async throws -> ActivityPage {
+        let formatter = ISO8601DateFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let all = try await activityFeed(scope: scope, place: place, after: nil, limit: .max).items
+        var stream = PlantingDayGrouping.group(all, calendar: calendar)
+        if let cursor, let mark = formatter.date(from: cursor) {
+            stream = stream.filter { $0.createdAt < mark }
+        }
+        let page = Array(stream.prefix(limit))
+        let next = page.count == limit ? page.last.map { formatter.string(from: $0.createdAt) } : nil
+        return ActivityPage(items: page, nextCursor: next)
+    }
+
     private func activity(id: UUID, author: UserProfile, at date: Date,
                           payload: Activity.Payload, place: String? = nil,
                           likes: Int, comments: Int) -> Activity {

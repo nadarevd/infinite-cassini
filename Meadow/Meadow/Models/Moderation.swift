@@ -147,6 +147,8 @@ extension Activity {
         switch payload {
         case .planted(let seed), .collected(let seed): return .seed(seed.id)
         case .reply:                                   return .comment(id)
+        // A day of plantings is the planter's, so Report names the account.
+        case .plantedDay:                              return .profile(actor.id)
         default:                                       return .activity(id)
         }
     }

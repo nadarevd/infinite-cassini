@@ -223,7 +223,7 @@ extension Activity {
         guard !isPending, repostedBy == nil else { return false }
         switch payload {
         case .text, .planted: return true
-        case .collected, .reply, .questCompleted: return false
+        case .collected, .reply, .questCompleted, .plantedDay: return false
         }
     }
 

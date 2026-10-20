@@ -91,8 +91,11 @@ final class ActivityFeed: ActivityReacting {
             loadTask = nil
         }
         do {
-            let page = try await backend.activityFeed(scope: scope, place: place,
-                                                      after: replacing ? nil : cursor, limit: 20)
+            // One item per person per day of plantings (052), days in the
+            // reader's own time zone so "today" means their today.
+            let page = try await backend.plantingDayFeed(scope: scope, place: place,
+                                                         after: replacing ? nil : cursor, limit: 20,
+                                                         timeZone: .current)
             guard !Task.isCancelled else { return }
 
             if replacing {
