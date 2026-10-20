@@ -1,3 +1,4 @@
+#if DEBUG
 import CoreLocation
 import Foundation
 
@@ -136,3 +137,4 @@ enum OnboardingV3AfterAccount {
         return planted
     }
 }
+#endif

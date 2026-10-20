@@ -45,7 +45,7 @@ struct MediaViewer: View {
 
     @ViewBuilder
     private func page(_ item: PostMedia) -> some View {
-        if item.kind == .video, let url = item.videoURL {
+        if item.kind == .video, let url = ProfileMediaFiles.resolve(item.videoURL) {
             // Only the page you are looking at plays. Paging away from a clip
             // that keeps talking is the thing people reach for the lock button
             // over.
@@ -110,6 +110,8 @@ private struct ZoomableImage: View {
     var url: URL
 
     @State private var image: UIImage?
+    /// The download failed or timed out; a spinner here would never stop.
+    @State private var failed = false
     @State private var scale: CGFloat = 1
     @State private var committedScale: CGFloat = 1
     @State private var offset: CGSize = .zero
@@ -132,6 +134,10 @@ private struct ZoomableImage: View {
                         // the swipe that pages between attachments.
                         .simultaneousGesture(scale > 1 ? pan : nil)
                         .onTapGesture(count: 2) { toggleZoom() }
+                } else if failed {
+                    Label("Couldn't load this picture", systemImage: "wifi.exclamationmark")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.8))
                 } else {
                     ProgressView().tint(.white)
                 }
@@ -139,10 +145,14 @@ private struct ZoomableImage: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .task(id: url) {
-            guard let resolved = ProfileMediaFiles.resolve(url) ?? (url.isFileURL ? nil : url) else { return }
+            guard let resolved = ProfileMediaFiles.resolve(url) ?? (url.isFileURL ? nil : url) else {
+                failed = true
+                return
+            }
             // Full resolution here, unlike the grid: this is the screen where
             // somebody is looking for detail.
             image = await ArtworkStore.shared.image(for: resolved, maxPixel: 3000)
+            failed = image == nil && !Task.isCancelled
         }
     }
 

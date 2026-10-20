@@ -6,7 +6,7 @@ import PricingWalk from "~/components/pricing/PricingWalk.vue";
 useMeadowSeo({
   title: "Pricing — Meadow",
   description:
-    "Meadow is in free public beta. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
+    "Meadow is free to use. Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
 });
 
 /**
@@ -15,20 +15,20 @@ useMeadowSeo({
  * The sheet above is the whole offer: what Meadow+ adds, both prices and the
  * beta promise. Everything below only answers questions, in one column, so
  * the page has a single next step and no second set of numbers that could
- * drift from the sheet's. Nothing here can be bought: paid launch is off
- * (`BetaMode.paidLaunch = false`, server `meadow_paid_launch_date()` null).
+ * drift from the sheet's. Meadow+ goes on sale through the App Store at
+ * paid launch on 4 November 2026; the TestFlight beta sells nothing.
  * Every line must match docs/marketing/facts.md and Meadow/docs/PRICING.md.
  */
 const questions = [
   {
-    question: "What does the beta cost?",
+    question: "What does Meadow cost?",
     answer:
-      "Nothing. The beta is free and there is nothing in the app to buy.",
+      "Meadow is free to download and use. Meadow+ is an optional auto-renewing subscription, sold by Apple on the App Store from 4 November 2026. The TestFlight beta is free.",
   },
   {
     question: "What do I get for joining during the beta?",
     answer:
-      "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it. The account you create during the beta is the one that qualifies. Paid launch has no date yet, and we will announce it ahead of time.",
+      "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it. The account you create before paid launch on 4 November 2026 is the one that qualifies.",
   },
   {
     question: "What else comes with Meadow+?",
@@ -53,7 +53,7 @@ const questions = [
   {
     question: "What will Meadow+ cost?",
     answer:
-      "At paid launch, Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. Members who joined during the beta keep Meadow+ without paying.",
+      "Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. It is sold by Apple, renews automatically until you cancel, and goes on sale on 4 November 2026. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
   },
 ];
 </script>
@@ -70,7 +70,7 @@ const questions = [
       <div class="pricing-hero-inner">
         <PricingSheet />
         <p class="pricing-free">
-          Meadow stays free to use: collecting is unlimited and free seeds last 5 days.
+          Meadow stays free to use: collecting is unlimited, and after paid launch free seeds last 5 days.
         </p>
       </div>
     </section>
@@ -84,8 +84,8 @@ const questions = [
         <NuxtLink class="button button-ghost" to="/demo">Try the demo <ArrowRight :size="16" /></NuxtLink>
       </div>
       <p class="answers-fine">
-        Meadow is in public beta on TestFlight and is not on the App Store. Prices are in US dollars
-        and may change before paid launch; the Meadow+ promise for early members will not.
+        On the App Store from 4 November 2026; join the TestFlight beta today. Prices are in US dollars.
+        Meadow+ renews automatically until you cancel in your Apple Account settings.
       </p>
     </section>
   </main>

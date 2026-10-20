@@ -20,7 +20,7 @@ import type { LegalSection } from "~/components/BaseLegalPage.vue";
 useMeadowSeo({
   title: "Terms of Use — Meadow",
   description:
-    "The agreement covering your use of the Meadow beta, your account, what you plant and post, Meadow+ for early testers, and how to treat other people.",
+    "The agreement covering your use of Meadow, your account, what you plant and post, the Meadow+ subscription and the early tester promise, and how to treat other people.",
 });
 
 /** OWNER: confirm the operator's legal name and status (mirrors privacy.vue). */
@@ -35,7 +35,7 @@ const updated = "October 14, 2026";
 const sections: LegalSection[] = [
   { id: "summary", title: "Summary" },
   { id: "agreement", title: "This agreement" },
-  { id: "beta", title: "A beta on TestFlight" },
+  { id: "beta", title: "TestFlight and the App Store" },
   { id: "eligibility", title: "Who can use Meadow" },
   { id: "account", title: "Your account" },
   { id: "meadow-plus", title: "Meadow+ and early testers" },
@@ -56,15 +56,17 @@ const sections: LegalSection[] = [
   <BaseLegalPage
     eyebrow="The essentials"
     title="Terms of Use"
-    summary="These terms are the agreement between you and Meadow. They explain what Meadow is, what you can expect from it during the beta, and what we expect from you."
+    summary="These terms are the agreement between you and Meadow. They explain what Meadow is, what you can expect from it, and what we expect from you."
     :updated="updated"
     :sections="sections"
   >
     <template #summary>
       <div class="callout">
         <p>
-          Meadow is a public beta. It may change, break or be withdrawn, and
-          there is nothing to buy in it.
+          Meadow is free to use, and Meadow+ is an optional auto-renewing
+          subscription sold by Apple. Meadow is a public beta on TestFlight
+          now and on the App Store from 4 November 2026. It may change over
+          time.
         </p>
         <p>
           You keep ownership of what you plant and post, and you let us use it
@@ -97,14 +99,16 @@ const sections: LegalSection[] = [
 
     <template #beta>
       <p>
-        Meadow is currently a public beta distributed through Apple's
-        TestFlight. It is not available on the App Store. Beta software is
+        Meadow is available as a public beta through Apple's TestFlight now,
+        and on the App Store from 4 November 2026. Beta builds are
         unfinished. Features may change, stop working or be removed, data may
         be lost, and the service may be unavailable at times.
       </p>
       <p>
-        Meadow has no paid features during the beta. Your use of TestFlight
-        is also subject to Apple's terms.
+        Meadow is free to download and use. Meadow+ is an optional
+        auto-renewing subscription sold by Apple (see
+        <a href="#meadow-plus">Meadow+ and early testers</a>). Your use of
+        TestFlight and the App Store is also subject to Apple's terms.
       </p>
     </template>
 
@@ -142,11 +146,12 @@ const sections: LegalSection[] = [
 
     <template #meadow-plus>
       <p>
-        Meadow+ is a planned subscription. It is not on sale and not switched
-        on in the app during the beta. We have not set its price or final
-        features. If it goes on sale, it will be sold and billed by Apple
-        through the App Store, under Apple's terms, and we will publish the
-        details before it does.
+        Meadow+ is an optional subscription, sold and billed by Apple through
+        the App Store under Apple's terms. It costs $4.99 a month, or $35.99 a
+        year with a one-week free trial, and goes on sale at paid launch on
+        4 November 2026. It renews automatically until you cancel, which you
+        can do at least 24 hours before it renews in Settings, Apple Account,
+        Subscriptions.
       </p>
 
       <h3>The early tester promise</h3>

@@ -68,7 +68,7 @@ feel they were using a demo.
 - Your profile: photo, banner, bio, and one song pinned to it.
 
 **Everything else**
-- All five weekly quests.
+- All daily, weekly and milestone quests, their XP, levels, rank badges and earned skins.
 - Day and Week walking history.
 - Notifications.
 
@@ -190,7 +190,7 @@ take money until those land.
 | 3 | **Terms of Use and Privacy Policy do not exist.** The paywall links `sheepjet.net/meadow/terms` and `/privacy`; neither page is live. | **App Store Guideline 3.1.2 rejection.** Not optional. | S |
 | 4 | `is_premium` has no column on the server, so the **+ badge can never appear** on a real profile. | You would be selling a badge nobody else can see. | S |
 | 5 | Playlist export needs a **paid Apple Developer membership** and MusicKit enabled. | It is one of the five perks and it is currently dormant. You need the membership to ship at all, so this resolves itself — but confirm it before the copy promises it. | — |
-| 6 | Quest rewards promise marker skins and bonus drops that **nothing grants**. | Free-tier dishonesty poisons paid-tier trust. Either implement them or rewrite the reward strings as flavour. | M |
+| 6 | *(Resolved: quests grant XP on the server; the timed skins and bonus drops are gone.)* Levels 3, 8, 18 and 25 still map to Meadow+ skins a free user cannot see; see `docs/review-readiness/quest-rewards.md`. | A reward that never arrives breaks trust. | S |
 
 ---
 
@@ -252,3 +252,28 @@ and the $99/year Apple Developer Program.
 either profit or a reason to move off the mini. That is a comfortable position
 to be in and it means the pricing does not have to be aggressive — which is
 exactly why it should not be.
+
+---
+
+## App Review checklist for the paywalls (0.3.2)
+
+Every surface that sells (the full paywall and the three mini paywalls) shows,
+from StoreKit's live `displayPrice`, never typed prices:
+
+- The price billed as the largest price text: the plan card's price with its
+  period ("$35.99 a year"), and above the button "1 week free, then $35.99 a
+  year". "Works out to $3.00/mo" and "Save 40%" are smaller, secondary lines.
+- The terms (Schedule 2): "Meadow+ Yearly. Free for 1 week, then $35.99 a
+  year, charged when the trial ends. Renews automatically every year until you
+  cancel. Cancel at least 24 hours before it renews in Settings › Apple
+  Account › Subscriptions." Pinned by `PlusMembershipTests`.
+- Restore Purchases, Terms of Use (EULA) and Privacy Policy. Terms of Use
+  points to Apple's standard EULA, because plantasong.com/terms still says
+  Meadow+ is not on sale. Switch it to /terms once that page describes the
+  subscription, and put the same EULA link in the App Store description.
+- The close button from the first frame; a spinner while plans load, then the
+  reason and Try again (the fetch gives up after 15 seconds).
+
+Settings › Meadow+ hands cancelling, plan changes and refunds to Apple
+(`manageSubscriptionsSheet`). Neither product is Family Sharing enabled in
+`Meadow.storekit`; enable it in both places together or not at all.

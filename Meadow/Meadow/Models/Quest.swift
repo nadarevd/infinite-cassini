@@ -99,6 +99,18 @@ struct QuestBoard: Hashable, Sendable {
     var grantsRewards: Bool
     var syncedAt: Date
 
+    /// The quest as its row should promise it. A quest's skin slot is granted
+    /// once: a weekly quest comes back every Monday, but after the first claim
+    /// it pays XP only, so the row stops saying "Rare skin".
+    func offering(_ quest: Quest) -> Quest {
+        guard quest.skinTier != nil, progress.skins.contains(where: { $0.slot == "quest-\(quest.id)" }) else {
+            return quest
+        }
+        var quest = quest
+        quest.skinTier = nil
+        return quest
+    }
+
     func quests(_ cadence: QuestCadence) -> [Quest] { quests.filter { $0.cadence == cadence } }
 
     /// Finished and waiting for a tap: the green count on the trophy.

@@ -104,7 +104,9 @@ private struct MediaTile: View {
     @State private var isOnScreen = false
 
     private var playableVideo: URL? {
-        item.kind == .video ? item.videoURL : nil
+        // Re-based like the poster: a demo-world movie is a file URL that
+        // points nowhere once the app container moves.
+        item.kind == .video ? ProfileMediaFiles.resolve(item.videoURL) : nil
     }
 
     var body: some View {
@@ -200,7 +202,10 @@ private struct InlineMutedVideo: View {
 
     private func prepare() async {
         let item = AVPlayerItem(url: url)
-        let player = AVQueuePlayer(playerItem: item)
+        // Empty: the looper queues its own copies of the template item, and a
+        // player that already holds the template can leave a clip that never
+        // starts.
+        let player = AVQueuePlayer()
         player.isMuted = true
         // A feed clip that stops on its last frame looks like it failed. The
         // looper is held because AVPlayerLooper stops working the moment it is

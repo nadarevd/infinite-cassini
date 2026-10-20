@@ -49,15 +49,17 @@ enum QuestLevels {
     }
 
     /// Levels that grant a marker skin, and the tier of each.
-    static let skinSlots: [Int: SkinTier] = [3: .common, 8: .common, 12: .rare, 18: .rare,
-                                              25: .epic, 35: .epic, 45: .legendary, 50: .legendary]
+    /// Each tier is the mapped skin's catalogue rarity (MarkerSkins.json), so
+    /// the label never promises more or less than the skin that arrives.
+    /// Only earned skins: levels 3, 8, 18 and 25 give XP only (049), since
+    /// their old skins are Meadow+ skins a free account never sees.
+    static let skinSlots: [Int: SkinTier] = [12: .rare, 35: .epic, 45: .epic, 50: .legendary]
 
-    /// The skin each reward slot grants. Mirrors 030's `quest_skin_slots`
-    /// (the mapping table and its reasons are there); change one, change both.
+    /// The skin each reward slot grants. Mirrors `quest_skin_slots` as 030,
+    /// 031 and 049 leave it (the mapping and its reasons are there); change
+    /// one, change both.
     static let skinBySlot: [String: MarkerSkin] = [
-        "level-3": .brushedSilver, "level-8": .liquidGlass,
-        "level-12": .frostedGlass, "level-18": .metallicGold,
-        "level-25": .polishedChrome, "level-35": .iridescent,
+        "level-12": .frostedGlass, "level-35": .iridescent,
         "level-45": .sparkle, "level-50": .cherryBlossom,
         "quest-walk-2000": .frostedGlass, "quest-plant-25": .eldertree,
         "quest-walk-50k": .iridescent, "quest-nbhd-10": .sparkle

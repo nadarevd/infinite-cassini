@@ -19,7 +19,11 @@ final class VerifyEndpointStub {
     var received: [String] = []
     /// When false the "server" is down: the JWS arrives but nothing is applied.
     var succeeds = true
-    var membership: (String) -> PlusMembership = { _ in .free }
+    /// A working server confirms the purchase as a paid membership.
+    var membership: (String) -> PlusMembership = { _ in
+        PlusMembership(status: .plus, expiresAt: .now.addingTimeInterval(30 * 86_400), foundingNumber: nil,
+                       foundingSince: nil, showBadges: true, inTrial: false, willRenew: true, productID: nil)
+    }
 
     func attach(to model: AppModel) {
         model.subscriptions.onTransaction = { [unowned self, weak model] jws in
@@ -140,6 +144,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         // The test host has nobody signed in. A fresh account id per run keeps
         // the once-per-account ledger from remembering an earlier run.
         model.adoptAccountForTesting(UUID())
+        server.membership = { _ in self.paidMembership(.monthly) }
         _ = try await model.purchasePlus(.monthly)
         XCTAssertEqual(model.plusCelebration, .member)
         model.plusCelebration = nil
@@ -150,6 +155,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
     /// Bought before the profile loaded: no account yet, so the celebration
     /// waits and plays once the account id is known.
     func testA3b_CelebrationWaitsForTheAccount() async throws {
+        server.membership = { _ in self.paidMembership(.monthly) }
         _ = try await model.purchasePlus(.monthly)
         XCTAssertNil(model.plusCelebration, "no account yet")
         XCTAssertTrue(model.pendingMemberCelebration)
@@ -158,10 +164,16 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         XCTAssertFalse(model.pendingMemberCelebration)
     }
 
-    func testA4_ServerVerifyFailsStillMemberViaStoreKit() async throws {
+    /// The server never answers: an honest error, no celebration, and the
+    /// StoreKit hint still unlocks this device.
+    func testA4_ServerVerifyFailsSaysSoAndDoesNotCelebrate() async throws {
+        model.adoptAccountForTesting(UUID())
         server.succeeds = false
-        let outcome = try await model.purchasePlus(.monthly)
-        XCTAssertEqual(outcome, .subscribed(startedTrial: false))
+        let purchase = PlusPurchase()
+        let became = await purchase.buy(.monthly, model: model)
+        XCTAssertFalse(became)
+        XCTAssertEqual(purchase.failure, PlusSyncError.notConfirmed.localizedDescription)
+        XCTAssertNil(model.plusCelebration, "never celebrate what the server has not confirmed")
         XCTAssertEqual(model.plus, .free, "server never agreed")
         XCTAssertEqual(server.received.count, 1, "it was still sent")
         assertMemberGates()
@@ -247,6 +259,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         try session.refundTransaction(identifier: t.identifier)
         await eventually { !store.isSubscribed }
         XCTAssertFalse(store.isSubscribed, "refund reaches the listener without a manual refresh")
+        model.plus = .free  // the server's answer after the refund
         assertFreeGates()
     }
 
@@ -264,6 +277,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         await store.refreshEntitlement()
         await eventually(60) { !store.isSubscribed }
         XCTAssertFalse(store.isSubscribed, "the lapse ends the local hint with no relaunch")
+        model.plus = .free  // the server's answer after the lapse
         assertFreeGates()
     }
 
@@ -284,9 +298,9 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         let monthly = try XCTUnwrap(store.offer(for: .monthly))
         XCTAssertEqual(yearly.copy.trialDays, 7)
         XCTAssertEqual(yearly.copy.trialTag, "1 week free")
-        XCTAssertEqual(yearly.copy.button, "Try free for 1 week")
-        XCTAssertEqual(yearly.copy.barLine, "1 week free, then $35.99 a year")
-        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Free for 1 week, then $35.99 a year."))
+        XCTAssertEqual(yearly.copy.button, "Start 1-week free trial")
+        XCTAssertEqual(yearly.copy.barLine, "$35.99 a year after a 1-week free trial")
+        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Meadow+ Yearly. $35.99 a year after a 1-week free trial, charged when the trial ends."))
         XCTAssertNil(monthly.copy.trialDays)
         XCTAssertEqual(monthly.copy.button, "Subscribe for $4.99 a month")
         XCTAssertNil(monthly.copy.trialTag)
@@ -323,6 +337,7 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         XCTAssertFalse(store.willAutoRenew)
         assertMemberGates()   // still in the free week
         await eventually(30) { !store.isSubscribed }
+        model.plus = .free  // the server's answer once the trial ends
         assertFreeGates()
     }
 
@@ -398,18 +413,28 @@ final class PurchaseFlowCopyTests: XCTestCase {
     func testYearlyTrialCopyMatchesConfig() {
         let copy = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
         XCTAssertEqual(copy.trialTag, "1 week free")
-        XCTAssertEqual(copy.button, "Try free for 1 week")
-        XCTAssertEqual(copy.barLine, "1 week free, then $35.99 a year")
+        XCTAssertEqual(copy.button, "Start 1-week free trial")
+        XCTAssertEqual(copy.barLine, "$35.99 a year after a 1-week free trial")
         XCTAssertEqual(copy.disclosure,
-                       "Free for 1 week, then $35.99 a year. Renews automatically unless you cancel at least 24 hours before it renews. Cancel any time in Settings.")
-        XCTAssertEqual(copy.shortDisclosure, "Then $35.99 a year, renews automatically. Cancel any time.")
+                       "Meadow+ Yearly. $35.99 a year after a 1-week free trial, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
+    }
+
+    /// 3.1.2: the billed price leads; "free" never opens a price line or button.
+    func testBilledPriceLeadsAndCopyRules() {
+        let copy = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
+        XCTAssertTrue(copy.barLine.hasPrefix("$35.99"))
+        for line in [copy.button, copy.barLine, copy.disclosure] {
+            XCTAssertFalse(line.lowercased().hasPrefix("free"), line)
+            XCTAssertFalse(line.contains("\u{2014}"), "no em dashes: \(line)")
+            XCTAssertFalse(line.lowercased().contains("forever"), line)
+        }
     }
 
     func testIneligibleAndMonthlyShowNoFreeWording() {
         for copy in [PlusOfferCopy(price: "$35.99", period: .year, trialDays: nil),
                      PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)] {
             XCTAssertNil(copy.trialTag)
-            for line in [copy.button, copy.disclosure, copy.shortDisclosure, copy.barLine] {
+            for line in [copy.button, copy.disclosure, copy.barLine] {
                 XCTAssertFalse(line.localizedCaseInsensitiveContains("free"), line)
             }
         }
@@ -423,6 +448,23 @@ final class PurchaseFlowCopyTests: XCTestCase {
         // so copy is identical to "no offer".
         let copy = PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil)
         XCTAssertFalse(copy.disclosure.contains("0.99"), "no intro-price copy path exists")
+    }
+
+    /// 2.1: a purchase is only confirmed by a fresh server answer that is a membership.
+    func testPurchaseNeedsTheServersConfirmation() {
+        let paid = PlusMembership(status: .plus, expiresAt: .now.addingTimeInterval(86_400), foundingNumber: nil,
+                                  foundingSince: nil, showBadges: true, inTrial: false, willRenew: true,
+                                  productID: nil)
+        XCTAssertTrue(PlusPurchaseCheck.serverConfirmed(answersBefore: 0, answersAfter: 1, membership: paid))
+        XCTAssertFalse(PlusPurchaseCheck.serverConfirmed(answersBefore: 0, answersAfter: 1, membership: .free),
+                       "the server answered free: a refusal")
+        XCTAssertFalse(PlusPurchaseCheck.serverConfirmed(answersBefore: 1, answersAfter: 1, membership: paid),
+                       "no answer during the purchase: an error, even for an earlier member")
+        XCTAssertFalse(PlusPurchaseCheck.serverConfirmed(answersBefore: 0, answersAfter: 0, membership: nil))
+        let message = PlusSyncError.notConfirmed.localizedDescription
+        XCTAssertTrue(message.contains("Restore Purchases"))
+        XCTAssertTrue(message.contains("support@plantasong.com"))
+        XCTAssertFalse(message.contains("\u{2014}"))
     }
 
     func testServerFreeButStoreKitActiveIsMember() {

@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// The guest's own seed: empty until a song pours into it. The same real
@@ -178,3 +179,4 @@ struct HeldSeedMarker: View {
         .accessibilityHint("Plants it here.")
     }
 }
+#endif

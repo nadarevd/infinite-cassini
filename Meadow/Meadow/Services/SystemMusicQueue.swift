@@ -53,8 +53,10 @@ struct SystemMusicQueue: MusicQueueing {
     }
 }
 
+#if DEBUG
 /// The demo world's queue: always available, never touches the Music app.
 struct DemoMusicQueue: MusicQueueing {
     func queueAccess() async -> MusicLibraryAccess { .available }
     func enqueue(catalogID: String) async throws -> MusicQueuePlacement { .queued }
 }
+#endif

@@ -152,10 +152,15 @@ struct FeedView: View {
                         : "Activity")
                 }
             }
+            // 32pt frames: past this the glyphs outgrew them and overlapped.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.horizontal, 16)
             .padding(.bottom, 10)
 
             scopeTabs(feed)
+                // Two tabs side by side; at the largest sizes both truncated
+                // to a word fragment.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             Divider()
             ToastSlot(top: 8, bottom: 8).padding(.horizontal, 16)
         }

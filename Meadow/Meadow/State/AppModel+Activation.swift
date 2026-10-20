@@ -31,9 +31,14 @@ extension AppModel {
         analytics.log(.plantSucceeded, ["surface": .string(surface), "first": .bool(wasFirst)])
     }
 
-    /// One quiet toast when TestFlight has a newer build (`UpdateNudge`).
+    /// One quiet toast when TestFlight has a newer build (`UpdateNudge`), on
+    /// a TestFlight install only.
     /// Silent on any failure: it is a courtesy, not a gate.
     func nudgeIfOutdated() async {
+        // Never in a paid-launch build: App Review installs are sandbox too.
+        guard !BetaMode.paidLaunch else { return }
+        // TestFlight builds only: never an App Store install.
+        guard await UpdateNudge.isTestFlightInstall() else { return }
         guard let latest = try? await backend.latestAppVersion() else { return }
         let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
         let defaults = UserDefaults.standard

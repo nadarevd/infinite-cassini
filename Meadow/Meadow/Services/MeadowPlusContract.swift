@@ -19,14 +19,28 @@ enum MeadowPlusContract {
     /// against the free 3 a week and the 20 a day.
     static let autoPlant = "auto_plant_seed"
     /// The founding-member terms ("Read the promise").
-    static let promiseURL = URL(string: "\(APIConfig.webURL)/meadow-plus-beta")!
+    static let promiseURL = URL(string: "\(APIConfig.webURL)/terms#meadow-plus")!
     static let termsURL = URL(string: "\(APIConfig.webURL)/terms")!
+    /// The paywalls' "Terms of Use (EULA)": Apple's standard licensed
+    /// application EULA, which covers subscriptions. Meadow's own /terms still
+    /// says Meadow+ is not on sale, so it cannot be the purchase terms yet.
+    static let eulaURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     static let privacyURL = URL(string: "\(APIConfig.webURL)/privacy")!
 }
 
-enum PlusSyncError: LocalizedError {
+enum PlusSyncError: LocalizedError, Equatable {
     case otherAccount
+    /// StoreKit took the payment but the server did not turn Meadow+ on
+    /// (an error, a refusal or no answer). Never celebrated (2.1).
+    case notConfirmed
+
     var errorDescription: String? {
-        "This Apple Account's Meadow+ belongs to another Meadow account. Sign in to that account to use it."
+        switch self {
+        case .otherAccount:
+            return "This Apple Account's Meadow+ belongs to another Meadow account. Sign in to that account to use it."
+        case .notConfirmed:
+            return "Your purchase went through, but Meadow couldn't turn on Meadow+ yet. "
+                + "Try Restore Purchases, or contact support@plantasong.com."
+        }
     }
 }

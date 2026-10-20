@@ -77,12 +77,36 @@ final class FunnelAnalyticsTests: XCTestCase {
 
     func testTheNudgeShowsAtMostOnceADay() {
         let now = Date(timeIntervalSince1970: 2_000_000)
-        XCTAssertTrue(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1", lastShown: nil, now: now))
+        XCTAssertTrue(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1", lastShown: nil, now: now, paidLaunch: false))
         XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1",
-                                              lastShown: now.addingTimeInterval(-3600), now: now))
+                                              lastShown: now.addingTimeInterval(-3600), now: now, paidLaunch: false))
         XCTAssertTrue(UpdateNudge.shouldShow(current: "0.3.0", latest: "0.3.1",
-                                             lastShown: now.addingTimeInterval(-UpdateNudge.interval), now: now))
-        XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.1", latest: nil, lastShown: nil, now: now))
+                                             lastShown: now.addingTimeInterval(-UpdateNudge.interval), now: now, paidLaunch: false))
+        XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.1", latest: nil, lastShown: nil, now: now, paidLaunch: false))
+    }
+
+    /// 2.3.1: before paid launch the server limits nobody, so the free notes
+    /// say when the limits start; once it reports limits, the plain notes.
+    func testFreeLimitNotesFollowTheServer() {
+        let unlimited = PlantingAllowance(used: 4, weeklyLimit: nil)
+        let limited = PlantingAllowance(used: 4, weeklyLimit: 10, usedToday: 1, dailyLimit: 3)
+        XCTAssertTrue(PlantingAllowance.freeLimitsPending(server: unlimited, isMember: false))
+        XCTAssertFalse(PlantingAllowance.freeLimitsPending(server: limited, isMember: false))
+        XCTAssertFalse(PlantingAllowance.freeLimitsPending(server: unlimited, isMember: true))
+        XCTAssertFalse(PlantingAllowance.freeLimitsPending(server: nil, isMember: false), "unknown: plain notes")
+        XCTAssertEqual(PlantingAllowance.freeNote("3 a day", pending: true), "Free from 4 November: 3 a day")
+        XCTAssertEqual(PlantingAllowance.freeNote("3 a day", pending: false), "Free: 3 a day")
+        for line in [PlantingAllowance.pendingFooter, PlantingAllowance.freeNote("5 days", pending: true)] {
+            XCTAssertFalse(line.contains("\u{2014}"))
+            XCTAssertFalse(line.lowercased().contains("forever"))
+        }
+    }
+
+    func testTheNudgeNeverShowsInAPaidLaunchBuild() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        XCTAssertFalse(UpdateNudge.shouldShow(current: "0.3.0", latest: "9.9.9", lastShown: nil, now: now,
+                                              paidLaunch: true),
+                       "App Review installs are sandbox too; a paid build never points at TestFlight")
     }
 
     func testOutOfSeedsCopyNamesNoDayAndNoNumber() {

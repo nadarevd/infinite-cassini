@@ -13,8 +13,10 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showResetConfirm = false
     @State private var celebration: PlusCelebration.Variant?
+    #if DEBUG
     @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = OnboardingV3Flag.isOn
     @AppStorage(OnboardingV3Flag.serifKey) private var onboardingV3Serif = false
+    #endif
     @State private var showTour = false
     /// The invite sheet's code while it is open. Presented here, not from the
     /// row: a sheet on a list row is ignored when the screen has its own.
@@ -25,20 +27,19 @@ struct SettingsView: View {
         "K-Pop", "Afrobeats", "Country", "Jazz", "Classical", "Latin", "Metal", "Folk",
     ]
 
-    /// Debug screenshots of the lower sections: no scroll is reachable from
-    /// a launch flag, so the first two sections step aside.
-    private var simulatedPlusName: String {
-        guard let simulated = model.simulatedPlus else { return "server" }
-        if simulated.status == .founding { return "founding" }
-        return simulated.inTrial ? "trial" : "free"
-    }
-
     private var membershipLabel: String {
         switch PlusSettingsView.shape(model.plus, storeKitActive: model.subscriptions.isSubscribed) {
         case .founding: return "Founding"
         case .paid: return "Meadow+"
         case .free: return "Free"
         }
+    }
+
+    #if DEBUG
+    private var simulatedPlusName: String {
+        guard let simulated = model.simulatedPlus else { return "server" }
+        if simulated.status == .founding { return "founding" }
+        return simulated.inTrial ? "trial" : "free"
     }
 
     /// Opens a paywall in preview: StoreKit starts, and the gate opens until
@@ -48,8 +49,11 @@ struct SettingsView: View {
         model.startStore()
         open()
     }
+    #endif
 
-    private var debugStartsLower: Bool {
+    /// Debug screenshots of the lower sections: no scroll is reachable from
+    /// a launch flag, so the first two sections step aside.
+    private var opensAtLowerSections: Bool {
         #if DEBUG
         AppModel.debugScreen == "settings-bottom"
         #else
@@ -61,7 +65,7 @@ struct SettingsView: View {
         @Bindable var model = model
 
         Form {
-            if !debugStartsLower {
+            if !opensAtLowerSections {
             Section {
                 // Only providers that work. A "Soon" row is a placeholder
                 // feature, which App Review rejects under Guideline 2.1.
@@ -148,11 +152,13 @@ struct SettingsView: View {
             // location — because those are the questions a location app has
             // to answer before it is believed.
             Section {
-                Toggle("Share anonymous usage data", isOn: $model.settings.analyticsEnabled)
+                // Not "anonymous": a signed-in record carries the account id,
+                // and the App Privacy label says linked. Keep the two in step.
+                Toggle("Share usage data", isOn: $model.settings.analyticsEnabled)
             } header: {
                 Text("Privacy")
             } footer: {
-                Text("Counts which features get used, so the ones nobody uses can be fixed or removed. It goes to Meadow's own server and no one else's. It never includes your location, your notes, what you search for, or the songs you plant.")
+                Text("Records which features get used, so the ones nobody uses can be fixed or removed. It is linked to your account, goes only to Meadow's own server, is not used for ads, and is deleted after 180 days. It does not include your location, your notes, what you search for, or the songs you plant.")
             }
 
             Section {
@@ -258,8 +264,8 @@ struct SettingsView: View {
 
             // Development only (`FeatureFlags.backendSwitch`). A release build
             // has no backend switch — it always talks to the real server — and
-            // this section used to ship instructions to edit a Swift file to
-            // end users.
+            // does not contain this section or the Developer one (2.5.19).
+            #if DEBUG
             if FeatureFlags.backendSwitch {
             Section {
                 LabeledContent("Active backend",
@@ -347,6 +353,7 @@ struct SettingsView: View {
                 }
             }
             }
+            #endif
 
             // The tour shows the whole loop without any seeds nearby, which is
             // what App Review sees from Cupertino. Onboarding was the only way

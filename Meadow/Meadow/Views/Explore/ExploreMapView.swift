@@ -96,6 +96,7 @@ struct ExploreMapView: View {
                 .annotationTitles(.hidden)
             }
 
+            #if DEBUG
             if let held = model.heldSeed {
                 Annotation("", coordinate: held.coordinate, anchor: MarkerGeometry.mapAnchorUnit) {
                     HeldSeedMarker(held: held) { Task { await model.plantHeldSeed() } }
@@ -103,6 +104,7 @@ struct ExploreMapView: View {
                 }
                 .annotationTitles(.hidden)
             }
+            #endif
 
             // Under the markers: decoration, never in the way of a tap.
             ForEach(rustlePatches) { patch in
@@ -369,6 +371,11 @@ struct ExploreMapView: View {
                         }
                         .alignmentGuide(.topBarRow) { _ in 22 }
                     }
+                    // Fixed-size circles: at accessibility sizes the glyphs
+                    // grew out of them and over each other. Every button
+                    // carries a label, so VoiceOver and Large Content still
+                    // read them.
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
                 ToastSlot(top: 8)
                 questToast
@@ -400,9 +407,11 @@ struct ExploreMapView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Listening in Apple Music?")
                     .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Meadow can show the song in its player and let you plant it right here. You can change this in Settings.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button("Show What I'm Playing") {
                     appleMusicPrompt.accept()
                     appleMusicPrompt.save()
@@ -426,6 +435,9 @@ struct ExploreMapView: View {
         }
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        // Over the map, not in a scroll view: past this size the card would
+        // cover the whole screen and its button would truncate.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// Everything that changes how the map *looks*, in one menu.
@@ -510,6 +522,7 @@ struct ExploreMapView: View {
                 }
             }
 
+            #if DEBUG
             if FeatureFlags.simulateWalk {
             Divider()
             Toggle(isOn: Binding(get: { model.settings.multiRustle }, set: { model.setMultiRustle($0) })) {
@@ -533,6 +546,7 @@ struct ExploreMapView: View {
                 }
             }
             }
+            #endif
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.title3)
@@ -546,11 +560,13 @@ struct ExploreMapView: View {
             MapColourSheet(selection: mapTintSelection)
                 .presentationDetents([.large])
         }
+        #if DEBUG
         .sheet(isPresented: $showWalkPace) {
             WalkPaceSheet()
                 .presentationDetents([.medium])
                 .presentationBackgroundInteraction(.enabled)
         }
+        #endif
         .sheet(isPresented: $showNoPlantZone) {
             NavigationStack {
                 NoPlantZoneView()

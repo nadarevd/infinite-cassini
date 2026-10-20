@@ -1,39 +1,32 @@
+#if DEBUG
 import Foundation
 
-/// Switches for features that only some builds should have.
+/// Switches for features that only development builds have.
 ///
-/// One place to see what a build contains, instead of `#if DEBUG` blocks
-/// scattered through the views where nobody can list them. Each flag says
-/// which builds it is on in; a call site asks the flag and never checks the
-/// build configuration itself.
-///
-/// "Development" means the Debug configuration: running from Xcode. TestFlight
-/// and App Store builds are Release, so a development-only flag is off there
-/// and its code is still compiled, so it cannot rot unnoticed.
+/// One place to see what a development build adds, so nobody has to hunt
+/// for them. The whole type is Debug only: TestFlight and App Store builds
+/// are Release, and Guideline 2.5.19 does not allow dormant or hidden
+/// features in a shipped binary, even unreachable ones. So a call site wraps
+/// its use in `#if DEBUG` as well, and the Release build does not contain the
+/// code at all. `scripts/audit-release-binary.sh` checks that it stays so.
 ///
 /// Paid-tier gating is a different question and stays in `BetaMode`.
 enum FeatureFlags {
 
-    /// Whether this is a development build.
-    static let isDevelopment: Bool = {
-        #if DEBUG
-        return true
-        #else
-        return false
-        #endif
-    }()
+    /// Whether this is a development build. Always true where this type
+    /// exists; kept so call sites read as a question.
+    static let isDevelopment = true
 
-    /// Development only: "Simulate a walk" in the Explore map's tools menu,
-    /// which moves the location without going outside.
+    /// "Simulate a walk" in the Explore map's tools menu, which moves the
+    /// location without going outside.
     static let simulateWalk = isDevelopment
 
-    /// Development only: the Backend section in Settings with the "Use Meadow
-    /// server" toggle. With it off, a build always talks to the real server
-    /// and ignores any saved preference, so a shipped build can never end up
-    /// on the local demo world.
+    /// The Backend section in Settings with the "Use Meadow server" toggle.
+    /// A Release build always talks to the real server.
     static let backendSwitch = isDevelopment
 
-    /// Development only: the Developer section in Settings (re-scatter demo
-    /// seeds and the other reset tools).
+    /// The Developer section in Settings (re-scatter demo seeds and the
+    /// other reset tools).
     static let developerTools = isDevelopment
 }
+#endif

@@ -1,6 +1,11 @@
-# App Store Connect — everything to paste
+# App Store Connect: everything to paste
 
-Written 24 September 2026, against the code at that date. Each block below is
+Written 24 September 2026, against the code at that date. Reviewed for the
+0.3.2 submission on 19 October 2026 (branch `build/0.3.2-review-submission`):
+the description, price, demo account, review seeds and review notes were
+updated, and the full audit is in `docs/review-readiness/metadata-audit.md`.
+The review notes now live in `docs/review-readiness/review-notes.md` and the
+demo account and seed plan in `docs/review-readiness/demo-account.md`. Each block below is
 ready to copy into the App Store Connect field it is named after. Character
 counts were checked against Apple's limits.
 
@@ -14,11 +19,11 @@ rest is typing.
 
 | Field | Value |
 |---|---|
-| Name (30) | `Meadow: Songs in Places` — 23. "Meadow" alone is almost certainly taken. |
-| Subtitle (30) | `Find music left where you walk` — 30 |
+| Name (30) | `Meadow: Songs in Places` (23). "Meadow" alone is almost certainly taken. |
+| Subtitle (30) | `Find music left where you walk` (30) |
 | Primary category | Music |
 | Secondary category | Social Networking |
-| Price | Free. No in-app purchases. *(Changes for the paid-launch build: Meadow+ monthly $4.99 and yearly $35.99 with a 1-week free trial; see `PRICING.md` and `SHIPPING.md`.)* |
+| Price | Free download. **If the build ships with `BetaMode.paidLaunch = false`:** no in-app purchases; attach no products. **If `paidLaunch = true`:** attach the Meadow+ auto-renewing subscriptions to this version, `com.dnadarevic.meadow.plus.monthly` $4.99 (no introductory offer) and `com.dnadarevic.meadow.plus.yearly` $35.99 with a 1-week free trial (see `PRICING.md`). The listing, the paywall and plantasong.com/pricing must all show these same prices. |
 | Bundle ID | `com.dnadarevic.Meadow` |
 | SKU | `meadow-ios` (anything unique; never shown) |
 | Privacy Policy URL | `https://plantasong.com/privacy` |
@@ -49,7 +54,7 @@ A song, left in a real place, found by walking there.
 Meadow turns your neighborhood into a music map. People plant songs at the places they love: a park bench, a corner café, the view at the top of a hill. You can't browse them from your sofa. You have to go there.
 
 PLANT
-Search for any song, pick it, and drop it right where you're standing. Add a short note if you like. Your seed stays there for a week for others to find.
+Search for any song, pick it, and plant it right where you're standing. Add a short note if you like. Seeds expire after a while, so the map keeps changing.
 
 DISCOVER
 Walk. Seeds within 500 metres appear on your map as mysteries. Walk within 50 metres and the song reveals itself. Tap one to hear a 30-second preview, see who planted it and read their note.
@@ -64,21 +69,24 @@ TALK
 Comment on seeds, like the ones you love, and post to the Meadow feed for your area. The feed names a neighborhood, never an exact spot, so the only way to find a seed is still to walk to it.
 
 YOUR GARDEN
-Every song you've collected and planted, in one place. Search, sort and filter by genre or growth stage. With Apple Music, save your finds straight to a playlist.
+Every song you've collected and planted, in one place. Search, sort and filter by genre or growth stage. Open any song in Apple Music to hear the whole track.
 
-WEEKLY QUESTS AND STATS
-Five quests a week to get you outside, plus stats on what you've planted, collected and how far you've walked.
+QUESTS, LEVELS AND STATS
+Daily and weekly quests earn XP. Level up to 50 and earn rank badges from Seed to Old Grove. Dress your seeds in marker skins, and see stats on what you've planted, collected and how far you've walked.
 
 SAFE BY DESIGN
 Report any post, seed, comment or profile. Block or mute anyone. Your email is never shown to other people, and you can delete your account at any time.
 
 Meadow plays 30-second previews. Open any song in Apple Music to hear the full track.
 
-Meadow is free, with nothing to buy.
+[LAST PARAGRAPH, pick one]
+(paidLaunch = false) Every feature in Meadow is free, and there is nothing to subscribe to.
+(paidLaunch = true) Collecting is free and unlimited. Meadow+ is an optional subscription for people who plant: unlimited planting, seeds that last 30 days instead of 5, background auto-plant, longer stats, Apple Music playlist export and Meadow+ marker skins. $4.99 a month, or $35.99 a year with a 1-week free trial. Payment is charged to your Apple Account and renews automatically unless cancelled at least 24 hours before the end of the period. Terms: https://www.plantasong.com/terms  Privacy: https://www.plantasong.com/privacy
 ```
 
-Never add to the listing: the word "beta", full-song playback, subscriptions,
-or quest rewards. None of them exist in this build.
+Never add to the listing: the word "beta", "TestFlight", full-song playback,
+quest rewards, "free forever" or "lifetime", the Founding promise, Android or
+iPad. Mention the subscription only in the build that sells it.
 
 **What's New** is not shown for a first version. Skip it until 1.1.
 
@@ -100,6 +108,14 @@ App Store Connect → App Privacy → Get Started. This matches
 | User Content → Other User Content | Yes | No | App Functionality |
 | Identifiers → User ID | Yes | No | App Functionality, Analytics |
 | Usage Data → Product Interaction | Yes | No | Analytics |
+
+**Build that sells Meadow+:** add **Purchases > Purchase History** (linked,
+not tracking, App Functionality). The server stores each App Store
+transaction against the account (`meadow_app_store_subscriptions`, sheepjet
+042). Also check whether the sign-up answer "How did you hear about Meadow?"
+and invite codes (sheepjet 037) are covered; they fit **Usage Data > Other
+Usage Data** or **Other Data** (linked, App Functionality and Analytics). The
+privacy lane owns the final answer.
 
 Everything else: **not collected**. That includes search history (song search
 goes to Apple's catalogue, never Meadow's server), diagnostics, contacts,
@@ -140,19 +156,25 @@ Answer honestly and let Apple compute the rating; expect 13+ or so.
 
 ---
 
-## 4. EU Digital Services Act — trader status
+## 4. EU Digital Services Act: trader status
 
 App Store Connect asks whether you are a **trader**. Traders must publish an
 address, phone number and email on the EU storefronts.
 
 A free app from an individual, with no purchases and no business behind it,
-is a reasonable fit for **"not a trader"**. That is a legal judgement, and
+is a reasonable fit for **"not a trader"**. **That changes with the build that
+sells Meadow+:** selling subscriptions is commercial activity, and "not a
+trader" becomes hard to defend. Decide this before the paid build. That is a legal judgement, and
 yours to make. If you would rather not make it, leave the EU storefronts off
 under Pricing and Availability until you have the virtual address.
 
 ---
 
 ## 5. Demo account for the reviewer
+
+**Superseded by `docs/review-readiness/demo-account.md`** (19 Oct 2026), which
+adds turning the account free and allowlisting it for sandbox purchases when
+the build sells Meadow+. The steps below are kept for history.
 
 Create it in the app, on your phone, like a real person would:
 
@@ -171,6 +193,11 @@ App Review Information → Sign-in required.
 ---
 
 ## 6. Review seeds around Cupertino
+
+**Updated in `docs/review-readiness/demo-account.md` section 5** (19 Oct
+2026), which adds a cluster inside the Apple Park ring and the checks. The
+radii quoted further down (150 m, 80 m) are from September and wrong today:
+seeds show as mysteries within 500 m and reveal and collect within 50 m.
 
 Seeds show within 500 m, and App Review works in and around Cupertino.
 `sheepjet/services/meadow/scripts/review-seeds.sql` plants 20 real songs at four
@@ -209,6 +236,11 @@ touched.
 ---
 
 ## 7. App Review notes
+
+**Superseded by `docs/review-readiness/review-notes.md`** (19 Oct 2026). The
+block below is the September draft and is wrong in places (it says there are
+no purchases, and it does not disclose server-driven behaviour). Do not paste
+it.
 
 App Store Connect → App Review Information → Notes (4000). Fill in the two
 blanks.
@@ -303,6 +335,23 @@ xcrun simctl io booted screenshot ~/Desktop/meadow-1-map.png
 
 Sign in with your own account, not the demo account; your garden will have
 more in it.
+
+Rules for every screenshot and the optional preview video (Guidelines 2.3.3,
+2.3.4, 5.2.1; full reasoning in `docs/review-readiness/metadata-audit.md`):
+
+- Real captures of this build only. No device frames that misstate the
+  device, no mock UI, no features that are not in the build (no Founding
+  badge or paywall unless the build shows it).
+- No "beta" or "TestFlight" anywhere on screen, including toasts and
+  Settings footers. Take them on a Release build after the "beta" strings
+  are gone (see the audit).
+- Album artwork comes from Apple's catalogue and is shown the way the app
+  shows it. Prefer covers without an artist's face for the first two shots,
+  and never crop artwork into a caption or a hero graphic.
+- Show only your own account and the review seeds. No other person's name,
+  photo or comment unless they agreed.
+- Prices in a caption only in the build that sells Meadow+, and only the
+  exact App Store Connect prices.
 
 | # | Screen | Caption idea |
 |---|---|---|

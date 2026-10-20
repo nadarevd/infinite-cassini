@@ -161,10 +161,18 @@ private struct QuestSectionsView: View {
     private func rows(_ quests: [Quest]) -> some View {
         ForEach(Array(quests.enumerated()), id: \.element.id) { index, quest in
             if index > 0 { QuestDivider() }
-            QuestRow(quest: quest, newcomer: board.isNewcomer, grantsRewards: board.grantsRewards,
+            QuestRow(quest: board.offering(quest), newcomer: board.isNewcomer, grantsRewards: board.grantsRewards,
                      isClaiming: model.quests.claiming.contains(quest.id)) {
                 Task {
-                    if let message = await model.quests.claim(quest) { model.toasts.error(message) }
+                    let skinsBefore = model.quests.board?.progress.skins.count ?? 0
+                    if let message = await model.quests.claim(quest) {
+                        model.toasts.error(message)
+                    } else if (model.quests.board?.progress.skins.count ?? 0) > skinsBefore {
+                        // A quest skin can arrive without a level-up, and then no
+                        // celebration refreshes what you own; the picker would
+                        // not offer it until something else did.
+                        try? await model.refreshOwnedMarkerSkins()
+                    }
                 }
             }
             .equatable()

@@ -359,9 +359,9 @@ as **Save 40%** against monthly. Known items still being fixed on
 `fix/0.3.1-plus-guardrails`: the seed counter and limit card at paid launch, the
 player's plant path, the upgrade buttons and trial-eligibility refresh.
 
-🔴 **Quest rewards are text only.** "Neon marker skin (7 days)", "Gold marker
-skin (7 days)", "+1 bonus drop this week", "Profile badge" — nothing in the
-codebase grants, times or expires any of them.
+🟢 **Quest rewards are XP.** Claiming a quest grants XP on the server (028);
+levels 1 to 50 bring rank badges and, at some levels, an earned marker skin.
+There are no timed skins, bonus drops or extra plants. See section 13.
 
 ---
 
@@ -426,26 +426,29 @@ mock the two halves of this screen come from different realities.
 Reached from a trophy button in the **Explore map's top bar** — deliberately not
 a tab, because it's something you do while out walking.
 
-**Exactly five, hard-coded, identical for everyone, every week.** They never
-rotate.
+Three **daily** quests (from a pool of four, 20 XP each, reset at UTC
+midnight), six **weekly** quests (reset Monday) and five **milestones**
+(`Models/QuestRules.swift`). The server evaluates progress and grants XP when
+you claim (028); on an older server the board shows progress only and promises
+no reward.
 
-| Quest | Goal | Advertised reward |
+| Quest | Goal | Reward |
 |---|---|---|
-| Forager | Collect 5 seeds this week | Neon marker skin (7 days) |
-| Green Thumb | Plant 3 seeds this week | +1 bonus drop this week |
-| Wanderer | Walk 2 km with Meadow open | Gold marker skin (7 days) |
-| Eclectic Ears | Collect from 3 different genres | Profile badge |
-| Good Neighbour | Like 5 seeds from other planters | Profile badge |
+| Forager | Collect 5 seeds this week | 60 XP |
+| Green Thumb | Plant 3 seeds this week | 60 XP |
+| Wanderer | Walk 2 km with Meadow open | 80 XP, plus a rare skin (Frosted Glass) the first time only |
+| Eclectic Ears | Collect from 3 different genres | 50 XP |
+| Good Neighbour | Like 5 seeds from other planters | 40 XP |
+| All five done | Finish the five weekly quests | 50 XP |
 
-Resets Monday 00:00 local. Progress bars, a completed-count badge on the map
-button, a toast and an optional local notification on completion.
+Milestones: first seed (50 XP), plant 25 (250 XP and Eldertree), collect 100
+(400 XP), walk 50 km (400 XP and Iridescent), seeds in 10 neighbourhoods
+(300 XP and Sparkle). A quest's skin is granted once.
 
-🔴 **Every reward is an inert string.** There is no code that grants a marker
-skin, times a 7-day cosmetic, adds a bonus drop, or creates a profile badge.
-🔴 Completed quest ids are never cleared on the weekly rollover, so a quest
-completed once never fires its toast again in later weeks.
-🔴 A `questCompleted` feed event type exists and renders, but nothing ever
-creates one — quest completions never reach the feed.
+XP builds levels 1 to 50 with rank badges from Seed (level 5) to Old Grove
+(50). Levels 3, 8, 12, 18, 25, 35, 45 and 50 carry a skin slot. Levels 3, 8,
+18 and 25 currently map to Meadow+ skins, which a free user does not see; the
+server fix is an owner decision (`docs/review-readiness/quest-rewards.md`).
 
 ---
 

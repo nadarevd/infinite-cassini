@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// The welcome headline's city drum ("What's playing in *Toronto*?"): which
@@ -135,3 +136,4 @@ struct OnboardingV3Drum: Equatable {
         phase = .changing(until: now + changeDuration)
     }
 }
+#endif

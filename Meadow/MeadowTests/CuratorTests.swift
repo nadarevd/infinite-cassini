@@ -20,7 +20,10 @@ final class CuratorTests: XCTestCase {
         XCTAssertEqual(PlantingAllowance(used: 12, weeklyLimit: 10).remaining(enforcing: true), 0, "never negative")
     }
 
-    func testPlantingIsUnlimitedForNow() {
+    func testPlantingIsUnlimitedForNow() throws {
+        // A paid-launch build enforces whatever limit the server sends
+        // (PlantingAllowance.isEnforced); FreeUserGuardRailTests covers it.
+        try XCTSkipIf(BetaMode.paidLaunch, "the limit is enforced at paid launch")
         XCTAssertFalse(GameRules.weeklyPlantingLimitEnabled, "the limit is off for the tester round")
         let spent = PlantingAllowance(used: 12, weeklyLimit: 10)
         XCTAssertNil(spent.remaining, "an old server's limit is ignored while the switch is off")

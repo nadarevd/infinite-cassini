@@ -30,15 +30,22 @@ extension AppModel {
         }
         // Ask to Buy approvals and other devices' purchases celebrate too;
         // the ledger still plays it once per account.
-        subscriptions.onNewSubscription = { [weak self] in self?.celebrate(.member) }
+        // Only once the server has confirmed it: never celebrate a purchase
+        // Meadow has not turned on.
+        subscriptions.onNewSubscription = { [weak self] in
+            guard let self, self.plus?.isMember() == true else { return }
+            self.celebrate(.member)
+        }
         subscriptions.start()
     }
 
     /// Asks the server for your membership. A server without `my_plus()`
     /// leaves it unknown, and the app behaves as it did before Meadow+.
     func refreshPlus() async {
+        #if DEBUG
         if let simulatedPlus { applyPlus(simulatedPlus); return }
-        guard auth?.isSignedIn == true || backend is MockBackend else { return }
+        #endif
+        guard auth?.isSignedIn == true || isOnDemoWorld else { return }
         do {
             applyPlus(try await backend.myPlus())
         } catch MeadowBackendError.unsupported {
@@ -49,25 +56,37 @@ extension AppModel {
         }
     }
 
-    /// One transaction to the server. Silent on failure on purpose: the
-    /// StoreKit hint already unlocked Meadow+ on this device, the transaction
-    /// stays current in StoreKit, and the next launch, restore or renewal
-    /// sends it again. A toast would blame the person for our network.
+    /// One transaction to the server. Outside a purchase, silent on a
+    /// network failure: the transaction stays current in StoreKit and the
+    /// next launch, restore or renewal sends it again. During a purchase,
+    /// `purchasePlus` reports any non-confirmation in its alert.
     func syncPlus(jws: String) async {
-        guard auth?.isSignedIn == true || backend is MockBackend else { return }
+        guard auth?.isSignedIn == true || isOnDemoWorld else { return }
         do {
             applyPlus(try await backend.syncPlusTransaction(jws: jws))
         } catch let refusal as PlusSyncError {
+            lastPlusSyncRefusal = refusal
             // The one refusal worth a word: it explains why Meadow+ is not on.
-            toasts.show(refusal.localizedDescription, symbol: "person.crop.circle.badge.exclamationmark")
+            if !isPurchasingPlus {
+                toasts.show(refusal.localizedDescription, symbol: "person.crop.circle.badge.exclamationmark")
+            }
         } catch {}
     }
 
-    /// Purchase from any paywall. Celebrates a new membership once.
+    /// Purchase from any paywall. Celebrates a new membership once, and only
+    /// when the server confirmed it; any other answer throws an honest error.
     func purchasePlus(_ plan: SubscriptionStore.Plan) async throws -> SubscriptionStore.PurchaseOutcome {
+        let answersBefore = plusAnswers
+        lastPlusSyncRefusal = nil
+        isPurchasingPlus = true
+        defer { isPurchasingPlus = false }
         let outcome = try await subscriptions.purchase(plan, account: auth?.userID ?? me?.id)
         switch outcome {
         case .subscribed:
+            guard PlusPurchaseCheck.serverConfirmed(answersBefore: answersBefore, answersAfter: plusAnswers,
+                                                    membership: plus) else {
+                throw lastPlusSyncRefusal ?? PlusSyncError.notConfirmed
+            }
             celebrate(.member)
         case .pending:
             toasts.show("Waiting for approval. Meadow+ starts as soon as it's given.", symbol: "clock")
@@ -193,5 +212,14 @@ enum PlusCelebrationTrigger {
     /// The founding badge is only "seen" when it is really on your name.
     static func foundingIsVisible(_ plus: PlusMembership?, now: Date = .now) -> Bool {
         plus?.badge(at: now) == .founding
+    }
+}
+
+/// Whether the server turned Meadow+ on during a purchase: it answered while
+/// the purchase ran, and its answer is a membership.
+enum PlusPurchaseCheck {
+    static func serverConfirmed(answersBefore: Int, answersAfter: Int, membership: PlusMembership?,
+                                now: Date = .now) -> Bool {
+        answersAfter > answersBefore && membership?.isMember(at: now) == true
     }
 }

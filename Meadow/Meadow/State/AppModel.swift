@@ -88,17 +88,22 @@ final class AppModel {
         var mapTint: MapTint = .sage
         var autoCollectEnabled = true
         var notificationsEnabled = false
+        #if DEBUG
         /// Debug-only entitlement override, so premium paths can be exercised
-        /// without a sandbox purchase. Never consulted in release builds.
+        /// without a sandbox purchase. Not in release builds at all.
         var devPremiumOverride = false
+        #endif
         /// Ordered genre preferences — first is highest priority. Used to sort
         /// search results and seed lists toward your taste.
         var genrePriorities: [String] = []
+        #if DEBUG
         /// Talk to the self-hosted Meadow server rather than the local mock
         /// world. Named `usesSupabase` until it misled its own author — there
         /// has never been any Supabase in this app; the real backend is
         /// Postgres + PostGIS + PostgREST + Better Auth on sheepjet.
+        /// Debug only: a release build has no other world to talk to.
         var usesMeadowServer = true
+        #endif
         /// Send anonymous usage events to Meadow's own server. See
         /// `Analytics` for exactly what is and is not recorded, and Settings
         /// for how this is explained to the person choosing.
@@ -135,10 +140,12 @@ final class AppModel {
         /// Where auto-plant never plants. Nil until set; Meadow has no other
         /// idea of where home is (`homePlace` is a feed room, not a spot).
         var autoPlantHome: AutoPlantRule.HomeZone?
-        /// The multi-area rustle experiment (`RustlePatches`). On by default
-        /// in development builds only, so the owner can compare it with the
-        /// single patch from the map's tools menu.
-        var multiRustle = FeatureFlags.isDevelopment
+        #if DEBUG
+        /// The multi-area rustle experiment (`RustlePatches`). Development
+        /// builds only, so the owner can compare it with the single patch
+        /// from the map's tools menu; a release build has the single patch.
+        var multiRustle = true
+        #endif
 
         init() {}
 
@@ -148,7 +155,11 @@ final class AppModel {
         /// defaults on upgrade. Every key is optional here instead.
         /// The pre-rename spelling of `usesMeadowServer`.
         /// `showsAppleMusic` is the switch `appleMusicInPlayer` replaced.
+        #if DEBUG
         private enum LegacyKeys: String, CodingKey { case usesSupabase, showsAppleMusic }
+        #else
+        private enum LegacyKeys: String, CodingKey { case showsAppleMusic }
+        #endif
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -161,7 +172,9 @@ final class AppModel {
             mapLook              = value(.mapLook, .meadow)
             mapTint              = value(.mapTint, .sage)
             notificationsEnabled = value(.notificationsEnabled, false)
+            #if DEBUG
             devPremiumOverride   = value(.devPremiumOverride, false)
+            #endif
             genrePriorities      = value(.genrePriorities, [])
             analyticsEnabled     = value(.analyticsEnabled, true)
             let legacy = try? decoder.container(keyedBy: LegacyKeys.self)
@@ -174,12 +187,14 @@ final class AppModel {
             autoPlant            = value(.autoPlant, false)
             backgroundAutoPlant  = value(.backgroundAutoPlant, true)
             autoPlantHome        = value(.autoPlantHome, nil)
-            multiRustle          = value(.multiRustle, FeatureFlags.isDevelopment)
+            #if DEBUG
+            multiRustle          = value(.multiRustle, true)
             // Reads the old key too, but defaults to the server either way:
             // an install that predates the rename should move onto real data,
             // not stay on the demo world because of an absent key.
             usesMeadowServer     = value(.usesMeadowServer, nil)
                 ?? (legacy.flatMap { try? $0.decodeIfPresent(Bool.self, forKey: .usesSupabase) } ?? true)
+            #endif
         }
     }
 
@@ -238,12 +253,15 @@ final class AppModel {
     var plus: PlusMembership?
     /// The one-off celebration on screen (`PlusCelebrationView`).
     var plusCelebration: PlusCelebration.Variant?
+    #if DEBUG
     /// Settings › Developer › Preview paywalls: lets the paywalls open
-    /// before paid launch, for the owner and testers who are asked to look.
+    /// before paid launch, for the owner. Debug builds only: a release
+    /// build opens a paywall only when `BetaMode` sells (Guideline 2.5.19).
     var previewingPaywalls = false
     /// Developer: read your membership as free (or `MEADOW_PLUS_STATE`'s
     /// state), to see the free and paid screens on a founding account.
     var simulatedPlus: PlusMembership? = PlusMembership.simulated(ProcessInfo.processInfo.environment["MEADOW_PLUS_STATE"])
+    #endif
 
     /// A seed opened from the feed, a profile or the inbox that has not been
     /// revealed to you: the server sent it without its song (040), so it opens
@@ -418,7 +436,12 @@ final class AppModel {
     var showsPaidFeatures: Bool { isPremium || BetaMode.showsPaidFeatures }
 
     /// Whether the paywalls may open: after paid launch, or in a preview.
-    var sellsPlus: Bool { BetaMode.sellsSubscription || previewingPaywalls }
+    var sellsPlus: Bool {
+        #if DEBUG
+        if previewingPaywalls { return true }
+        #endif
+        return BetaMode.sellsSubscription
+    }
 
     func presentPaywall(_ reason: PaywallReason) {
         // The backstop. Paid surfaces are removed from the UI one by one, but
@@ -458,13 +481,22 @@ final class AppModel {
     }
     /// A Meadow+ purchase whose celebration waits for the account id.
     var pendingMemberCelebration = false
+    /// Counts server membership answers, so a purchase can tell whether the
+    /// server answered while it ran (`purchasePlus`).
+    var plusAnswers = 0
+    /// The server's last refusal of a transaction, for the purchase alert.
+    var lastPlusSyncRefusal: PlusSyncError?
+    /// A purchase is in flight: its alert speaks for sync refusals, not a toast.
+    var isPurchasingPlus = false
     #if DEBUG
     /// `adoptAccountForTesting`: the celebration ledger's key in tests.
     var testAccountID: UUID?
     #endif
+    #if DEBUG
     /// Onboarding v3's seed that a plant could not send yet: shown on the
     /// map as waiting, with a tap to try again (`AppModel+HeldSeed`).
     var heldSeed: OnboardingV3HeldSeed?
+    #endif
     /// Every change reaches `markerBeats`, which plays it on the map.
     private(set) var nearbySeeds: [Seed] = [] {
         didSet {
@@ -487,6 +519,13 @@ final class AppModel {
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
     private(set) var allowance = PlantingAllowance.standard
+    /// The server's last answer, kept apart from the `.standard` fallback so
+    /// the app can tell "not limited yet" from "not loaded".
+    private(set) var serverAllowance: PlantingAllowance?
+    /// The free limits are not on yet: copy says when they start.
+    var freeLimitsPending: Bool {
+        PlantingAllowance.freeLimitsPending(server: serverAllowance, isMember: isPremium)
+    }
     var plantsThisWeek: Int { allowance.used }
     /// What the empty map says about the closest seed further away.
     private(set) var nearestSeed: NearestSeedHint = .unknown
@@ -548,9 +587,11 @@ final class AppModel {
         // app offline or against a server mid-migration — but a shipped build
         // quietly serving invented seeds and invented walking history would be
         // worse than one that fails loudly.
-        var wantsServer = FeatureFlags.backendSwitch ? loadedSettings.usesMeadowServer : true
         #if DEBUG
+        var wantsServer = FeatureFlags.backendSwitch ? loadedSettings.usesMeadowServer : true
         if Self.isUnderTest { wantsServer = false }
+        #else
+        let wantsServer = true
         #endif
 
         let resolvedBackend: MeadowBackend
@@ -580,10 +621,11 @@ final class AppModel {
             // build reaching here has no server configured (APIConfig is a
             // compile-time constant), and should stop rather than serve
             // invented seeds as if they were real.
-            if !FeatureFlags.isDevelopment {
-                fatalError("Meadow has no server configured. Fill in APIConfig.")
-            }
+            #if DEBUG
             resolvedBackend = MockBackend()
+            #else
+            fatalError("Meadow has no server configured. Fill in APIConfig.")
+            #endif
         }
         backend = resolvedBackend
 
@@ -610,12 +652,17 @@ final class AppModel {
         quests = QuestCenter(backend: resolvedBackend)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
+        #if DEBUG
         myMeadow = MyMeadowPlaylist(library: resolvedBackend is MockBackend
                                     ? DemoMusicLibrary() as any MusicLibraryWriting
                                     : AppleMusicLibrary())
         appleMusicQueue = AppleMusicQueue(player: resolvedBackend is MockBackend
                                           ? DemoMusicQueue() as any MusicQueueing
                                           : SystemMusicQueue())
+        #else
+        myMeadow = MyMeadowPlaylist(library: AppleMusicLibrary())
+        appleMusicQueue = AppleMusicQueue(player: SystemMusicQueue())
+        #endif
         catalog = MusicCatalogFactory.catalog(for: loadedSettings.provider, auth: resolvedAuth)
 
         location.distanceLog = distance
@@ -624,16 +671,22 @@ final class AppModel {
         // Charts need history to be worth looking at; only the mock world is
         // allowed to invent it — and the moment we are on a real server, any
         // invented history it left behind is thrown away rather than shown.
+        #if DEBUG
         if backend is MockBackend {
             distance.seedDemoHistoryIfEmpty()
         } else {
             distance.discardDemoHistory()
         }
+        #else
+        distance.discardDemoHistory()
+        #endif
         if let data = UserDefaults.standard.data(forKey: "meadow.homePlace"),
            let stored = try? JSONDecoder().decode(Place.self, from: data) {
             homePlace = stored
         }
+        #if DEBUG
         startCommunitySimulation()
+        #endif
         Task { await myMeadow.refreshAccess() }
         Task { await appleMusicQueue.refreshAccess() }
         observeReactions()
@@ -894,9 +947,21 @@ final class AppModel {
             return
         }
         await refreshNearestSeed(around: coordinate)
+        #if DEBUG
         await refreshSeedAreas(around: coordinate)
+        #endif
     }
 
+    /// Whether Settings › Developer asked to replay onboarding v3.
+    private static var onboardingReplayPending: Bool {
+        #if DEBUG
+        OnboardingV3Flag.isReplayPending
+        #else
+        false
+        #endif
+    }
+
+    #if DEBUG
     /// Turns the multi-area rustle on or off, asking for its areas at once.
     func setMultiRustle(_ on: Bool) {
         settings.multiRustle = on
@@ -923,6 +988,7 @@ final class AppModel {
             // Kept as they are.
         }
     }
+    #endif
 
     /// A still phone sends no more fixes, so a refused fetch (the server's
     /// location-jump check) would otherwise never be tried again.
@@ -1287,8 +1353,10 @@ final class AppModel {
         }
         await reloadProfile()
         await applyPendingDraft()
+        #if DEBUG
         // A guest's seed from onboarding v3, held through email confirmation.
         await plantHeldSeed()
+        #endif
         await loadGarden()
         await refreshWeeklyCounters()
         await refreshNearby(force: true)
@@ -1409,8 +1477,10 @@ final class AppModel {
     func finishOnboarding() {
         selectedTab = .explore
         settings.hasOnboarded = true
+        #if DEBUG
         // A replay that never reached the flow must not resurface later.
         OnboardingV3Flag.clearReplay()
+        #endif
     }
 
     /// After a restore or a sign-in (with `me` already reloaded): a returning
@@ -1420,7 +1490,7 @@ final class AppModel {
         let decision = OnboardingGate.decide(
             isSignedIn: auth?.isSignedIn == true, profile: me,
             hasOnboarded: settings.hasOnboarded,
-            replayRequested: OnboardingV3Flag.isReplayPending)
+            replayRequested: Self.onboardingReplayPending)
         if decision == .app && !settings.hasOnboarded { finishOnboarding() }
         return decision
     }
@@ -1430,6 +1500,7 @@ final class AppModel {
     /// Your membership, and the badge your own profile row carries with it.
     func applyPlus(_ membership: PlusMembership) {
         plus = membership
+        plusAnswers += 1
         me?.plusBadge = membership.badge()
     }
 
@@ -1538,7 +1609,9 @@ final class AppModel {
     // MARK: - Quests
 
     private func refreshWeeklyCounters() async {
-        allowance = (try? await backend.plantingAllowance()) ?? .standard
+        let answer = try? await backend.plantingAllowance()
+        if let answer { serverAllowance = answer }
+        allowance = answer ?? .standard
     }
 
     /// Reloads the quest board. Counting happens on the server; the app only
@@ -1606,7 +1679,19 @@ final class AppModel {
         activity = (try? await backend.activity(days: 7)) ?? []
     }
 
+    /// Whether this run is on the local demo world (`MockBackend`), which
+    /// only development builds contain.
+    var isOnDemoWorld: Bool {
+        #if DEBUG
+        backend is MockBackend
+        #else
+        false
+        #endif
+    }
+
     // MARK: - Community simulation (mock mode)
+
+    #if DEBUG
 
     private func startCommunitySimulation() {
         guard backend is MockBackend else { return }
@@ -1647,4 +1732,5 @@ final class AppModel {
         quests.clear()
         await start()
     }
+    #endif
 }

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import UIKit
 import CoreLocation
@@ -126,6 +127,9 @@ final class MockBackend: MeadowBackend {
         var kind: String
         var url: URL
         var aspectRatio: Double
+        /// The movie behind a video's poster. Missing from saves written
+        /// before videos were kept, which then decode without one.
+        var videoURL: URL?
     }
 
     private var db: Database
@@ -708,7 +712,8 @@ final class MockBackend: MeadowBackend {
         PostMedia(id: stored.id,
                   kind: PostMedia.Kind(rawValue: stored.kind) ?? .photo,
                   url: stored.url,
-                  aspectRatio: stored.aspectRatio)
+                  aspectRatio: stored.aspectRatio,
+                  videoURL: stored.videoURL)
     }
 
     @discardableResult
@@ -718,7 +723,8 @@ final class MockBackend: MeadowBackend {
             latitude: location?.latitude, longitude: location?.longitude,
             placeIDs: location?.placeIDs ?? [], placeName: location?.placeName,
             media: media.map { StoredMedia(id: $0.id, kind: $0.kind.rawValue,
-                                           url: $0.url, aspectRatio: $0.aspectRatio) })
+                                           url: $0.url, aspectRatio: $0.aspectRatio,
+                                           videoURL: $0.videoURL) })
         db.posts.insert(stored, at: 0)
         save()
         let seed = seedID.flatMap { id in db.seeds.first { $0.id == id } }
@@ -1425,3 +1431,4 @@ extension MockBackend.StoredPost {
             media: value(.media, []))
     }
 }
+#endif

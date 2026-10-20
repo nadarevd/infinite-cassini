@@ -46,7 +46,7 @@ const paused = ref(false)
         <AppStoreLink class="button-app button-app-light"><Play :size="17" fill="currentColor" aria-hidden="true" />Join the beta</AppStoreLink>
         <NuxtLink to="/demo" class="button-app button-app-dark">Try it in your browser</NuxtLink>
       </div>
-      <p class="hero-note">Free public beta on TestFlight<span class="note-sep"> · </span><span class="note-device">iPhone with iOS 26.2 or later</span></p>
+      <p class="hero-note">On the App Store from 4 November<span class="note-sep"> · </span>Join the TestFlight beta today<span class="note-sep"> · </span><span class="note-device">iPhone with iOS 26.2 or later</span></p>
     </div>
 
     <div class="hero-stage">

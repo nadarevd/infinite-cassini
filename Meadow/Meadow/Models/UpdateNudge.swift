@@ -1,4 +1,5 @@
 import Foundation
+import StoreKit
 
 /// "A newer Meadow is ready": when a tester's build is older than the one the
 /// owner last put on TestFlight (`latest_app_version`, 041).
@@ -12,7 +13,25 @@ enum UpdateNudge {
     /// Opens the TestFlight app, where the update button is.
     static let testFlightURL = URL(string: "itms-beta://")!
 
-    static func shouldShow(current: String, latest: String?, lastShown: Date?, now: Date = .now) -> Bool {
+    /// Whether this install came from TestFlight. The nudge is about
+    /// TestFlight builds and opens TestFlight, so an App Store install never
+    /// shows it: the App Store updates its own apps, and a store build that
+    /// sends people to TestFlight would point at a beta (Guideline 2.2).
+    /// TestFlight installs are in StoreKit's sandbox environment; App Store
+    /// installs are production and Xcode runs are `.xcode`.
+    static func isTestFlightInstall() async -> Bool {
+        guard let result = try? await AppTransaction.shared else { return false }
+        switch result {
+        case .verified(let transaction), .unverified(let transaction, _):
+            return transaction.environment == .sandbox
+        }
+    }
+
+    /// Never in a paid-launch build: App Review installs run in the sandbox
+    /// too, so `isTestFlightInstall` alone cannot keep the toast from them.
+    static func shouldShow(current: String, latest: String?, lastShown: Date?, now: Date = .now,
+                           paidLaunch: Bool = BetaMode.paidLaunch) -> Bool {
+        guard !paidLaunch else { return false }
         guard let latest, isOlder(current, than: latest) else { return false }
         guard let lastShown else { return true }
         return now.timeIntervalSince(lastShown) >= interval

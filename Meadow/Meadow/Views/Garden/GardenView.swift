@@ -48,6 +48,13 @@ struct GardenView: View {
     /// Search and the filter button share a row: on a list you scroll, the way
     /// to narrow it should not itself need finding.
     private var searchAndFilter: some View {
+        searchAndFilterRow
+            // The buttons are fixed 40pt circles; at accessibility sizes the
+            // glyphs outgrew them and ran into each other.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var searchAndFilterRow: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)

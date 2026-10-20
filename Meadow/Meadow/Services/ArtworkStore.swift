@@ -50,7 +50,7 @@ actor ArtworkStore {
             if url.isFileURL {
                 data = try? Data(contentsOf: url, options: .mappedIfSafe)
             } else {
-                data = try? await URLSession.shared.data(from: url).0
+                data = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15)).0
             }
             guard let data else { return nil }
             return await Task.detached(priority: .utility) {

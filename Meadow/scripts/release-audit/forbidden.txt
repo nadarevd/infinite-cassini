@@ -1,0 +1,69 @@
+# Patterns that must not appear in a Release binary (Guideline 2.5.19: no
+# hidden, dormant or undocumented features). One extended regex per line,
+# matched case-insensitively against `strings` and `nm` output of the app and
+# every extension. Blank lines and lines starting with # are ignored.
+#
+# A hit means dev-only code reached Release: wrap its definition and every
+# call site in `#if DEBUG`. Only a string that is genuinely not a hidden
+# feature (a system symbol, user-visible copy) belongs in allowlist.txt.
+
+# Dev tools, mocks and drivers
+mock
+autopilot
+fixture
+simulat
+debug
+screenshot
+demo world
+demo seed
+re-scatter
+reset all data
+developer tools
+devpremium
+premiumoverride
+preview ?paywall
+previewingpaywalls
+unlock
+entitlement ?override
+slow-entitlement
+screenshots-mode
+
+# Launch arguments and environment switches
+MEADOW_[A-Z_]+
+-UITest
+isUnderTest
+XCTest
+launch ?argument
+
+# Backend switches and non-production servers
+usesmeadowserver
+usessupabase
+use meadow server
+local demo
+localhost
+127\.0\.0\.1
+0\.0\.0\.0
+10\.0\.[0-9]+\.[0-9]+
+192\.168\.
+\.local[:/]
+ngrok
+staging
+\bdev\.[a-z0-9-]+\.(net|com|app)
+:3[0-9]{3}/
+
+# In-development features behind a flag
+onboardingv3
+onboarding v3
+meadow\.dev\.
+multirustle
+rustle every area
+feature ?flag
+
+# Test accounts and secrets
+test ?account
+test ?user
+demo ?account
+review ?account
+password=
+api[_-]?key=
+secret=

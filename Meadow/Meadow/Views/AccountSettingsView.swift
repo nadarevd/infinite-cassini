@@ -94,7 +94,7 @@ struct AccountSettingsView: View {
             showDeleteConfirm = true
         }
         .alert("This can't be undone", isPresented: $showDeleteConfirm) {
-            Button("Delete forever", role: .destructive) { Task { await delete() } }
+            Button("Delete account", role: .destructive) { Task { await delete() } }
             Button("Keep my account", role: .cancel) {}
         } message: {
             // Apple requires that an app tell people account deletion does not
