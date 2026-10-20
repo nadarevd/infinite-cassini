@@ -128,8 +128,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         // seed you pass, not a trace of every step.
         manager.activityType = .fitness
         manager.pausesLocationUpdatesAutomatically = true
-        // Background delivery only ever runs with "Always", where iOS lets the
-        // app hide the blue pill. Location use still shows in Control Center.
+        // Shown only for background auto-plant (`applyBackgroundAllowance`);
+        // auto-collect has its Live Activity instead.
         manager.showsBackgroundLocationIndicator = false
         Self.note("init showsBackgroundLocationIndicator=false"
                   + " allowsBackgroundLocationUpdates=\(manager.allowsBackgroundLocationUpdates)")
@@ -224,6 +224,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     @objc private func enteredBackground() {
         Self.note("didEnterBackground")
         isForeground = false
+        // Before `applyTracking`, so a feature that wants background location
+        // claims it before updates would stop.
+        onLeavingForeground?()
+        applyBackgroundAllowance()
         applyTracking()
         let activities = ActivityKit.Activity<CollectActivityAttributes>.activities.count
         Self.note("background summary isInBackgroundSession=\(isInBackgroundSession)"
@@ -235,8 +239,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     @objc private func enteringForeground() {
         Self.note("willEnterForeground")
         isForeground = true
+        applyBackgroundAllowance()
         applyTracking()
     }
+
+    /// Called as Meadow enters the background, before tracking is re-decided.
+    var onLeavingForeground: (() -> Void)?
 
     private func applyTracking() {
         if wantsTracking, Self.mayTrack(isForeground: isForeground, inBackgroundSession: isInBackgroundSession) {
@@ -264,36 +272,78 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     // MARK: - Background session
 
-    /// True while an auto-collect session wants fixes with the app closed.
-    private var isInBackgroundSession = false
+    /// Why location keeps running with the app closed. Each is opt-in, needs
+    /// "Always", and exists only for its own feature (Guideline 2.5.4).
+    enum BackgroundReason: Hashable {
+        /// A timed auto-collect session, shown by its Live Activity.
+        case collect
+        /// Meadow+ background auto-plant, shown by the blue location pill.
+        case autoPlant
+    }
+
+    private var backgroundReasons: Set<BackgroundReason> = []
+
+    /// True while some feature wants fixes with the app closed.
+    var isInBackgroundSession: Bool { !backgroundReasons.isEmpty }
+    func isInBackgroundSession(for reason: BackgroundReason) -> Bool { backgroundReasons.contains(reason) }
+    /// When the current stretch of background location began, so a walk's
+    /// auto-plant notifications group together.
+    private(set) var backgroundSince: Date?
 
     /// When the phone last really moved. The session owner ends a session
     /// that has been still too long.
     private(set) var stillness = StillnessClock(now: .now)
 
-    /// Keeps the manager delivering in the background for an auto-collect
-    /// session.
+    /// Keeps the manager delivering in the background.
     ///
     /// Deliberately not `CLBackgroundActivitySession` or
-    /// `CLLocationUpdate.liveUpdates`: the first shows the blue location pill
-    /// for as long as it is held, and both let CoreLocation relaunch Meadow in
+    /// `CLLocationUpdate.liveUpdates`: both let CoreLocation relaunch Meadow in
     /// the background after it was closed, which kept the pill up for a day.
-    /// Standard updates with "Always" hide the pill and die with the process.
-    func beginBackgroundSession(caller: String = #function, file: String = #fileID, line: Int = #line) {
-        Self.note("beginBackgroundSession from \(file):\(line) \(caller) already=\(isInBackgroundSession)")
-        guard !isInBackgroundSession else { return }
-        isInBackgroundSession = true
-        stillness = StillnessClock(now: .now)
+    /// Standard updates with "Always" and `allowsBackgroundLocationUpdates`
+    /// keep the process running while it lives and die with it.
+    func beginBackgroundSession(_ reason: BackgroundReason = .collect,
+                                caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("beginBackgroundSession \(reason) from \(file):\(line) \(caller) already=\(backgroundReasons)")
+        guard !backgroundReasons.contains(reason) else { return }
+        if backgroundReasons.isEmpty {
+            stillness = StillnessClock(now: .now)
+            backgroundSince = .now
+        }
+        backgroundReasons.insert(reason)
         applyBackgroundAllowance()
-        start("beginBackgroundSession")
+        start("beginBackgroundSession \(reason)")
     }
 
-    /// Stops background location. Foreground tracking carries on as before.
-    func endBackgroundSession(caller: String = #function, file: String = #fileID, line: Int = #line) {
-        Self.note("endBackgroundSession from \(file):\(line) \(caller) was=\(isInBackgroundSession)")
-        isInBackgroundSession = false
+    /// Stops background location for `reason`. Foreground tracking, and any
+    /// other reason, carry on as before.
+    func endBackgroundSession(_ reason: BackgroundReason = .collect,
+                              caller: String = #function, file: String = #fileID, line: Int = #line) {
+        Self.note("endBackgroundSession \(reason) from \(file):\(line) \(caller) was=\(backgroundReasons)")
+        guard backgroundReasons.remove(reason) != nil else { return }
+        if backgroundReasons.isEmpty { backgroundSince = nil }
         applyBackgroundAllowance()
         applyTracking()
+    }
+
+    /// Whether the Music app is playing, as auto-plant last read it. Only
+    /// auto-plant's own background stretch looks at it.
+    private var musicPlaying = true
+
+    /// Auto-plant alone needs a precise fix only while a song plays; between
+    /// songs a rough fix keeps Meadow awake to notice the next one at a
+    /// fraction of the battery.
+    func setMusicPlaying(_ playing: Bool) {
+        guard playing != musicPlaying else { return }
+        musicPlaying = playing
+        applyBackgroundAllowance()
+    }
+
+    /// The accuracy and distance filter for the reasons running. Pure, for
+    /// tests.
+    nonisolated static func backgroundPrecision(reasons: Set<BackgroundReason>, musicPlaying: Bool)
+        -> (accuracy: CLLocationAccuracy, distanceFilter: CLLocationDistance) {
+        if reasons == [.autoPlant], !musicPlaying { return (kCLLocationAccuracyHundredMeters, 50) }
+        return (kCLLocationAccuracyBest, 5)
     }
 
     /// The manager keeps delivering in the background only during a session,
@@ -306,9 +356,16 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         // A paused manager never resumes in the background, so a session keeps
         // it running and ends itself on `StillnessClock` instead.
         manager.pausesLocationUpdatesAutomatically = !background
+        // Honest: background auto-plant has no Live Activity, so the blue
+        // pill is what says Meadow is using location.
+        manager.showsBackgroundLocationIndicator = background && backgroundReasons.contains(.autoPlant)
+        let precision = Self.backgroundPrecision(reasons: background ? backgroundReasons : [],
+                                                 musicPlaying: musicPlaying || isForeground)
+        manager.desiredAccuracy = precision.accuracy
+        manager.distanceFilter = precision.distanceFilter
         Self.note("allowsBackgroundLocationUpdates=\(background) pausesAutomatically=\(!background)"
                   + " showsBackgroundLocationIndicator=\(manager.showsBackgroundLocationIndicator)"
-                  + " session=\(isInBackgroundSession) auth=\(authorizationStatus.rawValue)")
+                  + " accuracy=\(precision.accuracy) reasons=\(backgroundReasons) auth=\(authorizationStatus.rawValue)")
     }
 
     /// Called on the main actor whenever authorization changes, including

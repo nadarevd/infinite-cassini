@@ -208,6 +208,9 @@ struct PlusSettingsView: View {
         @Bindable var model = model
         return Section {
             Toggle("Background auto-plant", isOn: $model.settings.backgroundAutoPlant)
+                .onChange(of: model.settings.backgroundAutoPlant) { _, enabled in
+                    if enabled { model.requestAlwaysForBackgroundAutoPlant() }
+                }
             Toggle("Show badges by my name", isOn: Binding(
                 get: { plus?.showBadges ?? true },
                 set: { show in Task { await model.setShowBadges(show) } }))

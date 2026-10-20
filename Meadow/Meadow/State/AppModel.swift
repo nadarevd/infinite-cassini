@@ -205,6 +205,8 @@ final class AppModel {
             collectSession.autoCollectEnabled = settings.autoCollectEnabled
             if settings.showsAppleMusic != oldValue.showsAppleMusic
                 || settings.autoPlant != oldValue.autoPlant { syncAppleMusic() }
+            if settings.backgroundAutoPlant != oldValue.backgroundAutoPlant
+                || settings.autoPlantHome != oldValue.autoPlantHome { syncBackgroundAutoPlant() }
             // Here rather than in `setProvider`, because onboarding and the
             // pending signup draft set the provider directly, and a new Apple
             // Music listener kept searching the preview catalog until relaunch.
@@ -377,6 +379,7 @@ final class AppModel {
             player.onWillPlay = nil
             appleMusicOwnsPill = false
             autoPlanter.stopTicking()
+            syncBackgroundAutoPlant()
             return
         }
         wireAppleMusic()
@@ -769,6 +772,9 @@ final class AppModel {
             guard let self else { return }
             Task { await self.handleLocationChange(coordinate) }
         }
+        // Membership, "Always" and the settings are all read fresh as Meadow
+        // leaves the screen, which is when background auto-plant matters.
+        location.onLeavingForeground = { [weak self] in self?.syncBackgroundAutoPlant() }
 
         syncAppleMusic()
         #if DEBUG

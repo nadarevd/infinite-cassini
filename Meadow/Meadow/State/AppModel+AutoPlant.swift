@@ -33,25 +33,62 @@ extension AppModel {
         settings.autoPlant = settings.showsAppleMusic
         // Every plant sends a receipt; outside the app that is a notification.
         if settings.autoPlant { _ = await NotificationService.requestPermission() }
+        requestAlwaysForBackgroundAutoPlant()
     }
 
     /// The foreground timer runs while the setting is on and the Music app is
     /// being watched. Premium and foreground are checked on each tick, since
     /// the profile loads after this first runs.
     func syncAutoPlantTimer() {
+        syncBackgroundAutoPlant()
         guard settings.autoPlant else { autoPlanter.stopTicking(); return }
         autoPlanter.startTicking { [weak self] in
             Task { await self?.evaluateAutoPlant(.musicOrTimer) }
         }
     }
 
+    /// The inputs to `AutoPlantRule.BackgroundWatch`, read now.
+    var backgroundWatch: AutoPlantRule.BackgroundWatch {
+        AutoPlantRule.BackgroundWatch(autoPlant: settings.autoPlant && settings.showsAppleMusic,
+                                      musicAuthorized: SystemMusicNowPlaying.isAuthorized,
+                                      plantsInBackground: plantsInBackground,
+                                      authorizedAlways: location.knownAuthorization == .authorizedAlways,
+                                      hasHome: settings.autoPlantHome != nil,
+                                      backgroundPlantsToday: autoPlanter.backgroundPlants())
+    }
+
+    /// Holds or releases background location for auto-plant to match the
+    /// rule. Run whenever an input may have changed, and as Meadow leaves the
+    /// screen, so turning the switch off, losing Meadow+ or "Always", or
+    /// reaching the day's cap stops it.
+    func syncBackgroundAutoPlant() {
+        if backgroundWatch.holdsLocation {
+            location.beginBackgroundSession(.autoPlant)
+        } else if location.isInBackgroundSession(for: .autoPlant) {
+            location.endBackgroundSession(.autoPlant)
+        }
+    }
+
+    /// Background auto-plant needs "Always". iOS offers the upgrade only
+    /// from "While Using", and only once; otherwise this asks nothing.
+    func requestAlwaysForBackgroundAutoPlant() {
+        guard settings.autoPlant, plantsInBackground,
+              location.knownAuthorization == .authorizedWhenInUse else { return }
+        location.requestAlwaysPermission()
+    }
+
     func evaluateAutoPlant(_ trigger: AutoPlantRule.Trigger) async {
         let foreground = UIApplication.shared.applicationState == .active
         var listening = systemMusic.listening()
+        // In the background the timer keeps ticking only while location keeps
+        // Meadow awake; it reads the Music app straight from the system player
+        // (no notifications arrive there) and asks for a precise fix only
+        // while a song plays.
+        if !foreground { location.setMusicPlaying(listening?.isPlaying == true) }
         var conditions = AutoPlantRule.Conditions(enabled: settings.autoPlant && settings.showsAppleMusic,
                                                   showsAppleMusic: systemMusic.isRunning,
                                                   isPremium: canAutoPlant, isForeground: foreground,
-                                                  isCollecting: collectSession.isRunning,
+                                                  hasBackgroundLocation: location.isInBackgroundSession,
                                                   plantsInBackground: plantsInBackground,
                                                   backgroundPlantsToday: autoPlanter.backgroundPlants())
         #if DEBUG
@@ -79,7 +116,11 @@ extension AppModel {
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
         // Quiet: the receipt below replaces the generic planted toast.
         guard await plantSeed(track: track, message: nil, announce: false, auto: true) == .planted else { return }
-        if inBackground { autoPlanter.countBackgroundPlant() }
+        if inBackground {
+            autoPlanter.countBackgroundPlant()
+            // The twentieth releases background location until tomorrow.
+            syncBackgroundAutoPlant()
+        }
         let seed = plantedSeeds.first { $0.track.providerTrackID == storeID }
         announceAutoPlant(AutoPlanter.Planted(seedID: seed?.id, title: song.title, artist: song.artist,
                                               inBackground: inBackground))
