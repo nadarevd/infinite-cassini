@@ -1,6 +1,14 @@
 import SwiftUI
 import UIKit
 
+extension NameplateView where NameAccessory == EmptyView {
+    init(nameplateID: String?, name: String, subtitle: String? = nil, avatar: Avatar,
+         size: NameplateSize = .full, time: Double? = nil) {
+        self.init(nameplateID: nameplateID, name: name, subtitle: subtitle, avatar: avatar,
+                  size: size, time: time) { EmptyView() }
+    }
+}
+
 /// The two nameplate sizes, in the prototype's design units. A plate keeps its
 /// aspect ratio and scales to the width it is offered.
 enum NameplateSize: Hashable, Sendable {
@@ -45,11 +53,15 @@ struct NameplateLayout: Equatable, Sendable {
 ///
 /// Reads scenes from the `NameplateStore` in the environment when there is
 /// one, else from the copies bundled with the app.
-struct NameplateView<Avatar: View>: View {
+///
+/// `nameAccessory` sits right after the name on the same line (the badges a
+/// plain name row shows); the name truncates first so it always fits.
+struct NameplateView<Avatar: View, NameAccessory: View>: View {
     var nameplateID: String?
     var name: String
     var subtitle: String?
     var avatar: Avatar
+    var nameAccessory: NameAccessory
     var size: NameplateSize
     /// A fixed moment in seconds instead of the running clock (previews,
     /// snapshots). Nil animates.
@@ -61,11 +73,13 @@ struct NameplateView<Avatar: View>: View {
     @ScaledMetric(relativeTo: .subheadline) private var avatarScale: CGFloat = 1
 
     init(nameplateID: String?, name: String, subtitle: String? = nil, avatar: Avatar,
-         size: NameplateSize = .full, time: Double? = nil) {
+         size: NameplateSize = .full, time: Double? = nil,
+         @ViewBuilder nameAccessory: () -> NameAccessory) {
         self.nameplateID = nameplateID
         self.name = name
         self.subtitle = subtitle
         self.avatar = avatar
+        self.nameAccessory = nameAccessory()
         self.size = size
         self.time = time
     }
@@ -92,9 +106,9 @@ struct NameplateView<Avatar: View>: View {
                             .clipShape(Circle())
                             .offset(x: (layout.avatarCenter.x - layout.avatarRadius) * k,
                                     y: (layout.avatarCenter.y - radius) * k)
-                        label(name, size: layout.nameSize * k, weight: .semibold, color: .white,
-                              x: (layout.nameX + 2 * shift) * k, baseline: layout.nameBaseline * k,
-                              width: (layout.width - layout.nameX - 2 * shift - 12) * k)
+                        nameLine(size: layout.nameSize * k,
+                                 x: (layout.nameX + 2 * shift) * k, baseline: layout.nameBaseline * k,
+                                 width: (layout.width - layout.nameX - 2 * shift - 12) * k)
                         if let subtitle, let baseline = layout.subtitleBaseline {
                             label(subtitle, size: layout.subtitleSize * k, weight: .regular,
                                   color: Color(red: 0xa7 / 255, green: 0xa4 / 255, blue: 0xb6 / 255),
@@ -107,6 +121,23 @@ struct NameplateView<Avatar: View>: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(subtitle.map { "\(name), \($0)" } ?? name)
+    }
+
+    /// The name and its accessory, placed by the name's baseline.
+    private func nameLine(size: Double, x: Double, baseline: Double, width: Double) -> some View {
+        let font = UIFont.systemFont(ofSize: max(1, size), weight: .semibold)
+        return HStack(alignment: .center, spacing: 6) {
+            Text(name)
+                .font(Font(font))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            nameAccessory
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+        .frame(width: max(0, width), height: font.lineHeight, alignment: .leading)
+        .offset(x: x, y: baseline - font.ascender)
     }
 
     /// Text placed by its baseline, as the prototype's SVG <text> is.
