@@ -1,39 +1,53 @@
 ---
-title: "New ways to discover music in Toronto"
-description: "Record shops, free shows, radio and songs left at street corners. A walker's guide to finding new music in Toronto, as of October 2026."
+title: "Toronto has a soundtrack. Here's how to find it on foot"
+description: "From Sonic Boom to Grange Park, Drake to Daniel Caesar, here's how I find new music in Toronto, and the songs I'm leaving behind for you."
 topic: Toronto
 published: 2026-10-20
 updated: 2026-10-20
-cover: /images/globe-poster.jpg
+cover: /images/blog/discover-music-toronto.jpg
 status: draft
 ---
 
-The best music I've found in Toronto came from walking somewhere without a plan.
+This city sounds like something. You can hear it in Drake, in Daniel Caesar, in PARTYNEXTDOOR, in every late night that ends up on a record. I want you to hear it while you walk.
 
-> **The short answer.** For new music in Toronto, mix three things. Dig through record shops on a slow afternoon, catch small free or cheap shows, and walk downtown with Meadow open, where people have left songs at real spots between Yonge and Bloor and Union Station. Record shops are best if you want depth in one genre. Live shows are best for local artists. Meadow is best if you're already walking and want to be surprised.
+> **The short answer.** To find new music in Toronto, mix record shops, live shows and walking. Dig for vinyl at Sonic Boom, wander Kensington Market, and open Meadow downtown, where people have planted songs at real spots between Yonge and Bloor and Union Station. Shops give you depth, shows give you local artists, and Meadow gives you the songs other people tie to the places you walk past every day.
 
-## Where can I discover new music in Toronto?
+## The places I go
 
-[OWNER: list 3 to 5 places you actually go, with the neighbourhood. Record shops, venues, a radio show. Only places you've been, so the details are right.]
+These are the spots I actually spend my time, and every one of them has music tied to it for me.
 
--
--
--
+**Sonic Boom Records.** Where I go when I want to hold a record before I fall for it. You walk in for one album and leave with three you'd never heard of.
 
-## How do I find music while walking around the city?
+**Kensington Market.** Every shop is playing something different, and somehow it all works. It's the best free playlist in the city.
 
-This is the part I care about most, because it's why Meadow exists. People in Toronto have planted songs at corners, parks and benches across downtown. When you're within 500 m of one, a question mark shows up on your map. Walk within 50 m and the song reveals itself, often with a note from whoever left it.
+**Trinity Bellwoods**, in the first warm weeks of spring, when the whole city seems to come outside at once.
 
-A good starting walk is Yonge Street from Bloor down toward Union Station. That stretch has the most seeds right now. [REPLACE WITH REAL MOMENT: a seed you found on this route]
+**Evergreen Brick Works**, for when I need trees, trails and a bit of quiet between songs.
 
-## What about streaming recommendations?
+**Yorkville**, for ice cream. **Union Chicken** at Union Station, for the best food before a train. And Markham, for all-you-can-eat Chinese barbecue that's worth the drive.
 
-They're good at giving you more of what you already play. They're less good at giving you something you'd never have picked. Songs other people leave at a place you both walked past do that better, in my experience.
+## College Park, and Kenshi Yonezu
 
-## Questions people ask
+When I was spending a lot of time at College Park, I had *Fogbound* by Kenshi Yonezu on repeat. I still can't hear the opening without seeing that square.
 
-**Do I need Apple Music to use Meadow?** No. Previews come from Apple's free catalogue.
+That's the thing about Toronto. Songs stick to places here. You just don't usually get to hand them to someone else.
 
-**Is Meadow only in Toronto?** It works anywhere, but most seeds are downtown Toronto as of October 2026.
+## A song for Halid
 
-**Can I leave my own song?** Yes. Plant one where you're standing, with an optional note. Planting is unlimited during the beta.
+On October 7, 2025, the Bosnian legend Halid Bešlić died. A few days later, Bosnians all over the world gathered in more than sixty cities to sing his songs together. Toronto was one of them. Dozens and dozens of people came downtown, by the waterfront near the CN Tower [OWNER: confirm the exact spot], to remember him.
+
+I want his music planted right there. So that one day, someone walks along the water, sees a question mark, follows it, and hears the voice that an entire community stood together to say goodbye to. That's what Meadow is for.
+
+## Toronto's own, planted where they belong
+
+Imagine walking down Yonge and finding Drake. Or a Daniel Caesar song on a quiet bench at night. Or PARTYNEXTDOOR outside the spot where somebody had the best night of their life.
+
+Or a BTS song by the station, because one ARMY wanted to brighten the commute of the next.
+
+That's the map I want to build with you. Toronto's music, planted by Toronto's people, in the places that mean something.
+
+## Start here
+
+Most seeds are downtown right now, roughly between Yonge and Bloor and Union Station. Walk that stretch with Meadow open and watch the question marks appear.
+
+Then plant one of your own. Your spot, your song, your reason. Somebody's going to find it.

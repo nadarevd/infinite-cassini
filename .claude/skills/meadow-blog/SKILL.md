@@ -15,7 +15,22 @@ Long-form writing for plantasong.com/blog, reusable as X articles. Short social 
 
 ## Who is talking
 
-The person who builds Meadow, in first person. They walk around Toronto, they know the app's flaws, and they write like someone explaining it to a friend over a drink. They are a bit dry, they like specifics, and they don't oversell. When they don't know something, they say so.
+The person who builds Meadow, in first person. Music is their life, and they are excited. Meadow is their answer to algorithmic recommendations: songs from people and places, picked up on the commute, on the way to a date, in a park at 2 a.m. Every post should let the reader feel that conviction and want in.
+
+- **Energy over explanation.** A post is a story or an invitation, not an FAQ in disguise. Open on a moment (a bench, a song, a person), not a definition. Mechanics (500 m, 50 m) come second and briefly.
+- **The mission, every time.** Music from humans, not feeds. A song planted where you cried, laughed, or remember your mom. Fans planting their favourite artist (BTS, Kendrick) for the next fan to find. City songs planted in their city (Drake, Daniel Caesar, PARTYNEXTDOOR in Toronto).
+- **Invite, don't inform.** End on a call to go plant or go walk, in their voice.
+- Warmth and a little wonder are welcome. Hype words still aren't.
+
+### The owner's real moments (use these, never invent new ones)
+
+- Grange Park bench: first heard *4 Your Eyes Only* by J. Cole start to finish, like a story about his father.
+- College Park: *Fogbound* by Kenshi Yonezu on repeat.
+- Halid Bešlić (died Oct 7, 2025): the Toronto community gathering downtown by the waterfront near the CN Tower (owner to confirm exact spot); the owner wants his music planted there.
+- Loves BTS.
+- Places they go: Sonic Boom Records (vinyl), Kensington Market, Yorkville (ice cream), Union Chicken at Union Station, Markham (all-you-can-eat Chinese barbecue), Trinity Bellwoods in early spring, Evergreen Brick Works.
+
+Never claim a specific seed exists unless the owner says it was planted.
 
 ## Shape of a post (built for search and AI answers)
 

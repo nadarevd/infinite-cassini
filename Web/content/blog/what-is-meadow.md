@@ -1,56 +1,60 @@
 ---
-title: "What is Meadow? The music app you can't use from your couch"
-description: "Meadow is an iPhone app for leaving songs in real places. You walk within 50 m of one to hear it. How it works and who it's for."
+title: "What is Meadow? Music recommendations from people, not algorithms"
+description: "Meadow is an iPhone app where people leave songs at real places in the city, and you walk there to hear them. Here's why I built it."
 topic: Guides
 published: 2026-10-20
 updated: 2026-10-20
 featured: true
-cover: /images/meadow-landscape.jpg
+cover: /images/blog/what-is-meadow.jpg
 status: draft
 ---
 
-Meadow is an iPhone app where people leave songs at real places, and you have to walk there to hear them.
+There's a bench in Grange Park where I heard *4 Your Eyes Only* by J. Cole for the first time, start to finish, without touching my phone once.
 
-> **The short answer.** Meadow is a free iPhone app, in public beta on TestFlight as of October 2026 (iOS 26.2 or later). You plant a song where you're standing. Other people see it on their map as a question mark once they're within 500 m, and it only reveals itself when they walk within 50 m. It suits people who walk a lot and like finding music by accident. If you want to share music with friends without leaving the house, Spotify Blend is a better fit.
+> **The short answer.** Meadow is a free iPhone app, in public beta on TestFlight as of October 2026 (iOS 26.2 or later). People plant songs at real places. When you're within 500 m of one, a mystery shows up on your map. Walk within 50 m and the song reveals itself. It's for anyone who'd rather get music from a person and a place than from a feed. If you want to share music without leaving the house, Spotify Blend will suit you better.
 
-## What does Meadow actually do?
+## The song on the bench
 
-You open the map, pick a song, and plant it on the spot where you stand. You can add a note. That's a seed.
+I didn't skip ahead. I didn't check who was texting me. I sat there and let J. Cole tell me a story about his father, verse after verse, and by the end I felt like I knew the man. That bench is part of the song for me now. I can't walk past it without hearing it.
 
-Anyone who comes within 500 m of it sees a mystery marker. No title, no artist, no cover. The server doesn't even send the song to their phone yet. When they walk within 50 m, the song reveals itself for good, they can hear a 30 second preview, and they can collect it into their garden.
+Everybody has a place like that. The corner where you heard the song that got you through a breakup. The park where you played something on repeat for a whole summer. The bus stop where your mom's favourite song came on shuffle and you had to look out the window for a minute.
 
-I built it this way because every other music app works best when you're sitting still. I wanted one that only works when you're out walking.
+Those places are full of music. You just can't hear it. Until now.
 
-## Do I need Apple Music?
+## So I built Meadow
 
-No. Previews come from Apple's free catalogue, so anyone with an iPhone can hear them. If you do have Apple Music, the full song is one tap away, and you can send it straight to your queue.
+Meadow lets you plant a song exactly where you're standing. You can leave a note with it. *This is where I cried. This is where I laughed. This is where I think about my mom.*
 
-## Where are the songs?
+Then you walk away, and the song stays.
 
-Most seeds are in downtown Toronto right now, roughly between Yonge and Bloor and Union Station. Almost everywhere else the map is empty. That sounds like a problem, and it partly is, but it also means the first song on your street can be yours.
+Anyone who comes within 500 m sees a question mark on their map. No title. No artist. No cover art. The app doesn't even send the song to their phone yet. To find out what it is, they have to walk there. Within 50 m, it opens up, they hear a 30 second preview, and they can keep it in their garden for good.
 
-When the map is empty around you, rustling grass hints at seeds further away, and a seed compass points toward the nearest one you haven't collected. It gives a rough direction and distance, never the exact spot.
+That walk is everything. You can't scroll your way to these songs. You have to show up.
 
-[REPLACE WITH REAL MOMENT: one seed you found or planted, where, and what song]
+## Why this matters to me
 
-## What else is in it?
+Music is my life. And for years, almost every new song I found came from an algorithm that had studied me very carefully and decided what I'd probably like next. It was usually right. It was also a bit lonely.
 
-- Daily and weekly quests that earn XP, with levels up to 50
-- Twelve marker skins for your seeds, from Matte to Vinyl
-- A feed with comments, which names a neighbourhood but never an exact location
-- Optional auto-collect, which picks up seeds you pass with the app closed (it uses more battery)
-- Optional auto-plant, which plants the Apple Music song you're really listening to as you walk
+I wanted music from *people* again. From a stranger who loves BTS so much they'd plant *Spring Day* outside the station, just so the next ARMY walking to work gets a surprise. From someone who wants you to hear the song that played at their first date, right where it happened.
 
-During the beta, seeds last 30 days, so the map keeps changing. Songs you collect stay in your garden after the seed is gone.
+When I started walking around Toronto picking up songs from other people, I realized something. This is a real alternative to the algorithm. A song someone chose for a place, on purpose, with a little piece of their life attached.
 
-## Does it cost anything?
+## What you'll find when you open it
 
-Not during the beta. There's nothing to buy. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.
+- A map where songs are hiding as mysteries, and rustling grass that hints at seeds further away
+- A seed compass that points you toward the nearest song you haven't found yet
+- Your garden, where every song you collect lives
+- Daily and weekly quests, levels up to 50, and twelve marker skins for your seeds
+- A feed and comments, so you can thank the person who left you something good
 
-## Questions people ask
+No Apple Music subscription needed. Previews come from Apple's free catalogue, and the full song is one tap away in Apple Music.
 
-**Is there an Android version?** No. Meadow is iPhone only for now.
+## Where it is right now
 
-**Can I listen to full songs in Meadow?** Meadow plays 30 second previews. The full song opens in Apple Music.
+Most songs are in downtown Toronto, between Yonge and Bloor and Union Station. Almost everywhere else, the map is still empty.
 
-**Who makes Meadow?** One person in Toronto. That's me.
+I love that. It means the first song on your street, your campus, your favourite park, can be yours. You get to decide what your neighbourhood sounds like.
+
+Meadow is free during the beta, and there's nothing to buy. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.
+
+Go plant something. Tell the next person where you were.

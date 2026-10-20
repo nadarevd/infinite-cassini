@@ -1,43 +1,43 @@
 ---
-title: "Like Geocaching, but for music"
-description: "Meadow keeps the best part of Geocaching, the walk to a hidden spot, and swaps the plastic box for a song someone left there."
+title: "Like Geocaching, but the treasure is a song"
+description: "Meadow takes the best part of Geocaching, walking somewhere new to find something hidden, and makes the treasure a song someone left there."
 topic: Comparisons
 published: 2026-10-20
 updated: 2026-10-20
-cover: /images/meadow-map.jpg
+cover: /images/blog/geocaching-for-music.jpg
 status: draft
 ---
 
-If you've ever walked twenty minutes to find a film canister behind a lamp post, you already get Meadow.
+Remember the first time you found a geocache? The little jolt when your hand closed around a film canister wedged behind a lamp post? Now imagine opening it and hearing someone's favourite song.
 
-> **The short answer.** Meadow works like Geocaching with songs instead of containers. People plant a song at a real spot, you see it on a map as a mystery within 500 m, and you have to walk within 50 m to hear it. There's nothing physical to hide or find, so it's quicker to start and works on any street. If you love the puzzle side of Geocaching, the hints, the logbooks and the multi-stage caches, stick with Geocaching. Meadow is simpler than that on purpose.
+> **The short answer.** Meadow plays like Geocaching with songs as the treasure. People plant a song at a real spot. Within 500 m you see a mystery on your map, and you have to walk within 50 m to hear it. Nothing physical to hide, so you can start in seconds on any street. If you love Geocaching's puzzles, logbooks and multi-stage hunts, keep doing Geocaching too. Meadow is simpler on purpose.
 
-## Is there an app like Geocaching for music?
+## The hunt is the best part
 
-That's the question I kept asking before I built Meadow. Geocaching gets one thing very right. It gives you a reason to walk somewhere you'd never go, and a small reward when you arrive.
+Geocaching figured out something brilliant years ago. Give people a reason to walk somewhere they'd never go, and a tiny reward when they get there, and they'll cross a whole city for it.
 
-Meadow keeps that and changes the reward. Instead of a logbook, there's a song someone chose for that spot, sometimes with a note about why.
+Meadow runs on the same feeling. A question mark appears on your map. You don't know what's under it. It could be a song you've loved for ten years. It could be something in a language you don't speak that becomes your favourite song this month. The only way to know is to go.
 
-## How is Meadow different from Geocaching?
+## Your treasure is a song, and a person
 
-**Nothing to hide.** Planting a song takes a few seconds and happens wherever you're standing. No container, no permission from a landowner.
+In Meadow, you open the cache and find a song someone chose for that exact spot, usually with a note about why.
 
-**You can't cheat from home.** A Geocaching listing tells you a lot before you leave. In Meadow, a seed is a question mark until you're within 50 m. The app doesn't download the song to your phone before then.
+That changes everything. A logbook tells you who was there. A song tells you how they *felt* there.
 
-**The map changes.** During the beta a seed lasts 30 days, so a walk you did last month might have different songs on it now.
+## What makes it different
 
-**It's smaller.** Geocaching has a huge worldwide community. Meadow is in beta, and most seeds are in downtown Toronto. Elsewhere you'll probably be the first.
+**Planting takes seconds.** No container, no permission, no hiking boots. You stand somewhere, pick a song, and it's there.
 
-## What carries over from Geocaching?
+**No peeking from home.** Until you're within 50 m, a seed is just a question mark. The app doesn't even download the song to your phone. You really do have to go.
 
-The feeling of arriving. Some of the best seeds I've found are in places I'd walked past a hundred times. [REPLACE WITH REAL MOMENT: a specific spot and the song that was there]
+**The map keeps changing.** During the beta, a seed lasts 30 days. The walk you did last month might be hiding completely different songs today.
 
-There's a seed compass too, which points toward the nearest seed you haven't collected. Like a cache hint, it gets you close without giving the spot away.
+**The seed compass.** When nothing's nearby, the compass points toward the nearest song you haven't collected, with a rough distance. Close enough to chase, never the exact spot.
 
-## Questions people ask
+## It's small, and that's exciting
 
-**Do I need to be outdoors?** You need to physically get within 50 m, so yes, mostly.
+Geocaching has millions of caches around the world. Meadow is in beta, and most of its songs are in downtown Toronto.
 
-**Is Meadow free?** During the beta there's nothing to buy, and collecting songs is always free.
+So outside Toronto, you're not joining a map. You're *drawing* one. Every song you plant is the first thing the next person in your neighbourhood will find.
 
-**Does it work outside Toronto?** It works anywhere with an iPhone. The map is just empty in most places for now.
+Go hide something worth finding.
