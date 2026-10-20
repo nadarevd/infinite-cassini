@@ -83,7 +83,7 @@ struct RootView: View {
 
 extension RootView {
     #if DEBUG
-    static let showsMarkerGallery = Autopilot.scene == .markers
+    static let showsMarkerGallery = Autopilot.scene == .markers || Autopilot.scene == .nameplates
     static let showsPlusCelebration = Autopilot.scene == .plusCelebration
     #else
     static let showsPlusCelebration = false
@@ -92,7 +92,7 @@ extension RootView {
 
     @ViewBuilder fileprivate var markerGallery: some View {
         #if DEBUG
-        MarkerGallery()
+        if Autopilot.scene == .nameplates { NameplateGallery() } else { MarkerGallery() }
         #endif
     }
 
@@ -284,7 +284,7 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .quests, .compass, .plusCelebration: break
+        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .nameplates, .quests, .compass, .plusCelebration: break
         case .lifecycle: await LifecycleAutopilot.run(model)
         case .funnel: await FunnelAutopilot.run(model)
         case .collect:

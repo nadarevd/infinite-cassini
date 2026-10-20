@@ -42,6 +42,9 @@ enum Autopilot {
         /// checks against Figma `Meadow/Markers`. `MEADOW_MARKERS_PAGE`
         /// picks materials, states, taper or motion.
         case markers
+        /// Every nameplate, full and compact, animating (`NameplateGallery`).
+        /// `MEADOW_NAMEPLATES_COUNT` limits how many, for frame-rate checks.
+        case nameplates
         /// Explore with the Quests sheet open on a fixed board, for the
         /// Figma comparison. `MEADOW_QUESTS` picks the frame (`QuestsFrame`).
         case quests

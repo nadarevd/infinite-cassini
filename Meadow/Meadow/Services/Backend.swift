@@ -180,6 +180,9 @@ protocol MeadowBackend: AnyObject {
     /// Equips a nameplate you own, or none with nil (`equip_nameplate`).
     /// Refused with MWN01 when not owned or inactive.
     func equipNameplate(_ nameplateID: String?) async throws
+    /// Every active nameplate by sort, with its scene when the server has
+    /// one this build can draw (`nameplate_catalog()`).
+    func nameplateCatalog() async throws -> [NameplateCatalogRow]
     /// Whether a handle is free. Advisory, never a guarantee — somebody can
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.
@@ -307,6 +310,10 @@ extension MeadowBackend {
     }
 
     func equipNameplate(_ nameplateID: String?) async throws {
+        throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
+    }
+
+    func nameplateCatalog() async throws -> [NameplateCatalogRow] {
         throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
     }
 
