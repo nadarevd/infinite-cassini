@@ -37,7 +37,10 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
 - ✅ N5 iPhone screenshots: 2 uploaded (map, paywall), which meets the minimum
 - 🧑 N6 Custom product page art: header/search-results asset (5244x2950 or 3840x1646), screenshots (1206x2622 for 6.3"), optional app previews (886x1920 video). Must show the app in use (2.3.3); no "beta"/TestFlight; prices only if they match.
 ### Owner
-- 🧑 O1 Sign the Paid Apps Agreement + banking + tax (Business). Without it no subscription can be bought, not even in review [2.1b] BLOCKER
+- 🧑 O1 Paid Apps Agreement (BLOCKER, 2.1b: without it nothing can be bought, not even in review). Needs all three:
+  - 🧑 O1a Canada GST/HST form: Business Number + RT0001. Not registered yet → register via CRA Business Registration Online (sole proprietor, GST/HST). Ontario 13% HST. Optional: confirm with an accountant
+  - 🧑 O1b U.S. tax form W-8BEN
+  - 🧑 O1c Banking
 - 🧑 O2 Content Rights: "Yes, contains third-party content" (Apple previews/artwork) and you have the rights through Apple's terms
 - 🧑 O3 Approve tester notes, then "ship 0.3.2"
 - 🧑 O4 Real-device checks (see list in chat)
