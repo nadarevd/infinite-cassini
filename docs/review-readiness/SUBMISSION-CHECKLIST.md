@@ -15,16 +15,16 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
 - ✅ Demo account @appreview is free and sandbox-allowlisted; 7 live seeds within 3 km of Apple Park (until 8–18 Nov)
 
 ## To fix before shipping
-### App (both 0.3.2 and 1.0)
-- ⬜ F1 Location prompt appears on first launch (CLBackgroundActivitySession in LocationService init) [5.1.1] FAIL
-- ⬜ F2 Invite card shows plantasong.com/beta → TestFlight beta page [2.2] FAIL
-- ⬜ F3 "Newer Meadow ready in TestFlight" toast can reach App Review (sandbox) → never in a paidLaunch build [2.2]
-- ⬜ F4 Paywall: "free" leads the price line; put the billed price first [3.1.2]
-- ⬜ F5 Purchase completes but server refuses → app celebrates / swallows errors; show a clear error [2.1]
-- ⬜ F6 Free limits shown ("3 a day · 10 a week") vs server enforcing none before 4 Nov: make the app truthful [2.3.1]
-- ⬜ F7 "Comments on repeat songs are coming soon." string [2.1]
-- ⬜ F8 Code coverage on in Release; turn off and make the audit script fail on __llvm_prf
-- ⬜ F9 Delete stale Meadow/Meadow.entitlements at the project root
+### App (both 0.3.2 and 1.0): fixed on build/0.3.2-review (merge c6a3041), release/1.0 rebased; final verification running
+- 🟡 F1 Location prompt appears on first launch (CLBackgroundActivitySession in LocationService init) [5.1.1] FAIL
+- 🟡 F2 Invite card shows plantasong.com/beta → TestFlight beta page [2.2] FAIL
+- 🟡 F3 "Newer Meadow ready in TestFlight" toast can reach App Review (sandbox) → never in a paidLaunch build [2.2]
+- 🟡 F4 Paywall: "free" leads the price line; put the billed price first [3.1.2]
+- 🟡 F5 Purchase completes but server refuses → app celebrates / swallows errors; show a clear error [2.1]
+- 🟡 F6 Free limits shown ("3 a day · 10 a week") vs server enforcing none before 4 Nov: make the app truthful [2.3.1]
+- 🟡 F7 "Comments on repeat songs are coming soon." string [2.1]
+- 🟡 F8 Code coverage on in Release; turn off and make the audit script fail on __llvm_prf
+- 🟡 F9 Delete stale Meadow/Meadow.entitlements at the project root
 ### Website (deploys with main; the reviewer opens these)
 - ✅ W1 /terms, /privacy: no "public beta, nothing to buy", no "Meadow+ not available" [2.3, 3.1.2]
 - ✅ W2 /pricing, FAQ, hero, footer, JSON-LD: nothing that contradicts a paid App Store app; stay true before and after release
