@@ -1,6 +1,6 @@
 # Quest rewards: what the server must change
 
-Status: owner decision needed. Nothing here is applied to sheepjet; the app side is done (lane Z).
+Status: option A is done. Server: sheepjet migration 049_quest_levels_earned_only.sql (branch review/backend-security, commit a7a230e), not yet applied to any database or tested. App: `QuestLevels.skinSlots` and `skinBySlot` mirror it in this branch. Ship order still applies: apply 049 before the app build goes out.
 
 ## The problem
 Migration 030's `quest_skin_slots` maps four level rewards to skins that the catalogue (`Meadow/Meadow/Design/Marker/MarkerSkins.json`) lists as Meadow+ skins (`availability: purchasable`, "Part of Meadow+"):
@@ -25,7 +25,7 @@ Two issues follow.
 - `QuestLevels.skinBySlot` still mirrors the server's mapping on purpose (comment: "change one, change both"), so it changes with the server.
 
 ## Server change (owner picks one)
-### Option A (recommended): give earned skins at those levels
+### Option A (chosen, done): give earned skins at those levels
 The earned pool has five skins (frosted-glass, iridescent, eldertree, sparkle, cherry-blossom), so eight distinct earned level skins do not exist yet. Workable mapping without new art:
 - level-3, level-8, level-18, level-25: no skin (XP only); delete those rows from `quest_skin_slots`. (eldertree could fill level-18 as a rare, but it is already the plant-25 milestone's reward.)
 - keep 12 frosted-glass, 35 iridescent, 45 sparkle, 50 cherry-blossom; set level-45's tier to `epic`
@@ -40,3 +40,7 @@ Make the four skins `earned` for anyone who reaches the level (server writes the
 - Existing users who already hold a `level-3/8/18/25` slot row: leave the rows (history) but make sure `my_progress()` does not report a skin they cannot see, or grant a replacement earned skin.
 - Weekly skin quests: `claim_quest` already grants a slot once; confirm it returns no `new_skins` on repeat claims so the celebration does not show one.
 - Ship order: server migration first, then the app build whose `skinBySlot` matches it.
+
+## What option A changed (done)
+- Server 049: levels 3, 8, 18 and 25 keep their `quest_skin_slots` rows (old rewards reference them) with `skin_id` null; a BEFORE INSERT trigger on `quest_skin_rewards` skips a slot that names no skin, so `claim_quest` answers no `new_skins` for those levels. Level 45 is `epic`. Nobody loses a skin: rewards granted earlier keep their skin and stay in `my_progress()`, and `user_marker_skins` is untouched. Test: `sql-tests/049_quest_levels_earned_only_checks.sql` (not yet run).
+- App: `skinSlots` is [12, 35, 45, 50], `skinBySlot` drops the four Meadow+ skins, the tests check every slot gives an earned skin, level 3 gives XP only and level 12 still gives Frosted Glass. The debug fixture no longer shows level 3 or 8 rewards.

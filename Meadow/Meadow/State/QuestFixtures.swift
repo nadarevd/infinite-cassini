@@ -48,9 +48,8 @@ enum QuestFixtures {
 
     private static func filled(_ now: Date) -> QuestBoard {
         let progress = QuestProgress(xp: QuestLevels.totalXP(toReach: 23) + 480, questsDone: 41, weekStreak: 6,
-                                     skins: [.init(slot: "level-3", tier: .rare),
-                                             .init(slot: "level-8", tier: .rare),
-                                             .init(slot: "level-12", tier: .rare)],
+                                     skins: [.init(slot: "level-12", tier: .rare),
+                                             .init(slot: "quest-walk-2000", tier: .rare)],
                                      recentClaims: completed(now))
         return QuestBoard(quests: filledQuests(now), progress: progress, grantsRewards: true, syncedAt: now)
     }

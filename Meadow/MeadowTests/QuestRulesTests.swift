@@ -78,23 +78,23 @@ final class QuestRulesTests: XCTestCase {
     }
 
     func testSkinSlots() {
-        check(QuestLevels.skinSlots.keys.sorted() == [3, 8, 12, 18, 25, 35, 45, 50],
-              "skin slots at 3, 8, 12, 18, 25, 35, 45, 50")
+        check(QuestLevels.skinSlots.keys.sorted() == [12, 35, 45, 50],
+              "skin slots at 12, 35, 45, 50")
     }
 
     // MARK: - Daily pick and resets
 
     /// Every slot names a skin the bundled catalogue draws, the levels each a
-    /// different one, the quest slots only earned ones: 030's table.
+    /// different one, every slot only earned ones: 049's table.
     func testSkinSlotsMapToSkins() {
         let catalogue = Dictionary(uniqueKeysWithValues: MarkerSkinCatalog.bundled.skins.map { ($0.id, $0) })
         let levelSlots = QuestLevels.skinSlots.keys.map { "level-\($0)" }
         let questSlots = (QuestFactory.dailyPool + QuestFactory.weekly + QuestFactory.milestones).compactMap { $0.skinTier == nil ? nil : "quest-\($0.id)" }
         check(Set(QuestLevels.skinBySlot.keys) == Set(levelSlots + questSlots), "every reward slot is mapped")
         check(QuestLevels.skinBySlot.values.allSatisfy { catalogue[$0] != nil }, "every mapped skin is in the catalogue")
-        check(Set(levelSlots.compactMap { QuestLevels.skinBySlot[$0] }).count == 8, "each level gives a different skin")
-        check(questSlots.allSatisfy { catalogue[QuestLevels.skinBySlot[$0]!]?.availability == .earned },
-              "quest slots give earned skins only")
+        check(Set(levelSlots.compactMap { QuestLevels.skinBySlot[$0] }).count == 4, "each level gives a different skin")
+        check((levelSlots + questSlots).allSatisfy { catalogue[QuestLevels.skinBySlot[$0]!]?.availability == .earned },
+              "every slot gives an earned skin")
         for (level, tier) in QuestLevels.skinSlots {
             let skin = QuestLevels.skinBySlot["level-\(level)"].flatMap { catalogue[$0] }
             check(skin?.rarity.rawValue == tier.rawValue, "level \(level)'s tier is its skin's rarity")
@@ -180,8 +180,14 @@ final class QuestRulesTests: XCTestCase {
         ledger.entries = [.init(questID: "seed", period: .distantPast, xp: 200, claimedAt: monday)]
         let claim = try ledger.claim("plant-3", activity: activity(plants: 3, at: monday), now: monday)
         check(claim.previousLevel == 2 && claim.level == 3, "260 XP is level 3")
-        check(claim.newSkins == [SkinReward(slot: "level-3", tier: .rare, skinID: "brushed-silver")],
-              "level 3 grants a Common slot, Brushed Silver")
+        check(claim.newSkins.isEmpty, "level 3 gives XP only, no skin")
+
+        var later = QuestLedger()
+        later.entries = [.init(questID: "seed", period: .distantPast, xp: QuestLevels.totalXP(toReach: 12) - 60, claimedAt: monday)]
+        let twelve = try later.claim("plant-3", activity: activity(plants: 3, at: monday), now: monday)
+        check(twelve.level == 12, "60 XP more is level 12")
+        check(twelve.newSkins == [SkinReward(slot: "level-12", tier: .rare, skinID: "frosted-glass")],
+              "level 12 grants Frosted Glass")
         check(claim.newTier == nil, "no badge until 5")
     }
 
