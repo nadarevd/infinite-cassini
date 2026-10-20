@@ -21,6 +21,7 @@
     "glassy-liquid": "^0.1.0",
     "leaflet": "^1.9.4",
     "maplibre-gl": "^6.9.0",
+    "marked": "^16.4.2",
     "nuxt": "^4.0.0",
     "pinia": "^4.0.3",
     "vue": "^3.5.0",

@@ -4,6 +4,7 @@ description: "Three ways to share music with other people. Which one fits depend
 topic: Comparisons
 published: 2026-10-20
 updated: 2026-10-20
+cover: /images/og-meadow.jpg
 status: draft
 ---
 

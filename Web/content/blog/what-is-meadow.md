@@ -4,6 +4,8 @@ description: "Meadow is an iPhone app for leaving songs in real places. You walk
 topic: Guides
 published: 2026-10-20
 updated: 2026-10-20
+featured: true
+cover: /images/meadow-landscape.jpg
 status: draft
 ---
 

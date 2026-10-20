@@ -12,6 +12,7 @@ const links = [
   { label: 'How does it work?', to: '/product' },
   { label: 'Pricing', to: '/pricing' },
   { label: 'Resources', to: '/resources' },
+  { label: 'Blog', to: '/blog' },
   { label: 'Team', to: '/team' },
   { label: 'Try it out now', to: CTA_URL, external: true },
 ]

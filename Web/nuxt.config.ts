@@ -34,6 +34,9 @@ export default defineNuxtConfig({
       // Meadow's PostgREST, which /beta posts its two counts to
       // (`log_beta_visit`, sheepjet 037). Override with NUXT_PUBLIC_MEADOW_API.
       meadowApi: 'https://meadow-api.sheepjet.net',
+      // Journal posts with `status: draft` render everywhere but the production
+      // deployment, so a Vercel preview can be read before a post goes live.
+      showDrafts: process.env.VERCEL_ENV !== 'production',
     },
   },
 

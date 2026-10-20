@@ -4,6 +4,7 @@ description: "Meadow keeps the best part of Geocaching, the walk to a hidden spo
 topic: Comparisons
 published: 2026-10-20
 updated: 2026-10-20
+cover: /images/meadow-map.jpg
 status: draft
 ---
 

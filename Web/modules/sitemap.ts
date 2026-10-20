@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineNuxtModule } from '@nuxt/kit'
 import type { NuxtPage } from '@nuxt/schema'
+import { isPublished, parsePost } from '../shared/utils/blog'
 import { NOINDEX_PATHS, SITE_URL } from '../shared/utils/site'
 
 /**
@@ -105,6 +106,13 @@ export default defineNuxtModule({
           const lastmod = fullHistory && page.file ? git(['log', '-1', '--format=%cs', '--', page.file], cwd) : ''
           return lastmod ? { path: page.path, lastmod } : { path: page.path }
         })
+      // Journal posts are one dynamic route, so list the published ones by hand,
+      // dated by their own `updated` line rather than git.
+      const blogDir = join(cwd, 'content/blog')
+      for (const file of readdirSync(blogDir).filter(f => f.endsWith('.md'))) {
+        const { meta } = parsePost(file.replace(/\.md$/, ''), readFileSync(join(blogDir, file), 'utf8'))
+        if (isPublished(meta)) entries.push({ path: `/blog/${meta.slug}`, lastmod: meta.updated })
+      }
       mkdirSync(outDir, { recursive: true })
       writeFileSync(join(outDir, 'sitemap.xml'), sitemapXml(entries))
       writeFileSync(join(outDir, 'robots.txt'), robotsTxt())

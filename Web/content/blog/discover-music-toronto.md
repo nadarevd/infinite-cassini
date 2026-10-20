@@ -4,6 +4,7 @@ description: "Record shops, free shows, radio and songs left at street corners. 
 topic: Toronto
 published: 2026-10-20
 updated: 2026-10-20
+cover: /images/globe-poster.jpg
 status: draft
 ---
 
