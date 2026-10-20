@@ -41,7 +41,7 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
   - ✅ O1a Canada GST/HST form: CRA registration done 2026-10-20 (BN 779079649, RT0001, annual). Enter both in the Apple form, Certify & Submit
   - ✅ O1b U.S. tax form W-8BEN
   - ✅ O1c Banking
-  - 🧑 O1d Compliance: "Part XX of the Income Tax Act" (Canada platform reporting) shows Missing Info → Add Info
+  - ✅ O1d Compliance: Part XX of the Income Tax Act, Active 2026-10-20 (no personal services)
 - 🧑 O2 Content Rights: "Yes, contains third-party content" (Apple previews/artwork) and you have the rights through Apple's terms
 - 🧑 O3 Approve tester notes, then "ship 0.3.2"
 - 🧑 O4 Real-device checks (see list in chat)
