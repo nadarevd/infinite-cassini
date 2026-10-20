@@ -1,24 +1,22 @@
-Meadow 0.3.1
+Meadow 0.3.2
 
-Meadow+ arrives around 31 October. The date may move if Apple's review takes longer, and we'll let you know. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it, so as a beta tester you're a Founding member and nothing changes for you.
+Meadow+ goes on sale on 4 November. Everyone who joins before then keeps Meadow+ for as long as Meadow offers it, so as a beta tester you're a Founding member and nothing changes for you.
 
 New
-- Founding members now get Month, 6 month and Year walking stats.
-- Export your garden to an Apple Music playlist.
-- Gold, Brushed Silver, Polished Chrome and Liquid Glass marker skins for Founding and Meadow+ members.
-- Invite friends from Settings with your own link.
-- A new welcome and tour when you first open Meadow.
-- Sign up asks how you heard about Meadow. You can skip it.
+- Safer Meadow: words Meadow doesn't allow are caught before you post, and blocking someone now hides you from them in search, follow lists and on your profile.
+- Clearer Meadow+ prices and terms everywhere Meadow+ is offered.
 
 Fixed
-- Clearer Meadow+ screens in Settings, with your Founding member number.
-- Restoring purchases and cancelling a purchase behave properly.
-- Many smaller fixes to planting, the map and notifications.
+- Screens that could spin forever without a connection now show a message and a Try Again button.
+- Videos in posts play.
+- Layouts at the largest text sizes, on the map, garden, feed and Meadow+ sheets.
+- Quest rewards say what you actually get. Levels 3, 8, 18 and 25 now give XP; the Meadow+ skins stay with Meadow+.
+- The usage data setting says plainly what it shares.
 
 Please try
-- Your stats with the new Month, 6 month and Year ranges.
-- Exporting your garden to Apple Music.
-- Wearing one of the new marker skins.
+- Using Meadow with a weak or no connection.
+- Posting a video and playing it back.
+- Blocking and unblocking someone.
 
 Please don't buy Meadow+ in TestFlight. Test purchases don't count, and you already have it.
 
