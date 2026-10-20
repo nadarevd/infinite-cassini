@@ -7,11 +7,14 @@ enum QuestCelebration: Identifiable, Hashable {
     case levelUp(level: Int, xpToNext: Int, skins: [SkinReward])
     /// Replaces the level-up when the level also earns a badge tier.
     case tierUp(RankTier, level: Int)
+    /// A claim that granted a fantasy nameplate and no level.
+    case nameplate(String)
 
     var id: String {
         switch self {
         case .levelUp(let level, _, _): "level-\(level)"
         case .tierUp(let tier, _): "tier-\(tier.rawValue)"
+        case .nameplate(let id): "nameplate-\(id)"
         }
     }
 }
@@ -56,6 +59,9 @@ final class QuestCenter {
     var celebration: QuestCelebration?
     /// The quest whose claim opened `celebration`, shown with its mission art.
     private(set) var celebratedQuest: Quest?
+    /// Fantasy nameplates the last claim granted, revealed with its
+    /// celebration (or as one of their own when it crossed no level).
+    private(set) var revealedNameplates: [String] = []
     var toast: QuestToast?
     /// Set by a toast tap: the sheet scrolls to this quest once it opens.
     var scrollTarget: String?
@@ -138,7 +144,19 @@ final class QuestCenter {
         }
     }
 
+    /// Reveals nameplates a claim granted (found by diffing `my_nameplates()`,
+    /// since claim_quest does not name them).
+    func reveal(nameplates ids: [String], from quest: Quest) {
+        guard !ids.isEmpty else { return }
+        revealedNameplates = ids
+        if celebration == nil {
+            celebratedQuest = board?.quests.first { $0.id == quest.id } ?? quest
+            celebration = .nameplate(ids[0])
+        }
+    }
+
     private func fold(_ result: QuestClaim, into id: String) {
+        revealedNameplates = []
         guard var board else { return }
         if let index = board.quests.firstIndex(where: { $0.id == id }) {
             board.quests[index].claimedAt = board.quests[index].claimedAt ?? .now
@@ -177,6 +195,7 @@ final class QuestCenter {
         claimedThisOpen = []
         celebration = nil
         celebratedQuest = nil
+        revealedNameplates = []
         toast = nil
         announced = []
         UserDefaults.standard.removeObject(forKey: Self.announcedKey)

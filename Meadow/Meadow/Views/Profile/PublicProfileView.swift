@@ -200,6 +200,7 @@ struct ProfileHeaderView<Accessory: View>: View {
     /// twice per scroll.
     var onCollapsedChange: (Bool) -> Void = { _ in }
     @ViewBuilder var accessory: () -> Accessory
+    @Environment(AppModel.self) private var model
 
     @ViewBuilder
     private var banner: some View {
@@ -288,6 +289,17 @@ struct ProfileHeaderView<Accessory: View>: View {
 
                 ProfileMetaRow(profile: profile)
                     .padding(.top, 8)
+
+                // Their nameplate, under who they are; nothing when they wear none.
+                if let plate = profile.nameplateID {
+                    NameplateView(nameplateID: plate, name: profile.displayName,
+                                  subtitle: model.nameplates.definition(plate)?.name,
+                                  avatar: AvatarView(profile: profile, size: 31), size: .full)
+                        .padding(.top, 10)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(model.nameplates.definition(plate).map { "Nameplate, \($0.name)" }
+                                            ?? "Nameplate")
+                }
 
                 ProfileStatsRow(profile: profile,
                                 onFollowers: onFollowers,

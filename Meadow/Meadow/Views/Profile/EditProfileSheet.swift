@@ -128,6 +128,13 @@ struct EditProfileSheet: View {
                     } label: {
                         LabeledContent("Seed marker", value: model.me?.markerSkin.definition.name ?? "")
                     }
+                    // Equips at once through `equip_nameplate`, not on Save.
+                    NavigationLink {
+                        NameplatePicker()
+                    } label: {
+                        LabeledContent("Nameplate",
+                                       value: model.nameplates.definition(model.me?.nameplateID)?.name ?? "None")
+                    }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
