@@ -284,9 +284,9 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         let monthly = try XCTUnwrap(store.offer(for: .monthly))
         XCTAssertEqual(yearly.copy.trialDays, 7)
         XCTAssertEqual(yearly.copy.trialTag, "1 week free")
-        XCTAssertEqual(yearly.copy.button, "Try free for 1 week")
-        XCTAssertEqual(yearly.copy.barLine, "1 week free, then $35.99 a year")
-        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Meadow+ Yearly. Free for 1 week, then $35.99 a year, charged when the trial ends."))
+        XCTAssertEqual(yearly.copy.button, "Start 1-week free trial")
+        XCTAssertEqual(yearly.copy.barLine, "$35.99 a year after a 1-week free trial")
+        XCTAssertTrue(yearly.copy.disclosure.hasPrefix("Meadow+ Yearly. $35.99 a year after a 1-week free trial, charged when the trial ends."))
         XCTAssertNil(monthly.copy.trialDays)
         XCTAssertEqual(monthly.copy.button, "Subscribe for $4.99 a month")
         XCTAssertNil(monthly.copy.trialTag)
@@ -398,10 +398,21 @@ final class PurchaseFlowCopyTests: XCTestCase {
     func testYearlyTrialCopyMatchesConfig() {
         let copy = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
         XCTAssertEqual(copy.trialTag, "1 week free")
-        XCTAssertEqual(copy.button, "Try free for 1 week")
-        XCTAssertEqual(copy.barLine, "1 week free, then $35.99 a year")
+        XCTAssertEqual(copy.button, "Start 1-week free trial")
+        XCTAssertEqual(copy.barLine, "$35.99 a year after a 1-week free trial")
         XCTAssertEqual(copy.disclosure,
-                       "Meadow+ Yearly. Free for 1 week, then $35.99 a year, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
+                       "Meadow+ Yearly. $35.99 a year after a 1-week free trial, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
+    }
+
+    /// 3.1.2: the billed price leads; "free" never opens a price line or button.
+    func testBilledPriceLeadsAndCopyRules() {
+        let copy = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
+        XCTAssertTrue(copy.barLine.hasPrefix("$35.99"))
+        for line in [copy.button, copy.barLine, copy.disclosure] {
+            XCTAssertFalse(line.lowercased().hasPrefix("free"), line)
+            XCTAssertFalse(line.contains("\u{2014}"), "no em dashes: \(line)")
+            XCTAssertFalse(line.lowercased().contains("forever"), line)
+        }
     }
 
     func testIneligibleAndMonthlyShowNoFreeWording() {

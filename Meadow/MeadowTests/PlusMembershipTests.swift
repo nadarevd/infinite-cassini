@@ -156,10 +156,10 @@ final class PlusMembershipTests: XCTestCase {
 
     func testTrialCopyNamesPriceTermsAndRenewal() {
         let yearly = PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7)
-        XCTAssertEqual(yearly.button, "Try free for 1 week")
+        XCTAssertEqual(yearly.button, "Start 1-week free trial")
         XCTAssertEqual(yearly.trialTag, "1 week free")
         XCTAssertEqual(yearly.disclosure,
-                       "Meadow+ Yearly. Free for 1 week, then $35.99 a year, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
+                       "Meadow+ Yearly. $35.99 a year after a 1-week free trial, charged when the trial ends. Renews automatically every year until you cancel. Cancel at least 24 hours before it renews in Settings › Apple Account › Subscriptions.")
     }
 
     /// Schedule 2 on one line: title, length, price billed, auto-renewal,
@@ -237,9 +237,9 @@ final class PlusMembershipTests: XCTestCase {
 
     func testPinnedBarLineFollowsTheOffer() {
         XCTAssertEqual(PlusOfferCopy(price: "$35.99", period: .year, trialDays: 7).barLine,
-                       "1 week free, then $35.99 a year")
+                       "$35.99 a year after a 1-week free trial")
         XCTAssertEqual(PlusOfferCopy(price: "$35.99", period: .year, trialDays: 3).barLine,
-                       "3 days free, then $35.99 a year")
+                       "$35.99 a year after a 3-day free trial")
         XCTAssertEqual(PlusOfferCopy(price: "$4.99", period: .month, trialDays: nil).barLine, "$4.99 a month")
     }
 
