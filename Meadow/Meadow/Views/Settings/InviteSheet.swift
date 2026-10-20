@@ -143,7 +143,7 @@ struct InviteCard<Artwork: View>: View {
     }
 
     private var footnote: String {
-        let site = APIConfig.webURL.replacingOccurrences(of: "https://", with: "") + "/beta"
+        let site = APIConfig.webURL.replacingOccurrences(of: "https://", with: "")
         return name.isEmpty ? site : "\(name) · \(site)"
     }
 }
