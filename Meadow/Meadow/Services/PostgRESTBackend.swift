@@ -284,7 +284,8 @@ final class PostgRESTBackend: MeadowBackend {
         }
     }
 
-    private struct ProfileRow: Codable {
+    /// Internal so `NameplateDecodingTests` can decode a row as the backend does.
+    struct ProfileRow: Codable {
         var id: UUID
         var handle: String
         var display_name: String
@@ -310,6 +311,8 @@ final class PostgRESTBackend: MeadowBackend {
         /// Meadow+ (042): null when free or hidden; `quest_badge_tier`
         /// follows it, except on your own row.
         var badge_kind: String?
+        /// Nameplates (1.0): null for none, absent on an older server.
+        var nameplate_id: String?
 
         func asProfile() -> UserProfile {
             var profile = UserProfile(
@@ -335,6 +338,7 @@ final class PostgRESTBackend: MeadowBackend {
             profile.questLevel = quest_level
             profile.questBadge = quest_badge_tier.flatMap(RankTier.init(rawValue:))
             profile.plusBadge = badge_kind.flatMap(PlusBadgeKind.init(rawValue:))
+            profile.nameplateID = nameplate_id.flatMap { $0.isEmpty ? nil : $0 }
             return profile
         }
     }

@@ -41,6 +41,10 @@ struct UserProfile: Identifiable, Codable, Hashable {
     /// The server's `badge_kind` (Meadow+ or Founding), nil for free
     /// accounts and for members who hide their badges.
     var plusBadge: PlusBadgeKind?
+    /// The equipped nameplate (`profiles.nameplate_id`), nil for the plain
+    /// row and from a server without nameplates. Equipped through
+    /// `equip_nameplate`, never the profile patch.
+    var nameplateID: String?
 
     // Social counters.
     var followerCount: Int = 0
@@ -84,6 +88,7 @@ struct UserProfile: Identifiable, Codable, Hashable {
         questLevel      = value(.questLevel, nil)
         questBadge      = value(.questBadge, nil)
         plusBadge       = value(.plusBadge, nil)
+        nameplateID     = value(.nameplateID, nil)
         followerCount   = value(.followerCount, 0)
         followingCount  = value(.followingCount, 0)
         seedsPlanted    = value(.seedsPlanted, 0)
