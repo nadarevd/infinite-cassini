@@ -142,11 +142,12 @@ const sections: LegalSection[] = [
 
     <template #meadow-plus>
       <p>
-        Meadow+ is a planned subscription. It is not on sale and not switched
-        on in the app during the beta. We have not set its price or final
-        features. If it goes on sale, it will be sold and billed by Apple
-        through the App Store, under Apple's terms, and we will publish the
-        details before it does.
+        Meadow+ is an optional subscription, sold and billed by Apple through
+        the App Store under Apple's terms. It costs $4.99 a month, or $35.99 a
+        year with a one-week free trial, and goes on sale at paid launch on
+        4 November 2026. It renews automatically until you cancel, which you
+        can do at least 24 hours before it renews in Settings, Apple Account,
+        Subscriptions.
       </p>
 
       <h3>The early tester promise</h3>
