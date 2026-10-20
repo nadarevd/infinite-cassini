@@ -39,7 +39,7 @@ enum BetaMode {
 
     /// The single switch. Flip it in the build that ships paid launch, after
     /// App Store Connect has the products (see docs/SHIPPING.md, "Selling").
-    static let paidLaunch = false
+    static let paidLaunch = true
 
     /// Whether the app may show, sell or mention a subscription.
     static var sellsSubscription: Bool { paidLaunch }
