@@ -1,22 +1,13 @@
-Meadow 0.3.2
+Meadow 0.3.3
 
 Meadow+ goes on sale on 4 November. Everyone who joins before then keeps Meadow+ for as long as Meadow offers it, so as a beta tester you're a Founding member and nothing changes for you.
 
-New
-- Safer Meadow: words Meadow doesn't allow are caught before you post, and blocking someone now hides you from them in search, follow lists and on your profile.
-- Clearer Meadow+ prices and terms everywhere Meadow+ is offered.
-
 Fixed
-- Screens that could spin forever without a connection now show a message and a Try Again button.
-- Videos in posts play.
-- Layouts at the largest text sizes, on the map, garden, feed and Meadow+ sheets.
-- Quest rewards say what you actually get. Levels 3, 8, 18 and 25 now give XP; the Meadow+ skins stay with Meadow+.
-- The usage data setting says plainly what it shares.
+- Videos in posts: a video now shows up right away as an attachment, with a progress bar while it uploads and an X to cancel. Uploads are much faster.
+- If an attachment fails, you can retry or remove it, and a post never goes out with a missing video.
 
 Please try
-- Using Meadow with a weak or no connection.
-- Posting a video and playing it back.
-- Blocking and unblocking someone.
+- Posting a video of up to a minute, and cancelling one halfway.
 
 Please don't buy Meadow+ in TestFlight. Test purchases don't count, and you already have it.
 
