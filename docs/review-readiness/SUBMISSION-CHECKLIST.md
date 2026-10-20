@@ -35,7 +35,7 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
 - ✅ N3 Description: mark playlist export as Meadow+, add subscription terms + Terms of Use (EULA) and Privacy links [2.3.2, 3.1.2]
 - ✅ N4 Support URL → https://www.plantasong.com/resources
 - ✅ N5 iPhone screenshots: 2 uploaded (map, paywall), which meets the minimum
-- 🧑 N6 Better screenshots: 3 or 4 from your phone with real seeds, artwork and posts (seed card, garden, feed, profile); the demo world lacks artwork
+- 🧑 N6 Custom product page art: header/search-results asset (5244x2950 or 3840x1646), screenshots (1206x2622 for 6.3"), optional app previews (886x1920 video). Must show the app in use (2.3.3); no "beta"/TestFlight; prices only if they match.
 ### Owner
 - 🧑 O1 Sign the Paid Apps Agreement + banking + tax (Business). Without it no subscription can be bought, not even in review [2.1b] BLOCKER
 - 🧑 O2 Content Rights: "Yes, contains third-party content" (Apple previews/artwork) and you have the rights through Apple's terms
