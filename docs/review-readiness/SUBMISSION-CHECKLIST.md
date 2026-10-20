@@ -43,7 +43,7 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
   - ✅ O1c Banking
   - ✅ O1d Compliance: Part XX of the Income Tax Act, Active 2026-10-20 (no personal services)
 - ✅ O2 Content Rights: "Yes, this app has the necessary rights to its third-party content" (2026-10-20)
-- 🧑 O3 Approve tester notes, then "ship 0.3.2"
+- ✅ O3 Tester notes approved; 0.3.2 shipped (main a84ad77, 2026-10-20); website live with the new terms/privacy/pricing, /meadow-plus-beta redirects
 - 🧑 O4 Real-device checks (see list in chat)
 - 🧑 O5 Archive release/1.0, run audit `--store --archive`, confirm aps-environment = production in the IPA, attach both subscriptions, Add for Review
 - 🧑 O6 Keep latest_app_version ≤ 1.0 while 1.0 is in review
