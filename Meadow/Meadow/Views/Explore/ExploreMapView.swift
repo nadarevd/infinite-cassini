@@ -70,10 +70,9 @@ struct ExploreMapView: View {
     /// A seed only playing in the pill is not selected: tapping the map collapses
     /// the card to the pill, and that is what shrinks its marker back.
     private func isSelected(_ cluster: SeedCluster) -> Bool {
-        if cluster.id == selectedCluster?.id { return true }
-        if cluster.isSingle, cluster.representative.id == mysterySeed?.id { return true }
-        guard model.seedPlayer.detent > .pill, let open = model.seedPlayer.seed?.id else { return false }
-        return cluster.isSingle && cluster.representative.id == open
+        cluster.isSelected(openStackID: selectedCluster?.id,
+                           mysterySeedID: mysterySeed?.id,
+                           playerSeedID: model.seedPlayer.detent > .pill ? model.seedPlayer.seed?.id : nil)
     }
 
     var body: some View {
