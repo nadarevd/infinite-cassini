@@ -29,7 +29,7 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 ### A · Hidden features (2.5.19)
 - ✅ A1 Inventory every flag, dev tool, mock, autopilot and remote switch in the Release binary
 - ✅ A2 Dev-only code compiled out of Release (`#if DEBUG`), not runtime-off
-- 🧑 A3 Decided: the build sent to App Review is the paid-launch build (paidLaunch = true, both subscriptions attached, "Manually release this version", release about 31 Oct). TestFlight builds stay false. Owner flips the switch and runs `audit-release-binary.sh --store --archive`
+- ✅ A3 Decided: the build sent to App Review is the paid-launch build (paidLaunch = true, both subscriptions attached, "Manually release this version", release about 31 Oct). TestFlight builds stay false. Owner flips the switch and runs `audit-release-binary.sh --store --archive`
 - 🧑 A8 Set meadow_paid_launch_date() through a migration before review; make the demo account plus_status 'free' and add it to MEADOW_APPSTORE_SANDBOX_ACCOUNTS
 - ✅ A4 Server-driven switches (e.g. `meadow_paid_launch_date`) documented for review notes, or removed
 - ✅ A5 Meadow/scripts/audit-release-binary.sh (passes on Release; `--store` fails while paidLaunch is false): strings scan of the Release build with a forbidden-symbol list, wired into the release steps
@@ -42,14 +42,14 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - ✅ B5 IAP complete and testable by review (StoreKit config, sandbox path)
 - ⬜ B7 Show Restore/Terms/Privacy above the fold on the mini paywall sheets (optional polish)
 - 🧑 B8 App Store Connect: create the monthly and yearly products in group "Meadow+" named "Meadow+ Monthly"/"Meadow+ Yearly", trial on yearly only, submit them with the build, add EULA and Privacy links to the listing
-- 🧑 B9 Web /terms says Meadow+ "is not on sale"; update it when selling starts (it contradicts the paywall)
+- ✅ B9 Web /terms says Meadow+ "is not on sale"; update it when selling starts (it contradicts the paywall)
 
 ### C · Prompts, onboarding, accounts
 - ✅ C1 No `requestReview` during onboarding or first session; gated on positive moments
 - ✅ C2 Onboarding has no forced permission walls; permission priming uses Apple-compliant copy
 - ✅ C3 Sign in with Apple parity (4.8) and login only where needed
 - ✅ C4 In-app account deletion works end to end (5.1.1v); the confirm button says "Delete account" now, not "Delete forever"
-- 🧑 C5 Confirm production meadow-auth has APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY (a key with Sign in with Apple enabled) and the client id; without them, deletion skips Apple token revocation
+- ✅ C5 Confirm production meadow-auth has APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY (a key with Sign in with Apple enabled) and the client id; without them, deletion skips Apple token revocation
 - 🧑 C6 After release, delete a test Sign in with Apple account and check the log shows apple_revoked: true
 - ✅ C7 Review notes explain why an account is required (→ Lane H)
 
@@ -60,7 +60,7 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - ✅ D4 Permission purpose strings are specific (location, music, notifications)
 - ✅ D5 Privacy policy and App Privacy label draft match the code (label answers in Meadow/docs/review-readiness/app-privacy-label.md)
 - 🧑 D6 Enter the App Privacy label in App Store Connect
-- 🧑 D7 Copy the policy changes into sheepjet auth/src/legal.js (→ Lane G)
+- ✅ D7 Copy the policy changes into sheepjet auth/src/legal.js (→ Lane G)
 - ✅ D8 Make sure the auth request log doesn't keep song search text (→ Lane G)
 - 🧑 D9 Before launch: update the policy's beta wording, set the effective date, resolve the MIN_AGE vs AgeConfirmation note
 - 🧑 D10 Decide whether analytics should be opt-in (currently on by default with an off switch, disclosed)
@@ -69,7 +69,7 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - ✅ E1 Report, block, filter, contact and terms on every UGC surface (details in docs/review-readiness/ugc.md); new slur filter before posting; blocked people are hidden from search, follow lists and profiles
 - ✅ E2 Server (ed49fde, migrations 046–048): people who blocked you can't see your profile; search_profiles RPC hides blocks both ways; old comments view dropped; text filter triggers. Was: blocks must hide profiles both ways, drop the old comments view, server-side text filter (→ Lane G, G11 to G13)
 - ✅ E5 App: people search uses rpc/search_profiles; MWT01 refusals roll back and show the friendly message (24a03f2). Deploy order: the sheepjet backend (ed49fde) must be live before this app build ships
-- 🧑 E3 Confirm MODERATION_EMAIL is set on the server (the 15-minute report digest depends on it)
+- ✅ E3 Confirm MODERATION_EMAIL is set on the server (the 15-minute report digest depends on it)
 - ⬜ E4 Onboarding V3 (dev-only) lets Apple sign-in skip the terms tick; fix before V3 ships
 
 ### F · Devices and robustness
@@ -83,7 +83,7 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - ✅ G2 Input validation, rate limits, brute-force protection
 - ✅ G3 Secrets, headers, TLS, dependency audit
 - ✅ G4 Backups and restore test, migrations safe (restore on a new machine fixed with restore-roles.sql)
-- 🧑 G5 Apply the three privacy-text edits plus the "Meadow+ is not on sale" terms line in auth/src/legal.js (the agent's edit was refused by permissions)
+- ✅ G5 Apply the three privacy-text edits plus the "Meadow+ is not on sale" terms line in auth/src/legal.js (the agent's edit was refused by permissions)
 - 🧑 G7 "Ship" review/backend-security (migration 045 input limits, Apple pre-account-hijack fix, upload type check, security headers), then run the 045 VALIDATE block
 - 🧑 G8 Upgrade better-auth to 1.7 and nodemailer to 10 (open high-severity findings), tested on TestFlight
 - 🧑 G9 Cloudflare: Always Use HTTPS plus HSTS
@@ -111,5 +111,16 @@ Status keys: ⬜ todo · 🟡 in progress · ✅ done (verified) · 🧑 needs t
 - ✅ Z4 Quest reward labels truthful
 - ✅ Z5 Docs list only rewards that exist
 - 🧑 Z6 Real-device checks: largest text on an SE or mini, a Pro Max, iPad sign-in on TestFlight, airplane mode at launch, posting and playing a video against the real server
-- 🧑 Z7 Pick option A (recommended: remove the Meadow+ skins from levels 3, 8, 18 and 25) or B (give them to everyone who reaches the level) in docs/review-readiness/quest-rewards.md; the server migration and the app's QuestLevels.skinBySlot change together
+- ✅ Z7 Pick option A (recommended: remove the Meadow+ skins from levels 3, 8, 18 and 25) or B (give them to everyone who reaches the level) in docs/review-readiness/quest-rewards.md; the server migration and the app's QuestLevels.skinBySlot change together
 - ⬜ Z8 Later: move place lookup off the deprecated geocoder (its own change)
+
+### Status 2026-10-19 (evening)
+- ✅ C5/E3 checked on production: Apple revocation settings and MODERATION_EMAIL set; digest runs every 15 min; sandbox allowlist has 1 account, ALLOW_SANDBOX=false
+- ✅ G5 legal.js privacy + terms (sheepjet a937da2); Web terms match (B9)
+- ✅ Z7 option A: sheepjet 049 + app; 001-049 applied on a throwaway server container, 049/045/046_048 checks pass
+- ✅ A3 decided: paid launch 2026-11-04 (sheepjet 050); review build = branch release/1.0 (paidLaunch true, version 1.0); `--store` audit passes
+- 🟡 B8 App Store Connect: Meadow+ group and Yearly ($35.99, 1-week free trial) created; owner: confirm upfront availability, create Monthly, review screenshots
+- 🧑 D6 App Privacy: add Coarse Location (Analytics), Device ID (App Functionality), Purchase History (App Functionality), then Publish
+- 🧑 EU trader status (Business section, Account Holder)
+- 🧑 Age rating: answer the new social media questions (App Information)
+- 🧑 Ship order: sheepjet review/backend-security (045-050) first, then app main (build/0.3.2-review), then archive release/1.0 to App Store Connect
