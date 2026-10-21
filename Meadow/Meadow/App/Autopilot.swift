@@ -66,6 +66,10 @@ enum Autopilot {
         /// `MEADOW_PLUS_VARIANT` (`member`, `founding`) picks the badge;
         /// `MEADOW_PLUS_AT` freezes it at that many seconds, for frame sheets.
         case plusCelebration = "plus-celebration"
+        /// The navigation bar styles: walks the tabs and opens the create
+        /// button, then flips the style. `MEADOW_NAVBAR_FLIP=1` only flips,
+        /// for a recording over Settings (`MEADOW_SCREEN=settings-bottom`).
+        case navbar
     }
 
     static let plusVariant = ProcessInfo.processInfo.environment["MEADOW_PLUS_VARIANT"]

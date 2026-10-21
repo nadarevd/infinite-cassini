@@ -127,6 +127,8 @@ struct SettingsView: View {
                 Text("Auto-collect grabs any seed you walk within \(Int(GameRules.collectRadius))m of. A session keeps collecting with Meadow closed, for as long as you choose, and uses more battery while on.")
             }
 
+            NavigationBarStyleSection()
+
             if model.quests.board?.grantsRewards == true {
                 Section {
                     Toggle("Show my rank badge", isOn: Binding(

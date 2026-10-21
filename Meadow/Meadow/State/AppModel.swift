@@ -86,6 +86,8 @@ final class AppModel {
         var mapLook: MapLook = .meadow
         /// The wash colour of the `custom` map look.
         var mapTint: MapTint = .sage
+        /// Whether the plant button sits beside the tab bar or inside it.
+        var navigationBarStyle: NavigationBarStyle = .separate
         var autoCollectEnabled = true
         var notificationsEnabled = false
         #if DEBUG
@@ -171,6 +173,7 @@ final class AppModel {
             autoCollectEnabled   = value(.autoCollectEnabled, true)
             mapLook              = value(.mapLook, .meadow)
             mapTint              = value(.mapTint, .sage)
+            navigationBarStyle   = value(.navigationBarStyle, .separate)
             notificationsEnabled = value(.notificationsEnabled, false)
             #if DEBUG
             devPremiumOverride   = value(.devPremiumOverride, false)
@@ -584,6 +587,13 @@ final class AppModel {
         // Under XCTest (the test host and every AppModel a test builds) the
         // app stays on the demo world: no test may reach the real server.
         if Self.isUnderTest { loadedSettings.usesMeadowServer = false }
+        // `MEADOW_NAVBAR=inBar|separate`: either bar, on the demo world, for
+        // screenshots of the tab bar.
+        if let bar = ProcessInfo.processInfo.environment["MEADOW_NAVBAR"].flatMap(NavigationBarStyle.init) {
+            loadedSettings.navigationBarStyle = bar
+            loadedSettings.hasOnboarded = true
+            loadedSettings.usesMeadowServer = false
+        }
         #endif
         settings = loadedSettings
 

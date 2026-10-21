@@ -125,6 +125,10 @@ struct MainTabView: View {
 
     private var selection: AppTab { model.selectedTab }
 
+    private var barStyle: NavigationBarStyle { model.settings.navigationBarStyle }
+
+    private var createTitle: String { selection.writes ? "New post" : "Plant a seed" }
+
     private var showsAccessory: Bool { model.seedPlayer.detent != .hidden && model.hasMusicForPill }
 
     @State private var showPlant = false
@@ -139,6 +143,23 @@ struct MainTabView: View {
             Tab("Garden", image: "leaf", value: AppTab.garden) {
                 GardenView()
             }
+            // The in-bar style: the same create button, as an ordinary bar
+            // item between Garden and Feed, so VoiceOver and the large content
+            // viewer read it in place. The four destinations keep their
+            // positions in this builder either way, so switching styles never
+            // rebuilds a tab's content (the map keeps its camera).
+            if barStyle == .inBar {
+                Tab(value: AppTab.plant) {
+                    Color.clear
+                } label: {
+                    Label {
+                        Text(createTitle)
+                    } icon: {
+                        Image(uiImage: PlantBarIcon.image(writes: selection.writes))
+                    }
+                }
+                .accessibilityLabel(createTitle)
+            }
             Tab("Feed", image: "account-tie-voice", value: AppTab.feed) {
                 FeedView()
             }
@@ -151,13 +172,16 @@ struct MainTabView: View {
             // post from the feed or your own profile. `.search` is the only
             // role iOS 26 renders detached from the bar, and the selection
             // interception below turns it into the right action.
-            Tab(value: AppTab.plant, role: .search) {
-                Color.clear
-            } label: {
-                Label(selection.writes ? "New post" : "Plant a seed",
-                      systemImage: selection.writes ? "square.and.pencil" : "plus")
+            if barStyle == .separate {
+                Tab(value: AppTab.plant, role: .search) {
+                    Color.clear
+                } label: {
+                    Label(createTitle,
+                          systemImage: selection.writes ? "square.and.pencil" : "plus")
+                }
             }
         }
+        .animation(.smooth(duration: 0.35), value: barStyle)
         .tabBarMinimizeBehavior(.onScrollDown)
         // Any screen can start planting (the garden's empty state does) and
         // gets the same allowance check as the create button.
@@ -300,8 +324,39 @@ struct MainTabView: View {
                 await model.equipNameplate(plate)
             }
         case .plant, .search: showPlant = true
+        case .navbar: await runNavbarScene()
         case .pill: await openPillScene()
         case .seed, .expanded: await openSeedScene(page: scene == .expanded)
+        }
+    }
+
+    /// The `navbar` scene: each tab, then the create button, in one style and
+    /// then the other; or only the style flipping, over Settings.
+    private func runNavbarScene() async {
+        func flip() {
+            withAnimation(.smooth(duration: 0.35)) {
+                model.settings.navigationBarStyle = barStyle == .separate ? .inBar : .separate
+            }
+        }
+        if ProcessInfo.processInfo.environment["MEADOW_NAVBAR_FLIP"] != nil {
+            for _ in 0..<4 {
+                try? await Task.sleep(for: .seconds(2.5))
+                flip()
+            }
+            return
+        }
+        for round in 0..<2 {
+            for tab in [AppTab.garden, .feed, .profile, .explore] {
+                try? await Task.sleep(for: .seconds(0.9))
+                tabSelection.wrappedValue = tab
+            }
+            try? await Task.sleep(for: .seconds(0.8))
+            tabSelection.wrappedValue = .plant
+            try? await Task.sleep(for: .seconds(1.6))
+            showPlant = false
+            model.plantLimitCard = nil
+            try? await Task.sleep(for: .seconds(1))
+            if round == 0 { flip() }
         }
     }
 
