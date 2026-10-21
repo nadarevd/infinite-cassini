@@ -35,12 +35,21 @@ struct NotificationList: View {
     @State private var openPost: Activity?
     @State private var openProfile: UUID?
     @State private var showsAll = false
+    /// Groups opened to show their members.
+    @State private var expanded: Set<String> = []
 
     private var inbox: NotificationInbox { model.notifications }
 
-    private var shown: [MeadowNotification] {
-        limit.map { Array(inbox.items.prefix($0)) } ?? inbox.items
+    /// A burst from one person (or milestones landing together) is one line.
+    private var groups: [NotificationGroup] { NotificationGroup.group(inbox.items) }
+
+    private var shownGroups: [NotificationGroup] {
+        let all = groups
+        return limit.map { Array(all.prefix($0)) } ?? all
     }
+
+    /// Every row behind what is on screen, for read-marking.
+    private var shown: [MeadowNotification] { shownGroups.flatMap(\.members) }
 
     var body: some View {
         content
@@ -83,23 +92,41 @@ struct NotificationList: View {
                 description: Text("Likes, comments and pickups on what you plant show up here."))
         } else {
             List {
-                ForEach(shown) { notification in
+                ForEach(shownGroups) { group in
                     Button {
-                        open(notification)
+                        open(group)
                     } label: {
-                        NotificationRowView(notification: notification,
-                                            preview: inbox.subjects.preview(for: notification))
+                        NotificationRowView(notification: group.lead,
+                                            preview: preview(for: group),
+                                            group: group,
+                                            isExpanded: expanded.contains(group.id))
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     // No rule between the title and the first row.
-                    .listRowSeparator(notification.id == shown.first?.id ? .hidden : .automatic, edges: .top)
+                    .listRowSeparator(group.id == shownGroups.first?.id ? .hidden : .automatic, edges: .top)
                     // Nor under the last one, unless "See all" follows it.
-                    .listRowSeparator(notification.id == shown.last?.id && !showsSeeAll ? .hidden : .automatic,
+                    .listRowSeparator(group.id == shownGroups.last?.id && !showsSeeAll && !expanded.contains(group.id)
+                                      ? .hidden : .automatic,
                                       edges: .bottom)
                     .onAppear {
-                        if limit == nil { inbox.loadMoreIfNeeded(currentItem: notification) }
+                        if limit == nil, let last = group.members.last { inbox.loadMoreIfNeeded(currentItem: last) }
+                    }
+
+                    if group.isGrouped, expanded.contains(group.id) {
+                        ForEach(group.members) { notification in
+                            Button {
+                                open(notification)
+                            } label: {
+                                NotificationRowView(notification: notification,
+                                                    preview: inbox.subjects.preview(for: notification))
+                                    .padding(.leading, 24)
+                            }
+                            .buttonStyle(.plain)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                        }
                     }
                 }
 
@@ -147,7 +174,22 @@ struct NotificationList: View {
     }
 
     private var showsSeeAll: Bool {
-        limit != nil && (inbox.items.count > shown.count || !inbox.reachedEnd)
+        limit != nil && (groups.count > shownGroups.count || !inbox.reachedEnd)
+    }
+
+    /// A single row's preview; a group shows its newest member's picture and
+    /// counts in place of a quote.
+    private func preview(for group: NotificationGroup) -> NotificationPreview {
+        var preview = inbox.subjects.preview(for: group.lead)
+        if group.isGrouped { preview.quote = nil }
+        return preview
+    }
+
+    /// A group opens to show what is in it; a single row opens its subject.
+    private func open(_ group: NotificationGroup) {
+        guard group.isGrouped else { return open(group.lead) }
+        Task { await inbox.markRead(group.members) }
+        if expanded.contains(group.id) { expanded.remove(group.id) } else { expanded.insert(group.id) }
     }
 
     /// A row is a way back to the thing it is about.
