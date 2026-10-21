@@ -98,6 +98,9 @@ struct QuestBoard: Hashable, Sendable {
     /// and nothing on it may promise a reward (App Review 2.1).
     var grantsRewards: Bool
     var syncedAt: Date
+    /// "Meet the community" (054): only those with a link, from a server
+    /// that grants rewards. Empty otherwise.
+    var social: [SocialQuest] = []
 
     /// The quest as its row should promise it. A quest's skin slot is granted
     /// once: a weekly quest comes back every Monday, but after the first claim

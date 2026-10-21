@@ -219,3 +219,50 @@ struct CompletedQuestRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// A social quest (054): its art, title and where it goes, then "+10 XP".
+/// Tapping opens the link (the X or Discord app through its universal link
+/// when installed, Safari otherwise); once it has opened, the XP lands.
+struct SocialQuestRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    var quest: SocialQuest
+    var isOpening: Bool
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 14) {
+                QuestProgressRing(family: quest.art, fraction: quest.isDone ? 1 : 0,
+                                  state: quest.isDone ? .claimed : .inProgress)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(quest.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(quest.isDone ? .secondary : .primary)
+                    Text(quest.isDone ? "Done" : quest.detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                QuestReward(primary: "+\(quest.xp) XP", secondary: nil, isMuted: quest.isDone)
+            }
+            .padding(.vertical, 11)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isOpening)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(quest.title), \(quest.isDone ? "done" : quest.detail), reward \(quest.xp) XP")
+        .accessibilityHint(quest.isDone ? "" : "Opens the page")
+        .accessibilityAddTraits(.isLink)
+    }
+
+    private func open() {
+        let quest = quest
+        openURL(quest.url) { accepted in
+            guard accepted, !quest.isDone else { return }
+            Task { @MainActor in
+                if let message = await model.quests.opened(quest) { model.toasts.error(message) }
+            }
+        }
+    }
+}
