@@ -112,6 +112,8 @@ enum PostTimeline {
     private static func accepts(_ post: Activity, placeIDs: [String]?, in scope: TimelineScope) -> Bool {
         switch scope {
         case .feed(let feedScope, let place):
+            // The Feed carries written posts only (055).
+            guard post.isFeedPost else { return false }
             // Following always includes your own posts; a room only what was
             // written in it, and an unknown room only the unscoped feed.
             guard feedScope == .place, let place else { return true }
@@ -223,7 +225,7 @@ extension Activity {
         guard !isPending, repostedBy == nil else { return false }
         switch payload {
         case .text, .planted: return true
-        case .collected, .reply, .questCompleted, .plantedDay: return false
+        case .collected, .reply, .questCompleted: return false
         }
     }
 

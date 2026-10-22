@@ -50,6 +50,9 @@ final class AppModel {
     @ObservationIgnored var pushToken: String?
     /// Where a tapped push leads, for the Feed to open in its stack.
     var pushDestination: NotificationDestination?
+    /// Set by a screen that invites a post (the empty Feed); the root view
+    /// opens the composer and clears it.
+    var composeRequested = false
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that

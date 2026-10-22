@@ -846,7 +846,7 @@ final class PostgRESTBackend: MeadowBackend {
     }
 
     /// `seed_cards` for these ids, in one request. Ids the reader may not see
-    /// are simply absent, exactly as the feed has always resolved them.
+    /// are simply absent.
     private func seedCards(ids: Set<UUID>) async throws -> [UUID: Seed] {
         guard !ids.isEmpty else { return [:] }
         let list = ids.map(\.uuidString).joined(separator: ",")
@@ -855,65 +855,6 @@ final class PostgRESTBackend: MeadowBackend {
         ])
         let seeds = try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
         return Dictionary(seeds.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    }
-
-    /// What `activity_feed_days` (052) adds to an `activity_feed` row.
-    private struct PlantingDayColumns: Decodable {
-        var seed_count: Int?
-        var seed_ids: [UUID]?
-        var planted_day: String?
-    }
-
-    private struct PlantingDayParams: Encodable {
-        var in_before: String?
-        var in_limit: Int
-        var in_place_id: String?
-        var in_following: Bool
-        var in_time_zone: String
-    }
-
-    func plantingDayFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
-                         timeZone: TimeZone) async throws -> ActivityPage {
-        let params = PlantingDayParams(
-            in_before: cursor, in_limit: limit,
-            in_place_id: scope == .place ? place?.id : nil,
-            in_following: scope == .following,
-            in_time_zone: timeZone.identifier)
-        let data: Data
-        do {
-            data = try await request("rpc/activity_feed_days", method: "POST",
-                                     body: try JSONEncoder().encode(params))
-        } catch BackendError.constraint(let code, _) where code == "PGRST202" {
-            // A server without 052 yet: the old feed, one row per planting.
-            return try await activityFeed(scope: scope, place: place, after: cursor, limit: limit)
-        }
-        let rows = try decoder.decode([ActivityRow].self, from: data)
-        let extras = try decoder.decode([PlantingDayColumns].self, from: data)
-
-        var ids = Set(rows.compactMap(\.seed_id))
-        for extra in extras { ids.formUnion(extra.seed_ids ?? []) }
-        let seeds = try await seedCards(ids: ids)
-
-        let items = zip(rows, extras).map { row, extra -> Activity in
-            var item = row.asActivity(seed: row.seed_id.flatMap { seeds[$0] })
-            if row.kind == "planted_day" {
-                let listed = extra.seed_ids ?? []
-                item.payload = .plantedDay(PlantingDay(
-                    day: extra.planted_day ?? PlantingDay.key(for: row.created_at, calendar: Self.calendar(timeZone)),
-                    count: extra.seed_count ?? listed.count,
-                    seeds: listed.compactMap { seeds[$0] },
-                    seedIDs: listed))
-            }
-            return item
-        }
-        let next = items.count == limit ? items.last.map { Self.cursorString($0.createdAt) } : nil
-        return ActivityPage(items: items, nextCursor: next)
-    }
-
-    private static func calendar(_ zone: TimeZone) -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        return calendar
     }
 
     private func page(_ query: [URLQueryItem], limit: Int) async throws -> ActivityPage {
@@ -930,12 +871,49 @@ final class PostgRESTBackend: MeadowBackend {
         return ActivityPage(items: items, nextCursor: next)
     }
 
+    private struct PostsFeedParams: Encodable {
+        var in_before: String?
+        var in_limit: Int
+        var in_place_id: String?
+        var in_following: Bool
+    }
+
+    /// The Feed tab: posts only (055, `activity_feed_posts`). On a server
+    /// without 055 the old view is asked for posts only instead, which keeps
+    /// pages full; anything that is not a post is dropped on arrival either way.
+    func postsFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
+        let params = PostsFeedParams(
+            in_before: cursor, in_limit: limit,
+            in_place_id: scope == .place ? place?.id : nil,
+            in_following: scope == .following)
+        let data: Data
+        do {
+            data = try await request("rpc/activity_feed_posts", method: "POST",
+                                     body: try JSONEncoder().encode(params))
+        } catch BackendError.constraint(let code, _) where code == "PGRST202" {
+            let page = try await activityFeed(scope: scope, place: place, after: cursor, limit: limit,
+                                              postsOnly: true)
+            return ActivityPage(items: page.items.filter(\.isFeedPost), nextCursor: page.nextCursor)
+        }
+        let rows = try decoder.decode([ActivityRow].self, from: data)
+        let seeds = try await seeds(for: rows)
+        let items = rows.map { $0.asActivity(seed: $0.seed_id.flatMap { seeds[$0] }) }
+        let next = items.count == limit ? items.last.map { Self.cursorString($0.createdAt) } : nil
+        return ActivityPage(items: items.filter(\.isFeedPost), nextCursor: next)
+    }
+
     func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
+        try await activityFeed(scope: scope, place: place, after: cursor, limit: limit, postsOnly: false)
+    }
+
+    private func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
+                              postsOnly: Bool) async throws -> ActivityPage {
         var query = [
             URLQueryItem(name: "order", value: "created_at.desc"),
             URLQueryItem(name: "limit", value: "\(limit)"),
         ]
         if let cursor { query.append(URLQueryItem(name: "created_at", value: "lt.\(cursor)")) }
+        if postsOnly { query.append(URLQueryItem(name: "kind", value: "eq.post")) }
 
         switch scope {
         case .following:
@@ -1583,6 +1561,33 @@ final class PostgRESTBackend: MeadowBackend {
         if let cursor = Self.cursor(before) { query.append(cursor) }
         let data = try await request("seed_cards", query: query)
         return try decoder.decode([SeedRow].self, from: data).map { $0.asSeed() }
+    }
+
+    private struct CollectedRow: Decodable {
+        var seed_id: UUID?
+        var created_at: Date
+    }
+
+    func collectedSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> CollectedSeedsPage {
+        // The collection rows `activity_feed` has always carried, with its
+        // blocks and moderation; `collections` itself is only the caller's own.
+        var query = [
+            URLQueryItem(name: "select", value: "seed_id,created_at"),
+            URLQueryItem(name: "actor_id", value: "eq.\(userID.uuidString)"),
+            URLQueryItem(name: "kind", value: "eq.collected"),
+            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "limit", value: "\(limit)"),
+        ]
+        if let cursor = Self.cursor(before) { query.append(cursor) }
+        let data = try await request("activity_feed", query: query)
+        let rows = try decoder.decode([CollectedRow].self, from: data)
+        let cards = try await seedCards(ids: Set(rows.compactMap(\.seed_id)))
+        let seeds = rows.compactMap { row -> Seed? in
+            guard var seed = row.seed_id.flatMap({ cards[$0] }) else { return nil }
+            seed.collectedAt = row.created_at
+            return seed
+        }
+        return CollectedSeedsPage(seeds: seeds, next: rows.count == limit ? rows.last?.created_at : nil)
     }
 
     /// `created_at=lt.<date>` for paging backwards. Millisecond precision, so

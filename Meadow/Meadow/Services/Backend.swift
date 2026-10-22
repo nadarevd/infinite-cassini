@@ -87,11 +87,10 @@ protocol MeadowBackend: AnyObject {
     /// chain, so scoping to a city costs the same as scoping to a street.
     func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage
 
-    /// The Feed tab's page: `activityFeed`, with each person's plantings on
-    /// one day of `timeZone` folded into one `.plantedDay` item (052). Same
-    /// cursor. Everything else reads `activityFeed`, one row per planting.
-    func plantingDayFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
-                         timeZone: TimeZone) async throws -> ActivityPage
+    /// The Feed tab's page: `activityFeed` with written posts only (055). No
+    /// plantings, collections or quests; a person's seeds live on their
+    /// profile. Same cursor. Everything else reads `activityFeed`.
+    func postsFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage
 
     /// Write a post. Media is already stored; `seedID` attaches one of your
     /// own seeds to it.
@@ -219,6 +218,10 @@ protocol MeadowBackend: AnyObject {
     /// Seeds somebody planted, newest first. `before` pages backwards by
     /// `createdAt`; fewer than `limit` back means the end.
     func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed]
+    /// Seeds somebody collected, newest collection first, each with
+    /// `collectedAt` set to when they collected it. `before` pages backwards
+    /// by that time. The profile's Seeds tab, now the Feed carries posts only.
+    func collectedSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> CollectedSeedsPage
     /// One page of a follow list. Returning fewer than `limit` means the end.
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile]
 
