@@ -106,4 +106,37 @@ enum NameplatePickerLogic {
     static func canEquip(_ item: NameplateDefinition, owned: Set<String>) -> Bool {
         item.availability == .free || owned.contains(item.id)
     }
+
+    /// "Free" (weather, nature, cities) and "To earn" (fantasy), each with its
+    /// groups. Empty ones are left out.
+    struct Gallery: Identifiable, Equatable {
+        var title: String
+        var sections: [Section]
+        var id: String { title }
+    }
+
+    static func galleries(_ catalog: [NameplateDefinition]) -> [Gallery] {
+        let all = sections(catalog)
+        let free = all.filter { $0.group != .fantasy }
+        let earn = all.filter { $0.group == .fantasy }
+        return [Gallery(title: "Free", sections: free), Gallery(title: "To earn", sections: earn)]
+            .filter { !$0.sections.isEmpty }
+    }
+
+    /// The line under the name in the picker's preview.
+    static func status(_ item: NameplateDefinition?, owned: Set<String>) -> String {
+        guard let item else { return "No nameplate" }
+        if item.availability == .free { return "Free" }
+        if owned.contains(item.id) { return "Earned" }
+        return item.earnHint ?? "Earned through quests"
+    }
+
+    /// What the Use button does for the tile in focus.
+    static func action(for item: NameplateDefinition?, focusedNone: Bool, owned: Set<String>,
+                       equipped: String?) -> CosmeticAction {
+        if focusedNone { return equipped == nil ? .wearing : .use }
+        guard let item else { return .locked }
+        if item.id == equipped { return .wearing }
+        return canEquip(item, owned: owned) ? .use : .locked
+    }
 }

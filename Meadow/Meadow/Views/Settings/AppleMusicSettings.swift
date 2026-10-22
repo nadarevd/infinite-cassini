@@ -105,7 +105,7 @@ struct AutoPlantSettingsSection: View {
 
     private var zoneSummary: String {
         guard let home = model.settings.autoPlantHome else { return "Paused until Home is set" }
-        return "Home, \(DistanceText.format(home.radius))"
+        return "Home · \(DistanceText.format(home.radius))"
     }
 
     private var footer: String {

@@ -9,6 +9,7 @@ struct PlusSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showManage = false
     @State private var purchase = PlusPurchase()
+    @State private var showSkins = false
 
     private var store: SubscriptionStore { model.subscriptions }
     private var plus: PlusMembership? { model.plus }
@@ -46,6 +47,7 @@ struct PlusSettingsView: View {
         .refreshable { await model.refreshPlus() }
         .manageSubscriptionsSheet(isPresented: $showManage)
         .plusPurchaseAlert(purchase)
+        .sheet(isPresented: $showSkins) { MarkerSkinPicker() }
     }
 
     // MARK: - Header
@@ -204,26 +206,20 @@ struct PlusSettingsView: View {
         .disabled(purchase.isBusy)
     }
 
+    /// What membership includes, linked to where each one is set: the
+    /// switches themselves live with the settings people look for them in.
     private var accountSection: some View {
-        @Bindable var model = model
-        return Section {
-            Toggle("Background auto-plant", isOn: $model.settings.backgroundAutoPlant)
-                .onChange(of: model.settings.backgroundAutoPlant) { _, enabled in
-                    if enabled { model.requestAlwaysForBackgroundAutoPlant() }
-                }
-            Toggle("Show badges by my name", isOn: Binding(
-                get: { plus?.showBadges ?? true },
-                set: { show in Task { await model.setShowBadges(show) } }))
-                .disabled(plus == nil)
-            NavigationLink { MarkerSkinPicker() } label: {
-                LabeledContent("Season skin",
-                               value: MarkerSkinCatalog.bundled.definition(for: model.me?.markerSkin ?? .matte).name)
+        Section {
+            SettingsNavRow(title: "Background auto-plant", icon: .sprout,
+                           value: model.settings.backgroundAutoPlant ? "On" : "Off") { PlantingSettingsView() }
+            SettingsButtonRow(title: "Season skin", icon: .palette,
+                              value: MarkerSkinCatalog.bundled.definition(for: model.me?.markerSkin ?? .matte).name) {
+                showSkins = true
             }
         } header: {
-            Text("On your account")
+            Text("Included")
         } footer: {
-            Text("Turn badges off and nobody sees your Meadow+ or rank badge. You keep everything else.")
+            Text("Background auto-plant lives in Planting & collecting. Badges and season skins live in Cosmetics.")
         }
-        .tint(Meadow.accent)
     }
 }
