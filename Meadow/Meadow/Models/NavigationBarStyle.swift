@@ -17,6 +17,14 @@ enum NavigationBarStyle: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// The value beside Settings › Appearance.
+    var shortTitle: String {
+        switch self {
+        case .separate: return "Separate"
+        case .inBar:    return "In the bar"
+        }
+    }
+
     /// The order the bar shows its items in, which is also VoiceOver's order.
     var tabOrder: [AppTab] {
         switch self {

@@ -594,6 +594,12 @@ final class AppModel {
             loadedSettings.hasOnboarded = true
             loadedSettings.usesMeadowServer = false
         }
+        // `MEADOW_DEMO=1`: the demo world, onboarded, for screenshots that
+        // must never touch a real account.
+        if ProcessInfo.processInfo.environment["MEADOW_DEMO"] == "1" {
+            loadedSettings.hasOnboarded = true
+            loadedSettings.usesMeadowServer = false
+        }
         #endif
         settings = loadedSettings
 
