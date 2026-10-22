@@ -79,8 +79,8 @@ struct SettingsView: View {
     /// The invite sheet's code while it is open. Presented here, not from the
     /// row: a sheet on a list row is ignored when the screen has its own.
     @State private var inviteCode: String?
-    @State private var debugPage: SettingsItem?
     #if DEBUG
+    @State private var debugPage: SettingsItem?
     @State private var showResetConfirm = false
     @State private var celebration: PlusCelebration.Variant?
     @AppStorage(OnboardingV3Flag.defaultsKey) private var onboardingV3 = OnboardingV3Flag.isOn
@@ -143,13 +143,13 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.hidden, for: .tabBar)
         .toastSlotUnderBar()
-        .navigationDestination(item: $debugPage) { page(for: $0) }
         .sheet(isPresented: $showEditProfile) { EditProfileSheet() }
         .sheet(isPresented: .init(get: { inviteCode != nil }, set: { if !$0 { inviteCode = nil } })) {
             InviteSheet(code: inviteCode ?? "")
         }
         #if DEBUG
         .task { await openDebugScreen() }
+        .navigationDestination(item: $debugPage) { page(for: $0) }
         .navigationDestination(isPresented: .constant(AppModel.debugScreen?.hasPrefix("zone") == true)) { NoPlantZoneView() }
         #endif
     }

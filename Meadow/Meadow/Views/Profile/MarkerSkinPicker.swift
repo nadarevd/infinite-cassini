@@ -147,7 +147,7 @@ struct MarkerMapPreview: View {
     ]
 
     var body: some View {
-        let height: CGFloat = typeSize.isAccessibilitySize ? 150 : 220
+        let height: CGFloat = typeSize.isAccessibilitySize ? 150 : 190
         GeometryReader { proxy in
             let kx = proxy.size.width / 370
             let ky = height / 220

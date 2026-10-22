@@ -174,12 +174,11 @@ struct NameplatePreview: View {
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(1)
                 Text("Comments (5)").font(.headline).foregroundStyle(.white)
-                skeletonNote
             }
             .padding(.horizontal, 14)
             .padding(.top, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 300, alignment: .top)
+            .frame(height: 252, alignment: .top)
             .clipped()
             .background(wash)
             .overlay(alignment: .bottom) {
@@ -202,26 +201,25 @@ struct NameplatePreview: View {
         .animation(.easeInOut(duration: 0.2), value: nameplateID)
     }
 
+    /// The player's chips; the distance drops out first on a narrow phone.
     private var chips: some View {
-        HStack(spacing: 3) {
-            PlayerChip(icon: Image("cards-heart-outline"), text: "24", horizontalInset: 14)
-            PlayerChip(icon: Image(systemName: "apple.logo"), text: nil, fill: PlayerChip.appleMusicFill)
-            PlayerChip(icon: Image("information"), text: nil)
-            Spacer(minLength: 8)
-            PlayerStat(icon: Image("account-arrow-up"), text: "19", accessibilityText: "19 pickups")
-            PlayerStat(icon: Image("comment-text"), text: "5", accessibilityText: "5 comments")
-            PlayerStat(icon: Image("location-arrow"), text: "34 m", accessibilityText: "34 metres", iconInset: 2)
+        ViewThatFits(in: .horizontal) {
+            chipRow(showsDistance: true)
+            chipRow(showsDistance: false)
         }
-        .lineLimit(1)
     }
 
-    /// A faded comment: shapes, not words, so the plate stays the subject.
-    private var skeletonNote: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Circle().fill(.white.opacity(0.25)).frame(width: 31, height: 31)
-            VStack(alignment: .leading, spacing: 6) {
-                Capsule().fill(.white.opacity(0.25)).frame(width: 110, height: 8)
-                Capsule().fill(.white.opacity(0.18)).frame(height: 10)
+    private func chipRow(showsDistance: Bool) -> some View {
+        HStack(spacing: 3) {
+            PlayerChip(icon: Image("cards-heart-outline"), text: "24", horizontalInset: 14).fixedSize()
+            PlayerChip(icon: Image(systemName: "apple.logo"), text: nil, fill: PlayerChip.appleMusicFill).fixedSize()
+            PlayerChip(icon: Image("information"), text: nil).fixedSize()
+            Spacer(minLength: 6)
+            PlayerStat(icon: Image("account-arrow-up"), text: "19", accessibilityText: "19 pickups").fixedSize()
+            PlayerStat(icon: Image("comment-text"), text: "5", accessibilityText: "5 comments").fixedSize()
+            if showsDistance {
+                PlayerStat(icon: Image("location-arrow"), text: "34 m", accessibilityText: "34 metres",
+                           iconInset: 2).fixedSize()
             }
         }
     }
