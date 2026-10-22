@@ -107,7 +107,15 @@ extension RootView {
 enum AppTab: Hashable {
     case explore, garden, feed, profile
     /// Not a destination — selecting it opens the plant or compose sheet.
+    /// The detached button of the separate style.
     case plant
+    /// The same create button as an item inside the bar. A tag of its own:
+    /// SwiftUI matches tabs across updates by value, and with one shared tag
+    /// switching styles kept the old item (its role and place) and only
+    /// swapped its label, until a relaunch rebuilt the bar.
+    case plantInBar
+
+    var isCreate: Bool { self == .plant || self == .plantInBar }
 
     /// Whether the create button on this tab writes a post rather than plants
     /// a seed. The Meadow and your own profile are both places you *say*
@@ -115,7 +123,7 @@ enum AppTab: Hashable {
     var writes: Bool {
         switch self {
         case .feed, .profile:  return true
-        case .explore, .garden, .plant: return false
+        case .explore, .garden, .plant, .plantInBar: return false
         }
     }
 }
@@ -126,6 +134,18 @@ struct MainTabView: View {
     private var selection: AppTab { model.selectedTab }
 
     private var barStyle: NavigationBarStyle { model.settings.navigationBarStyle }
+
+    /// The style the bar last settled in. While it trails `barStyle` the bar
+    /// is drawn with no create item at all: the iOS 26 tab bar keeps its
+    /// detached `.search` item when SwiftUI swaps it for an ordinary one in a
+    /// single update (only the label changed, until a relaunch rebuilt the
+    /// bar), so the old item is removed in one update and the new one added
+    /// in the next.
+    @State private var settledStyle: NavigationBarStyle?
+
+    private var shownStyle: NavigationBarStyle? {
+        settledStyle == nil || settledStyle == barStyle ? barStyle : nil
+    }
 
     private var createTitle: String { selection.writes ? "New post" : "Plant a seed" }
 
@@ -148,8 +168,8 @@ struct MainTabView: View {
             // viewer read it in place. The four destinations keep their
             // positions in this builder either way, so switching styles never
             // rebuilds a tab's content (the map keeps its camera).
-            if barStyle == .inBar {
-                Tab(value: AppTab.plant) {
+            if shownStyle == .inBar {
+                Tab(value: AppTab.plantInBar) {
                     Color.clear
                 } label: {
                     Label {
@@ -172,7 +192,7 @@ struct MainTabView: View {
             // post from the feed or your own profile. `.search` is the only
             // role iOS 26 renders detached from the bar, and the selection
             // interception below turns it into the right action.
-            if barStyle == .separate {
+            if shownStyle == .separate {
                 Tab(value: AppTab.plant, role: .search) {
                     Color.clear
                 } label: {
@@ -181,8 +201,30 @@ struct MainTabView: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.35), value: barStyle)
+        .animation(.smooth(duration: 0.35), value: shownStyle)
+        .task(id: barStyle) {
+            guard settledStyle != barStyle else { return }
+            if settledStyle != nil {
+                // Let the bar commit the removal before adding the new item.
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled else { return }
+            }
+            settledStyle = barStyle
+        }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // The in-bar button takes its touches before the bar does, so the
+        // selection capsule never starts toward it (see PlantBarShield).
+        .background {
+            if shownStyle == .inBar {
+                PlantBarShield(title: createTitle,
+                               image: PlantBarIcon.image(writes: selection.writes)) {
+                    tabSelection.wrappedValue = .plantInBar
+                }
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
         // Any screen can start planting (the garden's empty state does) and
         // gets the same allowance check as the create button.
         .environment(\.startPlanting, StartPlantingAction { startPlanting() })
@@ -360,7 +402,7 @@ struct MainTabView: View {
                 tabSelection.wrappedValue = tab
             }
             try? await Task.sleep(for: .seconds(0.8))
-            tabSelection.wrappedValue = .plant
+            tabSelection.wrappedValue = barStyle == .inBar ? .plantInBar : .plant
             try? await Task.sleep(for: .seconds(1.6))
             showPlant = false
             model.plantLimitCard = nil
@@ -436,9 +478,9 @@ struct MainTabView: View {
         Binding {
             selection
         } set: { newValue in
-            if newValue == .plant, selection.writes {
+            if newValue.isCreate, selection.writes {
                 showCompose = true
-            } else if newValue == .plant {
+            } else if newValue.isCreate {
                 startPlanting()
             } else {
                 if newValue != selection {

@@ -29,7 +29,7 @@ enum NavigationBarStyle: String, Codable, CaseIterable, Identifiable {
     var tabOrder: [AppTab] {
         switch self {
         case .separate: return [.explore, .garden, .feed, .profile, .plant]
-        case .inBar:    return [.explore, .garden, .plant, .feed, .profile]
+        case .inBar:    return [.explore, .garden, .plantInBar, .feed, .profile]
         }
     }
 }

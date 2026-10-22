@@ -38,12 +38,17 @@ final class NavigationBarStyleTests: XCTestCase {
 
     func testInBarStyleCentresThePlantButton() {
         let order = NavigationBarStyle.inBar.tabOrder
-        XCTAssertEqual(order, [.explore, .garden, .plant, .feed, .profile])
-        XCTAssertEqual(order.firstIndex(of: .plant), order.count / 2)
+        XCTAssertEqual(order, [.explore, .garden, .plantInBar, .feed, .profile])
+        XCTAssertEqual(order.firstIndex(of: .plantInBar), order.count / 2)
     }
 
     func testBothStylesHoldTheSameItems() {
-        XCTAssertEqual(Set(NavigationBarStyle.separate.tabOrder), Set(NavigationBarStyle.inBar.tabOrder))
+        // Same destinations, and one create button each, under its own tag so
+        // switching styles replaces the item instead of relabelling it.
+        let separate = NavigationBarStyle.separate.tabOrder, inBar = NavigationBarStyle.inBar.tabOrder
+        XCTAssertEqual(Set(separate.filter { !$0.isCreate }), Set(inBar.filter { !$0.isCreate }))
+        XCTAssertEqual(separate.filter(\.isCreate), [.plant])
+        XCTAssertEqual(inBar.filter(\.isCreate), [.plantInBar])
     }
 
     func testTitlesHaveNoDashes() {
