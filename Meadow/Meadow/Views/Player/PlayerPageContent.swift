@@ -30,11 +30,20 @@ struct PlayerPageContent: View, Equatable {
         lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The page's height, for `PlayerPageMetrics`.
+    @State private var height: CGFloat = 0
+
+    private var metrics: PlayerPageMetrics {
+        PlayerPageMetrics(height: height, isAccessibilitySize: typeSize.isAccessibilitySize)
+    }
+
     var body: some View {
         PlayerSeedThread(seed: seed, header: song, planter: planter, comments: comments,
                          openPlanter: openPlanter, hideAuthor: hideAuthor,
                          onScrollOffset: onScrollOffset)
             .equatable()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .overlay(alignment: .bottom) {
                 PlayerComposer(target: seed.id, send: send)
                     .equatable()
@@ -48,7 +57,7 @@ struct PlayerPageContent: View, Equatable {
     /// the conversation.
     private var song: some View {
         VStack(alignment: .leading, spacing: 9) {
-            PlayerTrackRow(track: seed.track, seed: seed, isHero: true)
+            PlayerTrackRow(track: seed.track, seed: seed, isHero: true, heroCover: metrics.cover)
             LivePlaybackProgressBar(track: seed.track)
                 .padding(.horizontal, 4)
                 .padding(.top, 7)
@@ -62,6 +71,25 @@ struct PlayerPageContent: View, Equatable {
                 .equatable()
         }
         .padding(.horizontal, 20)
-        .padding(.top, 30)
+        .padding(.top, metrics.top)
+    }
+}
+
+/// How the page's hero fits its height. Figma's 220pt cover leaves a 667pt
+/// screen (iPhone SE) only the comments' header above the composer, so short
+/// pages take a smaller cover and less air on top; accessibility sizes, with
+/// three lines of title and larger counts, take the smallest.
+struct PlayerPageMetrics: Equatable {
+    var cover: CGFloat
+    var top: CGFloat
+
+    init(height: CGFloat, isAccessibilitySize: Bool) {
+        // 0 before the first layout: draw as Figma does, then settle.
+        switch height {
+        case 0, 780...: (cover, top) = (220, 30)  // iPhone 17 and up
+        case 700..<780: (cover, top) = (170, 22)  // iPhone 13 mini
+        default: (cover, top) = (120, 14)         // iPhone SE
+        }
+        if isAccessibilitySize { cover = min(cover, 140) }
     }
 }

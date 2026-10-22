@@ -308,6 +308,11 @@ final class MockBackend: MeadowBackend {
         seed.planterMarkerShape = planter?.markerShape ?? .circle
         seed.planterIsCurator = planter?.isCurator ?? false
         seed.planterIsOfficial = planter?.isOfficial ?? false
+        // `MEADOW_SEED_PLACE=<name>` names unnamed seeds, for Now Playing
+        // shots on a simulator with no place lookup.
+        if seed.placeName == nil, let place = ProcessInfo.processInfo.environment["MEADOW_SEED_PLACE"] {
+            seed.placeName = place
+        }
         return seed
     }
 
@@ -929,6 +934,9 @@ final class MockBackend: MeadowBackend {
         profile.followsYou = db.myFollowers.contains(id)
         profile.seedsPlanted = max(profile.seedsPlanted, db.seeds.filter { $0.planterID == id }.count)
         profile.nameplateID = profile.nameplateID ?? MockFixtures.demoNameplate(for: id)
+        // `MEADOW_PLANTER_NAMEPLATE=<id>` dresses every persona in one plate,
+        // for Now Playing shots.
+        if let plate = ProcessInfo.processInfo.environment["MEADOW_PLANTER_NAMEPLATE"] { profile.nameplateID = plate }
         // Personas never sat through signup, so they have no pinned song.
         // Borrowing the last thing they planted keeps the profile showing what
         // a real account's would, without inventing a track they never chose.

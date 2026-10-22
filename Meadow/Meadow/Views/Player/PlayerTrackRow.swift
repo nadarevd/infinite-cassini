@@ -14,6 +14,10 @@ struct PlayerTrackRow: View {
     /// The profile song behind the track, so play keeps it, as `seed` does.
     var repeatSong: RepeatSong?
     var isHero = false
+    /// The hero's cover, from `PlayerPageMetrics`: smaller on short screens
+    /// so the thread starts above the composer.
+    /// Nil keeps 220, or 140 at accessibility sizes.
+    var heroCover: CGFloat?
 
     @Environment(AppModel.self) private var model
     @Environment(\.playerStaging) private var staging
@@ -54,10 +58,7 @@ struct PlayerTrackRow: View {
 
     private var hero: some View {
         VStack(spacing: 18) {
-            // Smaller at accessibility sizes, where three lines of title and
-            // larger counts otherwise leave the thread no room above the
-            // composer. Not in the frames; the frames stop at the card.
-            cover(typeSize.isAccessibilitySize ? 140 : 220)
+            cover(heroCover ?? (typeSize.isAccessibilitySize ? 140 : 220))
             VStack(spacing: 4) {
                 Text(track.title)
                     .scaledFont(22, weight: .semibold, relativeTo: .title2)
