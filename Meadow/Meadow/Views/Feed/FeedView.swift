@@ -258,43 +258,23 @@ struct FeedView: View {
 
     private func emptyState(_ feed: ActivityFeed) -> some View {
         ScrollView {
-            EmptyStateView(
-                symbol: "sparkles",
-                title: feed.failure == nil ? "Nothing here yet" : "Couldn't load this",
-                message: feed.failure ?? feed.scope.emptyMessage(feed.place))
-                .padding(.top, 60)
+            VStack(spacing: 0) {
+                EmptyStateView(
+                    symbol: feed.failure == nil ? "text.bubble" : "exclamationmark.triangle",
+                    title: feed.failure == nil ? "No posts yet" : "Couldn't load this",
+                    message: feed.failure ?? feed.scope.emptyMessage(feed.place))
+                // The Feed is posts only (055), so an empty one is an
+                // invitation to write the first.
+                if feed.failure == nil {
+                    MeadowButton(title: "Write a post") { model.composeRequested = true }
+                        .frame(maxWidth: 260)
+                }
+            }
+            .padding(.top, 60)
         }
         // Scrollable even when empty, so pull-to-refresh still works — an empty
         // feed is exactly when someone wants to try again.
         .refreshable { await feed.refresh() }
-    }
-
-    /// A day of plantings opens its newest song; anything else opens itself.
-    private func open(_ activity: Activity) {
-        guard case .plantedDay(let day) = activity.payload else {
-            openPost = activity
-            return
-        }
-        if let newest = day.seeds.first {
-            open(newest, plantedBy: activity)
-        } else {
-            openProfile = activity.actor.id
-        }
-    }
-
-    /// One song from a day's strip, opened as its own planted row opens.
-    ///
-    /// A planting's activity id is its seed's id (002), so the real row, with
-    /// its likes and replies, is fetched by that id. Until it lands, or if it
-    /// cannot, a planted row built from the seed opens instead.
-    private func open(_ seed: Seed, plantedBy day: Activity) {
-        let fallback = Activity(id: seed.id, actor: day.actor, createdAt: seed.createdAt,
-                                payload: .planted(seed), counts: .init(),
-                                placeName: day.placeName)
-        Task {
-            let real = try? await model.backend.activities(ids: [seed.id]).first
-            openPost = real ?? fallback
-        }
     }
 
     private func list(_ feed: ActivityFeed) -> some View {
@@ -306,10 +286,9 @@ struct FeedView: View {
                             activity: activity,
                             onLike: { feed.toggleLike(activity) },
                             onRepost: { feed.toggleRepost(activity) },
-                            onOpen: { open(activity) },
+                            onOpen: { openPost = activity },
                             onOpenProfile: { openProfile = activity.actor.id },
-                            onHidden: { feed.hide(activity) },
-                            onOpenSeed: { seed in open(seed, plantedBy: activity) })
+                            onHidden: { feed.hide(activity) })
                         .id(activity.timelineID)
                         .onAppear { feed.loadMoreIfNeeded(currentItem: activity) }
 

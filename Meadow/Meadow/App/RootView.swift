@@ -238,6 +238,11 @@ struct MainTabView: View {
         #if DEBUG
         .task { await runAutopilot() }
         #endif
+        .onChange(of: model.composeRequested) { _, requested in
+            guard requested else { return }
+            model.composeRequested = false
+            showCompose = true
+        }
         .sheet(isPresented: $showCompose) {
             ComposePostView(initial: model.posts.failedDraft) { draft in
                 guard let author = model.me?.actor else { throw AuthError.notSignedIn }

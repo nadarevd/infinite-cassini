@@ -87,7 +87,7 @@ enum ProfileTab: Hashable, Identifiable {
     var empty: String {
         switch self {
         case .lane(let lane): return lane.empty
-        case .seeds: return "No seeds planted yet."
+        case .seeds: return "No seeds yet."
         }
     }
 }

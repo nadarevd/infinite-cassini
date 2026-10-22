@@ -619,16 +619,12 @@ final class MockBackend: MeadowBackend {
         return ActivityPage(items: page, nextCursor: next)
     }
 
-    /// The server's grouping (052) over the whole stream, then the same
-    /// cursor: an item's time is its newest planting, so a day is never cut
-    /// across two pages.
-    func plantingDayFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int,
-                         timeZone: TimeZone) async throws -> ActivityPage {
+    /// The server's posts-only filter (055) over the whole stream, then the
+    /// same cursor, so a page is always `limit` posts when that many exist.
+    func postsFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
         let formatter = ISO8601DateFormatter()
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let all = try await activityFeed(scope: scope, place: place, after: nil, limit: .max).items
-        var stream = PlantingDayGrouping.group(all, calendar: calendar)
+        var stream = try await activityFeed(scope: scope, place: place, after: nil, limit: .max).items
+            .filter(\.isFeedPost)
         if let cursor, let mark = formatter.date(from: cursor) {
             stream = stream.filter { $0.createdAt < mark }
         }
@@ -1154,6 +1150,17 @@ final class MockBackend: MeadowBackend {
             .map(card)
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(limit))
+    }
+
+    /// Only your own collections exist in the demo world.
+    func collectedSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> CollectedSeedsPage {
+        guard userID == db.me.id else { return CollectedSeedsPage(seeds: [], next: nil) }
+        let all = db.seeds
+            .filter { seed in db.myCollections[seed.id].map { before == nil || $0 < before! } ?? false }
+            .map(card)
+            .sorted { ($0.collectedAt ?? .distantPast) > ($1.collectedAt ?? .distantPast) }
+        let page = Array(all.prefix(limit))
+        return CollectedSeedsPage(seeds: page, next: page.count == limit ? page.last?.collectedAt : nil)
     }
 
     // MARK: - Stats
