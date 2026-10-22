@@ -21,7 +21,11 @@ struct ExploreGlyph: View {
     /// Ink colour; white on the Apple Music button.
     var ink: Color = Meadow.ink
 
-    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 24
+    /// Points at the default text size; 24 is the Figma export size.
+    var base: CGFloat = 24
+
+    @ScaledMetric(relativeTo: .title3) private var scale: CGFloat = 1
+    private var size: CGFloat { base * scale }
 
     var body: some View {
         ZStack {
@@ -53,6 +57,14 @@ extension ExploreGlyph {
     static let inbox = ExploreGlyph(layers: [.ink("ExploreInboxInk"), .art("ExploreInboxLeaf")])
     static let seedCompass = ExploreGlyph(layers: [.ink("ExploreCompassTail"), .art("ExploreCompassLeaf"),
                                                    .ink("ExploreCompassPivot"), .art("ExploreCompassCap")])
+    /// The same glyph at another base size (the compass's needle, the
+    /// trophy inside its ring).
+    func sized(_ base: CGFloat) -> ExploreGlyph {
+        var copy = self
+        copy.base = base
+        return copy
+    }
+
     static let appleMusic = ExploreGlyph(layers: [.ink("ExploreAppleMusic")], ink: .white)
 }
 

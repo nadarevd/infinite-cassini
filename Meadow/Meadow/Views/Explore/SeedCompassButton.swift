@@ -5,8 +5,9 @@ import SwiftUI
 /// needle and nothing else.
 @MainActor @Observable
 final class MapLiveCamera {
-    /// Degrees east of north the map's up points. Updated past 2° only
-    /// (board 03): finer changes are invisible on a 44 pt needle.
+    /// Degrees east of north the map's up points, on every camera frame
+    /// that turns it by more than a hair, so the needle follows a rotation
+    /// continuously instead of in steps.
     var heading: Double = 0
     /// When the camera last moved. Read by the rustle when a gust is due,
     /// never in a body, so it is not tracked.
@@ -14,7 +15,7 @@ final class MapLiveCamera {
 
     func cameraMoved(heading newHeading: Double) {
         movedAt = .now
-        if abs(SeedCompass.unwrapped(newHeading, from: heading) - heading) > 2 { heading = newHeading }
+        if abs(SeedCompass.unwrapped(newHeading, from: heading) - heading) > 0.25 { heading = newHeading }
     }
 
     func cameraSettled(heading newHeading: Double) {
@@ -78,7 +79,7 @@ struct SeedCompassButton: View {
                 .transition(.opacity)
         case .noSeeds, .locationOff:
             // Rests north, dimmed: nothing to point at.
-            ExploreGlyph.seedCompass
+            ExploreGlyph.seedCompass.sized(32)
                 .opacity(0.35)
                 .transition(.opacity)
         case .searching:
@@ -113,7 +114,7 @@ private struct SearchingNeedle: View {
     @State private var dim = false
 
     var body: some View {
-        ExploreGlyph.seedCompass
+        ExploreGlyph.seedCompass.sized(32)
             .opacity(dim ? 0.2 : 0.45)
             .onAppear {
                 guard !reduceMotion else { return }
@@ -132,31 +133,63 @@ private struct CompassPressStyle: ButtonStyle {
 }
 
 /// The needle alone reads the live heading, so a map rotation redraws only it.
+///
+/// What drives it: the map camera's heading (`MapLiveCamera`), not the
+/// device compass. The needle sits on the map, so it points the way the seed
+/// lies *on the map*: `bearing - map heading`. The map does not follow the
+/// device heading, so the phone's compass would point it wrong whenever the
+/// two differ. The bearing changes as you walk (new location, new nearest).
+///
+/// How it moves: a display-linked timeline eases the drawn angle toward the
+/// target every frame (`SeedCompass.approach`), the short way round, and
+/// sleeps once it lands. Retargeting mid-turn bends the motion instead of
+/// restarting a spring, so there are no jumps or stalls across 0/360.
 private struct CompassNeedle: View {
     var bearing: Double
     var camera: MapLiveCamera
     var reduceMotion: Bool
-    /// Unwrapped, so the spring always takes the short way round.
-    @State private var angle: Double?
+    @State private var dial = NeedleDial()
 
     var body: some View {
         let target = SeedCompass.needleAngle(bearing: bearing, heading: camera.heading)
-        ZStack {
-            // The whole glyph turns about the centre of its 120-unit canvas.
-            ExploreGlyph.seedCompass
-            .rotationEffect(.degrees(angle ?? target))
-            // Reduce Motion: each new angle is a new needle, cross-faded in.
-            .id(reduceMotion ? target.rounded() : 0)
-            .transition(.opacity)
+        Group {
+            if reduceMotion {
+                // Reduce Motion: no turning; each new direction cross-fades in.
+                ExploreGlyph.seedCompass.sized(32)
+                    .rotationEffect(.degrees(target))
+                    .id(target.rounded())
+                    .transition(.opacity)
+                    .animation(.easeInOut(duration: 0.2), value: target.rounded())
+            } else {
+                TimelineView(.animation(paused: SeedCompass.isSettled(dial.angle ?? target, at: target))) { context in
+                    ExploreGlyph.seedCompass.sized(32)
+                        .rotationEffect(.degrees(dial.angle ?? target))
+                        .onChange(of: context.date) { _, now in dial.step(toward: target, at: now) }
+                }
+            }
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : nil, value: target)
-        .onChange(of: target) { oldTarget, newTarget in
-            guard !reduceMotion else { angle = nil; return }
-            let next = SeedCompass.unwrapped(newTarget, from: angle ?? oldTarget)
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) { angle = next }
-        }
+        .onChange(of: target) { dial.wake() }
         .accessibilityHidden(true)
     }
+}
+
+/// The needle's drawn angle, unwrapped, stepped once per display frame.
+@MainActor @Observable
+final class NeedleDial {
+    var angle: Double?
+    @ObservationIgnored private var lastStep: Date?
+
+    func step(toward target: Double, at now: Date) {
+        guard let current = angle else { angle = target; lastStep = now; return }
+        let elapsed = lastStep.map { now.timeIntervalSince($0) } ?? 1.0 / 60
+        lastStep = now
+        let next = SeedCompass.approach(current, toward: target, elapsed: elapsed)
+        if next != current { angle = next }
+    }
+
+    /// The timeline was asleep: the next frame's step starts from now, not
+    /// from when it fell asleep.
+    func wake() { lastStep = nil }
 }
 
 /// Board 03's seed glyph, 7.245 × 13.8.
