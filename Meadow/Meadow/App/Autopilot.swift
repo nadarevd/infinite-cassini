@@ -10,6 +10,7 @@ import CoreLocation
 /// the same way every time. Debug builds only; nothing reads it otherwise.
 enum Autopilot {
     enum Scene: String {
+        /// `explore`: `MEADOW_GENRE_FILTER=<genre>` turns the genre filter on.
         case explore, seed, expanded, plant, garden, feed, profile, reel
         /// Opens the song search and leaves it alone, for hand testing and
         /// screenshots of the sheet itself. Skips the weekly allowance check.

@@ -357,9 +357,7 @@ struct ExploreMapView: View {
                         toolsMenu
 
                         if model.showsPaidFeatures {
-                            mapButton("music.note.list", label: "Import to Apple Music") {
-                                showAppleMusic = true
-                            }
+                            appleMusicButton
                         }
 
                         questsButton
@@ -547,14 +545,24 @@ struct ExploreMapView: View {
             }
             #endif
         } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.title3)
+            ExploreGlyph.mapTools
                 .frame(width: 40, height: 40)
+                // A genre filter is on: a leaf-green dot where the unread
+                // badges sit, rather than tinting the circle.
+                .overlay(alignment: .topTrailing) {
+                    if model.activeGenreFilter != nil {
+                        Circle()
+                            .fill(Meadow.accent)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(.background, lineWidth: 1.5))
+                            .offset(x: 1, y: -1)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
         }
-        .glassEffect(model.activeGenreFilter == nil
-                     ? .regular
-                     : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
+        .glassEffect(.regular, in: .circle)
         .accessibilityLabel("Map tools")
+        .accessibilityValue(model.activeGenreFilter == nil ? "" : "Genre filter on")
         .sheet(isPresented: $showMapColours) {
             MapColourSheet(selection: mapTintSelection)
                 .presentationDetents([.large])
@@ -615,8 +623,7 @@ struct ExploreMapView: View {
         return Button {
             showInbox = true
         } label: {
-            Image(systemName: "bell")
-                .font(.title3)
+            ExploreGlyph.inbox
                 .frame(width: 40, height: 40)
                 .overlay(alignment: .topTrailing) {
                     if unread > 0 {
@@ -675,18 +682,19 @@ struct ExploreMapView: View {
     /// in the top bar, so the primary action here is simply "take me back".
     private var locateButton: some View {
         Button(action: locateTapped) {
-            Image(systemName: isFollowing ? "location.fill" : "location")
-                .font(.title3)
+            // Following: the arrow itself turns leaf green, on the same
+            // glass (Figma 802:40883), rather than tinting the circle.
+            Group { isFollowing ? ExploreGlyph.following : ExploreGlyph.locate }
+                .id(isFollowing)
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 .frame(width: 44, height: 44)
                 // A plain button hit-tests only the drawn glyph, so taps on
                 // the glass around the arrow went to the map instead.
                 .contentShape(.circle)
-                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
-        .glassEffect(isFollowing
-                     ? .regular.tint(Color.accentColor.opacity(0.5))
-                     : .regular, in: .circle)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .bouncy(duration: 0.3), value: isFollowing)
+        .glassEffect(.regular, in: .circle)
         .accessibilityLabel("Follow my location")
         .accessibilityValue(isFollowing ? "On" : "Off")
         .accessibilityIdentifier("explore.locate")
@@ -792,16 +800,22 @@ struct ExploreMapView: View {
         }
     }
 
-    /// Small glass circle used by every top-bar map control.
-    private func mapButton(_ symbol: String, label: String, isActive: Bool = false,
-                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.title3)
+    /// Import to Apple Music (paid): the one button in Apple Music's own
+    /// colours, its app icon's red gradient with a white glyph (Figma 802:42620).
+    private var appleMusicButton: some View {
+        Button { showAppleMusic = true } label: {
+            ExploreGlyph.appleMusic
                 .frame(width: 40, height: 40)
+                .background(
+                    LinearGradient(colors: [Color(red: 0.914, green: 0.404, blue: 0.467),
+                                            Color(red: 0.902, green: 0.243, blue: 0.271)],
+                                   startPoint: .top, endPoint: .bottom),
+                    in: .circle)
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 4)
+                .contentShape(.circle)
         }
-        .glassEffect(isActive ? .regular.tint(Color.accentColor.opacity(0.5)) : .regular, in: .circle)
-        .accessibilityLabel(label)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Import to Apple Music")
     }
 
     /// Pitch the two-finger gesture settles on when tilting via the button.
