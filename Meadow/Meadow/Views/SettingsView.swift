@@ -299,6 +299,11 @@ struct SettingsView: View {
 
         if FeatureFlags.developerTools {
             Section("Developer") {
+                NavigationLink {
+                    AutoPlantDiagnosticsView()
+                } label: {
+                    Label("Auto-plant diagnostics", systemImage: "stethoscope")
+                }
                 // Read when onboarding next shows (sign out to see it).
                 Toggle("Onboarding v3", isOn: $onboardingV3)
                 Toggle("Onboarding v3: serif headlines", isOn: $onboardingV3Serif)
