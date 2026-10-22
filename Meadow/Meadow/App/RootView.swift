@@ -308,6 +308,10 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
+        // `MEADOW_GENRE_FILTER=<genre>` turns the map's genre filter on, for
+        // shots of the Map tools button's filter dot.
+        case .explore where ProcessInfo.processInfo.environment["MEADOW_GENRE_FILTER"] != nil:
+            model.activeGenreFilter = ProcessInfo.processInfo.environment["MEADOW_GENRE_FILTER"]
         case .explore, .inbox, .onboarding, .onboardingV3, .markers, .nameplates, .quests, .compass, .plusCelebration: break
         case .lifecycle: await LifecycleAutopilot.run(model)
         case .funnel: await FunnelAutopilot.run(model)

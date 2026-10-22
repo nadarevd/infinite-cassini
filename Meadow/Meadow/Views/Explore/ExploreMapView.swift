@@ -547,6 +547,18 @@ struct ExploreMapView: View {
         } label: {
             ExploreGlyph.mapTools
                 .frame(width: 40, height: 40)
+                // A genre filter is on: a leaf-green dot where the unread
+                // badges sit, rather than tinting the circle.
+                .overlay(alignment: .topTrailing) {
+                    if model.activeGenreFilter != nil {
+                        Circle()
+                            .fill(Meadow.accent)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(.background, lineWidth: 1.5))
+                            .offset(x: 1, y: -1)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
         }
         .glassEffect(.regular, in: .circle)
         .accessibilityLabel("Map tools")
