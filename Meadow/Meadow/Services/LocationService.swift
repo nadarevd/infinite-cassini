@@ -310,6 +310,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             backgroundSince = .now
         }
         backgroundReasons.insert(reason)
+        #if DEBUG
+        AutoPlantDiagnostics.shared.sessionStarted("\(reason)")
+        #endif
         applyBackgroundAllowance()
         start("beginBackgroundSession \(reason)")
     }
@@ -320,6 +323,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
                               caller: String = #function, file: String = #fileID, line: Int = #line) {
         Self.note("endBackgroundSession \(reason) from \(file):\(line) \(caller) was=\(backgroundReasons)")
         guard backgroundReasons.remove(reason) != nil else { return }
+        #if DEBUG
+        AutoPlantDiagnostics.shared.sessionEnded("\(reason) from \(caller)")
+        #endif
         if backgroundReasons.isEmpty { backgroundSince = nil }
         applyBackgroundAllowance()
         applyTracking()
@@ -421,6 +427,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             lastFixLog = location.timestamp
             Self.note("fix acc=\(location.horizontalAccuracy) session=\(isInBackgroundSession)")
         }
+        #if DEBUG
+        AutoPlantDiagnostics.shared.fix(accuracy: location.horizontalAccuracy, inSession: isInBackgroundSession)
+        #endif
         stillness.record(location)
         gpsCoordinate = location.coordinate
         gpsAccuracy = location.horizontalAccuracy

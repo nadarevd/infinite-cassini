@@ -97,6 +97,15 @@ extension AppModel {
             conditions.enabled = true
             conditions.showsAppleMusic = true
         }
+        let diagnostics = AutoPlantDiagnostics.shared
+        diagnostics.music(title: listening?.title, artist: listening?.artist,
+                          playing: listening?.isPlaying == true, elapsed: listening?.elapsed)
+        diagnostics.gate(conditions.allow(trigger)
+            ? "gate open (\(foreground ? "foreground" : "background"))"
+            : "gate closed: enabled=\(conditions.enabled) music=\(conditions.showsAppleMusic)"
+              + " premium=\(conditions.isPremium) foreground=\(foreground)"
+              + " bgLocation=\(conditions.hasBackgroundLocation) bgSwitch=\(conditions.plantsInBackground)"
+              + " today=\(conditions.backgroundPlantsToday) trigger=\(trigger)")
         #endif
         guard conditions.allow(trigger) else { return }
         let surroundings = AutoPlantRule.Surroundings(location: location.actionableCoordinate,
@@ -106,6 +115,7 @@ extension AppModel {
         }
         #if DEBUG
         autoPlanter.logIfChanged(decision, storeID: listening?.storeID)
+        if let decision { diagnostics.decision(decision) }
         #endif
     }
 
@@ -115,7 +125,13 @@ extension AppModel {
         guard let storeID = song.storeID else { return }
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
         // Quiet: the receipt below replaces the generic planted toast.
-        guard await plantSeed(track: track, message: nil, announce: false, auto: true) == .planted else { return }
+        let outcome = await plantSeed(track: track, message: nil, announce: false, auto: true)
+        #if DEBUG
+        AutoPlantDiagnostics.shared.record(.plant, outcome == .planted
+            ? "PLANTED \(song.title) / \(song.artist) background=\(inBackground)"
+            : "plant failed: \(outcome)")
+        #endif
+        guard outcome == .planted else { return }
         if inBackground {
             autoPlanter.countBackgroundPlant()
             // The twentieth releases background location until tomorrow.
