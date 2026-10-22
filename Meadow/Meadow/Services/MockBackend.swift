@@ -308,6 +308,11 @@ final class MockBackend: MeadowBackend {
         seed.planterMarkerShape = planter?.markerShape ?? .circle
         seed.planterIsCurator = planter?.isCurator ?? false
         seed.planterIsOfficial = planter?.isOfficial ?? false
+        // `MEADOW_SEED_PLACE=<name>` names unnamed seeds, for Now Playing
+        // shots on a simulator with no place lookup.
+        if seed.placeName == nil, let place = ProcessInfo.processInfo.environment["MEADOW_SEED_PLACE"] {
+            seed.placeName = place
+        }
         return seed
     }
 

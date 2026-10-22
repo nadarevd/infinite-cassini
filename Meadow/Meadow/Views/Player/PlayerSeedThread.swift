@@ -25,6 +25,8 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
         lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
     }
 
+    @Environment(\.displayScale) private var displayScale
+
     private static var planted: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
 
     /// Room the floating composer takes over the end of the list: its 46pt,
@@ -138,8 +140,9 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
                     .padding(.bottom, 16)
                 VStack(alignment: .leading, spacing: 0) {
                     planterSection
-                    Divider()
-                        .overlay(Color.white.opacity(0.12))
+                    Rectangle()
+                        .fill(.white.opacity(0.14))
+                        .frame(height: 1 / displayScale)
                         .padding(.top, 12)
                         .accessibilityHidden(true)
                     Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")

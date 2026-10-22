@@ -71,6 +71,7 @@ struct NameplateView<Avatar: View, NameAccessory: View>: View {
     /// The avatar grows with Dynamic Type (1 at the default size), up to
     /// the plate's height; the name moves right to make room.
     @ScaledMetric(relativeTo: .subheadline) private var avatarScale: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(nameplateID: String?, name: String, subtitle: String? = nil, avatar: Avatar,
          size: NameplateSize = .full, time: Double? = nil,
@@ -106,10 +107,19 @@ struct NameplateView<Avatar: View, NameAccessory: View>: View {
                             .clipShape(Circle())
                             .offset(x: (layout.avatarCenter.x - layout.avatarRadius) * k,
                                     y: (layout.avatarCenter.y - radius) * k)
+                        if typeSize.isAccessibilitySize {
+                            // Largest text: the avatar has grown, so the name
+                            // takes two lines inside the plate, not a truncation.
+                            wrappedText(size: layout.nameSize * k, subtitleSize: layout.subtitleSize * k,
+                                        x: (layout.nameX + 2 * shift) * k,
+                                        width: (layout.width - layout.nameX - 2 * shift - 12) * k,
+                                        height: proxy.size.height)
+                        } else {
                         nameLine(size: layout.nameSize * k,
                                  x: (layout.nameX + 2 * shift) * k, baseline: layout.nameBaseline * k,
                                  width: (layout.width - layout.nameX - 2 * shift - 12) * k)
-                        if let subtitle, let baseline = layout.subtitleBaseline {
+                        }
+                        if !typeSize.isAccessibilitySize, let subtitle, let baseline = layout.subtitleBaseline {
                             label(subtitle, size: layout.subtitleSize * k, weight: .regular,
                                   color: Color(red: 0xa7 / 255, green: 0xa4 / 255, blue: 0xb6 / 255),
                                   x: (layout.nameX + 2 * shift) * k, baseline: baseline * k,
@@ -121,6 +131,32 @@ struct NameplateView<Avatar: View, NameAccessory: View>: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(subtitle.map { "\(name), \($0)" } ?? name)
+    }
+
+    /// The name (up to two lines) and subtitle, centred in the plate's height.
+    private func wrappedText(size: Double, subtitleSize: Double, x: Double, width: Double,
+                             height: Double) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(name)
+                    .font(.system(size: max(1, size), weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                nameAccessory
+                    .fixedSize()
+                    .accessibilityHidden(true)
+            }
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(size: max(1, subtitleSize)))
+                    .foregroundStyle(Color(red: 0xa7 / 255, green: 0xa4 / 255, blue: 0xb6 / 255))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .frame(width: max(0, width), height: height, alignment: .leading)
+        .offset(x: x)
     }
 
     /// The name and its accessory, placed by the name's baseline.
