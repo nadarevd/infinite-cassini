@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// Explore's trophy: same place and glyph as before, with a 3 pt ring of XP
-/// to the next level and the green count of quests ready to claim.
+/// Explore's trophy: a 40 pt glass circle like its neighbours, with a 2.5 pt
+/// ring of XP to the next level inset around the trophy (inside the glass,
+/// so the button is no bigger than the others). The count of quests ready
+/// to claim is drawn by `QuestsReadyBadge`, hoisted above the glass
+/// container through `QuestsBadgeAnchor` so nothing covers or clips it.
 struct QuestsButton: View {
     var progress: Double
     var ready: Int
@@ -9,39 +12,56 @@ struct QuestsButton: View {
 
     var body: some View {
         Button(action: action) {
-            ExploreGlyph.quests
-                .frame(width: 40, height: 40)
-        }
-        .glassEffect(.regular, in: .circle)
-        .overlay {
             ZStack {
-                Circle().stroke(Meadow.Quest.track, lineWidth: 3)
+                Circle().stroke(Meadow.Quest.track, lineWidth: 2.5)
                 if progress > 0 {
                     Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(Meadow.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .trim(from: 0, to: min(1, progress))
+                        .stroke(Meadow.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
+                ExploreGlyph.quests.sized(20)
             }
-            .frame(width: 45, height: 45)
-            .allowsHitTesting(false)
+            .frame(width: 33, height: 33)
+            .frame(width: 40, height: 40)
+            .contentShape(.circle)
         }
-        .overlay(alignment: .topTrailing) {
-            if ready > 0 {
-                Text("\(ready)")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Meadow.onBrand)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(Meadow.accent, in: Capsule())
-                    .offset(x: 8, y: -6)
-                    .transition(.scale.combined(with: .opacity))
-                    .allowsHitTesting(false)
-            }
-        }
+        .glassEffect(.regular, in: .circle)
+        .anchorPreference(key: QuestsBadgeAnchor.self, value: .bounds) { $0 }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel(ready > 0 ? "Quests, \(ready) ready to claim" : "Quests")
-        .animation(.bouncy, value: ready)
+    }
+}
+
+/// Where the trophy is, so its badge can be drawn above the glass container.
+struct QuestsBadgeAnchor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// The green count of quests ready to claim, like an unread badge: a ring
+/// in the background colour cuts it out of whatever is under it. "9+" past
+/// nine, so it never grows wider than the button's corner.
+struct QuestsReadyBadge: View {
+    var count: Int
+
+    static func text(for count: Int) -> String { count > 9 ? "9+" : "\(count)" }
+
+    var body: some View {
+        Text(Self.text(for: count))
+            .font(.system(size: 11, weight: .bold).monospacedDigit())
+            .foregroundStyle(Meadow.onBrand)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(Meadow.accent, in: Capsule())
+            .padding(2)
+            .background(Color(uiColor: .systemBackground), in: Capsule())
+            .fixedSize()
+            .dynamicTypeSize(.large)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

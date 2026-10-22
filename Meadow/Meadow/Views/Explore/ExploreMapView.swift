@@ -302,6 +302,21 @@ struct ExploreMapView: View {
                 try? await Task.sleep(for: .seconds(4))
                 compassTapped()
             }
+            // `MEADOW_COMPASS_SPIN=1`: turns the map through north both ways,
+            // slow and fast, so a recording shows the needle following.
+            if Autopilot.scene == .compass, ProcessInfo.processInfo.environment["MEADOW_COMPASS_SPIN"] != nil {
+                try? await Task.sleep(for: .seconds(3))
+                follow.stop()
+                for (heading, seconds) in [(90.0, 2.0), (200, 1.5), (330, 1.5), (420, 1.2), (300, 0.8),
+                                           (-30, 2.5), (60, 1.0), (0, 1.5)] {
+                    guard let center = model.location.currentCoordinate else { break }
+                    withAnimation(.linear(duration: seconds)) {
+                        camera = .camera(MapCamera(centerCoordinate: center, distance: cameraDistance,
+                                                   heading: heading, pitch: cameraPitch))
+                    }
+                    try? await Task.sleep(for: .seconds(seconds + 0.3))
+                }
+            }
             if Autopilot.scene == .inbox {
                 try? await Task.sleep(for: .seconds(3))
                 showInbox = true
@@ -373,6 +388,19 @@ struct ExploreMapView: View {
                     // carries a label, so VoiceOver and Large Content still
                     // read them.
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
+                // Above the glass, not in it: inside the container the
+                // neighbouring glass drew over the badge and clipped it.
+                .overlayPreferenceValue(QuestsBadgeAnchor.self) { anchor in
+                    GeometryReader { proxy in
+                        if let anchor, questsReady > 0 {
+                            let rect = proxy[anchor]
+                            QuestsReadyBadge(count: questsReady)
+                                .position(x: rect.maxX - 3, y: rect.minY + 3)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .animation(.bouncy, value: questsReady)
                 }
                 ToastSlot(top: 8)
                 questToast
@@ -645,9 +673,23 @@ struct ExploreMapView: View {
 
     /// Quests live here rather than in the tab bar — they're a thing you do
     /// while you're out walking, not a destination.
+    private var questsReady: Int {
+        #if DEBUG
+        // `MEADOW_QUESTS_READY=<n>` forces the badge, for checking big counts.
+        if let forced = ProcessInfo.processInfo.environment["MEADOW_QUESTS_READY"].flatMap(Int.init) { return forced }
+        #endif
+        return model.quests.readyCount
+    }
+
+    private var questsProgress: Double {
+        #if DEBUG
+        if let forced = ProcessInfo.processInfo.environment["MEADOW_QUESTS_PROGRESS"].flatMap(Double.init) { return forced }
+        #endif
+        return model.quests.board?.progress.level.fraction ?? 0
+    }
+
     private var questsButton: some View {
-        QuestsButton(progress: model.quests.board?.progress.level.fraction ?? 0,
-                     ready: model.quests.readyCount) {
+        QuestsButton(progress: questsProgress, ready: questsReady) {
             showQuests = true
             model.analytics.log(.questsOpened)
         }

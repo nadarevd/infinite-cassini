@@ -82,6 +82,25 @@ enum SeedCompass {
         return current + delta
     }
 
+    /// One frame of the needle chasing its target: an exponential ease
+    /// (time constant `timeConstant` s) along the short way round, so a
+    /// steady turn of the map is followed without lag steps and a new target
+    /// mid-turn bends the motion instead of restarting it. `current` stays
+    /// unwrapped; it snaps once within `settle` degrees. `elapsed` is clamped
+    /// so a long pause (the timeline sleeps while settled) cannot overshoot.
+    static func approach(_ current: Double, toward target: Double, elapsed: Double,
+                         timeConstant: Double = 0.12, settle: Double = 0.1) -> Double {
+        let goal = unwrapped(target, from: current)
+        let step = min(max(elapsed, 0), 0.05)
+        let next = current + (goal - current) * (1 - exp(-step / timeConstant))
+        return abs(goal - next) < settle ? goal : next
+    }
+
+    /// Whether the needle at `angle` (unwrapped) already shows `target`.
+    static func isSettled(_ angle: Double, at target: Double, settle: Double = 0.1) -> Bool {
+        abs(unwrapped(target, from: angle) - angle) < settle
+    }
+
     /// 0 ..< 360.
     static func normalised(_ degrees: Double) -> Double {
         let value = degrees.truncatingRemainder(dividingBy: 360)

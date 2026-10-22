@@ -20,6 +20,58 @@ final class SeedCompassTests: XCTestCase {
         XCTAssertEqual(SeedCompass.unwrapped(180, from: 0), 180)
     }
 
+    // MARK: - Smooth needle (owner feedback: jumps and stalls on device)
+
+    func testApproachMovesPartWayTheShortWay() {
+        let next = SeedCompass.approach(350, toward: 10, elapsed: 1.0 / 60)
+        XCTAssertGreaterThan(next, 350, "350 → 10 goes up through 360, not down")
+        XCTAssertLessThan(next, 370)
+        let back = SeedCompass.approach(10, toward: 350, elapsed: 1.0 / 60)
+        XCTAssertLessThan(back, 10)
+        XCTAssertGreaterThan(back, -10)
+    }
+
+    func testApproachConvergesAcrossNorthWithoutJumps() {
+        var angle = 300.0
+        var previous = angle
+        for _ in 0 ..< 120 {
+            angle = SeedCompass.approach(angle, toward: 40, elapsed: 1.0 / 60)
+            XCTAssertGreaterThanOrEqual(angle, previous, "monotonic toward 400 (= 40 unwrapped)")
+            XCTAssertLessThan(angle - previous, 30, "no single-frame jump")
+            previous = angle
+        }
+        XCTAssertEqual(angle, 400, accuracy: 0.001, "lands exactly, unwrapped")
+        XCTAssertTrue(SeedCompass.isSettled(angle, at: 40))
+    }
+
+    func testApproachFollowsAMovingTargetWithoutStalling() {
+        // The map turning steadily at 90°/s through north, the bearing fixed.
+        var angle = SeedCompass.needleAngle(bearing: 30, heading: 0)
+        for frame in 1 ... 240 {
+            let heading = Double(frame) * 1.5
+            let target = SeedCompass.needleAngle(bearing: 30, heading: heading)
+            let next = SeedCompass.approach(angle, toward: target, elapsed: 1.0 / 60)
+            XCTAssertLessThan(next, angle + 0.0001, "always turning the same way")
+            angle = next
+        }
+        let finalTarget = SeedCompass.needleAngle(bearing: 30, heading: 360)
+        XCTAssertLessThan(abs(SeedCompass.unwrapped(finalTarget, from: angle) - angle), 15, "keeps up, small lag")
+    }
+
+    func testApproachClampsLongPauses() {
+        let next = SeedCompass.approach(0, toward: 90, elapsed: 30)
+        XCTAssertLessThan(next, 90, "a long sleep does not teleport")
+        XCTAssertGreaterThan(next, 0)
+        XCTAssertEqual(SeedCompass.approach(0, toward: 0.05, elapsed: 1.0 / 60), 0.05, "snaps when close")
+        XCTAssertEqual(SeedCompass.approach(720, toward: 0, elapsed: 1.0 / 60), 720, "already there, unwrapped")
+    }
+
+    func testReadyBadgeCapsAtNinePlus() {
+        XCTAssertEqual(QuestsReadyBadge.text(for: 3), "3")
+        XCTAssertEqual(QuestsReadyBadge.text(for: 9), "9")
+        XCTAssertEqual(QuestsReadyBadge.text(for: 12), "9+")
+    }
+
     private let nearest = NearestSeed(distanceMeters: 400, bearing: .northEast)
 
     func testStateSelection() {
