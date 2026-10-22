@@ -25,8 +25,10 @@ final class MapLiveCamera {
     var isSettled: Bool { Date.now.timeIntervalSince(movedAt) >= Rustle.settleTime }
 }
 
-/// Figma `Map/Seed Compass v2` (461:262): a 44 pt glass circle, like Locate,
-/// whose green tip points at the nearest seed and whose centre says how far.
+/// Figma `Explore/Icon/Seed compass` (802:40831): a 44 pt glass circle, like
+/// Locate, whose leaf needle turns about its centre toward the nearest seed.
+/// How far is spoken (VoiceOver value, Large Content), not drawn: the needle
+/// owns the circle so its direction reads at a glance.
 struct SeedCompassButton: View {
     var state: SeedCompass.State
     var camera: MapLiveCamera
@@ -74,10 +76,13 @@ struct SeedCompassButton: View {
         case .pointing(let nearest):
             CompassNeedle(bearing: nearest.bearing.degrees, camera: camera, reduceMotion: reduceMotion)
                 .transition(.opacity)
-        case .noSeeds, .searching, .locationOff:
-            // Rests north, dimmed: the tip only, no tail.
-            CompassNeedleShape(part: .tip)
-                .fill(.tertiary)
+        case .noSeeds, .locationOff:
+            // Rests north, dimmed: nothing to point at.
+            ExploreGlyph.seedCompass
+                .opacity(0.35)
+                .transition(.opacity)
+        case .searching:
+            SearchingNeedle(reduceMotion: reduceMotion)
                 .transition(.opacity)
         case .inRange:
             EmptyView()
@@ -86,48 +91,34 @@ struct SeedCompassButton: View {
 
     @ViewBuilder private var centre: some View {
         switch state {
-        case .pointing(let nearest):
-            Text(nearest.distanceText())
-                .scaledFont(9, weight: .semibold, relativeTo: .caption2)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: 34)
-                // The control does not grow with Dynamic Type, like the other map buttons.
-                .dynamicTypeSize(...DynamicTypeSize.large)
-                .contentTransition(.numericText())
-                .animation(.easeInOut(duration: 0.3), value: nearest.distanceMeters)
         case .inRange:
             SeedGlyph()
                 .fill(Meadow.onAccent)
                 .frame(width: 7.245, height: 13.8)
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
-        case .noSeeds:
-            Circle().fill(.tertiary).frame(width: 4, height: 4)
-        case .searching:
-            SearchingDot(reduceMotion: reduceMotion)
         case .locationOff:
             Path { $0.move(to: CGPoint(x: 1, y: 1)); $0.addLine(to: CGPoint(x: 17, y: 17)) }
-                .stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .stroke(Meadow.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .frame(width: 18, height: 18)
+        case .pointing, .noSeeds, .searching:
+            EmptyView()
         }
     }
 }
 
-/// `noSeeds`' centre dot, breathing while the next answer is on its way.
-/// Still under Reduce Motion.
-private struct SearchingDot: View {
+/// `searching`: the resting needle breathing while the next answer is on its
+/// way. Still under Reduce Motion.
+private struct SearchingNeedle: View {
     var reduceMotion: Bool
     @State private var dim = false
 
     var body: some View {
-        Circle().fill(.secondary).frame(width: 4, height: 4)
-            .opacity(dim ? 0.35 : 1)
+        ExploreGlyph.seedCompass
+            .opacity(dim ? 0.2 : 0.45)
             .onAppear {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
             }
-            .accessibilityHidden(true)
     }
 }
 
@@ -151,10 +142,8 @@ private struct CompassNeedle: View {
     var body: some View {
         let target = SeedCompass.needleAngle(bearing: bearing, heading: camera.heading)
         ZStack {
-            ZStack {
-                CompassNeedleShape(part: .tip).fill(Color.accentColor)
-                CompassNeedleShape(part: .tail).fill(.secondary)
-            }
+            // The whole glyph turns about the centre of its 120-unit canvas.
+            ExploreGlyph.seedCompass
             .rotationEffect(.degrees(angle ?? target))
             // Reduce Motion: each new angle is a new needle, cross-faded in.
             .id(reduceMotion ? target.rounded() : 0)
@@ -167,31 +156,6 @@ private struct CompassNeedle: View {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) { angle = next }
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// Board 03's needle on the 44 pt canvas: the tip's apex 3.5 pt from the top
-/// with an 8 pt base at y 10.5; the tail's apex 3.5 pt from the bottom with
-/// a 5 pt base, 5 pt tall.
-struct CompassNeedleShape: Shape {
-    enum Part { case tip, tail }
-    var part: Part
-
-    func path(in rect: CGRect) -> Path {
-        let unit = rect.width / 44
-        var path = Path()
-        switch part {
-        case .tip:
-            path.move(to: CGPoint(x: 22 * unit, y: 3.5 * unit))
-            path.addLine(to: CGPoint(x: 26 * unit, y: 10.5 * unit))
-            path.addLine(to: CGPoint(x: 18 * unit, y: 10.5 * unit))
-        case .tail:
-            path.move(to: CGPoint(x: 22 * unit, y: 40.5 * unit))
-            path.addLine(to: CGPoint(x: 19.5 * unit, y: 35.5 * unit))
-            path.addLine(to: CGPoint(x: 24.5 * unit, y: 35.5 * unit))
-        }
-        path.closeSubpath()
-        return path
     }
 }
 

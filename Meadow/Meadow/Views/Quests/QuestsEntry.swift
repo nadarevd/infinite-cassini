@@ -9,9 +9,7 @@ struct QuestsButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "trophy.fill")
-                .font(.title3)
-                .foregroundStyle(Meadow.accent)
+            ExploreGlyph.quests
                 .frame(width: 40, height: 40)
         }
         .glassEffect(.regular, in: .circle)
