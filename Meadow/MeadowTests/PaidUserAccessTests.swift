@@ -55,6 +55,43 @@ final class PaidUserAccessTests: XCTestCase {
         XCTAssertEqual(PlusSettingsView.shape(.free, storeKitActive: true, now: now), .paid)
     }
 
+    func testStoreKitRefusedForThisAccountIsNotMember() {
+        // Restore on account B with account A's Apple subscription: 409.
+        XCTAssertFalse(PlusEntitlement.isMember(server: .free, storeKitActive: true, storeKitRefused: true, now: now))
+        XCTAssertFalse(PlusEntitlement.isMember(server: nil, storeKitActive: true, storeKitRefused: true, now: now))
+        XCTAssertEqual(PlusSettingsView.shape(.free, storeKitActive: true, storeKitRefused: true, now: now), .free)
+        let member = paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400))
+        XCTAssertTrue(PlusEntitlement.isMember(server: member, storeKitActive: true, storeKitRefused: true, now: now),
+                      "the server's yes still wins")
+    }
+
+    func testRefusalIsRememberedPerAccount() {
+        let a = UUID(), b = UUID()
+        var memory = PlusRefusalMemory()
+        memory.refused(.notConfirmed, account: b)
+        XCTAssertFalse(memory.applies(to: b), "only other_account sticks")
+        memory.refused(.otherAccount, account: b)
+        XCTAssertTrue(memory.applies(to: b))
+        XCTAssertFalse(memory.applies(to: a), "another account keeps StoreKit's hint")
+        XCTAssertFalse(memory.applies(to: nil))
+        memory.serverAnswered(.free, now: now)
+        XCTAssertTrue(memory.applies(to: b), "a free answer does not clear it")
+        memory.serverAnswered(paid(SubscriptionPlanID.monthly, expires: now.addingTimeInterval(86_400)), now: now)
+        XCTAssertFalse(memory.applies(to: b), "the server saying member clears it")
+        memory.refused(.otherAccount, account: b)
+        memory.forget()
+        XCTAssertFalse(memory.applies(to: b), "signing out clears it")
+    }
+
+    func testRestoreRefusedForOtherAccountIsNotSuccess() {
+        XCTAssertThrowsError(try PlusRestoreOutcome.restored(refusal: .otherAccount, isPremium: true)) {
+            XCTAssertEqual($0 as? PlusSyncError, .otherAccount)
+        }
+        XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: nil, isPremium: true), true)
+        XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: nil, isPremium: false), false)
+        XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: .notConfirmed, isPremium: false), false)
+    }
+
     func testServerUnreachableUsesStoreKit() {
         XCTAssertTrue(PlusEntitlement.isMember(server: nil, storeKitActive: true, now: now))
         XCTAssertFalse(PlusEntitlement.isMember(server: nil, storeKitActive: false, now: now))

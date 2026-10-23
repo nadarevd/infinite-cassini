@@ -17,12 +17,15 @@ struct PlusSettingsView: View {
     enum Shape: Equatable { case founding, paid, free }
 
     /// Which of the three frames to draw. Pure on its inputs.
-    static func shape(_ plus: PlusMembership?, storeKitActive: Bool, now: Date = .now) -> Shape {
+    static func shape(_ plus: PlusMembership?, storeKitActive: Bool, storeKitRefused: Bool = false,
+                      now: Date = .now) -> Shape {
         if plus?.status == .founding { return .founding }
-        return PlusEntitlement.isMember(server: plus, storeKitActive: storeKitActive, now: now) ? .paid : .free
+        return PlusEntitlement.isMember(server: plus, storeKitActive: storeKitActive,
+                                        storeKitRefused: storeKitRefused, now: now) ? .paid : .free
     }
 
-    private var shape: Shape { Self.shape(plus, storeKitActive: store.isSubscribed) }
+    private var shape: Shape { Self.shape(plus, storeKitActive: store.isSubscribed,
+                                                storeKitRefused: model.isStoreKitPlusRefused) }
 
     var body: some View {
         List {

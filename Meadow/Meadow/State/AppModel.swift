@@ -436,7 +436,8 @@ final class AppModel {
         #if DEBUG
         if settings.devPremiumOverride { return true }
         #endif
-        return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed)
+        return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed,
+                                        storeKitRefused: isStoreKitPlusRefused)
     }
 
     /// Whether a Meadow+ feature appears at all: always for a member, and for
@@ -495,8 +496,14 @@ final class AppModel {
     var plusAnswers = 0
     /// The server's last refusal of a transaction, for the purchase alert.
     var lastPlusSyncRefusal: PlusSyncError?
-    /// A purchase is in flight: its alert speaks for sync refusals, not a toast.
+    /// A purchase or restore is in flight: its alert speaks for sync
+    /// refusals, not a toast.
     var isPurchasingPlus = false
+    /// The server's `other_account` refusal, kept per account so StoreKit's
+    /// hint stops making that account a member (`PlusEntitlement`).
+    var plusRefusal = PlusRefusalMemory()
+    /// Whether that refusal is for whoever is signed in now.
+    var isStoreKitPlusRefused: Bool { plusRefusal.applies(to: auth?.userID ?? me?.id) }
     #if DEBUG
     /// `adoptAccountForTesting`: the celebration ledger's key in tests.
     var testAccountID: UUID?
@@ -1481,6 +1488,7 @@ final class AppModel {
         // Before anything else logs: an event credited to an account that is
         // no longer signed in is refused by the server.
         analytics.userID = nil
+        plusRefusal.forget()
         collectSession.end(.stopped)
         seedPlayer.dismiss()
         me = nil
@@ -1547,6 +1555,7 @@ final class AppModel {
     func applyPlus(_ membership: PlusMembership) {
         plus = membership
         plusAnswers += 1
+        plusRefusal.serverAnswered(membership)
         me?.plusBadge = membership.badge()
     }
 
