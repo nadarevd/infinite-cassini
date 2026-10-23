@@ -258,11 +258,19 @@ struct FeedView: View {
 
     private func emptyState(_ feed: ActivityFeed) -> some View {
         ScrollView {
-            EmptyStateView(
-                symbol: "sparkles",
-                title: feed.failure == nil ? "Nothing here yet" : "Couldn't load this",
-                message: feed.failure ?? feed.scope.emptyMessage(feed.place))
-                .padding(.top, 60)
+            VStack(spacing: 0) {
+                EmptyStateView(
+                    symbol: feed.failure == nil ? "text.bubble" : "exclamationmark.triangle",
+                    title: feed.failure == nil ? "No posts yet" : "Couldn't load this",
+                    message: feed.failure ?? feed.scope.emptyMessage(feed.place))
+                // The Feed is posts only (055), so an empty one is an
+                // invitation to write the first.
+                if feed.failure == nil {
+                    MeadowButton(title: "Write a post") { model.composeRequested = true }
+                        .frame(maxWidth: 260)
+                }
+            }
+            .padding(.top, 60)
         }
         // Scrollable even when empty, so pull-to-refresh still works — an empty
         // feed is exactly when someone wants to try again.

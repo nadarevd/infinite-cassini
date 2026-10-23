@@ -99,6 +99,7 @@ private struct QuestSectionsView: View {
         if board.grantsRewards { todaySection }
         section("This week", trailing: "New Monday", quests: sections.weekly)
         if board.grantsRewards { milestonesSection }
+        if !model.quests.openSocial.isEmpty { communitySection }
         if !sections.completed.isEmpty { completedSection }
     }
 
@@ -128,6 +129,19 @@ private struct QuestSectionsView: View {
                     if !sections.milestones.isEmpty { QuestDivider() }
                     NextBadgeRow(tier: tier, level: board.progress.level.level)
                 }
+            }
+        }
+    }
+
+    /// "Meet the community" (054): visit Meadow's pages. Opening one is the
+    /// whole quest; the words never ask anyone to follow or join.
+    private var communitySection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            QuestSectionHeader(title: "Meet the community", trailing: "Once only")
+            ForEach(Array(model.quests.openSocial.enumerated()), id: \.element.id) { index, quest in
+                if index > 0 { QuestDivider() }
+                SocialQuestRow(quest: quest, isOpening: model.quests.claiming.contains(quest.id))
+                    .id(quest.id)
             }
         }
     }
@@ -165,9 +179,19 @@ private struct QuestSectionsView: View {
                      isClaiming: model.quests.claiming.contains(quest.id)) {
                 Task {
                     let skinsBefore = model.quests.board?.progress.skins.count ?? 0
+                    // claim_quest does not name nameplates it grants; what
+                    // you own before and after does (CONTRACT.md).
+                    let platesBefore = try? await model.backend.ownedNameplates()
                     if let message = await model.quests.claim(quest) {
                         model.toasts.error(message)
-                    } else if (model.quests.board?.progress.skins.count ?? 0) > skinsBefore {
+                        return
+                    }
+                    if let platesBefore, let platesAfter = try? await model.backend.ownedNameplates() {
+                        await model.nameplates.load()
+                        model.quests.reveal(nameplates: NameplateRewards.newlyEarned(
+                            before: platesBefore, after: platesAfter, catalog: model.nameplates.catalog), from: quest)
+                    }
+                    if (model.quests.board?.progress.skins.count ?? 0) > skinsBefore {
                         // A quest skin can arrive without a level-up, and then no
                         // celebration refreshes what you own; the picker would
                         // not offer it until something else did.

@@ -24,9 +24,8 @@ struct InviteFriendsRow: View {
             EmptyView()
         } else {
             Button(action: tap) {
-                HStack {
-                    Label("Invite friends", systemImage: "person.badge.plus")
-                    Spacer()
+                HStack(spacing: 8) {
+                    SettingsRowLabel(title: SettingsItem.invite.title, icon: SettingsItem.invite.icon)
                     trailing
                 }
                 .contentShape(.rect)
@@ -40,9 +39,7 @@ struct InviteFriendsRow: View {
     @ViewBuilder private var trailing: some View {
         switch phase {
         case .ready:
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
+            SettingsChevron()
         case .loading:
             ProgressView()
         case .failed:

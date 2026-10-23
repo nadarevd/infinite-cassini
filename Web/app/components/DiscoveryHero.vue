@@ -41,7 +41,7 @@ const paused = ref(false)
           alt="Meadow - Hidden songs on your walk, chosen by people, not algorithms | Product Hunt" width="250" height="54" />
       </a>
       <h1 id="hero-title">Every song<br />has a place.</h1>
-      <p class="hero-summary">Real people plant songs across the city.<br class="wide-break" /> You have to walk to them. That's it.</p>
+      <p class="hero-summary">Meadow is an iPhone app where people plant songs around the city.<br class="wide-break" /> You have to walk to them. That's it.</p>
       <div class="hero-actions">
         <AppStoreLink class="button-app button-app-light"><Play :size="17" fill="currentColor" aria-hidden="true" />Join the beta</AppStoreLink>
         <NuxtLink to="/demo" class="button-app button-app-dark">Try it in your browser</NuxtLink>

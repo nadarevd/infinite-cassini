@@ -5,8 +5,9 @@ import SwiftUI
 /// needle and nothing else.
 @MainActor @Observable
 final class MapLiveCamera {
-    /// Degrees east of north the map's up points. Updated past 2° only
-    /// (board 03): finer changes are invisible on a 44 pt needle.
+    /// Degrees east of north the map's up points, on every camera frame
+    /// that turns it by more than a hair, so the needle follows a rotation
+    /// continuously instead of in steps.
     var heading: Double = 0
     /// When the camera last moved. Read by the rustle when a gust is due,
     /// never in a body, so it is not tracked.
@@ -14,7 +15,7 @@ final class MapLiveCamera {
 
     func cameraMoved(heading newHeading: Double) {
         movedAt = .now
-        if abs(SeedCompass.unwrapped(newHeading, from: heading) - heading) > 2 { heading = newHeading }
+        if abs(SeedCompass.unwrapped(newHeading, from: heading) - heading) > 0.25 { heading = newHeading }
     }
 
     func cameraSettled(heading newHeading: Double) {
@@ -25,8 +26,10 @@ final class MapLiveCamera {
     var isSettled: Bool { Date.now.timeIntervalSince(movedAt) >= Rustle.settleTime }
 }
 
-/// Figma `Map/Seed Compass v2` (461:262): a 44 pt glass circle, like Locate,
-/// whose green tip points at the nearest seed and whose centre says how far.
+/// Figma `Explore/Icon/Seed compass` (802:40831): a 44 pt glass circle, like
+/// Locate, whose leaf needle turns about its centre toward the nearest seed.
+/// How far is spoken (VoiceOver value, Large Content), not drawn: the needle
+/// owns the circle so its direction reads at a glance.
 struct SeedCompassButton: View {
     var state: SeedCompass.State
     var camera: MapLiveCamera
@@ -74,10 +77,13 @@ struct SeedCompassButton: View {
         case .pointing(let nearest):
             CompassNeedle(bearing: nearest.bearing.degrees, camera: camera, reduceMotion: reduceMotion)
                 .transition(.opacity)
-        case .noSeeds, .searching, .locationOff:
-            // Rests north, dimmed: the tip only, no tail.
-            CompassNeedleShape(part: .tip)
-                .fill(.tertiary)
+        case .noSeeds, .locationOff:
+            // Rests north, dimmed: nothing to point at.
+            ExploreGlyph.seedCompass.sized(32)
+                .opacity(0.35)
+                .transition(.opacity)
+        case .searching:
+            SearchingNeedle(reduceMotion: reduceMotion)
                 .transition(.opacity)
         case .inRange:
             EmptyView()
@@ -86,48 +92,34 @@ struct SeedCompassButton: View {
 
     @ViewBuilder private var centre: some View {
         switch state {
-        case .pointing(let nearest):
-            Text(nearest.distanceText())
-                .scaledFont(9, weight: .semibold, relativeTo: .caption2)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: 34)
-                // The control does not grow with Dynamic Type, like the other map buttons.
-                .dynamicTypeSize(...DynamicTypeSize.large)
-                .contentTransition(.numericText())
-                .animation(.easeInOut(duration: 0.3), value: nearest.distanceMeters)
         case .inRange:
             SeedGlyph()
                 .fill(Meadow.onAccent)
                 .frame(width: 7.245, height: 13.8)
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
-        case .noSeeds:
-            Circle().fill(.tertiary).frame(width: 4, height: 4)
-        case .searching:
-            SearchingDot(reduceMotion: reduceMotion)
         case .locationOff:
             Path { $0.move(to: CGPoint(x: 1, y: 1)); $0.addLine(to: CGPoint(x: 17, y: 17)) }
-                .stroke(.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .stroke(Meadow.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .frame(width: 18, height: 18)
+        case .pointing, .noSeeds, .searching:
+            EmptyView()
         }
     }
 }
 
-/// `noSeeds`' centre dot, breathing while the next answer is on its way.
-/// Still under Reduce Motion.
-private struct SearchingDot: View {
+/// `searching`: the resting needle breathing while the next answer is on its
+/// way. Still under Reduce Motion.
+private struct SearchingNeedle: View {
     var reduceMotion: Bool
     @State private var dim = false
 
     var body: some View {
-        Circle().fill(.secondary).frame(width: 4, height: 4)
-            .opacity(dim ? 0.35 : 1)
+        ExploreGlyph.seedCompass.sized(32)
+            .opacity(dim ? 0.2 : 0.45)
             .onAppear {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
             }
-            .accessibilityHidden(true)
     }
 }
 
@@ -141,58 +133,63 @@ private struct CompassPressStyle: ButtonStyle {
 }
 
 /// The needle alone reads the live heading, so a map rotation redraws only it.
+///
+/// What drives it: the map camera's heading (`MapLiveCamera`), not the
+/// device compass. The needle sits on the map, so it points the way the seed
+/// lies *on the map*: `bearing - map heading`. The map does not follow the
+/// device heading, so the phone's compass would point it wrong whenever the
+/// two differ. The bearing changes as you walk (new location, new nearest).
+///
+/// How it moves: a display-linked timeline eases the drawn angle toward the
+/// target every frame (`SeedCompass.approach`), the short way round, and
+/// sleeps once it lands. Retargeting mid-turn bends the motion instead of
+/// restarting a spring, so there are no jumps or stalls across 0/360.
 private struct CompassNeedle: View {
     var bearing: Double
     var camera: MapLiveCamera
     var reduceMotion: Bool
-    /// Unwrapped, so the spring always takes the short way round.
-    @State private var angle: Double?
+    @State private var dial = NeedleDial()
 
     var body: some View {
         let target = SeedCompass.needleAngle(bearing: bearing, heading: camera.heading)
-        ZStack {
-            ZStack {
-                CompassNeedleShape(part: .tip).fill(Color.accentColor)
-                CompassNeedleShape(part: .tail).fill(.secondary)
+        Group {
+            if reduceMotion {
+                // Reduce Motion: no turning; each new direction cross-fades in.
+                ExploreGlyph.seedCompass.sized(32)
+                    .rotationEffect(.degrees(target))
+                    .id(target.rounded())
+                    .transition(.opacity)
+                    .animation(.easeInOut(duration: 0.2), value: target.rounded())
+            } else {
+                TimelineView(.animation(paused: SeedCompass.isSettled(dial.angle ?? target, at: target))) { context in
+                    ExploreGlyph.seedCompass.sized(32)
+                        .rotationEffect(.degrees(dial.angle ?? target))
+                        .onChange(of: context.date) { _, now in dial.step(toward: target, at: now) }
+                }
             }
-            .rotationEffect(.degrees(angle ?? target))
-            // Reduce Motion: each new angle is a new needle, cross-faded in.
-            .id(reduceMotion ? target.rounded() : 0)
-            .transition(.opacity)
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : nil, value: target)
-        .onChange(of: target) { oldTarget, newTarget in
-            guard !reduceMotion else { angle = nil; return }
-            let next = SeedCompass.unwrapped(newTarget, from: angle ?? oldTarget)
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) { angle = next }
-        }
+        .onChange(of: target) { dial.wake() }
         .accessibilityHidden(true)
     }
 }
 
-/// Board 03's needle on the 44 pt canvas: the tip's apex 3.5 pt from the top
-/// with an 8 pt base at y 10.5; the tail's apex 3.5 pt from the bottom with
-/// a 5 pt base, 5 pt tall.
-struct CompassNeedleShape: Shape {
-    enum Part { case tip, tail }
-    var part: Part
+/// The needle's drawn angle, unwrapped, stepped once per display frame.
+@MainActor @Observable
+final class NeedleDial {
+    var angle: Double?
+    @ObservationIgnored private var lastStep: Date?
 
-    func path(in rect: CGRect) -> Path {
-        let unit = rect.width / 44
-        var path = Path()
-        switch part {
-        case .tip:
-            path.move(to: CGPoint(x: 22 * unit, y: 3.5 * unit))
-            path.addLine(to: CGPoint(x: 26 * unit, y: 10.5 * unit))
-            path.addLine(to: CGPoint(x: 18 * unit, y: 10.5 * unit))
-        case .tail:
-            path.move(to: CGPoint(x: 22 * unit, y: 40.5 * unit))
-            path.addLine(to: CGPoint(x: 19.5 * unit, y: 35.5 * unit))
-            path.addLine(to: CGPoint(x: 24.5 * unit, y: 35.5 * unit))
-        }
-        path.closeSubpath()
-        return path
+    func step(toward target: Double, at now: Date) {
+        guard let current = angle else { angle = target; lastStep = now; return }
+        let elapsed = lastStep.map { now.timeIntervalSince($0) } ?? 1.0 / 60
+        lastStep = now
+        let next = SeedCompass.approach(current, toward: target, elapsed: elapsed)
+        if next != current { angle = next }
     }
+
+    /// The timeline was asleep: the next frame's step starts from now, not
+    /// from when it fell asleep.
+    func wake() { lastStep = nil }
 }
 
 /// Board 03's seed glyph, 7.245 × 13.8.

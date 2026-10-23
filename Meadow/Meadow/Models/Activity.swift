@@ -97,6 +97,13 @@ struct Activity: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// Whether this belongs on the Feed tab, which carries written posts only
+    /// (055). Plantings, collections and quests live on profiles.
+    var isFeedPost: Bool {
+        if case .text = payload { return true }
+        return false
+    }
+
     /// A reply row shows the comment, not the thing it answers — so opening it
     /// has to push the parent thread instead of itself.
     var openTarget: Activity {
@@ -207,6 +214,15 @@ extension ActivityActor {
 /// so page 50 costs fifty times page 1, and anything inserted while you read
 /// shifts every later page — you see duplicates or miss items. A cursor is a
 /// position, so cost is flat and the window is stable under writes.
+/// One page of somebody's collected seeds. `next` is the cursor for the page
+/// after (the last collection's time), nil at the end. Kept apart from the
+/// seeds because a seed the reader may not see is dropped from a page without
+/// ending it.
+struct CollectedSeedsPage: Sendable {
+    var seeds: [Seed]
+    var next: Date?
+}
+
 struct ActivityPage: Sendable {
     var items: [Activity]
     /// Nil when the end has been reached.
@@ -244,14 +260,14 @@ enum FeedScope: String, CaseIterable, Identifiable, Sendable {
     func emptyMessage(_ place: Place?) -> String {
         switch self {
         case .following:
-            return "Follow someone whose taste you trust, and what they plant shows up here."
+            return "Posts from people you follow show up here. Follow someone whose taste you trust, or say something yourself."
         case .place:
-            guard let place else { return "Be the first to plant something worth walking to." }
+            guard let place else { return "No posts yet. Share a find, a photo or a song you can't stop playing, and start the conversation." }
             switch place.level {
             case .neighbourhood, .district:
-                return "Nothing from \(place.name) yet. Plant something, or widen to a bigger \(place.level.noun)."
+                return "No posts from \(place.name) yet. Be the first to say something, or widen to a bigger \(place.level.noun)."
             case .city:
-                return "Nothing from \(place.name) yet. Plant something, or switch to Everyone."
+                return "No posts from \(place.name) yet. Be the first to say something, or switch to Everyone."
             }
         }
     }

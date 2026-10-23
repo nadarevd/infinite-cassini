@@ -87,6 +87,11 @@ protocol MeadowBackend: AnyObject {
     /// chain, so scoping to a city costs the same as scoping to a street.
     func activityFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage
 
+    /// The Feed tab's page: `activityFeed` with written posts only (055). No
+    /// plantings, collections or quests; a person's seeds live on their
+    /// profile. Same cursor. Everything else reads `activityFeed`.
+    func postsFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage
+
     /// Write a post. Media is already stored; `seedID` attaches one of your
     /// own seeds to it.
     @discardableResult
@@ -175,6 +180,14 @@ protocol MeadowBackend: AnyObject {
     func ownedMarkerSkins() async throws -> Set<MarkerSkin>
     /// Equips a skin you own, in a shape. Refused with MWS01 otherwise (029).
     func equipMarkerSkin(_ skin: MarkerSkin, shape: MarkerShape) async throws
+    /// The nameplates you own, free ones included (`my_nameplates()`).
+    func ownedNameplates() async throws -> Set<String>
+    /// Equips a nameplate you own, or none with nil (`equip_nameplate`).
+    /// Refused with MWN01 when not owned or inactive.
+    func equipNameplate(_ nameplateID: String?) async throws
+    /// Every active nameplate by sort, with its scene when the server has
+    /// one this build can draw (`nameplate_catalog()`).
+    func nameplateCatalog() async throws -> [NameplateCatalogRow]
     /// Whether a handle is free. Advisory, never a guarantee — somebody can
     /// take it between the check and the write, which is why the write still
     /// has to report a collision in words a person can act on.
@@ -205,6 +218,10 @@ protocol MeadowBackend: AnyObject {
     /// Seeds somebody planted, newest first. `before` pages backwards by
     /// `createdAt`; fewer than `limit` back means the end.
     func recentSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> [Seed]
+    /// Seeds somebody collected, newest collection first, each with
+    /// `collectedAt` set to when they collected it. `before` pages backwards
+    /// by that time. The profile's Seeds tab, now the Feed carries posts only.
+    func collectedSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> CollectedSeedsPage
     /// One page of a follow list. Returning fewer than `limit` means the end.
     func follows(_ direction: FollowDirection, userID: UUID, limit: Int, offset: Int) async throws -> [UserProfile]
 
@@ -221,6 +238,12 @@ protocol MeadowBackend: AnyObject {
     /// Today's metres walked, measured on the device. Only ever grows.
     func recordWalk(meters: Int) async throws
     func setQuestBadgeVisible(_ visible: Bool) async throws
+    /// The social quests (054) that have a link. Throws `unsupported` on a
+    /// server without 054, and the Quests sheet shows none.
+    func socialQuests() async throws -> [SocialQuest]
+    /// Records that the quest's link opened from the app and grants its XP
+    /// once. Safe to repeat. Never says anything about following or joining.
+    func openSocialQuest(_ id: String) async throws -> QuestClaim
 
     // Growth attribution (037). Each throws `MeadowBackendError.unsupported`
     // on a server without it.
@@ -297,6 +320,18 @@ enum MeadowBackendError: LocalizedError {
 }
 
 extension MeadowBackend {
+    func ownedNameplates() async throws -> Set<String> {
+        throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
+    }
+
+    func equipNameplate(_ nameplateID: String?) async throws {
+        throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
+    }
+
+    func nameplateCatalog() async throws -> [NameplateCatalogRow] {
+        throw MeadowBackendError.unsupported("Nameplates aren't on this server yet.")
+    }
+
     /// Search across everyone.
     func searchActivity(_ query: String, limit: Int) async throws -> [Activity] {
         try await searchActivity(query, author: nil, limit: limit)
@@ -305,6 +340,16 @@ extension MeadowBackend {
 
 extension MeadowBackend {
     var mapsMysteries: Bool { true }
+}
+
+extension MeadowBackend {
+    func socialQuests() async throws -> [SocialQuest] {
+        throw MeadowBackendError.unsupported("Social quests aren't on this server yet.")
+    }
+
+    func openSocialQuest(_ id: String) async throws -> QuestClaim {
+        throw MeadowBackendError.unsupported("Social quests aren't on this server yet.")
+    }
 }
 
 extension MeadowBackend {

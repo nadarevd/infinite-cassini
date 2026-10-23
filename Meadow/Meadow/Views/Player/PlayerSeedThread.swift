@@ -25,6 +25,8 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
         lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
     }
 
+    @Environment(\.displayScale) private var displayScale
+
     private static var planted: Color { Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255) }
 
     /// Room the floating composer takes over the end of the list: its 46pt,
@@ -37,6 +39,29 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
 
     // MARK: - Planter
 
+    /// Who planted it and where: the nameplate (or the plain row), then one
+    /// place line. The plate carries the time, so the place line never does.
+    private var planterSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            planterRow
+            if let place = PlanterRow.place(of: seed) {
+                Label {
+                    Text(verbatim: place)
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "mappin")
+                        .accessibilityHidden(true)
+                }
+                .labelStyle(PlaceLineStyle())
+                .scaledFont(13)
+                .foregroundStyle(.white.opacity(0.6))
+                .padding(.leading, 4)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Planted at \(place)")
+            }
+        }
+    }
+
     @ViewBuilder
     private var planterRow: some View {
         // A deleted planter keeps the row's shape so the thread does not
@@ -45,26 +70,25 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             planterIdentity(name: gone.label, handle: nil, badges: nil) { AvatarPlaceholder(size: 31) }
                 .accessibilityElement(children: .combine)
         } else {
+            let row = PlanterRow(seed: seed, planter: planter)
             Button(action: openPlanter) {
-                HStack(spacing: 4) {
-                    planterIdentity(name: planter?.displayName ?? " ",
-                                    handle: planter?.handleFormatted,
-                                    badges: UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
-                                                       isCurator: planter?.isCurator ?? seed.planterIsCurator,
-                                                       plus: planter?.plusBadge,
-                                                       size: 15, onDark: true, rank: planter?.questBadge)
-                                        .owned(by: planter?.id)) {
-                        AvatarView(profile: planter, size: 31)
-                    }
-                    Image(systemName: "chevron.right")
-                        .scaledFont(15, weight: .bold)
-                        .foregroundStyle(.white)
-                        .frame(width: 14, height: 20)
+                NameplateView(nameplateID: row.nameplateID, name: row.name,
+                              subtitle: row.subtitle, avatar: AvatarView(profile: planter, size: 31),
+                              size: .full) {
+                    // Meadow's own seed says so beside the name, so the
+                    // team's pick never reads as a stranger's.
+                    let badges = UserBadges(isOfficial: planter?.isOfficial ?? seed.planterIsOfficial,
+                                            isCurator: planter?.isCurator ?? seed.planterIsCurator,
+                                            plus: planter?.plusBadge,
+                                            size: 15, onDark: true, rank: planter?.questBadge)
+                        .owned(by: planter?.id)
+                    if !badges.isEmpty { badges }
                 }
-                .contentShape(.rect)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
+            .accessibilityLabel(row.accessibilityLabel)
             .accessibilityHint("Opens their profile")
         }
     }
@@ -113,19 +137,27 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
-                    .padding(.bottom, 24)
-                VStack(alignment: .leading, spacing: 9) {
-                    planterRow
+                    .padding(.bottom, 16)
+                VStack(alignment: .leading, spacing: 0) {
+                    planterSection
+                    Rectangle()
+                        .fill(.white.opacity(0.14))
+                        .frame(height: 1 / displayScale)
+                        .padding(.top, 12)
+                        .accessibilityHidden(true)
                     Text(comments.isEmpty ? "Comments" : "Comments (\(comments.count))")
                         .scaledFont(17, weight: .semibold)
                         .tracking(-0.43)
                         .foregroundStyle(.white)
                         .frame(minHeight: 22)
+                        .padding(.top, 12)
+                        .accessibilityAddTraits(.isHeader)
 
                     if note == nil && comments.isEmpty {
                         Text("No comments yet. Say something nice.")
                             .scaledFont(13)
                             .foregroundStyle(.white.opacity(0.5))
+                            .padding(.top, 8)
                     } else {
                         VStack(spacing: 10) {
                             // The note leads the thread rather than sitting under
@@ -145,6 +177,8 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
                 .padding(.horizontal, 20)
             }
         }
+        // A short phone starts the thread low; the flash says there is more.
+        .scrollIndicatorsFlash(onAppear: true)
         .contentMargins(.bottom, Self.composerClearance, for: .scrollContent)
         // Always bounces, so a short thread can still be pulled down to
         // return to the card.
@@ -155,5 +189,44 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             onScrollOffset(offset)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+/// The place line: a small pin and the name, hugging each other.
+private struct PlaceLineStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+/// What the planter row shows: their nameplate, or the plain row while the
+/// profile loads or when they wear none. A deleted planter never gets here.
+struct PlanterRow: Equatable {
+    var nameplateID: String?
+    var name: String
+    var subtitle: String
+    var accessibilityLabel: String
+
+    init(seed: Seed, planter: UserProfile?) {
+        let profile = planter?.id == seed.planterID ? planter : nil
+        nameplateID = profile?.nameplateID
+        name = profile?.displayName ?? " "
+        let when = seed.createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide))
+        subtitle = "Planted \(when)"
+        let handle = profile.map { ", \($0.handleFormatted)" } ?? ""
+        accessibilityLabel = "\(profile?.displayName ?? "Planter")\(handle), \(subtitle)"
+    }
+
+    /// The seed's place for the line under the plate: its neighbourhood or
+    /// place name, never coordinates. Nil when there is no name to show.
+    static func place(of seed: Seed) -> String? {
+        guard let name = seed.placeName?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty,
+              name.wholeMatch(of: /[-+]?\d+(\.\d+)?°?\s*[NSns]?\s*,\s*[-+]?\d+(\.\d+)?°?\s*[EWew]?/) == nil
+        else { return nil }
+        return name
     }
 }

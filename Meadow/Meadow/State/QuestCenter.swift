@@ -7,11 +7,14 @@ enum QuestCelebration: Identifiable, Hashable {
     case levelUp(level: Int, xpToNext: Int, skins: [SkinReward])
     /// Replaces the level-up when the level also earns a badge tier.
     case tierUp(RankTier, level: Int)
+    /// A claim that granted a fantasy nameplate and no level.
+    case nameplate(String)
 
     var id: String {
         switch self {
         case .levelUp(let level, _, _): "level-\(level)"
         case .tierUp(let tier, _): "tier-\(tier.rawValue)"
+        case .nameplate(let id): "nameplate-\(id)"
         }
     }
 }
@@ -56,6 +59,9 @@ final class QuestCenter {
     var celebration: QuestCelebration?
     /// The quest whose claim opened `celebration`, shown with its mission art.
     private(set) var celebratedQuest: Quest?
+    /// Fantasy nameplates the last claim granted, revealed with its
+    /// celebration (or as one of their own when it crossed no level).
+    private(set) var revealedNameplates: [String] = []
     var toast: QuestToast?
     /// Set by a toast tap: the sheet scrolls to this quest once it opens.
     var scrollTarget: String?
@@ -88,7 +94,11 @@ final class QuestCenter {
         // lost send costs nothing; the board below reports real failures.
         try? await backend.recordWalk(meters: walkedToday)
         do {
-            apply(try await backend.questBoard())
+            var fresh = try await backend.questBoard()
+            // A server without 054, or a failed read, shows no social
+            // quests rather than failing the board.
+            fresh.social = (try? await backend.socialQuests()) ?? []
+            apply(fresh)
         } catch MeadowBackendError.unsupported {
             apply(Self.localBoard(activity: await fallback()))
         } catch {
@@ -138,7 +148,50 @@ final class QuestCenter {
         }
     }
 
+    /// The social quests to show: not done yet, or done since the sheet
+    /// opened (they keep their place with a grey check, like a claim).
+    var openSocial: [SocialQuest] {
+        guard let board, board.grantsRewards else { return [] }
+        return board.social.filter { !$0.isDone || claimedThisOpen.contains($0.id) }
+    }
+
+    /// Called once the quest's link has opened (`openURL` accepted it). The
+    /// reward is for opening the page from Meadow; nothing is asked or
+    /// checked about what happens there (App Review 3.2.2).
+    func opened(_ quest: SocialQuest) async -> String? {
+        guard board?.grantsRewards == true, !quest.isDone, claiming.insert(quest.id).inserted else { return nil }
+        defer { claiming.remove(quest.id) }
+        do {
+            let result = try await backend.openSocialQuest(quest.id)
+            if var board, let index = board.social.firstIndex(where: { $0.id == quest.id }) {
+                board.social[index].claimedAt = board.social[index].claimedAt ?? .now
+                if result.xpGained > 0 {
+                    board.progress.recentClaims.insert(
+                        CompletedQuest(questID: quest.id, title: quest.title, symbolName: quest.symbolName,
+                                       xp: result.xpGained, claimedAt: .now), at: 0)
+                }
+                self.board = board
+            }
+            fold(result, into: quest.id)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Reveals nameplates a claim granted (found by diffing `my_nameplates()`,
+    /// since claim_quest does not name them).
+    func reveal(nameplates ids: [String], from quest: Quest) {
+        guard !ids.isEmpty else { return }
+        revealedNameplates = ids
+        if celebration == nil {
+            celebratedQuest = board?.quests.first { $0.id == quest.id } ?? quest
+            celebration = .nameplate(ids[0])
+        }
+    }
+
     private func fold(_ result: QuestClaim, into id: String) {
+        revealedNameplates = []
         guard var board else { return }
         if let index = board.quests.firstIndex(where: { $0.id == id }) {
             board.quests[index].claimedAt = board.quests[index].claimedAt ?? .now
@@ -150,7 +203,10 @@ final class QuestCenter {
         self.board = board
         xpLanded += 1
         guard result.level > result.previousLevel else { return }
-        celebratedQuest = board.quests.first { $0.id == id }
+        celebratedQuest = board.quests.first { $0.id == id } ?? board.social.first { $0.id == id }.map {
+            Quest(id: $0.id, cadence: .milestone, title: $0.title, detail: $0.detail, symbolName: $0.symbolName,
+                  target: 1, progress: 1, xp: $0.xp, claimedAt: $0.claimedAt)
+        }
         if let tier = result.newTier {
             celebration = .tierUp(tier, level: result.level)
         } else {
@@ -177,6 +233,7 @@ final class QuestCenter {
         claimedThisOpen = []
         celebration = nil
         celebratedQuest = nil
+        revealedNameplates = []
         toast = nil
         announced = []
         UserDefaults.standard.removeObject(forKey: Self.announcedKey)

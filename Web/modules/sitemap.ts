@@ -51,12 +51,33 @@ ${urls.join('\n')}
 `
 }
 
+/**
+ * Answer-engine crawlers, named outright. `*` already lets them in, but an
+ * explicit group is what some of their docs tell site owners to add, and it
+ * keeps a later blanket Disallow from shutting them out by accident.
+ */
+const AI_CRAWLERS = [
+  'meta-webindexer',
+  'meta-externalagent',
+  'GPTBot',
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'ClaudeBot',
+  'Claude-SearchBot',
+  'PerplexityBot',
+  'Google-Extended',
+  'Applebot-Extended',
+]
+
 function robotsTxt(): string {
+  const rules = ['Allow: /', ...NOINDEX_PATHS.map(path => `Disallow: ${path}`)]
   return [
     '# Meadow',
     'User-agent: *',
-    'Allow: /',
-    ...NOINDEX_PATHS.map(path => `Disallow: ${path}`),
+    ...rules,
+    '',
+    ...AI_CRAWLERS.map(agent => `User-agent: ${agent}`),
+    ...rules,
     '',
     `Sitemap: ${SITE_URL}/sitemap.xml`,
     '',

@@ -200,6 +200,7 @@ struct ProfileHeaderView<Accessory: View>: View {
     /// twice per scroll.
     var onCollapsedChange: (Bool) -> Void = { _ in }
     @ViewBuilder var accessory: () -> Accessory
+    @Environment(AppModel.self) private var model
 
     @ViewBuilder
     private var banner: some View {

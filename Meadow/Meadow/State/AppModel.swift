@@ -50,6 +50,9 @@ final class AppModel {
     @ObservationIgnored var pushToken: String?
     /// Where a tapped push leads, for the Feed to open in its stack.
     var pushDestination: NotificationDestination?
+    /// Set by a screen that invites a post (the empty Feed); the root view
+    /// opens the composer and clears it.
+    var composeRequested = false
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -86,6 +89,8 @@ final class AppModel {
         var mapLook: MapLook = .meadow
         /// The wash colour of the `custom` map look.
         var mapTint: MapTint = .sage
+        /// Whether the plant button sits beside the tab bar or inside it.
+        var navigationBarStyle: NavigationBarStyle = .separate
         var autoCollectEnabled = true
         var notificationsEnabled = false
         #if DEBUG
@@ -171,6 +176,7 @@ final class AppModel {
             autoCollectEnabled   = value(.autoCollectEnabled, true)
             mapLook              = value(.mapLook, .meadow)
             mapTint              = value(.mapTint, .sage)
+            navigationBarStyle   = value(.navigationBarStyle, .separate)
             notificationsEnabled = value(.notificationsEnabled, false)
             #if DEBUG
             devPremiumOverride   = value(.devPremiumOverride, false)
@@ -205,6 +211,8 @@ final class AppModel {
             collectSession.autoCollectEnabled = settings.autoCollectEnabled
             if settings.showsAppleMusic != oldValue.showsAppleMusic
                 || settings.autoPlant != oldValue.autoPlant { syncAppleMusic() }
+            if settings.backgroundAutoPlant != oldValue.backgroundAutoPlant
+                || settings.autoPlantHome != oldValue.autoPlantHome { syncBackgroundAutoPlant() }
             // Here rather than in `setProvider`, because onboarding and the
             // pending signup draft set the provider directly, and a new Apple
             // Music listener kept searching the preview catalog until relaunch.
@@ -377,6 +385,7 @@ final class AppModel {
             player.onWillPlay = nil
             appleMusicOwnsPill = false
             autoPlanter.stopTicking()
+            syncBackgroundAutoPlant()
             return
         }
         wireAppleMusic()
@@ -539,6 +548,8 @@ final class AppModel {
     private var seedAreasAsked: (at: Date, from: CLLocationCoordinate2D)?
     /// The quest board, claims and celebrations. See there.
     private(set) var quests: QuestCenter
+    /// Nameplates: the catalog and what you own (docs/nameplates/CONTRACT.md).
+    private(set) var nameplates: NameplateStore
     private(set) var activity: [DailyActivity] = []
 
     private var lastFetchCoordinate: CLLocationCoordinate2D?
@@ -579,6 +590,19 @@ final class AppModel {
         // Under XCTest (the test host and every AppModel a test builds) the
         // app stays on the demo world: no test may reach the real server.
         if Self.isUnderTest { loadedSettings.usesMeadowServer = false }
+        // `MEADOW_NAVBAR=inBar|separate`: either bar, on the demo world, for
+        // screenshots of the tab bar.
+        if let bar = ProcessInfo.processInfo.environment["MEADOW_NAVBAR"].flatMap(NavigationBarStyle.init) {
+            loadedSettings.navigationBarStyle = bar
+            loadedSettings.hasOnboarded = true
+            loadedSettings.usesMeadowServer = false
+        }
+        // `MEADOW_DEMO=1`: the demo world, onboarded, for screenshots that
+        // must never touch a real account.
+        if ProcessInfo.processInfo.environment["MEADOW_DEMO"] == "1" {
+            loadedSettings.hasOnboarded = true
+            loadedSettings.usesMeadowServer = false
+        }
         #endif
         settings = loadedSettings
 
@@ -612,9 +636,10 @@ final class AppModel {
                     guard let client else { throw AuthError.notSignedIn }
                     return try await client.uploadMedia(data, kind: kind, mimeType: "image/jpeg")
                 },
-                uploadVideo: { [weak client] data in
+                uploadVideo: { [weak client] fileURL, progress in
                     guard let client else { throw AuthError.notSignedIn }
-                    return try await client.uploadMedia(data, kind: .post, mimeType: "video/mp4")
+                    return try await client.uploadMediaFile(at: fileURL, kind: .post,
+                                                            mimeType: "video/mp4", progress: progress)
                 })
         } else {
             // Only a development build may land on the demo world. A shipped
@@ -650,6 +675,7 @@ final class AppModel {
         notifications = NotificationInbox(backend: resolvedBackend)
         posts = PostActions(backend: resolvedBackend, toasts: toasts)
         quests = QuestCenter(backend: resolvedBackend)
+        nameplates = NameplateStore(backend: resolvedBackend)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
         #if DEBUG
@@ -765,6 +791,9 @@ final class AppModel {
             guard let self else { return }
             Task { await self.handleLocationChange(coordinate) }
         }
+        // Membership, "Always" and the settings are all read fresh as Meadow
+        // leaves the screen, which is when background auto-plant matters.
+        location.onLeavingForeground = { [weak self] in self?.syncBackgroundAutoPlant() }
 
         syncAppleMusic()
         #if DEBUG
@@ -820,6 +849,8 @@ final class AppModel {
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
+        // Nameplate art and ownership: the bundled scenes draw until this lands.
+        Task { await nameplates.load() }
         Task { await nudgeIfOutdated() }
 
         // The demo world is planted around the *first GPS fix* (see
@@ -1561,6 +1592,11 @@ final class AppModel {
             apply(skin: previous.markerSkin, shape: previous.markerShape)
             toasts.error(error.localizedDescription)
         }
+    }
+
+    /// The optimistic half of `equipNameplate` (AppModel+Nameplates).
+    func applyNameplate(_ nameplateID: String?) {
+        me?.nameplateID = nameplateID
     }
 
     private func apply(skin: MarkerSkin, shape: MarkerShape) {

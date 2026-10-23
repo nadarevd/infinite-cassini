@@ -35,11 +35,15 @@ Keys: ✅ done and verified · 🟡 in progress · ⬜ to do (Claude) · 🧑 ow
 - ✅ N3 Description: mark playlist export as Meadow+, add subscription terms + Terms of Use (EULA) and Privacy links [2.3.2, 3.1.2]
 - ✅ N4 Support URL → https://www.plantasong.com/resources
 - ✅ N5 iPhone screenshots: 2 uploaded (map, paywall), which meets the minimum
-- 🧑 N6 Better screenshots: 3 or 4 from your phone with real seeds, artwork and posts (seed card, garden, feed, profile); the demo world lacks artwork
+- 🧑 N6 Custom product page art: header/search-results asset (5244x2950 or 3840x1646), screenshots (1206x2622 for 6.3"), optional app previews (886x1920 video). Must show the app in use (2.3.3); no "beta"/TestFlight; prices only if they match.
 ### Owner
-- 🧑 O1 Sign the Paid Apps Agreement + banking + tax (Business). Without it no subscription can be bought, not even in review [2.1b] BLOCKER
-- 🧑 O2 Content Rights: "Yes, contains third-party content" (Apple previews/artwork) and you have the rights through Apple's terms
-- 🧑 O3 Approve tester notes, then "ship 0.3.2"
+- ✅ O1 Paid Apps Agreement ACTIVE 2026-10-20 (was BLOCKER, 2.1b: without it nothing can be bought, not even in review). Needs all three:
+  - ✅ O1a Canada GST/HST form: CRA registration done 2026-10-20 (BN 779079649, RT0001, annual). Enter both in the Apple form, Certify & Submit
+  - ✅ O1b U.S. tax form W-8BEN
+  - ✅ O1c Banking
+  - ✅ O1d Compliance: Part XX of the Income Tax Act, Active 2026-10-20 (no personal services)
+- ✅ O2 Content Rights: "Yes, this app has the necessary rights to its third-party content" (2026-10-20)
+- ✅ O3 Tester notes approved; 0.3.2 shipped (main a84ad77, 2026-10-20); website live with the new terms/privacy/pricing, /meadow-plus-beta redirects
 - 🧑 O4 Real-device checks (see list in chat)
 - 🧑 O5 Archive release/1.0, run audit `--store --archive`, confirm aps-environment = production in the IPA, attach both subscriptions, Add for Review
 - 🧑 O6 Keep latest_app_version ≤ 1.0 while 1.0 is in review

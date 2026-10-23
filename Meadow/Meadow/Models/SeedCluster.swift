@@ -26,6 +26,16 @@ struct SeedCluster: Identifiable, Hashable {
         lhs.id == rhs.id && lhs.seeds.count == rhs.seeds.count
     }
 
+    /// Whether this marker shows the selected animation. A seed picked from a
+    /// stack keeps its marker animated: the cluster while it still holds the
+    /// seed, the seed's own marker once the map splits it out.
+    func isSelected(openStackID: UUID?, mysterySeedID: UUID?, playerSeedID: UUID?) -> Bool {
+        if id == openStackID { return true }
+        for focused in [mysterySeedID, playerSeedID].compactMap({ $0 })
+        where seeds.contains(where: { $0.id == focused }) { return true }
+        return false
+    }
+
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
         hasher.combine(seeds.count)

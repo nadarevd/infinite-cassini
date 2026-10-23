@@ -130,6 +130,12 @@ struct ProfileActivityView: View {
             pager
         }
         .padding(.top, 16)
+        #if DEBUG
+        .task {
+            // Screenshots of the Seeds tab (demo world only).
+            if ProcessInfo.processInfo.environment["MEADOW_PROFILE_TAB"] == "seeds" { tab = .seeds }
+        }
+        #endif
         .navigationDestination(item: $openProfile) { id in
             PublicProfileView(userID: id)
         }
@@ -360,8 +366,23 @@ private struct ProfileLanePage: View {
     }
 }
 
-/// The seeds somebody has planted, newest first.
+/// The seeds somebody has planted and collected, newest first, split the way
+/// the Garden splits them. Since the Feed carries posts only (055), this is
+/// where a person's seed activity lives.
 private struct ProfileSeedsPage: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case planted = "Planted"
+        case collected = "Collected"
+        var id: String { rawValue }
+
+        var empty: String {
+            switch self {
+            case .planted:   return "No seeds planted yet."
+            case .collected: return "No seeds collected yet."
+            }
+        }
+    }
+
     var userID: UUID
     var reloadToken: Int
     var isActive: Bool
@@ -370,68 +391,109 @@ private struct ProfileSeedsPage: View {
     var restingHeight: CGFloat?
 
     @Environment(AppModel.self) private var model
-    @State private var seeds: [Seed]?
-    @State private var hasMore = true
-    @State private var isLoadingMore = false
-    @State private var failed = false
+    @State private var mode: Mode = .planted
+    @State private var lists: [Mode: SeedList] = [:]
+
+    /// One mode's rows and where to continue from.
+    struct SeedList {
+        var seeds: [Seed] = []
+        var next: Date?
+        var hasMore = true
+        var failed = false
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if !isOnScreen {
                 Color.clear.frame(height: restingHeight ?? 200)
-            } else if failed, seeds?.isEmpty ?? true {
-                LaneRetry { await loadFirst() }
-            } else if let seeds, !seeds.isEmpty {
-                LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(seeds) { seed in
-                        Button {
-                            model.open(seed)
-                        } label: {
-                            SeedRowView(seed: seed)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    if hasMore {
-                        ProfilePageEnd(isActive: isActive, isLoading: isLoadingMore) {
-                            await loadMore()
-                        }
-                    }
-                }
-                .padding(16)
-            } else if seeds != nil {
-                Text(ProfileTab.seeds.empty)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 40)
             } else {
-                ProgressView().padding(.vertical, 40)
+                Picker("Seeds", selection: $mode) {
+                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                list(lists[mode])
             }
         }
-        .task(id: reloadToken) { await loadFirst() }
+        .task(id: reloadToken) {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["MEADOW_SEEDS_MODE"] == "collected" { mode = .collected }
+            #endif
+            lists = [:]
+            await loadFirst(mode)
+        }
+        .onChange(of: mode) { _, mode in
+            guard lists[mode] == nil else { return }
+            Task { await loadFirst(mode) }
+        }
+    }
+
+    @State private var isLoadingMore = false
+
+    @ViewBuilder
+    private func list(_ list: SeedList?) -> some View {
+        if let list, list.failed, list.seeds.isEmpty {
+            LaneRetry { await loadFirst(mode) }
+        } else if let list, !list.seeds.isEmpty {
+            LazyVStack(alignment: .leading, spacing: 4) {
+                ForEach(list.seeds) { seed in
+                    Button {
+                        model.open(seed)
+                    } label: {
+                        SeedRowView(seed: seed)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if list.hasMore {
+                    ProfilePageEnd(isActive: isActive, isLoading: isLoadingMore) {
+                        await loadMore(mode)
+                    }
+                }
+            }
+            .padding(16)
+        } else if list != nil {
+            Text(mode.empty)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 40)
+        } else {
+            ProgressView().padding(.vertical, 40)
+        }
+    }
+
+    private func fetch(_ mode: Mode, before: Date?) async throws -> (seeds: [Seed], next: Date?) {
+        let size = ProfileActivityStore.pageSize
+        switch mode {
+        case .planted:
+            let seeds = try await model.backend.recentSeeds(by: userID, limit: size, before: before)
+            return (seeds, seeds.count == size ? seeds.last?.createdAt : nil)
+        case .collected:
+            let page = try await model.backend.collectedSeeds(by: userID, limit: size, before: before)
+            return (page.seeds, page.next)
+        }
     }
 
     /// A failed refresh keeps what is already showing.
-    private func loadFirst() async {
-        let size = ProfileActivityStore.pageSize
-        if let fetched = try? await model.backend.recentSeeds(by: userID, limit: size, before: nil) {
-            seeds = fetched
-            hasMore = fetched.count == size
-            failed = false
+    private func loadFirst(_ mode: Mode) async {
+        if let fetched = try? await fetch(mode, before: nil) {
+            lists[mode] = SeedList(seeds: fetched.seeds, next: fetched.next, hasMore: fetched.next != nil)
         } else if !Task.isCancelled {
-            failed = seeds?.isEmpty ?? true
-            if seeds == nil { seeds = [] }
+            var list = lists[mode] ?? SeedList()
+            list.failed = list.seeds.isEmpty
+            lists[mode] = list
         }
     }
 
-    private func loadMore() async {
-        guard hasMore, !isLoadingMore, let last = seeds?.last else { return }
+    private func loadMore(_ mode: Mode) async {
+        guard var list = lists[mode], list.hasMore, !isLoadingMore, let next = list.next else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        let size = ProfileActivityStore.pageSize
-        guard let fetched = try? await model.backend.recentSeeds(by: userID, limit: size,
-                                                                  before: last.createdAt) else { return }
-        let seen = Set(seeds?.map(\.id) ?? [])
-        seeds? += fetched.filter { !seen.contains($0.id) }
-        hasMore = fetched.count == size
+        guard let fetched = try? await fetch(mode, before: next) else { return }
+        let seen = Set(list.seeds.map(\.id))
+        list.seeds += fetched.seeds.filter { !seen.contains($0.id) }
+        list.next = fetched.next
+        list.hasMore = fetched.next != nil
+        lists[mode] = list
     }
 }

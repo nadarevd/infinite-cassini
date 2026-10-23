@@ -18,17 +18,13 @@ struct AccountSettingsView: View {
     var body: some View {
         List {
             if let me = model.me {
-                Section("Signed in as") {
-                    HStack(spacing: 12) {
-                        AvatarView(profile: me, size: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(me.displayName).font(.subheadline.weight(.semibold))
-                            Text(me.handleFormatted)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
+                Section {
+                    LabeledContent("Name", value: me.displayName)
+                    LabeledContent("Handle", value: me.handleFormatted)
+                    LabeledContent("Member since",
+                                   value: me.joinedAt.formatted(.dateTime.month(.wide).year()))
+                } header: {
+                    Text("Signed in as")
                 }
             }
 
@@ -36,7 +32,7 @@ struct AccountSettingsView: View {
                 Button {
                     showSignOut = true
                 } label: {
-                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                    Text("Sign out").foregroundStyle(Meadow.link)
                 }
                 // On the button, not the List. iOS 26 presents a dialog from
                 // the view it is attached to: hung off the List, its source
@@ -61,7 +57,7 @@ struct AccountSettingsView: View {
                             Text("Deleting…")
                         }
                     } else {
-                        Label("Delete account", systemImage: "trash")
+                        Text("Delete account").foregroundStyle(Meadow.statusError)
                     }
                 }
                 .disabled(isDeleting)
@@ -78,7 +74,7 @@ struct AccountSettingsView: View {
             } header: {
                 Text("Danger zone")
             } footer: {
-                Text("Permanently removes your account, every seed you've planted, everything you've collected, and your likes, comments and follows. This can't be undone.")
+                Text("Permanently removes your account, every seed you planted, everything you collected, and your likes, comments and follows. This cannot be undone.")
             }
         }
         .navigationTitle("Account")

@@ -228,9 +228,23 @@ final class SubscriptionStore {
             // entitlement list drops the transaction: it ends the hint too.
             if current.state == .expired || current.state == .revoked { entitled = false }
         }
+        // A period that ends with auto-renew on should be followed by its
+        // renewal, but StoreKit can record that renewal without announcing
+        // it on `Transaction.updates` (or sync it late). Keep re-reading the
+        // entitlements for a while so the hint comes back without a relaunch.
+        let lapsedWhileRenewing = !entitled && isSubscribed && willAutoRenew
+        if entitled {
+            renewalRechecksLeft = 0
+            scheduleExpiryCheck(expiry)
+        } else if lapsedWhileRenewing || renewalRechecksLeft > 0 {
+            if lapsedWhileRenewing { renewalRechecksLeft = Self.renewalRechecks }
+            renewalRechecksLeft -= 1
+            scheduleExpiryCheck(.now.addingTimeInterval(Self.renewalRecheckInterval - 1))
+        } else {
+            scheduleExpiryCheck(nil)
+        }
         renewalState = state
         willAutoRenew = autoRenew
-        scheduleExpiryCheck(entitled ? expiry : nil)
 
         await refreshTrialEligibility()
 
@@ -246,6 +260,11 @@ final class SubscriptionStore {
     /// expiry that arrives with no transaction (a lapse without renewal)
     /// still ends Meadow+ on this device without a relaunch.
     private var expiryTask: Task<Void, Never>?
+    /// After a lapse with auto-renew on: how many more re-reads are left
+    /// while waiting for StoreKit to show the renewal.
+    private var renewalRechecksLeft = 0
+    private static let renewalRechecks = 20
+    private static let renewalRecheckInterval: TimeInterval = 30
 
     private func scheduleExpiryCheck(_ expiry: Date?) {
         expiryTask?.cancel()

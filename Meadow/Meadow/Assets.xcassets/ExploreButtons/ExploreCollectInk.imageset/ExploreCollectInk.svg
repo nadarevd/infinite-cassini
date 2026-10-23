@@ -1,0 +1,10 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g transform="translate(12 11.5)">
+<g id="Ink">
+<path id="Ink 1" d="M18 32.5005L36 3.50048" stroke="#000000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Ink 2" d="M88.5 31.5005H7.5C3.35786 31.5005 0 34.8583 0 39.0005C0 43.1426 3.35786 46.5005 7.5 46.5005H88.5C92.6421 46.5005 96 43.1426 96 39.0005C96 34.8583 92.6421 31.5005 88.5 31.5005Z" fill="#000000"/>
+<path id="Ink 3" d="M9 46.5005L16 86.5005C17 91.5005 20 94.5005 25 94.5005H71C76 94.5005 79 91.5005 80 86.5005L87 46.5005" stroke="#000000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="Ink 4" d="M30 56.5005V82.5005M48 56.5005V82.5005M66 56.5005V82.5005" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+</g>
+</g>
+</svg>

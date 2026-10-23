@@ -98,20 +98,25 @@ struct AutoPlantSettingsSection: View {
                 model.presentMiniPaywall(.backgroundAutoPlant)
             } else {
                 model.settings.backgroundAutoPlant = enabled
+                if enabled { model.requestAlwaysForBackgroundAutoPlant() }
             }
         }
     }
 
     private var zoneSummary: String {
         guard let home = model.settings.autoPlantHome else { return "Paused until Home is set" }
-        return "Home, \(DistanceText.format(home.radius))"
+        return "Home · \(DistanceText.format(home.radius))"
     }
 
     private var footer: String {
         if !model.canAutoPlant { return "Auto-plant is part of Meadow Plus." }
         if playerOff { return "Auto-plant needs Apple Music in the player. Choose an option above to use it." }
-        return "Plants the song you're playing in Apple Music where you are, and tells you each time. "
-            + "Works only while Meadow is open or auto-collect is on."
+        let base = "Plants the song you're playing in Apple Music where you are, and tells you each time. "
+        guard model.plantsInBackground else { return base + "Works only while Meadow is open or auto-collect is on." }
+        guard model.location.knownAuthorization == .authorizedAlways else {
+            return base + "To keep planting while Meadow is closed, set Location to Always for Meadow in Settings."
+        }
+        return base + "While Meadow is closed it keeps planting, and the blue location indicator shows it's on."
     }
 }
 

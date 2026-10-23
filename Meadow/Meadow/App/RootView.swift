@@ -83,7 +83,7 @@ struct RootView: View {
 
 extension RootView {
     #if DEBUG
-    static let showsMarkerGallery = Autopilot.scene == .markers
+    static let showsMarkerGallery = Autopilot.scene == .markers || Autopilot.scene == .nameplates
     static let showsPlusCelebration = Autopilot.scene == .plusCelebration
     #else
     static let showsPlusCelebration = false
@@ -92,7 +92,7 @@ extension RootView {
 
     @ViewBuilder fileprivate var markerGallery: some View {
         #if DEBUG
-        MarkerGallery()
+        if Autopilot.scene == .nameplates { NameplateGallery() } else { MarkerGallery() }
         #endif
     }
 
@@ -107,7 +107,15 @@ extension RootView {
 enum AppTab: Hashable {
     case explore, garden, feed, profile
     /// Not a destination — selecting it opens the plant or compose sheet.
+    /// The detached button of the separate style.
     case plant
+    /// The same create button as an item inside the bar. A tag of its own:
+    /// SwiftUI matches tabs across updates by value, and with one shared tag
+    /// switching styles kept the old item (its role and place) and only
+    /// swapped its label, until a relaunch rebuilt the bar.
+    case plantInBar
+
+    var isCreate: Bool { self == .plant || self == .plantInBar }
 
     /// Whether the create button on this tab writes a post rather than plants
     /// a seed. The Meadow and your own profile are both places you *say*
@@ -115,7 +123,7 @@ enum AppTab: Hashable {
     var writes: Bool {
         switch self {
         case .feed, .profile:  return true
-        case .explore, .garden, .plant: return false
+        case .explore, .garden, .plant, .plantInBar: return false
         }
     }
 }
@@ -124,6 +132,22 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
 
     private var selection: AppTab { model.selectedTab }
+
+    private var barStyle: NavigationBarStyle { model.settings.navigationBarStyle }
+
+    /// The style the bar last settled in. While it trails `barStyle` the bar
+    /// is drawn with no create item at all: the iOS 26 tab bar keeps its
+    /// detached `.search` item when SwiftUI swaps it for an ordinary one in a
+    /// single update (only the label changed, until a relaunch rebuilt the
+    /// bar), so the old item is removed in one update and the new one added
+    /// in the next.
+    @State private var settledStyle: NavigationBarStyle?
+
+    private var shownStyle: NavigationBarStyle? {
+        settledStyle == nil || settledStyle == barStyle ? barStyle : nil
+    }
+
+    private var createTitle: String { selection.writes ? "New post" : "Plant a seed" }
 
     private var showsAccessory: Bool { model.seedPlayer.detent != .hidden && model.hasMusicForPill }
 
@@ -139,6 +163,23 @@ struct MainTabView: View {
             Tab("Garden", image: "leaf", value: AppTab.garden) {
                 GardenView()
             }
+            // The in-bar style: the same create button, as an ordinary bar
+            // item between Garden and Feed, so VoiceOver and the large content
+            // viewer read it in place. The four destinations keep their
+            // positions in this builder either way, so switching styles never
+            // rebuilds a tab's content (the map keeps its camera).
+            if shownStyle == .inBar {
+                Tab(value: AppTab.plantInBar) {
+                    Color.clear
+                } label: {
+                    Label {
+                        Text(createTitle)
+                    } icon: {
+                        Image(uiImage: PlantBarIcon.image(writes: selection.writes))
+                    }
+                }
+                .accessibilityLabel(createTitle)
+            }
             Tab("Feed", image: "account-tie-voice", value: AppTab.feed) {
                 FeedView()
             }
@@ -151,14 +192,39 @@ struct MainTabView: View {
             // post from the feed or your own profile. `.search` is the only
             // role iOS 26 renders detached from the bar, and the selection
             // interception below turns it into the right action.
-            Tab(value: AppTab.plant, role: .search) {
-                Color.clear
-            } label: {
-                Label(selection.writes ? "New post" : "Plant a seed",
-                      systemImage: selection.writes ? "square.and.pencil" : "plus")
+            if shownStyle == .separate {
+                Tab(value: AppTab.plant, role: .search) {
+                    Color.clear
+                } label: {
+                    Label(createTitle,
+                          systemImage: selection.writes ? "square.and.pencil" : "plus")
+                }
             }
         }
+        .animation(.smooth(duration: 0.35), value: shownStyle)
+        .task(id: barStyle) {
+            guard settledStyle != barStyle else { return }
+            if settledStyle != nil {
+                // Let the bar commit the removal before adding the new item.
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled else { return }
+            }
+            settledStyle = barStyle
+        }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // The in-bar button takes its touches before the bar does, so the
+        // selection capsule never starts toward it (see PlantBarShield).
+        .background {
+            if shownStyle == .inBar {
+                PlantBarShield(title: createTitle,
+                               image: PlantBarIcon.image(writes: selection.writes)) {
+                    tabSelection.wrappedValue = .plantInBar
+                }
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
         // Any screen can start planting (the garden's empty state does) and
         // gets the same allowance check as the create button.
         .environment(\.startPlanting, StartPlantingAction { startPlanting() })
@@ -214,6 +280,11 @@ struct MainTabView: View {
         #if DEBUG
         .task { await runAutopilot() }
         #endif
+        .onChange(of: model.composeRequested) { _, requested in
+            guard requested else { return }
+            model.composeRequested = false
+            showCompose = true
+        }
         .sheet(isPresented: $showCompose) {
             ComposePostView(initial: model.posts.failedDraft) { draft in
                 guard let author = model.me?.actor else { throw AuthError.notSignedIn }
@@ -284,7 +355,11 @@ struct MainTabView: View {
             NotificationCenter.default.post(name: Autopilot.orbit, object: nil)
             try? await Task.sleep(for: .seconds(2.4))
             Autopilot.mark("end")
-        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .quests, .compass, .plusCelebration: break
+        // `MEADOW_GENRE_FILTER=<genre>` turns the map's genre filter on, for
+        // shots of the Map tools button's filter dot.
+        case .explore where ProcessInfo.processInfo.environment["MEADOW_GENRE_FILTER"] != nil:
+            model.activeGenreFilter = ProcessInfo.processInfo.environment["MEADOW_GENRE_FILTER"]
+        case .explore, .inbox, .onboarding, .onboardingV3, .markers, .nameplates, .quests, .compass, .plusCelebration: break
         case .lifecycle: await LifecycleAutopilot.run(model)
         case .funnel: await FunnelAutopilot.run(model)
         case .collect:
@@ -292,10 +367,47 @@ struct MainTabView: View {
             model.collectSession.start(.oneHour)
         case .garden: model.selectedTab = .garden
         case .feed, .activity: model.selectedTab = .feed
-        case .profile, .editProfile: model.selectedTab = .profile
+        case .profile, .editProfile:
+            model.selectedTab = .profile
+            // `MEADOW_NAMEPLATE=<id>` puts one on, for header shots.
+            if let plate = ProcessInfo.processInfo.environment["MEADOW_NAMEPLATE"] {
+                try? await Task.sleep(for: .seconds(2))
+                await model.equipNameplate(plate)
+            }
         case .plant, .search: showPlant = true
+        case .navbar: await runNavbarScene()
         case .pill: await openPillScene()
         case .seed, .expanded: await openSeedScene(page: scene == .expanded)
+        }
+    }
+
+    /// The `navbar` scene: each tab, then the create button, in one style and
+    /// then the other; or only the style flipping, over Settings.
+    private func runNavbarScene() async {
+        func flip() {
+            withAnimation(.smooth(duration: 0.35)) {
+                model.settings.navigationBarStyle = barStyle == .separate ? .inBar : .separate
+            }
+        }
+        if ProcessInfo.processInfo.environment["MEADOW_NAVBAR_FLIP"] != nil {
+            for _ in 0..<4 {
+                try? await Task.sleep(for: .seconds(2.5))
+                flip()
+            }
+            return
+        }
+        for round in 0..<2 {
+            for tab in [AppTab.garden, .feed, .profile, .explore] {
+                try? await Task.sleep(for: .seconds(0.9))
+                tabSelection.wrappedValue = tab
+            }
+            try? await Task.sleep(for: .seconds(0.8))
+            tabSelection.wrappedValue = barStyle == .inBar ? .plantInBar : .plant
+            try? await Task.sleep(for: .seconds(1.6))
+            showPlant = false
+            model.plantLimitCard = nil
+            try? await Task.sleep(for: .seconds(1))
+            if round == 0 { flip() }
         }
     }
 
@@ -306,8 +418,10 @@ struct MainTabView: View {
         for _ in 0..<40 where model.nearbySeeds.isEmpty {
             try? await Task.sleep(for: .milliseconds(250))
         }
+        // `MEADOW_SEED_PLANTER=1` skips anonymous seeds, for planter-row shots.
+        let needsPlanter = ProcessInfo.processInfo.environment["MEADOW_SEED_PLANTER"] != nil
         return model.nearbySeeds
-            .filter { $0.message != nil }
+            .filter { needsPlanter ? $0.planterID != nil && !$0.isTrackWithheld : $0.message != nil }
             .max { $0.likeCount < $1.likeCount }
     }
 
@@ -317,7 +431,8 @@ struct MainTabView: View {
         // A demo world scattered somewhere else has nothing nearby; a
         // collected seed still shows the player.
         if seed == nil, model.collectedSeeds.isEmpty { await model.loadGarden() }
-        if let seed = seed ?? model.collectedSeeds.first {
+        let needsPlanter = ProcessInfo.processInfo.environment["MEADOW_SEED_PLANTER"] != nil
+        if let seed = seed ?? model.collectedSeeds.first(where: { !needsPlanter || $0.planterID != nil }) {
             model.open(seed)
             try? await Task.sleep(for: .seconds(0.7))
             model.seedPlayer.set(page ? .page : .card)
@@ -363,9 +478,9 @@ struct MainTabView: View {
         Binding {
             selection
         } set: { newValue in
-            if newValue == .plant, selection.writes {
+            if newValue.isCreate, selection.writes {
                 showCompose = true
-            } else if newValue == .plant {
+            } else if newValue.isCreate {
                 startPlanting()
             } else {
                 if newValue != selection {

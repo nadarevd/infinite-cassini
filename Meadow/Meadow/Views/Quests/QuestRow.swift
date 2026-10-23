@@ -64,6 +64,7 @@ struct QuestProgressRing: View {
 /// re-renders the one row that changed (`.equatable()` at the call site).
 struct QuestRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppModel.self) private var model
     var quest: Quest
     var newcomer: Bool
     var grantsRewards: Bool
@@ -117,16 +118,27 @@ struct QuestRow: View, Equatable {
                 .fixedSize()
                 .accessibilityLabel("Claim \(quest.xp) XP for \(quest.title)")
         } else if grantsRewards {
-            QuestReward(primary: QuestText.reward(quest), secondary: quest.skinTier?.rewardLabel,
-                        isMuted: quest.state == .claimed)
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
+                QuestReward(primary: QuestText.reward(quest), secondary: quest.skinTier?.rewardLabel,
+                            isMuted: quest.state == .claimed)
+                if let nameplateName {
+                    NameplateRewardChip(name: nameplateName, isMuted: quest.state == .claimed)
+                }
+            }
         }
+    }
+
+    /// The fantasy nameplate this quest grants, by name (CONTRACT.md).
+    private var nameplateName: String? {
+        NameplateRewards.nameplate(forQuest: quest.id).map { model.nameplates.definition($0)?.name ?? $0.capitalized }
     }
 
     private var accessibilityText: String {
         let progress = QuestText.spokenSubtitle(quest, newcomer: newcomer, grantsRewards: grantsRewards)
         guard grantsRewards else { return "\(quest.title), \(progress)" }
         let skin = quest.skinTier.map { " and a \($0.rewardLabel.lowercased())" } ?? ""
-        return "\(quest.title), \(progress), reward \(quest.xp) XP\(skin)"
+        let plate = nameplateName.map { " and the \($0) nameplate" } ?? ""
+        return "\(quest.title), \(progress), reward \(quest.xp) XP\(skin)\(plate)"
     }
 }
 
@@ -148,6 +160,22 @@ struct QuestReward: View {
             }
         }
         .fixedSize()
+    }
+}
+
+/// "Ember nameplate" in a small capsule, under a quest's XP.
+struct NameplateRewardChip: View {
+    var name: String
+    var isMuted = false
+
+    var body: some View {
+        Label("\(name) nameplate", systemImage: "sparkles")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isMuted ? Color.secondary : Meadow.accent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background((isMuted ? Color.secondary : Meadow.accent).opacity(0.12), in: .capsule)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -189,5 +217,52 @@ struct CompletedQuestRow: View {
         }
         .padding(.vertical, 11)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A social quest (054): its art, title and where it goes, then "+10 XP".
+/// Tapping opens the link (the X or Discord app through its universal link
+/// when installed, Safari otherwise); once it has opened, the XP lands.
+struct SocialQuestRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    var quest: SocialQuest
+    var isOpening: Bool
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 14) {
+                QuestProgressRing(family: quest.art, fraction: quest.isDone ? 1 : 0,
+                                  state: quest.isDone ? .claimed : .inProgress)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(quest.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(quest.isDone ? .secondary : .primary)
+                    Text(quest.isDone ? "Done" : quest.detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                QuestReward(primary: "+\(quest.xp) XP", secondary: nil, isMuted: quest.isDone)
+            }
+            .padding(.vertical, 11)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isOpening)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(quest.title), \(quest.isDone ? "done" : quest.detail), reward \(quest.xp) XP")
+        .accessibilityHint(quest.isDone ? "" : "Opens the page")
+        .accessibilityAddTraits(.isLink)
+    }
+
+    private func open() {
+        let quest = quest
+        openURL(quest.url) { accepted in
+            guard accepted, !quest.isDone else { return }
+            Task { @MainActor in
+                if let message = await model.quests.opened(quest) { model.toasts.error(message) }
+            }
+        }
     }
 }
