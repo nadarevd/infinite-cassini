@@ -1213,7 +1213,9 @@ final class AppModel {
         }
     }
 
-    private func performCollect(_ seed: Seed, auto: Bool = false) async -> CollectResult {
+    /// `announce: false` leaves the toast to the caller, for a pass that
+    /// collects several at once and says so in one line.
+    private func performCollect(_ seed: Seed, auto: Bool = false, announce: Bool = true) async -> CollectResult {
         do {
             guard let coordinate = location.actionableCoordinate else { return .locationUnknown }
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
@@ -1223,7 +1225,7 @@ final class AppModel {
                 await refreshNearestSeed(around: coordinate)
                 collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
                                              artist: seed.track.artistName, artworkURL: seed.track.artworkURL)
-                toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
+                if announce { toasts.show(CollectReceipt.single(title: seed.track.title), symbol: "checkmark.seal.fill") }
                 autoAddToMyMeadow(seed.track)
                 await loadGarden()
                 refreshQuests()
@@ -1269,10 +1271,23 @@ final class AppModel {
         let candidates = nearbySeeds.filter {
             $0.visibility(viewer: viewer) == .revealed && $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
+        // The first pass for an account picks up everything already in reach,
+        // which in a busy area was a toast per seed. That pass, and any other
+        // that lands several at once, says it in one line.
+        let firstPass = autoCollectViewer != viewer
+        autoCollectViewer = viewer
+        var titles: [String] = []
         for seed in candidates {
-            _ = await performCollect(seed, auto: true)
+            if await performCollect(seed, auto: true, announce: false) == .collected { titles.append(seed.track.title) }
+        }
+        if let text = CollectReceipt.toastText(titles: titles, firstPass: firstPass) {
+            toasts.show(text, symbol: "checkmark.seal.fill")
         }
     }
+
+    /// Whose first auto-collect pass has happened, so a sign-in (or a fresh
+    /// install) starts with a summary instead of a run of toasts.
+    private var autoCollectViewer: UUID?
 
     // MARK: - Garden
 
