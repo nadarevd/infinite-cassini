@@ -126,7 +126,10 @@ enum AuthError: LocalizedError {
     /// The auth service's error codes that Meadow words itself.
     static func known(code: String?, message: String? = nil) -> AuthError? {
         if code == "EMAIL_BLOCKED" { return .emailBlocked }
-        if code == "INVALID_EMAIL" || message?.localizedCaseInsensitiveContains("invalid email") == true {
+        // "Invalid email or password" also contains "invalid email": a wrong
+        // password read as a bad address. Only zod's own wording counts.
+        if code == "INVALID_EMAIL_OR_PASSWORD" { return nil }
+        if code == "INVALID_EMAIL" || message?.localizedCaseInsensitiveContains("invalid email address") == true {
             return .invalidEmail
         }
         return nil

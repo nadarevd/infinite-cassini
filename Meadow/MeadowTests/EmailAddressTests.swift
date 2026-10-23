@@ -30,4 +30,11 @@ final class EmailAddressTests: XCTestCase {
         XCTAssertEqual(AuthError.known(code: "INVALID_EMAIL")?.errorDescription, "Enter a valid email address.")
         XCTAssertNil(AuthError.known(code: "VALIDATION_ERROR", message: "[body.password] too short"))
     }
+
+    func testWrongPasswordIsNotABadAddress() {
+        XCTAssertNil(AuthError.known(code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password"))
+        XCTAssertNil(AuthError.known(code: nil, message: "Invalid email or password"))
+        let error = AuthError.http(status: 401, code: "INVALID_EMAIL_OR_PASSWORD", detail: "Invalid email or password")
+        XCTAssertEqual(FriendlyError.message(for: error, context: .signIn), FriendlyError.wrongCredentials)
+    }
 }

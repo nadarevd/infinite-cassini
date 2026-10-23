@@ -111,11 +111,46 @@ enum SubscriptionPlanID {
 /// The one entitlement rule. The server's answer wins when there is one;
 /// StoreKit only fills the gap while a fresh purchase is still on its way to
 /// the server (or the server cannot be reached), so a person who just paid
-/// is never told they have not.
+/// is never told they have not. Once the server has refused this Apple
+/// Account's subscription for the signed-in account (it belongs to another
+/// Meadow account), StoreKit no longer speaks for this one.
 enum PlusEntitlement {
-    static func isMember(server: PlusMembership?, storeKitActive: Bool, now: Date = .now) -> Bool {
+    static func isMember(server: PlusMembership?, storeKitActive: Bool, storeKitRefused: Bool = false,
+                         now: Date = .now) -> Bool {
         if let server, server.isMember(at: now) { return true }
-        return storeKitActive
+        return storeKitActive && !storeKitRefused
+    }
+}
+
+/// Which Meadow account the server refused this Apple Account's
+/// subscription for (`other_account`). Kept until the server says that
+/// account is a member, or until it signs out; another account signing in
+/// is not covered by it, so StoreKit's hint works there again.
+struct PlusRefusalMemory: Equatable {
+    private(set) var account: UUID?
+
+    mutating func refused(_ refusal: PlusSyncError, account: UUID?) {
+        if refusal == .otherAccount, let account { self.account = account }
+    }
+
+    mutating func serverAnswered(_ membership: PlusMembership, now: Date = .now) {
+        if membership.isMember(at: now) { account = nil }
+    }
+
+    mutating func forget() { account = nil }
+
+    func applies(to account: UUID?) -> Bool {
+        account != nil && account == self.account
+    }
+}
+
+/// What Restore Purchases says. A refusal for another account is that
+/// account's message, never "restored", even when StoreKit holds the
+/// subscription.
+enum PlusRestoreOutcome {
+    static func restored(refusal: PlusSyncError?, isPremium: Bool) throws -> Bool {
+        if refusal == .otherAccount { throw PlusSyncError.otherAccount }
+        return isPremium
     }
 }
 

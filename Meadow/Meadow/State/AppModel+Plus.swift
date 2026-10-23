@@ -66,6 +66,7 @@ extension AppModel {
             applyPlus(try await backend.syncPlusTransaction(jws: jws))
         } catch let refusal as PlusSyncError {
             lastPlusSyncRefusal = refusal
+            plusRefusal.refused(refusal, account: auth?.userID ?? me?.id)
             // The one refusal worth a word: it explains why Meadow+ is not on.
             if !isPurchasingPlus {
                 toasts.show(refusal.localizedDescription, symbol: "person.crop.circle.badge.exclamationmark")
@@ -97,10 +98,14 @@ extension AppModel {
     }
 
     /// Restore from any paywall or Settings; returns whether Meadow+ is on.
+    /// A refusal for another account throws its message instead.
     func restorePlus() async throws -> Bool {
+        lastPlusSyncRefusal = nil
+        isPurchasingPlus = true
+        defer { isPurchasingPlus = false }
         try await subscriptions.restore()
         await refreshPlus()
-        return isPremium
+        return try PlusRestoreOutcome.restored(refusal: lastPlusSyncRefusal, isPremium: isPremium)
     }
 
     /// "Show badges by my name". Optimistic, with the rollback announced.
