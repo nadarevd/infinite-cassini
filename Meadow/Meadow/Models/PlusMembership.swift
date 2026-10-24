@@ -167,12 +167,23 @@ enum PlusStoreKitHint {
 }
 
 /// What Restore Purchases says. A refusal for another account is that
-/// account's message, never "restored", even when StoreKit holds the
-/// subscription.
+/// account's message, never "restored" and never "not found": refused in
+/// this attempt, or remembered from an earlier one (the quiet launch sync)
+/// while StoreKit still holds the subscription. "Not found" is only for an
+/// Apple Account with nothing active.
 enum PlusRestoreOutcome {
-    static func restored(refusal: PlusSyncError?, isPremium: Bool) throws -> Bool {
-        if refusal == .otherAccount { throw PlusSyncError.otherAccount }
+    static func restored(refusal: PlusSyncError?, rememberedRefused: Bool = false, storeKitActive: Bool = false,
+                         isPremium: Bool) throws -> Bool {
+        if let refusal = otherAccount(refusal: refusal, rememberedRefused: rememberedRefused,
+                                      storeKitActive: storeKitActive) { throw refusal }
         return isPremium
+    }
+
+    /// The other-account refusal to show, if any. Purchase uses it too.
+    static func otherAccount(refusal: PlusSyncError?, rememberedRefused: Bool,
+                             storeKitActive: Bool) -> PlusSyncError? {
+        if refusal == .otherAccount || (rememberedRefused && storeKitActive) { return .otherAccount }
+        return nil
     }
 }
 

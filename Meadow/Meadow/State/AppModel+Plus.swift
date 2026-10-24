@@ -107,7 +107,10 @@ extension AppModel {
             plusBridgeAccount = auth?.userID ?? me?.id
             guard PlusPurchaseCheck.serverConfirmed(answersBefore: answersBefore, answersAfter: plusAnswers,
                                                     membership: plus) else {
-                throw lastPlusSyncRefusal ?? PlusSyncError.notConfirmed
+                // A refusal remembered from launch still names the reason.
+                throw PlusRestoreOutcome.otherAccount(
+                    refusal: lastPlusSyncRefusal, rememberedRefused: plusRefusal.applies(to: auth?.userID ?? me?.id),
+                    storeKitActive: subscriptions.isSubscribed) ?? lastPlusSyncRefusal ?? PlusSyncError.notConfirmed
             }
             celebrate(.member)
         case .pending:
@@ -126,7 +129,9 @@ extension AppModel {
         defer { isPurchasingPlus = false }
         try await subscriptions.restore()
         await refreshPlus()
-        return try PlusRestoreOutcome.restored(refusal: lastPlusSyncRefusal, isPremium: isPremium)
+        return try PlusRestoreOutcome.restored(refusal: lastPlusSyncRefusal,
+                                               rememberedRefused: plusRefusal.applies(to: auth?.userID ?? me?.id),
+                                               storeKitActive: subscriptions.isSubscribed, isPremium: isPremium)
     }
 
     /// "Show badges by my name". Optimistic, with the rollback announced.
