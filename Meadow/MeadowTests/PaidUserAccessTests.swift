@@ -83,6 +83,24 @@ final class PaidUserAccessTests: XCTestCase {
         XCTAssertFalse(memory.applies(to: b), "signing out clears it")
     }
 
+    func testRestoreAfterQuietLaunchRefusalNamesTheOtherAccount() {
+        let account = UUID()
+        var memory = PlusRefusalMemory()
+        // Launch: the quiet sync is refused, nothing shown.
+        memory.refused(.otherAccount, account: account)
+        // Restore: this attempt's refusal did not reach the outcome.
+        XCTAssertThrowsError(try PlusRestoreOutcome.restored(
+            refusal: nil, rememberedRefused: memory.applies(to: account), storeKitActive: true, isPremium: false)) {
+            XCTAssertEqual($0 as? PlusSyncError, .otherAccount, "not \"not found\"")
+        }
+        // Nothing active on the Apple Account: that really is "not found".
+        XCTAssertEqual(try PlusRestoreOutcome.restored(
+            refusal: nil, rememberedRefused: memory.applies(to: account), storeKitActive: false, isPremium: false), false)
+        XCTAssertEqual(PlusRestoreOutcome.otherAccount(refusal: nil, rememberedRefused: true, storeKitActive: true),
+                       .otherAccount, "purchase says the same")
+        XCTAssertNil(PlusRestoreOutcome.otherAccount(refusal: .notConfirmed, rememberedRefused: false, storeKitActive: true))
+    }
+
     func testRestoreRefusedForOtherAccountIsNotSuccess() {
         XCTAssertThrowsError(try PlusRestoreOutcome.restored(refusal: .otherAccount, isPremium: true)) {
             XCTAssertEqual($0 as? PlusSyncError, .otherAccount)
