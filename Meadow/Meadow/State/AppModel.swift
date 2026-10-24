@@ -502,8 +502,18 @@ final class AppModel {
     /// The server's `other_account` refusal, kept per account so StoreKit's
     /// hint stops making that account a member (`PlusEntitlement`).
     var plusRefusal = PlusRefusalMemory()
-    /// Whether that refusal is for whoever is signed in now.
-    var isStoreKitPlusRefused: Bool { plusRefusal.applies(to: auth?.userID ?? me?.id) }
+    /// Whether StoreKit's hint must not count for whoever is signed in now
+    /// (`PlusStoreKitHint`).
+    var isStoreKitPlusRefused: Bool {
+        let account = auth?.userID ?? me?.id
+        return !PlusStoreKitHint.counts(server: plus, refused: plusRefusal.applies(to: account),
+                                        purchasedThisSession: account != nil && plusBridgeAccount == account)
+    }
+    /// The account that bought Meadow+ in this session, whose StoreKit
+    /// state bridges the wait for the server.
+    var plusBridgeAccount: UUID?
+    /// Accounts whose StoreKit transaction went to the server this launch.
+    var plusSyncedAccounts: Set<UUID> = []
     #if DEBUG
     /// `adoptAccountForTesting`: the celebration ledger's key in tests.
     var testAccountID: UUID?
@@ -1489,6 +1499,7 @@ final class AppModel {
         // no longer signed in is refused by the server.
         analytics.userID = nil
         plusRefusal.forget()
+        plusBridgeAccount = nil
         collectSession.end(.stopped)
         seedPlayer.dismiss()
         me = nil

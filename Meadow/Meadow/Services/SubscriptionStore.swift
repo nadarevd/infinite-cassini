@@ -333,12 +333,18 @@ final class SubscriptionStore {
     /// a new device or account.
     func restore() async throws {
         try await AppStore.sync()
+        await sendCurrentEntitlements()
+        await refreshEntitlement()
+    }
+
+    /// Hands every current Meadow+ transaction to `onTransaction`, without
+    /// asking the App Store first: what the device already holds.
+    func sendCurrentEntitlements() async {
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
                   Plan(rawValue: transaction.productID) != nil else { continue }
             await onTransaction?(result.jwsRepresentation)
         }
-        await refreshEntitlement()
     }
 }
 

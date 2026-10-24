@@ -144,6 +144,28 @@ struct PlusRefusalMemory: Equatable {
     }
 }
 
+/// Whether StoreKit's active state may stand in for the server. Not when
+/// the server refused it for this account, and not when the server already
+/// says free and nothing was bought in this session: an Apple Account's
+/// subscription can belong to another Meadow account, and only a sync
+/// tells. Unknown (no answer yet, or unreachable) keeps the hint.
+enum PlusStoreKitHint {
+    static func counts(server: PlusMembership?, refused: Bool, purchasedThisSession: Bool,
+                       now: Date = .now) -> Bool {
+        if refused { return false }
+        guard let server, !server.isMember(at: now) else { return true }
+        return purchasedThisSession
+    }
+
+    /// Send the device's transaction to the server: StoreKit says active,
+    /// the server says free, and this account has not been sent it yet.
+    static func shouldSync(server: PlusMembership?, storeKitActive: Bool, alreadySent: Bool,
+                           now: Date = .now) -> Bool {
+        guard storeKitActive, !alreadySent, let server else { return false }
+        return !server.isMember(at: now)
+    }
+}
+
 /// What Restore Purchases says. A refusal for another account is that
 /// account's message, never "restored", even when StoreKit holds the
 /// subscription.
