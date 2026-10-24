@@ -98,6 +98,7 @@ struct MyProfileView: View {
                     } label: {
                         Image(systemName: "gearshape")
                     }
+                    .accessibilityIdentifier("profile.settings")
                 }
             }
             .refreshable {

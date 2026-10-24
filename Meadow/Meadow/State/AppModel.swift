@@ -498,10 +498,22 @@ final class AppModel {
     var lastPlusSyncRefusal: PlusSyncError?
     /// A purchase or restore is in flight: its alert speaks for sync
     /// refusals, not a toast.
-    var isPurchasingPlus = false
+    var isPurchasingPlus: Bool { quietPlusSyncs > 0 }
+    /// How many purchases, restores and launch syncs are in flight. A count,
+    /// not a flag: when a restore overlaps the quiet launch sync, the first
+    /// to finish must not switch the toasts back on under the other.
+    var quietPlusSyncs = 0
     /// The server's `other_account` refusal, kept per account so StoreKit's
     /// hint stops making that account a member (`PlusEntitlement`).
-    var plusRefusal = PlusRefusalMemory()
+    var plusRefusal = PlusRefusalMemory.load() {
+        didSet { if plusRefusal != oldValue { plusRefusal.save() } }
+    }
+    /// Every Meadow+ label (Settings row, Meadow+ screen) reads this, so
+    /// they agree with `isPremium` whatever StoreKit loaded and when.
+    var plusDisplay: PlusDisplay {
+        PlusDisplay(server: plus, storeKitActive: subscriptions.isSubscribed,
+                    storeKitPlan: subscriptions.activePlan?.rawValue, storeKitRefused: isStoreKitPlusRefused)
+    }
     /// Whether StoreKit's hint must not count for whoever is signed in now
     /// (`PlusStoreKitHint`).
     var isStoreKitPlusRefused: Bool {
