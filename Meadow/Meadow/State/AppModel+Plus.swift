@@ -26,6 +26,8 @@ extension AppModel {
     func startStore() {
         subscriptions.onTransaction = { [weak self] jws in await self?.syncPlus(jws: jws) }
         subscriptions.onEntitlementChange = { [weak self] _ in
+            // A changed entitlement is worth sending again.
+            self?.plusSyncedAccounts = []
             Task { await self?.refreshPlus() }
         }
         // Ask to Buy approvals and other devices' purchases celebrate too;
@@ -48,12 +50,29 @@ extension AppModel {
         guard auth?.isSignedIn == true || isOnDemoWorld else { return }
         do {
             applyPlus(try await backend.myPlus())
+            await syncStoreKitIfServerDisagrees()
         } catch MeadowBackendError.unsupported {
             plus = nil
         } catch {
             // Keep the last answer: a dropped connection must not take a
             // member's badge away, and the next launch or foreground asks again.
         }
+    }
+
+    /// The server says free but StoreKit holds an active subscription: send
+    /// it once per account per launch, so a subscription that belongs to
+    /// another Meadow account is refused, and one that belongs here turns on.
+    private func syncStoreKitIfServerDisagrees() async {
+        guard let account = auth?.userID ?? me?.id,
+              PlusStoreKitHint.shouldSync(server: plus, storeKitActive: subscriptions.isSubscribed,
+                                          alreadySent: plusSyncedAccounts.contains(account)) else { return }
+        plusSyncedAccounts.insert(account)
+        // Quietly: a refusal here only keeps the account free, as the
+        // server already says; nobody asked for anything at launch.
+        let wasPurchasing = isPurchasingPlus
+        isPurchasingPlus = true
+        defer { isPurchasingPlus = wasPurchasing }
+        await subscriptions.sendCurrentEntitlements()
     }
 
     /// One transaction to the server. Outside a purchase, silent on a
@@ -84,6 +103,8 @@ extension AppModel {
         let outcome = try await subscriptions.purchase(plan, account: auth?.userID ?? me?.id)
         switch outcome {
         case .subscribed:
+            // Paid in this session: StoreKit bridges until the server answers.
+            plusBridgeAccount = auth?.userID ?? me?.id
             guard PlusPurchaseCheck.serverConfirmed(answersBefore: answersBefore, answersAfter: plusAnswers,
                                                     membership: plus) else {
                 throw lastPlusSyncRefusal ?? PlusSyncError.notConfirmed

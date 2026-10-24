@@ -92,6 +92,29 @@ final class PaidUserAccessTests: XCTestCase {
         XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: .notConfirmed, isPremium: false), false)
     }
 
+    func testStoreKitHintOnlyBridgesThisSessionsPurchase() {
+        let member = paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400))
+        // Launch on account B: server free, Apple subscription is A's.
+        XCTAssertFalse(PlusStoreKitHint.counts(server: .free, refused: false, purchasedThisSession: false, now: now))
+        // Bought just now and the server has not caught up.
+        XCTAssertTrue(PlusStoreKitHint.counts(server: .free, refused: false, purchasedThisSession: true, now: now))
+        XCTAssertTrue(PlusStoreKitHint.counts(server: nil, refused: false, purchasedThisSession: false, now: now),
+                      "no answer yet keeps the hint")
+        XCTAssertTrue(PlusStoreKitHint.counts(server: member, refused: false, purchasedThisSession: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.counts(server: .free, refused: true, purchasedThisSession: true, now: now),
+                       "a refusal beats the bridge")
+    }
+
+    func testLaunchSyncsWhenServerAndStoreKitDisagree() {
+        let member = paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400))
+        XCTAssertTrue(PlusStoreKitHint.shouldSync(server: .free, storeKitActive: true, alreadySent: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: .free, storeKitActive: true, alreadySent: true, now: now),
+                       "once per account per launch")
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: .free, storeKitActive: false, alreadySent: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: member, storeKitActive: true, alreadySent: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: nil, storeKitActive: true, alreadySent: false, now: now))
+    }
+
     func testServerUnreachableUsesStoreKit() {
         XCTAssertTrue(PlusEntitlement.isMember(server: nil, storeKitActive: true, now: now))
         XCTAssertFalse(PlusEntitlement.isMember(server: nil, storeKitActive: false, now: now))
