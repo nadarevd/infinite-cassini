@@ -87,16 +87,8 @@ struct SettingsView: View {
     @AppStorage(OnboardingV3Flag.serifKey) private var onboardingV3Serif = false
     #endif
 
-    private var membershipLabel: String {
-        switch PlusSettingsView.shape(model.plus, storeKitActive: model.subscriptions.isSubscribed) {
-        case .founding: return "Founding"
-        case .paid:
-            let plan = (model.plus?.productID ?? model.subscriptions.activePlan?.rawValue)
-                .flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
-            return plan ?? "Meadow+"
-        case .free: return "Free"
-        }
-    }
+    /// The same refused-aware reading as the Meadow+ screen.
+    private var membershipLabel: String { model.plusDisplay.rowLabel }
 
     /// Meadow+ has a page once the server knows your membership (every beta
     /// account is founding) or once it is on sale. Before either, the row
@@ -204,6 +196,7 @@ struct SettingsView: View {
             if plusHasPage {
                 SettingsNavRow(title: item.title, icon: item.icon, tileFill: Meadow.Pollen.fill,
                                tileInk: Meadow.Pollen.onFill, value: membershipLabel) { page(for: item) }
+                    .accessibilityIdentifier("settings.plus")
             } else {
                 SettingsRowLabel(title: "Membership", icon: .sparkles, tileFill: Meadow.Pollen.fill,
                                  tileInk: Meadow.Pollen.onFill, value: "Free")

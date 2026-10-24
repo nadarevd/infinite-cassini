@@ -14,18 +14,18 @@ struct PlusSettingsView: View {
     private var store: SubscriptionStore { model.subscriptions }
     private var plus: PlusMembership? { model.plus }
 
-    enum Shape: Equatable { case founding, paid, free }
+    typealias Shape = PlusDisplay.Shape
 
     /// Which of the three frames to draw. Pure on its inputs.
     static func shape(_ plus: PlusMembership?, storeKitActive: Bool, storeKitRefused: Bool = false,
                       now: Date = .now) -> Shape {
-        if plus?.status == .founding { return .founding }
-        return PlusEntitlement.isMember(server: plus, storeKitActive: storeKitActive,
-                                        storeKitRefused: storeKitRefused, now: now) ? .paid : .free
+        PlusDisplay(server: plus, storeKitActive: storeKitActive, storeKitPlan: nil,
+                    storeKitRefused: storeKitRefused, now: now).shape
     }
 
-    private var shape: Shape { Self.shape(plus, storeKitActive: store.isSubscribed,
-                                                storeKitRefused: model.isStoreKitPlusRefused) }
+    /// The one refused-aware reading, shared with the Settings row.
+    private var display: PlusDisplay { model.plusDisplay }
+    private var shape: Shape { display.shape }
 
     var body: some View {
         List {
@@ -66,6 +66,7 @@ struct PlusSettingsView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("plus.header")
     }
 
     private var headerBadge: PlusBadgeKind? {
@@ -96,12 +97,11 @@ struct PlusSettingsView: View {
         }
     }
 
-    private var planTitle: String? {
-        ((serverIsStale ? nil : plus?.productID) ?? store.activePlan?.rawValue).flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
-    }
+    private var planTitle: String? { display.planTitle }
     /// The server lags a fresh purchase: free or lapsed there while StoreKit
-    /// already has an active subscription. StoreKit's dates win until it agrees.
-    private var serverIsStale: Bool { store.isSubscribed && plus?.isMember() != true }
+    /// already has an active subscription it may speak for. StoreKit's dates
+    /// win until it agrees.
+    private var serverIsStale: Bool { display.storeKitLeads }
     private var expiry: Date? { serverIsStale ? store.expirationDate : plus?.expiresAt ?? store.expirationDate }
     private var inTrial: Bool { serverIsStale ? store.isInIntroOffer : plus?.inTrial ?? store.isInIntroOffer }
     private var willRenew: Bool { serverIsStale ? store.willAutoRenew : plus?.willRenew ?? store.willAutoRenew }
@@ -172,7 +172,7 @@ struct PlusSettingsView: View {
     }
 
     private var renewalPrice: String? {
-        ((serverIsStale ? nil : plus?.productID) ?? store.activePlan?.rawValue)
+        display.productID
             .flatMap(SubscriptionStore.Plan.init(rawValue:))
             .flatMap { store.offer(for: $0)?.displayPrice }
     }
@@ -207,6 +207,7 @@ struct PlusSettingsView: View {
         }
         .foregroundStyle(Meadow.link)
         .disabled(purchase.isBusy)
+        .accessibilityIdentifier("plus.restore")
     }
 
     /// What membership includes, linked to where each one is set: the

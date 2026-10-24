@@ -69,9 +69,8 @@ extension AppModel {
         plusSyncedAccounts.insert(account)
         // Quietly: a refusal here only keeps the account free, as the
         // server already says; nobody asked for anything at launch.
-        let wasPurchasing = isPurchasingPlus
-        isPurchasingPlus = true
-        defer { isPurchasingPlus = wasPurchasing }
+        quietPlusSyncs += 1
+        defer { quietPlusSyncs -= 1 }
         await subscriptions.sendCurrentEntitlements()
     }
 
@@ -98,8 +97,8 @@ extension AppModel {
     func purchasePlus(_ plan: SubscriptionStore.Plan) async throws -> SubscriptionStore.PurchaseOutcome {
         let answersBefore = plusAnswers
         lastPlusSyncRefusal = nil
-        isPurchasingPlus = true
-        defer { isPurchasingPlus = false }
+        quietPlusSyncs += 1
+        defer { quietPlusSyncs -= 1 }
         let outcome = try await subscriptions.purchase(plan, account: auth?.userID ?? me?.id)
         switch outcome {
         case .subscribed:
@@ -125,8 +124,8 @@ extension AppModel {
     /// A refusal for another account throws its message instead.
     func restorePlus() async throws -> Bool {
         lastPlusSyncRefusal = nil
-        isPurchasingPlus = true
-        defer { isPurchasingPlus = false }
+        quietPlusSyncs += 1
+        defer { quietPlusSyncs -= 1 }
         try await subscriptions.restore()
         await refreshPlus()
         return try PlusRestoreOutcome.restored(refusal: lastPlusSyncRefusal,

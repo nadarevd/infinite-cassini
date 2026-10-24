@@ -129,6 +129,21 @@ enum PlusEntitlement {
 struct PlusRefusalMemory: Equatable {
     private(set) var account: UUID?
 
+    init(account: UUID? = nil) { self.account = account }
+
+    /// Kept across launches, so a relaunch shows the same Free before the
+    /// server (or the quiet launch sync) has answered again.
+    static let defaultsKey = "meadow.plusRefusedAccount"
+
+    static func load(from defaults: UserDefaults = .standard) -> PlusRefusalMemory {
+        PlusRefusalMemory(account: defaults.string(forKey: defaultsKey).flatMap(UUID.init(uuidString:)))
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        if let account { defaults.set(account.uuidString, forKey: Self.defaultsKey) }
+        else { defaults.removeObject(forKey: Self.defaultsKey) }
+    }
+
     mutating func refused(_ refusal: PlusSyncError, account: UUID?) {
         if refusal == .otherAccount, let account { self.account = account }
     }
@@ -163,6 +178,48 @@ enum PlusStoreKitHint {
                            now: Date = .now) -> Bool {
         guard storeKitActive, !alreadySent, let server else { return false }
         return !server.isMember(at: now)
+    }
+}
+
+/// What every Meadow+ label shows (the Settings row, the Meadow+ screen's
+/// header, plan and dates). One rule for all of them: StoreKit's plan and
+/// dates only speak when its hint counts (`PlusStoreKitHint`), so an
+/// account refused for another account's subscription reads Free
+/// everywhere, whatever StoreKit loaded and whenever.
+struct PlusDisplay: Equatable {
+    enum Shape: Equatable { case founding, paid, free }
+
+    let shape: Shape
+    /// The plan's product ID to name, if any.
+    let productID: String?
+    /// StoreKit is ahead of the server (a fresh purchase): its dates win.
+    let storeKitLeads: Bool
+
+    init(server: PlusMembership?, storeKitActive: Bool, storeKitPlan: String?, storeKitRefused: Bool,
+         now: Date = .now) {
+        let storeKitSpeaks = storeKitActive && !storeKitRefused
+        if server?.status == .founding {
+            shape = .founding
+        } else {
+            shape = PlusEntitlement.isMember(server: server, storeKitActive: storeKitActive,
+                                             storeKitRefused: storeKitRefused, now: now) ? .paid : .free
+        }
+        storeKitLeads = storeKitSpeaks && server?.isMember(at: now) != true
+        productID = shape == .free ? nil
+            : (storeKitLeads ? nil : server?.productID) ?? (storeKitSpeaks ? storeKitPlan : nil)
+    }
+
+    /// The Settings row's value.
+    var rowLabel: String {
+        switch shape {
+        case .founding: return "Founding"
+        case .paid: return planTitle ?? "Meadow+"
+        case .free: return "Free"
+        }
+    }
+
+    var planTitle: String? {
+        productID.flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
     }
 }
 
