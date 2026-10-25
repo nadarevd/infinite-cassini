@@ -65,6 +65,14 @@ final class SystemMusicNowPlaying {
     /// at launch costs time before the first frame, for a feature that is
     /// off for most people.
     @ObservationIgnored private lazy var system = MPMusicPlayerController.systemMusicPlayer
+    /// Every read of the system player goes through here, off the main
+    /// thread: each one is a synchronous XPC call to the media server, which
+    /// can stall for seconds (a 0x8BADF00D watchdog kill in 0.3.3 was the
+    /// 500 ms elapsed poll blocked on `currentPlaybackTime`).
+    @ObservationIgnored private lazy var reader = SystemPlayerReader(player: system)
+    /// A poll that finds a read still in flight skips rather than queueing.
+    private var isReadingElapsed = false
+    private var refreshGeneration = 0
     private let resolver = NowPlayingResolver(
         lookups: [{ try await ITunesCatalog().lookup(id: $0) },
                   { try await AppleMusicCatalog.catalogSong(id: $0) }],
@@ -123,22 +131,38 @@ final class SystemMusicNowPlaying {
         elapsed = 0
     }
 
-    func play() { system.play() }
-    func pause() { system.pause() }
+    func play() { reader.perform { $0.play() } }
+    func pause() { reader.perform { $0.pause() } }
 
     func toggle() {
         if current?.isPlaying == true { pause() } else { play() }
     }
 
+    /// Reads the position off the main thread and publishes it here.
     func refreshElapsed() {
-        guard current != nil else { return }
-        let time = system.currentPlaybackTime
-        if time.isFinite { elapsed = max(0, time) }
+        guard current != nil, !isReadingElapsed else { return }
+        isReadingElapsed = true
+        reader.read({ $0.currentPlaybackTime }) { [weak self] time in
+            guard let self else { return }
+            self.isReadingElapsed = false
+            guard self.current != nil else { return }
+            if let position = SystemPlayerSnapshot.position(time) { self.elapsed = position }
+        }
     }
 
-    /// Re-reads the item and the playback state.
+    /// Re-reads the item and the playback state, off the main thread. Only
+    /// the newest read is applied, so a slow one never overwrites a later one.
     private func refresh() {
-        guard let item = system.nowPlayingItem else {
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        reader.read(SystemPlayerSnapshot.init(player:)) { [weak self] snapshot in
+            guard let self, self.isRunning, generation == self.refreshGeneration else { return }
+            self.apply(snapshot)
+        }
+    }
+
+    private func apply(_ snapshot: SystemPlayerSnapshot) {
+        guard let item = snapshot.item else {
             let hadTrack = current != nil
             lookupTask?.cancel()
             current = nil
@@ -148,15 +172,14 @@ final class SystemMusicNowPlaying {
             return
         }
 
-        let storeID = Self.storeID(of: item)
-        let next = SystemTrack(storeID: storeID,
+        let next = SystemTrack(storeID: item.storeID,
                                title: item.title ?? "",
                                artist: item.artist ?? "",
-                               isPlaying: system.playbackState == .playing,
-                               duration: item.playbackDuration)
+                               isPlaying: snapshot.isPlaying,
+                               duration: item.duration)
         let previous = current
         current = next
-        refreshElapsed()
+        if let position = SystemPlayerSnapshot.position(snapshot.elapsed) { elapsed = position }
         // Again once a late title arrives for a song nothing named yet.
         if next.isNewSong(after: previous) || (track == nil && !next.title.isEmpty && !next.artist.isEmpty) {
             resolve(next, persistentID: item.persistentID)
@@ -181,28 +204,23 @@ final class SystemMusicNowPlaying {
         }
     }
 
-    /// An empty string is what the system player reports for a library-only
-    /// song, not a missing value.
-    private static func storeID(of item: MPMediaItem) -> String? {
-        item.playbackStoreID.isEmpty ? nil : item.playbackStoreID
-    }
-
     /// What is playing right now, read straight from the system player rather
     /// than from `current`. In the background iOS posts none of the
     /// notifications `current` follows, but the player still answers.
-    func listening() -> AutoPlantRule.Listening? {
-        guard isRunning, let item = system.nowPlayingItem else { return nil }
-        let time = system.currentPlaybackTime
-        let storeID = Self.storeID(of: item)
+    func listening() async -> AutoPlantRule.Listening? {
+        guard isRunning else { return nil }
+        let snapshot = await reader.read(SystemPlayerSnapshot.init(player:))
+        guard isRunning, let item = snapshot.item else { return nil }
+        let storeID = item.storeID
         // The item's own words first, else the catalogue's. Empty when
         // neither knows yet, which auto-plant refuses.
         let resolved = storeID != nil && track?.providerTrackID == storeID ? track : nil
         return AutoPlantRule.Listening(storeID: storeID,
                                        title: item.title ?? resolved?.title ?? "",
                                        artist: item.artist ?? resolved?.artistName ?? "",
-                                       isPlaying: system.playbackState == .playing,
-                                       elapsed: time.isFinite ? max(0, time) : 0,
-                                       duration: item.playbackDuration)
+                                       isPlaying: snapshot.isPlaying,
+                                       elapsed: SystemPlayerSnapshot.position(snapshot.elapsed) ?? 0,
+                                       duration: item.duration)
     }
 
     /// The Meadow track to plant for `storeID`: the catalogue copy already
@@ -267,4 +285,70 @@ final class SystemMusicNowPlaying {
         self.elapsed = elapsed
     }
     #endif
+}
+
+/// One read of the system player, as plain values that may cross threads.
+struct SystemPlayerSnapshot: Sendable, Equatable {
+    struct Item: Sendable, Equatable {
+        /// Nil for a library-only song: the player reports an empty string.
+        var storeID: String?
+        var title: String?
+        var artist: String?
+        var duration: TimeInterval
+        var persistentID: MPMediaEntityPersistentID
+    }
+
+    var item: Item?
+    var isPlaying: Bool
+    var elapsed: TimeInterval
+
+    init(item: Item?, isPlaying: Bool, elapsed: TimeInterval) {
+        self.item = item
+        self.isPlaying = isPlaying
+        self.elapsed = elapsed
+    }
+
+    /// Called on the reader's queue, never the main thread.
+    init(player: MPMusicPlayerController) {
+        let item = player.nowPlayingItem
+        self.item = item.map {
+            Item(storeID: $0.playbackStoreID.isEmpty ? nil : $0.playbackStoreID,
+                 title: $0.title, artist: $0.artist, duration: $0.playbackDuration,
+                 persistentID: $0.persistentID)
+        }
+        isPlaying = player.playbackState == .playing
+        elapsed = item == nil ? 0 : player.currentPlaybackTime
+    }
+
+    /// The player's position as the pill shows it; nil when it is not a time.
+    static func position(_ time: TimeInterval) -> TimeInterval? {
+        time.isFinite ? max(0, time) : nil
+    }
+}
+
+/// Runs the system player's blocking calls on one serial queue and hands
+/// the answers back on the main actor.
+final class SystemPlayerReader: @unchecked Sendable {
+    private let player: MPMusicPlayerController
+    private let queue = DispatchQueue(label: "net.sheepjet.meadow.system-music", qos: .userInitiated)
+
+    init(player: MPMusicPlayerController) { self.player = player }
+
+    func read<T: Sendable>(_ body: @escaping @Sendable (MPMusicPlayerController) -> T,
+                           then deliver: @escaping @MainActor @Sendable (T) -> Void) {
+        queue.async { [player] in
+            let value = body(player)
+            Task { @MainActor in deliver(value) }
+        }
+    }
+
+    func read<T: Sendable>(_ body: @escaping @Sendable (MPMusicPlayerController) -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            queue.async { [player] in continuation.resume(returning: body(player)) }
+        }
+    }
+
+    func perform(_ body: @escaping @Sendable (MPMusicPlayerController) -> Void) {
+        queue.async { [player] in body(player) }
+    }
 }

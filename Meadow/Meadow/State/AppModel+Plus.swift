@@ -34,6 +34,9 @@ extension AppModel {
         // the ledger still plays it once per account.
         // Only once the server has confirmed it: never celebrate a purchase
         // Meadow has not turned on.
+        subscriptions.onRenewalChange = { [weak self] in
+            Task { await self?.refreshPlusAfterRenewalChange() }
+        }
         subscriptions.onNewSubscription = { [weak self] in
             guard let self, self.plus?.isMember() == true else { return }
             self.celebrate(.member)
@@ -56,6 +59,18 @@ extension AppModel {
         } catch {
             // Keep the last answer: a dropped connection must not take a
             // member's badge away, and the next launch or foreground asks again.
+        }
+    }
+
+    /// Auto-renew changed in Apple's Manage Subscription. The server learns
+    /// it from Apple's notification, which can trail StoreKit by seconds, so
+    /// ask now and again shortly while the two still disagree.
+    func refreshPlusAfterRenewalChange() async {
+        for delay in [0, 4, 15, 45] {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            await refreshPlus()
+            guard let server = plus?.willRenew, subscriptions.isSubscribed,
+                  server != subscriptions.willAutoRenew else { return }
         }
     }
 
@@ -115,7 +130,20 @@ extension AppModel {
         case .pending:
             toasts.show("Waiting for approval. Meadow+ starts as soon as it's given.", symbol: "clock")
         case .cancelled:
-            break
+            // An Apple Account that already subscribes answers Subscribe with
+            // Apple's "You're currently subscribed" and no new transaction.
+            // When that subscription is not this account's, say why.
+            await subscriptions.refreshEntitlement()
+            let account = auth?.userID ?? me?.id
+            if PlusPurchaseCheck.alreadySubscribedElsewhere(
+                storeKitActive: subscriptions.isSubscribed, membership: plus,
+                purchasedThisSession: account != nil && plusBridgeAccount == account) {
+                await subscriptions.sendCurrentEntitlements()
+                // The server's own refusal if it gave one (a sandbox
+                // transaction names that instead), else the other account.
+                if plus?.isMember() == true { return outcome }
+                throw lastPlusSyncRefusal ?? PlusSyncError.otherAccount
+            }
         }
         return outcome
     }
@@ -251,5 +279,27 @@ enum PlusPurchaseCheck {
     static func serverConfirmed(answersBefore: Int, answersAfter: Int, membership: PlusMembership?,
                                 now: Date = .now) -> Bool {
         answersAfter > answersBefore && membership?.isMember(at: now) == true
+    }
+
+    /// Subscribe came back without a purchase while this Apple Account
+    /// already holds an active Meadow+ that the server does not count for
+    /// this Meadow account: it belongs to another one.
+    static func alreadySubscribedElsewhere(storeKitActive: Bool, membership: PlusMembership?,
+                                           purchasedThisSession: Bool, now: Date = .now) -> Bool {
+        storeKitActive && !purchasedThisSession && membership?.isMember(at: now) != true
+    }
+}
+
+/// Whether the Meadow+ screen says "Renews" or "Ends". Apple's renewal info
+/// on this device changes the moment the person cancels; the server hears of
+/// it only from Apple's notification, seconds or minutes later. So a "won't
+/// renew" from StoreKit wins whenever StoreKit speaks for this account.
+enum PlusRenewalRule {
+    static func willRenew(server: Bool?, storeKitSpeaks: Bool, storeKitLeads: Bool,
+                          storeKitWillRenew: Bool) -> Bool {
+        if storeKitLeads { return storeKitWillRenew }
+        guard let server else { return storeKitWillRenew }
+        if storeKitSpeaks, !storeKitWillRenew { return false }
+        return server
     }
 }

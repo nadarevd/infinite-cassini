@@ -915,7 +915,7 @@ final class AppModel {
         // A renewal, lapse or refund may have reached the server meanwhile,
         // and StoreKit's local hint may have lapsed while the app slept.
         if subscriptions.isStarted { await subscriptions.refreshEntitlement() }
-        await refreshPlus()
+        await refreshPlusAfterRenewalChange()
     }
 
     /// Called whenever the user's position changes (GPS or simulator). One

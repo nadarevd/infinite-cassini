@@ -49,6 +49,14 @@ struct PlusSettingsView: View {
         }
         .refreshable { await model.refreshPlus() }
         .manageSubscriptionsSheet(isPresented: $showManage)
+        // The sheet runs in process: closing it is no trip to the background.
+        .onChange(of: showManage) { _, open in
+            guard !open else { return }
+            Task {
+                await store.refreshEntitlement()
+                await model.refreshPlusAfterRenewalChange()
+            }
+        }
         .plusPurchaseAlert(purchase)
         .sheet(isPresented: $showSkins) { MarkerSkinPicker() }
     }
@@ -104,7 +112,11 @@ struct PlusSettingsView: View {
     private var serverIsStale: Bool { display.storeKitLeads }
     private var expiry: Date? { serverIsStale ? store.expirationDate : plus?.expiresAt ?? store.expirationDate }
     private var inTrial: Bool { serverIsStale ? store.isInIntroOffer : plus?.inTrial ?? store.isInIntroOffer }
-    private var willRenew: Bool { serverIsStale ? store.willAutoRenew : plus?.willRenew ?? store.willAutoRenew }
+    private var willRenew: Bool {
+        PlusRenewalRule.willRenew(server: plus?.willRenew,
+                                  storeKitSpeaks: store.isSubscribed && !model.isStoreKitPlusRefused,
+                                  storeKitLeads: serverIsStale, storeKitWillRenew: store.willAutoRenew)
+    }
 
     // MARK: - Founding
 

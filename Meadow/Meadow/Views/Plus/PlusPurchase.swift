@@ -17,8 +17,7 @@ final class PlusPurchase {
             if case .subscribed = try await model.purchasePlus(plan) { return true }
         } catch {
             // Backing out of the payment sheet is not a failure.
-            guard !Self.isCancellation(error) else { return false }
-            failure = error.localizedDescription
+            failure = Self.failureMessage(for: error)
         }
         return false
     }
@@ -28,6 +27,12 @@ final class PlusPurchase {
         if case StoreKitError.userCancelled = error { return true }
         if let error = error as? SKError, error.code == .paymentCancelled { return true }
         return false
+    }
+
+    /// What the alert says for a failed purchase or restore; nil when the
+    /// person backed out (Apple's sign-in or payment sheet cancelled).
+    static func failureMessage(for error: Error) -> String? {
+        isCancellation(error) ? nil : error.localizedDescription
     }
 
     func restore(model: AppModel) async -> Bool {
@@ -40,7 +45,7 @@ final class PlusPurchase {
             }
             failure = "No Meadow+ subscription was found on this Apple Account."
         } catch {
-            failure = error.localizedDescription
+            failure = Self.failureMessage(for: error)
         }
         return false
     }
