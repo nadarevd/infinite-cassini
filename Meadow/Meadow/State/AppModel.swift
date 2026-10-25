@@ -508,6 +508,11 @@ final class AppModel {
     var plusRefusal = PlusRefusalMemory.load() {
         didSet { if plusRefusal != oldValue { plusRefusal.save() } }
     }
+    /// The server's last member-or-not answer per account, kept across
+    /// launches (`PlusStoreKitHint`).
+    var plusLastAnswer = PlusLastAnswerMemory.load() {
+        didSet { if plusLastAnswer != oldValue { plusLastAnswer.save() } }
+    }
     /// Every Meadow+ label (Settings row, Meadow+ screen) reads this, so
     /// they agree with `isPremium` whatever StoreKit loaded and when.
     var plusDisplay: PlusDisplay {
@@ -519,7 +524,8 @@ final class AppModel {
     var isStoreKitPlusRefused: Bool {
         let account = auth?.userID ?? me?.id
         return !PlusStoreKitHint.counts(server: plus, refused: plusRefusal.applies(to: account),
-                                        purchasedThisSession: account != nil && plusBridgeAccount == account)
+                                        purchasedThisSession: account != nil && plusBridgeAccount == account,
+                                        lastKnownMember: plusLastAnswer.wasMember(account))
     }
     /// The account that bought Meadow+ in this session, whose StoreKit
     /// state bridges the wait for the server.
@@ -853,7 +859,10 @@ final class AppModel {
         // UserDefaults) arrives with `hasOnboarded` false. Ask the account,
         // not the device, before choosing a screen.
         if auth?.isSignedIn == true && !settings.hasOnboarded {
-            await reloadProfile()
+            // Bounded: LaunchView waits on this, and a dead network must not
+            // hold it there. Out of time, the gate decides as it does when
+            // the fetch fails, and the full reload below tries again.
+            await reloadProfile(within: .seconds(8))
             _ = gateSignedInAccount()
         }
         // Only now does the app know which of the two screens is right. On a
@@ -1506,12 +1515,19 @@ final class AppModel {
 
     /// Everything that belongs to the account rather than the device, cleared
     /// so the next person to sign in on this phone starts from nothing.
-    private func forgetAccount() {
+    func forgetAccount() {
         // Before anything else logs: an event credited to an account that is
         // no longer signed in is refused by the server.
         analytics.userID = nil
         plusRefusal.forget()
         plusBridgeAccount = nil
+        // Meadow+ belongs to the account: the next one to sign in must not
+        // inherit its membership, badge, sends or a waiting celebration.
+        plus = nil
+        plusSyncedAccounts = []
+        lastPlusSyncRefusal = nil
+        pendingMemberCelebration = false
+        plusCelebration = nil
         collectSession.end(.stopped)
         seedPlayer.dismiss()
         me = nil
@@ -1579,6 +1595,7 @@ final class AppModel {
         plus = membership
         plusAnswers += 1
         plusRefusal.serverAnswered(membership)
+        plusLastAnswer.serverAnswered(membership, account: auth?.userID ?? me?.id)
         me?.plusBadge = membership.badge()
     }
 
@@ -1589,6 +1606,17 @@ final class AppModel {
         // refresh cancelled the in-flight request, blanked the profile, and
         // left a spinner that only a tab switch could clear.
         if let profile = try? await backend.currentProfile() { me = profile }
+    }
+
+    /// `reloadProfile`, given up after `limit`. Cancelling the fetch leaves
+    /// `me` as it was.
+    func reloadProfile(within limit: Duration) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.reloadProfile() }
+            group.addTask { try? await Task.sleep(for: limit) }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     /// Signup can't hide a failed save in a toast behind the onboarding screen.

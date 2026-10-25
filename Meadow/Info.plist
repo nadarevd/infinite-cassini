@@ -20,6 +20,14 @@
 			</array>
 		</dict>
 	</array>
+	<!-- The launch screen: Meadow.paper (LaunchBackground matches it in
+	     light and dark), so the first frame is the same ground LaunchView
+	     draws instead of black. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

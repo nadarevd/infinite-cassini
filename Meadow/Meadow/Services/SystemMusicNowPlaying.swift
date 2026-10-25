@@ -61,7 +61,10 @@ final class SystemMusicNowPlaying {
     /// Called after every re-read, whatever changed. Auto-plant looks then.
     var onChanged: (() -> Void)?
 
-    private let system = MPMusicPlayerController.systemMusicPlayer
+    /// Created on first use, not with the model: touching the system player
+    /// at launch costs time before the first frame, for a feature that is
+    /// off for most people.
+    @ObservationIgnored private lazy var system = MPMusicPlayerController.systemMusicPlayer
     private let resolver = NowPlayingResolver(
         lookups: [{ try await ITunesCatalog().lookup(id: $0) },
                   { try await AppleMusicCatalog.catalogSong(id: $0) }],
