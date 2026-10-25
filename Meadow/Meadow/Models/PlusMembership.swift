@@ -159,17 +159,47 @@ struct PlusRefusalMemory: Equatable {
     }
 }
 
+/// The server's last answer for each account on this device: member or
+/// not. Lets StoreKit's hint speak before the server answers at launch, but
+/// only for an account the server has already called a member.
+struct PlusLastAnswerMemory: Equatable {
+    private(set) var members: [String: Bool]
+
+    init(members: [String: Bool] = [:]) { self.members = members }
+
+    static let defaultsKey = "meadow.plusLastKnownMember"
+
+    static func load(from defaults: UserDefaults = .standard) -> PlusLastAnswerMemory {
+        PlusLastAnswerMemory(members: defaults.dictionary(forKey: defaultsKey) as? [String: Bool] ?? [:])
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(members, forKey: Self.defaultsKey)
+    }
+
+    mutating func serverAnswered(_ membership: PlusMembership, account: UUID?, now: Date = .now) {
+        guard let account else { return }
+        members[account.uuidString] = membership.isMember(at: now)
+    }
+
+    func wasMember(_ account: UUID?) -> Bool {
+        account.flatMap { members[$0.uuidString] } ?? false
+    }
+}
+
 /// Whether StoreKit's active state may stand in for the server. Not when
 /// the server refused it for this account, and not when the server already
 /// says free and nothing was bought in this session: an Apple Account's
 /// subscription can belong to another Meadow account, and only a sync
-/// tells. Unknown (no answer yet, or unreachable) keeps the hint.
+/// tells. Before the server answers, only a purchase made in this session
+/// for this account, or the server's last answer for this account being
+/// member, keeps the hint; anything else waits for the server.
 enum PlusStoreKitHint {
     static func counts(server: PlusMembership?, refused: Bool, purchasedThisSession: Bool,
-                       now: Date = .now) -> Bool {
+                       lastKnownMember: Bool, now: Date = .now) -> Bool {
         if refused { return false }
-        guard let server, !server.isMember(at: now) else { return true }
-        return purchasedThisSession
+        guard let server else { return purchasedThisSession || lastKnownMember }
+        return server.isMember(at: now) || purchasedThisSession
     }
 
     /// Send the device's transaction to the server: StoreKit says active,

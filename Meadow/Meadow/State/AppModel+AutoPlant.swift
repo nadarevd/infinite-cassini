@@ -79,7 +79,7 @@ extension AppModel {
 
     func evaluateAutoPlant(_ trigger: AutoPlantRule.Trigger) async {
         let foreground = UIApplication.shared.applicationState == .active
-        var listening = systemMusic.listening()
+        var listening = await systemMusic.listening()
         // In the background the timer keeps ticking only while location keeps
         // Meadow awake; it reads the Music app straight from the system player
         // (no notifications arrive there) and asks for a precise fix only

@@ -17,7 +17,7 @@ Mac mini, after a backup. Claude does not run anything against production.
 | Sign-in identity | `public."user"` (Better Auth, in the auth service) | `email`, `"emailVerified"` |
 | Profile | `public.profiles` | `handle`, `is_premium` (derived) |
 | Meadow+ state | `public.meadow_plus_members` (042) | `plus_status` is `free`, `plus` or `founding`; `founding_number` set only for Founding |
-| Founding rule | `meadow_private.plus_on_signup()` trigger (042, UTC fix in 043) | Every account created while `meadow_paid_launch_date()` is null (today) becomes Founding |
+| Founding rule | `meadow_private.plus_on_signup()` trigger (042, UTC fix in 043) | Every account created before `meadow_paid_launch_date()` becomes Founding. That date is now 2026-11-04 (sql/050), so accounts created on or after 4 November 2026 are free |
 | Sandbox purchases | `auth/src/app-store.js` `sandboxPolicy()` | Refused unless `MEADOW_APPSTORE_ALLOW_SANDBOX=true` or the Meadow user id is in `MEADOW_APPSTORE_SANDBOX_ACCOUNTS` |
 | Seeds | `public.seeds` | `location` is a geography point; `expires_at` decides lifetime |
 
@@ -63,8 +63,9 @@ select p.id, p.handle, m.plus_status, m.founding_number
  where p.handle = 'meadowreview';
 ```
 
-Today this will show `plus_status = founding` and a member number, because
-paid launch has no date yet.
+For an account created before 2026-11-04 this shows `plus_status = founding`
+and a member number: `meadow_paid_launch_date()` is 2026-11-04 (sql/050), and
+every account created before that day is Founding.
 
 ---
 
@@ -104,12 +105,17 @@ section 3:
 MEADOW_APPSTORE_SANDBOX_ACCOUNTS=<demo account uuid>
 ```
 
+As of 24 October 2026 the allowlist already holds three accounts: appreview,
+plustest1 and plustest2. Add to the list (comma separated) rather than
+replacing it.
+
 then restart only the auth container (`docker compose up -d meadow-auth`, or
 however `deploy.sh` restarts it). Do **not** set
 `MEADOW_APPSTORE_ALLOW_SANDBOX=true`: that would let every TestFlight tester
 grant themselves Meadow+ for free.
 
-After approval: remove the id from the variable and restart again.
+After approval: remove the review account's id from the variable (keep any
+test accounts still in use) and restart again.
 
 ---
 

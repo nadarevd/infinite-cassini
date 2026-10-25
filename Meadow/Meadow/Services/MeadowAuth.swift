@@ -557,9 +557,10 @@ final class BetterAuthClient: MeadowAuth {
         // A server without the route yet: the purchase stands on StoreKit
         // until it has one, so this is not an error the person should see.
         if status == 404 { throw MeadowBackendError.unsupported(MeadowPlusContract.syncPath) }
-        // The one refusal a person can act on: this Apple subscription is
-        // tied to another Meadow account (or was bought for one).
-        if status == 403 || status == 409 { throw PlusSyncError.otherAccount }
+        // A refusal the server names: this Apple subscription is tied to
+        // another Meadow account, or it is a test purchase this account may
+        // not use. Any other 4xx is a plain failure.
+        if let refusal = PlusSyncError.refusal(status: status, body: data) { throw refusal }
         try Self.check(response, data)
         return try PostgRESTBackend.serverDecoder().decode(PlusMembership.self, from: data)
     }

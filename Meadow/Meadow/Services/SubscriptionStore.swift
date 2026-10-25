@@ -70,6 +70,11 @@ final class SubscriptionStore {
     /// A new Meadow+ subscription that arrived outside `purchase`: an Ask to
     /// Buy approval, or a purchase on another device.
     var onNewSubscription: (() -> Void)?
+    /// Called after a renewal status change that came with no transaction
+    /// (auto-renew turned off or back on in Manage Subscription), so the app
+    /// can re-ask the server, whose Apple notification may lag.
+    var onRenewalChange: (() -> Void)?
+    private var statusTask: Task<Void, Never>?
 
     /// Starts listening to the App Store. Not from `init`: a build that sells
     /// nothing must not hold a transaction observer open on every launch.
@@ -81,6 +86,15 @@ final class SubscriptionStore {
             for await update in Transaction.updates {
                 guard let self else { return }
                 await self.handle(update)
+            }
+        }
+        // Turning auto-renew off makes no transaction, only a status update.
+        statusTask = Task { [weak self] in
+            for await _ in Product.SubscriptionInfo.Status.updates {
+                guard let self else { return }
+                let before = self.willAutoRenew
+                await self.refreshEntitlement()
+                if self.willAutoRenew != before { self.onRenewalChange?() }
             }
         }
         // Anything left unfinished last time (a crash between paying and
@@ -103,7 +117,9 @@ final class SubscriptionStore {
             await onTransaction?(result.jwsRepresentation)
         }
         await transaction.finish()
+        let renewedBefore = willAutoRenew
         await refreshEntitlement()
+        if willAutoRenew != renewedBefore { onRenewalChange?() }
         if isPlus, transaction.reason == .purchase, !transaction.isUpgraded,
            PlusTransactionRule.isActive(revoked: transaction.revocationDate != nil,
                                         expires: transaction.expirationDate) {
