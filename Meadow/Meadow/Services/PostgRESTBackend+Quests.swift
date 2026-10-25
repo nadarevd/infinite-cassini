@@ -61,7 +61,7 @@ extension PostgRESTBackend {
         var progress: QuestProgress {
             QuestProgress(xp: xp, showBadge: showBadge, questsDone: questsDone, weekStreak: weekStreak,
                           skins: skins.map(\.reward),
-                          recentClaims: recentClaims.map {
+                          recentClaims: recentClaims.filter { !QuestBoard.isRetired($0.id) }.map {
                               CompletedQuest(questID: $0.id, title: $0.title, symbolName: $0.symbol,
                                              xp: $0.xp, claimedAt: $0.claimedAt)
                           })
@@ -80,23 +80,6 @@ extension PostgRESTBackend {
         var questID: String
         enum CodingKeys: String, CodingKey { case questID = "quest_id" }
     }
-    private struct SocialRow: Decodable {
-        var id: String
-        var title: String
-        var detail: String
-        var symbol: String
-        var url: String
-        var xp: Int
-        var claimedAt: Date?
-
-        /// Nil for a link the app would not open (`SocialQuest.isAllowed`).
-        var quest: SocialQuest? {
-            guard let link = URL(string: url), SocialQuest.isAllowed(link) else { return nil }
-            return SocialQuest(id: id, title: title, detail: detail, symbolName: symbol, url: link, xp: xp,
-                               claimedAt: claimedAt)
-        }
-    }
-
     private struct WalkParams: Encodable { var meters: Int }
     private struct VisibleParams: Encodable { var visible: Bool }
 
@@ -125,7 +108,8 @@ extension PostgRESTBackend {
 
     /// `quest_board()` and `my_progress()` as the app reads them.
     static func board(rows: Data, progress: Data, at now: Date = .now) throws -> QuestBoard {
-        QuestBoard(quests: try decoder.decode([QuestRow].self, from: rows).map(\.quest),
+        QuestBoard(quests: try decoder.decode([QuestRow].self, from: rows).map(\.quest)
+                    .filter { !QuestBoard.isRetired($0.id) },
                    progress: try decoder.decode(ProgressRow.self, from: progress).progress,
                    grantsRewards: true, syncedAt: now)
     }
@@ -142,18 +126,6 @@ extension PostgRESTBackend {
             async let progress = call("my_progress")
             return try await Self.board(rows: rows, progress: progress)
         }
-    }
-
-    static func socialQuests(_ data: Data) throws -> [SocialQuest] {
-        try decoder.decode([SocialRow].self, from: data).compactMap(\.quest)
-    }
-
-    func socialQuests() async throws -> [SocialQuest] {
-        try await quests { try Self.socialQuests(try await call("social_quests")) }
-    }
-
-    func openSocialQuest(_ id: String) async throws -> QuestClaim {
-        try await quests { try Self.claim(try await call("open_social_quest", ClaimParams(questID: id))) }
     }
 
     func claimQuest(_ id: String) async throws -> QuestClaim {

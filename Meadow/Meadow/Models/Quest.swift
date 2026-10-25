@@ -98,9 +98,12 @@ struct QuestBoard: Hashable, Sendable {
     /// and nothing on it may promise a reward (App Review 2.1).
     var grantsRewards: Bool
     var syncedAt: Date
-    /// "Meet the community" (054): only those with a link, from a server
-    /// that grants rewards. Empty otherwise.
-    var social: [SocialQuest] = []
+
+    /// The social quests 054 added ("social-x", "social-discord") are
+    /// retired: Meadow's X and Discord are plain links in Settings, with no
+    /// reward. A server that still lists them, or a past claim of one, is
+    /// never shown.
+    static func isRetired(_ questID: String) -> Bool { questID.hasPrefix("social-") }
 
     /// The quest as its row should promise it. A quest's skin slot is granted
     /// once: a weekly quest comes back every Monday, but after the first claim

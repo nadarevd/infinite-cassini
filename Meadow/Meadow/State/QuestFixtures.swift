@@ -7,8 +7,7 @@ enum QuestFixtures {
     static func board(_ frame: Autopilot.QuestsFrame, now: Date = .now) -> QuestBoard {
         switch frame {
         case .newcomer:
-            return QuestBoard(quests: newcomerQuests, progress: QuestProgress(), grantsRewards: true, syncedAt: now,
-                              social: SocialQuest.demo)
+            return QuestBoard(quests: newcomerQuests, progress: QuestProgress(), grantsRewards: true, syncedAt: now)
         case .done:
             var board = filled(now)
             board.progress.xp += 60
@@ -52,8 +51,7 @@ enum QuestFixtures {
                                      skins: [.init(slot: "level-12", tier: .rare),
                                              .init(slot: "quest-walk-2000", tier: .rare)],
                                      recentClaims: completed(now))
-        return QuestBoard(quests: filledQuests(now), progress: progress, grantsRewards: true, syncedAt: now,
-                          social: SocialQuest.demo)
+        return QuestBoard(quests: filledQuests(now), progress: progress, grantsRewards: true, syncedAt: now)
     }
 
     private static func quest(_ id: String, _ progress: Int, claimed: Date? = nil) -> Quest {

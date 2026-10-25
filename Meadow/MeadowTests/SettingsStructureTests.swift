@@ -53,6 +53,12 @@ final class SettingsStructureTests: XCTestCase {
         }
     }
 
+    /// Meadow's X and Discord are plain links: no quest, no XP.
+    func testCommunityLinksPointAtMeadowsPages() {
+        XCTAssertEqual(SettingsCommunity.x.absoluteString, "https://x.com/themeadowapp")
+        XCTAssertEqual(SettingsCommunity.discord.absoluteString, "https://discord.com/invite/3eS82jc6uR")
+    }
+
     // MARK: Cosmetics grid and tiles
 
     func testGridDropsColumnsAtTheAccessibilitySizes() {

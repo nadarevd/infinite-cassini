@@ -77,10 +77,6 @@ struct QuestLedger: Codable, Sendable {
 
     func progress(now: Date = .now) -> QuestProgress {
         let recent = entries.sorted { $0.claimedAt > $1.claimedAt }.prefix(30).compactMap { entry in
-            if let social = SocialQuest.demo.first(where: { $0.id == entry.questID }) {
-                return CompletedQuest(questID: entry.questID, title: social.title, symbolName: social.symbolName,
-                                      xp: entry.xp, claimedAt: entry.claimedAt)
-            }
             return QuestFactory.definition(entry.questID).map {
                 CompletedQuest(questID: entry.questID, title: $0.title, symbolName: $0.symbolName,
                                xp: entry.xp, claimedAt: entry.claimedAt)
@@ -122,25 +118,6 @@ struct QuestLedger: Codable, Sendable {
             .sorted { $0.key < $1.key }
             .map { SkinReward(slot: "level-\($0.key)", tier: $0.value) }
         if let tier = definition.skinTier { slots.append(SkinReward(slot: "quest-\(id)", tier: tier)) }
-        for index in slots.indices { slots[index].skinID = QuestLevels.skinBySlot[slots[index].slot]?.rawValue }
-        let granted = slots.filter { slot in !skins.contains { $0.slot == slot.slot } }
-        skins += granted
-        return QuestClaim(xpGained: quest.xp, xp: xp, previousLevel: before, level: after, newSkins: granted)
-    }
-
-    /// The period of a once-only claim, 1970-01-01 as 028 and 054 store it.
-    static let oncePeriod = Date(timeIntervalSince1970: 0)
-
-    /// Opens a social quest (054): grants its XP once, then nothing.
-    mutating func open(_ quest: SocialQuest, now: Date = .now) -> QuestClaim {
-        let before = QuestLevels.level(forXP: xp)
-        guard claimedAt(quest.id, period: Self.oncePeriod) == nil else {
-            return QuestClaim(xpGained: 0, xp: xp, previousLevel: before, level: before, newSkins: [])
-        }
-        entries.append(Entry(questID: quest.id, period: Self.oncePeriod, xp: quest.xp, claimedAt: now))
-        let after = QuestLevels.level(forXP: xp)
-        var slots = QuestLevels.skinSlots.filter { $0.key > before && $0.key <= after }
-            .map { SkinReward(slot: "level-\($0.key)", tier: $0.value) }
         for index in slots.indices { slots[index].skinID = QuestLevels.skinBySlot[slots[index].slot]?.rawValue }
         let granted = slots.filter { slot in !skins.contains { $0.slot == slot.slot } }
         skins += granted

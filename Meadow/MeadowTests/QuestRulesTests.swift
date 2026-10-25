@@ -277,4 +277,25 @@ final class QuestDecodingTests: XCTestCase {
         """.utf8))
         check(claim.xpGained == 50 && claim.newSkins.first?.tier == .common, "claims decode")
     }
+
+    /// The X and Discord quests are retired (Settings links them instead). An
+    /// older catalogue that still lists them, or a past claim, never shows.
+    func testRetiredSocialQuestsAreDropped() throws {
+        let rows = Data("""
+        [{"id":"daily-plant","cadence":"daily","title":"Plant a seed","detail":"Pin a song where you are","symbol":"leaf",
+          "target":1,"progress":0,"xp":20,"skin_tier":null,"claimed_at":null},
+         {"id":"social-x","cadence":"milestone","title":"Visit Meadow on X","detail":"","symbol":"bubble.left",
+          "target":1,"progress":0,"xp":10,"skin_tier":null,"claimed_at":null}]
+        """.utf8)
+        let progress = Data("""
+        {"xp": 10, "level": 1, "skins": [], "badge_tier": null, "show_badge": true, "quests_done": 1, "week_streak": 1,
+         "recent_claims": [{"id": "social-discord", "xp": 10, "title": "Visit the Meadow Discord", "symbol": "x",
+                            "claimed_at": "2026-10-10T22:32:33.495322+00:00"}]}
+        """.utf8)
+        let board = try PostgRESTBackend.board(rows: rows, progress: progress)
+        XCTAssertEqual(board.quests.map(\.id), ["daily-plant"])
+        XCTAssertTrue(board.progress.recentClaims.isEmpty)
+        XCTAssertTrue(QuestBoard.isRetired("social-x") && !QuestBoard.isRetired("walk-2000"))
+        XCTAssertEqual(QuestMissionFamily(questID: "social-x"), .plant, "no social art left")
+    }
 }

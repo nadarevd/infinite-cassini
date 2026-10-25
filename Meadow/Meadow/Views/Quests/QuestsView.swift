@@ -99,7 +99,6 @@ private struct QuestSectionsView: View {
         if board.grantsRewards { todaySection }
         section("This week", trailing: "New Monday", quests: sections.weekly)
         if board.grantsRewards { milestonesSection }
-        if !model.quests.openSocial.isEmpty { communitySection }
         if !sections.completed.isEmpty { completedSection }
     }
 
@@ -129,19 +128,6 @@ private struct QuestSectionsView: View {
                     if !sections.milestones.isEmpty { QuestDivider() }
                     NextBadgeRow(tier: tier, level: board.progress.level.level)
                 }
-            }
-        }
-    }
-
-    /// "Meet the community" (054): visit Meadow's pages. Opening one is the
-    /// whole quest; the words never ask anyone to follow or join.
-    private var communitySection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            QuestSectionHeader(title: "Meet the community", trailing: "Once only")
-            ForEach(Array(model.quests.openSocial.enumerated()), id: \.element.id) { index, quest in
-                if index > 0 { QuestDivider() }
-                SocialQuestRow(quest: quest, isOpening: model.quests.claiming.contains(quest.id))
-                    .id(quest.id)
             }
         }
     }
