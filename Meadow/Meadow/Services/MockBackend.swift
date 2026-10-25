@@ -1202,21 +1202,6 @@ final class MockBackend: MeadowBackend {
         return claim
     }
 
-    func socialQuests() async throws -> [SocialQuest] {
-        SocialQuest.demo.map { quest in
-            var quest = quest
-            quest.claimedAt = db.questLedger.claimedAt(quest.id, period: QuestLedger.oncePeriod)
-            return quest
-        }
-    }
-
-    func openSocialQuest(_ id: String) async throws -> QuestClaim {
-        guard let quest = SocialQuest.demo.first(where: { $0.id == id }) else { throw QuestLedger.ClaimError.notOpen }
-        let claim = db.questLedger.open(quest)
-        save()
-        return claim
-    }
-
     func recordWalk(meters: Int) async throws {
         let before = db.questLedger.walkedByDay
         db.questLedger.recordWalk(meters: meters)

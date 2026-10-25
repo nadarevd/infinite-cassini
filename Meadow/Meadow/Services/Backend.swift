@@ -238,12 +238,6 @@ protocol MeadowBackend: AnyObject {
     /// Today's metres walked, measured on the device. Only ever grows.
     func recordWalk(meters: Int) async throws
     func setQuestBadgeVisible(_ visible: Bool) async throws
-    /// The social quests (054) that have a link. Throws `unsupported` on a
-    /// server without 054, and the Quests sheet shows none.
-    func socialQuests() async throws -> [SocialQuest]
-    /// Records that the quest's link opened from the app and grants its XP
-    /// once. Safe to repeat. Never says anything about following or joining.
-    func openSocialQuest(_ id: String) async throws -> QuestClaim
 
     // Growth attribution (037). Each throws `MeadowBackendError.unsupported`
     // on a server without it.
@@ -340,16 +334,6 @@ extension MeadowBackend {
 
 extension MeadowBackend {
     var mapsMysteries: Bool { true }
-}
-
-extension MeadowBackend {
-    func socialQuests() async throws -> [SocialQuest] {
-        throw MeadowBackendError.unsupported("Social quests aren't on this server yet.")
-    }
-
-    func openSocialQuest(_ id: String) async throws -> QuestClaim {
-        throw MeadowBackendError.unsupported("Social quests aren't on this server yet.")
-    }
 }
 
 extension MeadowBackend {

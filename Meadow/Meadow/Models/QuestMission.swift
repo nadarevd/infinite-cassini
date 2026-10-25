@@ -7,9 +7,6 @@ import Foundation
 enum QuestMissionFamily: String, CaseIterable, Sendable {
     case walk, plant, collect, like, listen, explore
     case cleanSweep = "clean-sweep"
-    /// The social quests (054): a stylised bird and chat bubbles, never a
-    /// platform's logo. Chosen by `SocialQuest.art`, not by a metric.
-    case bird, chat
 
     static let byMetric: [QuestMetric: QuestMissionFamily] = [
         .walkMeters: .walk,
@@ -37,11 +34,7 @@ enum QuestMissionFamily: String, CaseIterable, Sendable {
     /// The board RPC sends no metric; the definitions are mirrored by ID
     /// (`QuestRules.swift`), so the ID finds it.
     init(questID: String) {
-        switch questID {
-        case "social-x": self = .bird
-        case "social-discord": self = .chat
-        default: self.init(metric: QuestFactory.definition(questID)?.metric)
-        }
+        self.init(metric: QuestFactory.definition(questID)?.metric)
     }
 
     /// The vector asset: `QuestMission/<family>-row` (32 pt, in the progress

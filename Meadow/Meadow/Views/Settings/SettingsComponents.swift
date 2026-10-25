@@ -4,7 +4,7 @@ import SwiftUI
 /// Drawn from the Figma icon set, bundled as template SVGs.
 enum SettingsIcon: String, CaseIterable {
     case sparkles, music, sprout, bell, person, pencil, palette, shield, appearance, gift, help, doc,
-         hand, mute, mail, play, lock, image, camera
+         hand, mute, mail, play, lock, image, camera, bubble, bubbles
 
     var image: Image { Image("settings-\(rawValue)") }
 }
@@ -151,6 +151,13 @@ struct MeadowPlusPill: View {
             .padding(.vertical, 3)
             .background(Meadow.Pollen.soft, in: .rect(cornerRadius: 10))
     }
+}
+
+/// Meadow's community pages. Plain links, with no quest or reward attached;
+/// `Link` opens them in the X or Discord app when installed, Safari otherwise.
+enum SettingsCommunity {
+    static let x = URL(string: "https://x.com/themeadowapp")!
+    static let discord = URL(string: "https://discord.com/invite/3eS82jc6uR")!
 }
 
 /// Settings' email addresses, in one place.

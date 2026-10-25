@@ -268,6 +268,13 @@ struct HelpAboutSettingsView: View {
             }
 
             Section {
+                SettingsLinkRow(title: "Meadow on X", icon: .bubble, destination: SettingsCommunity.x)
+                SettingsLinkRow(title: "Meadow on Discord", icon: .bubbles, destination: SettingsCommunity.discord)
+            } header: {
+                Text("Community")
+            }
+
+            Section {
                 LabeledContent("Version", value: SettingsHome.version)
                 LabeledContent("Made for", value: "wandering 🌱")
             } header: {
