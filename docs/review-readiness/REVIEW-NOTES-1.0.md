@@ -1,40 +1,48 @@
-# App Review notes for Meadow 1.0
+# Meadow 1.0 App Review notes
 
-Verified against release/1.0 (138b26e) on 24 October 2026. Paste the block into App Store Connect > App Review Information > Notes (2846 chars, limit 4000). The demo email and password are not in the repo: the owner fills them in ASC Sign-in fields, never here.
+As saved in App Store Connect on 2026-10-25 (App Review Information > Notes). The demo login lives in the Sign-In fields and in the git-ignored infinite-cassini/.env.social, never here.
 
 ```
 Thank you for reviewing Meadow. Meadow lets people leave a song at a real place, and lets others find it by walking there.
 
 DEMO ACCOUNT
-Handle @appreview. Email: [DEMO EMAIL] Password: [DEMO PASSWORD]
-It is a free account. Meadow+ can be bought on it with a sandbox Apple Account.
+Email and password: in the Sign-In Information fields above (@appreview). It is a free account.
 
-MEADOW+ (AUTO-RENEWABLE SUBSCRIPTION)
-Meadow+ Yearly ($35.99/year, 1-week free trial) and Meadow+ Monthly ($4.99/month). Paywall: Profile tab > gear icon (Settings) > Meadow+ > See Meadow+. From 4 November it also appears when a free account runs out of seeds to plant. Restore Purchases is on the Settings > Meadow+ screen and on the paywall, with Terms of Use and Privacy links. During review, sandbox purchases unlock Meadow+ on any account.
+PURCHASES
+Meadow+ auto-renewing subscription: monthly ($4.99, no trial) and yearly ($35.99, 1-week free trial). To test: Profile > gear icon (Settings) > Membership > See Meadow+. During review, sandbox purchases unlock Meadow+ on any account. Accounts created before 4 Nov 2026 are complimentary Founding members (so they never see the paywall) and free-tier limits begin that day; please use the demo account to test purchase. Restore Purchases is on the Membership screen and the paywall; Terms and Privacy links are on the paywall and in Settings > Legal.
 
-SEEING IT WORK WITHOUT WALKING
-We planted real seeds around Apple Park (the ring near 37.3349,-122.0090 and the Visitor Center), Infinite Loop, Main Street Cupertino and Memorial Park. Seeds within 500 m show as a question mark; within 50 m the song is revealed and Collect works. Elsewhere:
-1. Settings > Help & about > How Meadow works plays a tour of plant, discover and collect with sample content and no location.
+SEEING IT WORK FROM ANYWHERE
+We planted real seeds at Apple Park (around 37.3349,-122.0090 and the Visitor Center), Infinite Loop, Main Street Cupertino and Memorial Park. Elsewhere:
+1. Settings > Help & about > How Meadow works plays an interactive tour with sample content and no location.
 2. The compass button on the Explore map points to the nearest seed at any distance.
 
-LOCATION
-"While Using" powers the map, planting and collecting. "Always" is optional and only used for auto-collect (Settings > Planting & collecting). Other users never see coordinates.
+FEATURES
+- Explore (tab 1): seeds within 500 m show as a question mark; within 50 m the song, note and planter are revealed and Collect works.
+- Plant: + button > search a song > optional note > Plant, at your current spot (needs Precise Location).
+- Auto-collect (Explore map button, or Settings > Planting & collecting) uses "Always" location. Auto-plant (tools button on Explore) plants the Apple Music song you are playing; off by default.
+- Garden (tab 2), Feed (tab 3), Profile (tab 4). Quests and levels: trophy button on Explore.
 
 SERVER-DELIVERED CONTENT (2.3.1, 2.5.2)
-Nameplate art and the nameplate and quest catalogs come from our server as data only: shapes, colours, path data and animation parameters drawn by the renderer in this build. No code is downloaded or run. Every nameplate also ships in the app. The server can add or remove items in these catalogs; it cannot add features.
+Nameplate art and the nameplate and quest catalogs come from our server as data only (shapes, colours, path data, animation parameters) drawn by the renderer in this build. No code is downloaded or run, and the server cannot add features. A paid-launch date on the server sets when free-tier limits begin.
 
 SOCIAL QUESTS
-Quests (trophy button on Explore, or Profile) include "Visit Meadow on X" and "Visit the Meadow Discord". Each only opens Meadow's page and grants a small XP reward for opening it. Nothing asks the user to follow or join, and nothing checks it.
+"Visit Meadow on X" and "Visit the Meadow Discord" only open Meadow's page and give a small XP reward for opening it. Nothing asks the user to follow or join, and nothing checks it.
 
 NOTIFICATIONS
-Similar notifications that arrive close together (for example several likes on one seed within an hour) are grouped into one row in the inbox and on the lock screen.
+Similar notifications close together (for example several likes on one seed within an hour) are grouped into one row.
 
-MUSIC
-Song previews and artwork come from Apple, with Open in Apple Music on every seed. MusicKit is optional (playlist import and export, queueing in the Music app, auto-plant); full playback there needs the user's own Apple Music subscription, otherwise 30-second previews play. Meadow hosts no audio.
+WHY AN ACCOUNT IS REQUIRED
+Planting, collecting, the garden, profiles and social features belong to an account. Before signing in, a person sees a short preview tour. Sign in with Apple or email and password. No review prompts.
+
+LOCATION
+"While Using" powers the map, planting and collecting. "Always" is optional, only for auto-collect, and can be turned off. Other users never see coordinates.
+
+USER-GENERATED CONTENT (1.2)
+Every seed, post, comment and profile has a "..." menu to Report, Mute or Block. Blocking is mutual. Slurs are filtered before posting. Reports are resolved within 24 hours.
 
 ACCOUNT DELETION
-Settings > Account > Delete account. This deletes the account and its content and revokes the Sign in with Apple token.
+Settings > Account > Delete account deletes the account, its content and photos, and revokes the Sign in with Apple token.
 
-USER-GENERATED CONTENT
-Every seed, post, comment and profile has a "..." menu to Report, Mute or Block. Slurs are filtered before posting. Reports are reviewed within 24 hours.
+MUSIC (5.2.1)
+Previews and artwork come from Apple, with a link to the full song in Apple Music. Meadow hosts no audio. MusicKit is optional and needs the user's own Apple Music subscription.
 ```
