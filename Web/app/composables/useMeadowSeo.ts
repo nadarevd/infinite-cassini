@@ -13,8 +13,12 @@
 // SITE_URL lives in shared/utils/site.ts so the sitemap and robots.txt use
 // the same origin.
 
-/** The share card: the hero still, with the wordmark and promise on it. */
-export const DEFAULT_OG_IMAGE = '/images/og-meadow.jpg'
+/**
+ * The share card: album covers in a 3D fan under "Plant songs in real places",
+ * after App Store panel 1 (Figma 900:3847). A new file name rather than a new
+ * og-meadow.jpg, because X and iMessage cache the image by URL for days.
+ */
+export const DEFAULT_OG_IMAGE = '/images/og-meadow-albums.jpg'
 
 interface MeadowSeoOptions {
   /** The <title>, which is also og:title. Include "Meadow" — see below. */
@@ -37,7 +41,7 @@ export function useMeadowSeo(options: MeadowSeoOptions) {
   const url = `${SITE_URL}${path || '/'}`
   const image = `${SITE_URL}${options.image ?? DEFAULT_OG_IMAGE}`
   const imageAlt = options.imageAlt
-    ?? 'A wildflower meadow under mountains, with the Meadow wordmark and the line "Take the scenic route. Find your soundtrack."'
+    ?? 'The Meadow wordmark and "Plant songs in real places" over album covers by BTS, Taylor Swift, Drake, Kendrick Lamar, Niall Horan and SZA, standing in a fan above a timeline marked "planted Oct 19".'
 
   useSeoMeta({
     title: options.title,
