@@ -1,10 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Meadow">
-  <!-- Solid green tile so the mark stays visible on both light and dark tab
-       bars: a bare white glyph disappears on light Chrome, a bare green one
-       muddies on dark Safari. Same mark as the wordmark in meadow-logo.svg. -->
-  <rect width="64" height="64" rx="14" fill="#389E4B"/>
-  <g transform="translate(16.7 14) scale(0.923)" fill="#fff">
-    <path d="M17.9163 0.02037C23.6233 2.01715 28.4291 4.91247 30.9321 9.10571C33.235 12.9994 33.1348 17.5921 30.3314 21.5855C29.8308 17.0928 27.528 13.6983 24.0238 11.6016C22.4218 10.6033 20.8199 10.0043 19.318 9.70474V28.2748C19.318 33.1669 16.2142 37.0606 11.6087 38.4584C6.90289 39.956 2.39741 37.9591 1.39619 34.2651C0.394968 30.571 3.2985 26.9769 7.90411 25.4793C11.2082 24.381 14.4121 24.8803 16.3144 26.5775V2.61618C16.3144 1.1186 17.1154 -0.179307 17.9163 0.02037Z"/>
-    <path d="M16.8938 18.9818C15.0993 15.6371 13.0839 14.0266 9.7917 12.9321C5.92057 11.6289 3.28293 7.77088 2.15723 2.34204C6.29493 3.13679 10.0812 5.10699 12.8037 8.29805C15.1799 11.0386 16.427 14.7207 16.8938 18.9818Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64" fill="none" role="img" aria-label="Meadow">
+<!-- The app icon's "Glass Mark" (Figma DiN66sfNtkYQWpypjr1vu7, Meadow/App Icon 135:1071).
+     A solid green tile, so the mark reads on light and dark tab bars alike. -->
+<g>
+<rect x="3" y="3" width="1018" height="1018" rx="96" fill="url(#paint0_linear)"/>
+<rect x="3" y="3" width="1018" height="1018" rx="96" stroke="url(#paint1_linear)" stroke-width="6"/>
+<g id="Mark">
+<g id="Leaf" filter="url(#filter0_di)">
+<path d="M515 498C484.555 438.903 450.366 410.449 394.516 391.111C328.844 368.085 284.097 299.919 265 204C335.194 218.042 399.426 252.852 445.612 309.234C485.925 357.656 507.079 422.712 515 498Z" fill="url(#paint2_linear)"/>
+</g>
+<g id="Note" filter="url(#filter1_di)">
+<path d="M541.956 163.36C638.664 198.688 720.1 249.913 762.516 324.101C801.538 392.99 799.841 474.245 752.337 544.899C743.854 465.411 704.83 405.353 645.451 368.26C618.304 350.597 591.159 339.998 565.71 334.699V663.245C565.71 749.799 513.114 818.686 435.071 843.418C355.329 869.914 278.982 834.584 262.016 769.229C245.05 703.873 294.251 640.285 372.296 613.789C428.284 594.356 482.576 603.19 514.811 633.219V209.286C514.811 182.791 528.386 159.828 541.956 163.36Z" fill="url(#paint3_linear)"/>
+</g>
+</g>
+</g>
+<defs>
+<filter id="filter0_di" x="230.5" y="185.6" width="319" height="363" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="16.1"/>
+<feGaussianBlur stdDeviation="17.25"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.0392157 0 0 0 0 0.352941 0 0 0 0 0.14902 0 0 0 0.32 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="5.75"/>
+<feGaussianBlur stdDeviation="3.45"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.7 0"/>
+<feBlend mode="normal" in2="shape" result="effect2_innerShadow"/>
+</filter>
+<filter id="filter1_di" x="224.17" y="144.6" width="600.356" height="758.276" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="16.1"/>
+<feGaussianBlur stdDeviation="17.25"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.0392157 0 0 0 0 0.352941 0 0 0 0 0.14902 0 0 0 0.32 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="5.75"/>
+<feGaussianBlur stdDeviation="3.45"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.7 0"/>
+<feBlend mode="normal" in2="shape" result="effect2_innerShadow"/>
+</filter>
+<linearGradient id="paint0_linear" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+<stop stop-color="#62E887"/>
+<stop offset="1" stop-color="#17A845"/>
+</linearGradient>
+<linearGradient id="paint1_linear" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.6"/>
+<stop offset="0.45" stop-color="white" stop-opacity="0.08"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint2_linear" x1="390" y1="204" x2="390" y2="498" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0.66"/>
+</linearGradient>
+<linearGradient id="paint3_linear" x1="524.348" y1="163" x2="524.348" y2="852.276" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0.66"/>
+</linearGradient>
+</defs>
 </svg>
