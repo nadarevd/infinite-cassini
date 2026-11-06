@@ -29,6 +29,7 @@ struct GardenView: View {
     /// centred below.
     private static let pickerHeight: CGFloat = 64
     @State private var isExporting = false
+    @State private var showWalkPlaylist = false
     /// Driven by the photo grid when a pinch settles, so the cover under the
     /// fingers can stay under them.
     @State private var scrollPosition = ScrollPosition()
@@ -228,6 +229,16 @@ struct GardenView: View {
                         .disabled(isExporting)
                     }
                 }
+                // Free for everyone: a walk measured in songs from your garden.
+                if mode == .collected, !model.collectedSeeds.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showWalkPlaylist = true
+                        } label: {
+                            Label("Walk playlist", systemImage: "figure.walk")
+                        }
+                    }
+                }
                 // Export is a Meadow+ feature: members have it now, free sees
                 // it (behind the paywall) only once Meadow+ is sold.
                 if model.showsPaidFeatures, mode == .collected, !model.collectedSeeds.isEmpty {
@@ -251,6 +262,17 @@ struct GardenView: View {
             .task {
                 await model.loadGarden()
             }
+            .sheet(isPresented: $showWalkPlaylist) {
+                WalkPlaylistSheet()
+            }
+            #if DEBUG
+            .task {
+                if ProcessInfo.processInfo.environment["MEADOW_WALK_TO"] != nil {
+                    try? await Task.sleep(for: .seconds(2))
+                    showWalkPlaylist = true
+                }
+            }
+            #endif
             .sheet(isPresented: $showFilters) {
                 GardenFilterSheet(filter: $filter, genres: genres)
             }
