@@ -140,7 +140,7 @@ final class PlusMembershipTests: XCTestCase {
 
     func testBackgroundAutoPlantNeedsPlusAndStopsAtTwenty() {
         var conditions = AutoPlantRule.Conditions(enabled: true, showsAppleMusic: true, isPremium: true,
-                                                  isForeground: false, isCollecting: true,
+                                                  isForeground: false, hasBackgroundLocation: true,
                                                   plantsInBackground: true, backgroundPlantsToday: 19)
         XCTAssertTrue(conditions.allow(.locationFix))
         conditions.backgroundPlantsToday = AutoPlantRule.backgroundDailyCap

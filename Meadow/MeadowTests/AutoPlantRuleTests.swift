@@ -125,7 +125,7 @@ final class AutoPlantRuleTests: XCTestCase {
         func allow(enabled: Bool = true, music: Bool = true, premium: Bool = true, foreground: Bool = true,
                    collecting: Bool = false, _ trigger: Rule.Trigger = .musicOrTimer) -> Bool {
             Rule.Conditions(enabled: enabled, showsAppleMusic: music, isPremium: premium,
-                            isForeground: foreground, isCollecting: collecting).allow(trigger)
+                            isForeground: foreground, hasBackgroundLocation: collecting).allow(trigger)
         }
         check(allow(), "on, premium and in the foreground")
         check(allow(.locationFix), "a fix in the foreground counts too")
@@ -138,6 +138,72 @@ final class AutoPlantRuleTests: XCTestCase {
         check(allow(foreground: false, collecting: true, .locationFix), "a background fix during a session")
         check(!allow(premium: false, foreground: false, collecting: true, .locationFix),
               "a session does not lift the premium gate")
+    }
+
+    // MARK: - Background auto-plant holds its own location (the closed-app bug)
+
+    private func watch(autoPlant: Bool = true, music: Bool = true, plus: Bool = true, always: Bool = true,
+                       home: Bool = true, today: Int = 0) -> Rule.BackgroundWatch {
+        Rule.BackgroundWatch(autoPlant: autoPlant, musicAuthorized: music, plantsInBackground: plus,
+                             authorizedAlways: always, hasHome: home, backgroundPlantsToday: today)
+    }
+
+    func testBackgroundAutoPlantHoldsLocationWithoutAutoCollect() {
+        check(watch().holdsLocation,
+              "Meadow+, switch on, Always: location runs with Meadow closed, no collect session needed")
+        check(!watch(autoPlant: false).holdsLocation, "auto-plant turned off releases it")
+        check(!watch(music: false).holdsLocation, "no Music access: nothing to read")
+        check(!watch(plus: false).holdsLocation, "not Meadow+, or the background switch off")
+        check(!watch(always: false).holdsLocation, "While Using never runs in the background")
+        check(!watch(home: false).holdsLocation, "no Home zone: nothing could plant, so no location")
+        check(!watch(today: Rule.backgroundDailyCap).holdsLocation, "the day's cap reached")
+        check(watch(today: Rule.backgroundDailyCap - 1).holdsLocation, "one plant left today")
+    }
+
+    /// The closed-app walk: Meadow in the background, no collect session,
+    /// background auto-plant's own location running.
+    func testClosedAppWalkPlantsOnFixesOnly() {
+        func allow(_ trigger: Rule.Trigger, location: Bool = true, plus: Bool = true, today: Int = 0) -> Bool {
+            Rule.Conditions(enabled: true, showsAppleMusic: true, isPremium: true, isForeground: false,
+                            hasBackgroundLocation: location, plantsInBackground: plus,
+                            backgroundPlantsToday: today).allow(trigger)
+        }
+        check(allow(.locationFix), "a background fix plants with auto-plant's own location")
+        check(!allow(.musicOrTimer), "the background timer only reads, the fix plants")
+        check(!allow(.locationFix, location: false), "no background location, no background plant")
+        check(!allow(.locationFix, plus: false), "Meadow+ gate holds in the background")
+        check(!allow(.locationFix, today: Rule.backgroundDailyCap), "cap holds in the background")
+    }
+
+    /// A walk with the app closed, fix by fix, through the real runner:
+    /// the song read on each fix plants once it has been heard 30 s.
+    @MainActor
+    func testBackgroundFixesPlantTheSongPlayingOnce() async {
+        let here = PlantingMatchTests.here
+        let surroundings = Rule.Surroundings(location: here, plantings: [],
+                                             home: .init(latitude: here.latitude + 0.05, longitude: here.longitude))
+        let planter = AutoPlanter()
+        var planted: [String] = []
+        let start = Date(timeIntervalSince1970: 5_000)
+        for second in stride(from: 0, through: 90, by: 10) {
+            let reading = Rule.Listening(storeID: "77", title: "Walk song", artist: "Artist", isPlaying: true,
+                                         elapsed: TimeInterval(second), duration: 200)
+            await planter.evaluate(reading, in: surroundings, now: start.addingTimeInterval(TimeInterval(second))) {
+                planted.append($0.storeID ?? "")
+            }
+        }
+        XCTAssertEqual(planted, ["77"], "one song heard on a walk plants exactly once")
+    }
+
+    func testPrecisionDropsBetweenSongsForAutoPlantAlone() {
+        let best = LocationService.backgroundPrecision(reasons: [.autoPlant], musicPlaying: true)
+        XCTAssertEqual(best.accuracy, kCLLocationAccuracyBest)
+        let idle = LocationService.backgroundPrecision(reasons: [.autoPlant], musicPlaying: false)
+        XCTAssertEqual(idle.accuracy, kCLLocationAccuracyHundredMeters, "nothing playing: rough fix to stay awake")
+        let collect = LocationService.backgroundPrecision(reasons: [.autoPlant, .collect], musicPlaying: false)
+        XCTAssertEqual(collect.accuracy, kCLLocationAccuracyBest, "auto-collect always needs a precise fix")
+        XCTAssertEqual(LocationService.backgroundPrecision(reasons: [], musicPlaying: false).accuracy,
+                       kCLLocationAccuracyBest, "the foreground is never degraded")
     }
 }
 

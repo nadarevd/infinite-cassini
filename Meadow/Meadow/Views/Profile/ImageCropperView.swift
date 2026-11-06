@@ -11,6 +11,8 @@ struct ImageCropperView: View {
     let title: String
     /// Circular mask for avatars; the crop itself is still the square window.
     var isCircular: Bool = false
+    /// A banner shows a small live header under the frame with this profile.
+    var previewProfile: UserProfile? = nil
     let onCancel: () -> Void
     let onConfirm: (UIImage) -> Void
 
@@ -24,46 +26,69 @@ struct ImageCropperView: View {
 
     private static let maxZoom: CGFloat = 6
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         NavigationStack {
-            GeometryReader { geo in
-                let crop = cropSize(in: geo.size)
-                let base = baseScale(for: crop)
-                let displayed = CGSize(width: image.size.width * base * zoom,
-                                       height: image.size.height * base * zoom)
+            VStack(spacing: 16) {
+                GeometryReader { geo in
+                    let crop = cropSize(in: geo.size)
+                    let base = baseScale(for: crop)
+                    let displayed = CGSize(width: image.size.width * base * zoom,
+                                           height: image.size.height * base * zoom)
 
-                // The image is deliberately laid out as an overlay: a photo
-                // wider than the screen would otherwise stretch the stack and
-                // knock the scrim out of the container's coordinate space.
-                Color.black
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .overlay {
-                        Image(uiImage: image)
-                            .resizable()
-                            .frame(width: displayed.width, height: displayed.height)
-                            .offset(offset)
-                    }
-                    .clipped()
-                    .overlay { scrim(crop: crop, in: geo.size) }
-                    .overlay(alignment: .bottom) { hint }
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { containerSize = $0 }
-                    .contentShape(Rectangle())
-                .gesture(
-                    DragGesture()
-                        .onChanged { value in
-                            offset = CGSize(width: lastOffset.width + value.translation.width,
-                                            height: lastOffset.height + value.translation.height)
+                    // The image is laid out as an overlay: a photo wider than
+                    // the screen would otherwise stretch the stack and knock
+                    // the scrim out of the container's coordinate space.
+                    Color.black
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .overlay {
+                            Image(uiImage: image)
+                                .resizable()
+                                .frame(width: displayed.width, height: displayed.height)
+                                .offset(offset)
                         }
-                        .onEnded { _ in settle(crop: crop) }
-                        .simultaneously(with: MagnifyGesture()
-                            .onChanged { value in
-                                zoom = min(Self.maxZoom, max(1, lastZoom * value.magnification))
+                        .clipped()
+                        .overlay { scrim(crop: crop, in: geo.size) }
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { containerSize = $0 }
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture()
+                                .onChanged { value in
+                                    offset = CGSize(width: lastOffset.width + value.translation.width,
+                                                    height: lastOffset.height + value.translation.height)
+                                }
+                                .onEnded { _ in settle(crop: crop) }
+                                .simultaneously(with: MagnifyGesture()
+                                    .onChanged { value in
+                                        zoom = min(Self.maxZoom, max(1, lastZoom * value.magnification))
+                                    }
+                                    .onEnded { _ in settle(crop: crop) })
+                        )
+                        .onChange(of: crop) { _, newCrop in settle(crop: newCrop) }
+                        // Adjustable: swipe up or down to zoom.
+                        .accessibilityElement()
+                        .accessibilityLabel(isCircular ? "Photo" : "Banner")
+                        .accessibilityValue("Zoom \(Int((zoom * 100).rounded())) percent")
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: zoom = min(Self.maxZoom, zoom + 0.5)
+                            case .decrement: zoom = max(1, zoom - 0.5)
+                            @unknown default: break
                             }
-                            .onEnded { _ in settle(crop: crop) })
-                )
-                .onChange(of: crop) { _, newCrop in settle(crop: newCrop) }
+                            settle(crop: crop)
+                        }
+                }
+
+                if let previewProfile, !typeSize.isAccessibilitySize {
+                    bannerPreview(previewProfile)
+                }
+
+                controls
             }
-            .ignoresSafeArea(edges: .bottom)
+            .padding(.bottom, 12)
+            .background(Color.black)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -75,21 +100,94 @@ struct ImageCropperView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Choose") { confirm() }
                         .fontWeight(.semibold)
+                        .tint(Meadow.settingsTile)
                 }
             }
             .preferredColorScheme(.dark)
         }
     }
 
-    private var hint: some View {
-        Text("Drag to reposition · pinch to zoom")
-            .font(.caption)
-            .foregroundStyle(.white.opacity(0.75))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.black.opacity(0.45), in: Capsule())
-            .padding(.bottom, 40)
-            .allowsHitTesting(false)
+    /// The hint, a zoom slider for anyone who cannot pinch, and Reset.
+    private var controls: some View {
+        VStack(spacing: 16) {
+            Text("Drag to reposition. Pinch to zoom.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                SettingsIcon.image.image
+                    .resizable().scaledToFit()
+                    .frame(width: 14, height: 14)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Slider(value: $zoom, in: 1...Self.maxZoom) { editing in
+                    if !editing, containerSize.width > 0 { settle(crop: cropSize(in: containerSize)) }
+                }
+                .tint(Meadow.settingsTile)
+                .accessibilityLabel("Zoom")
+                SettingsIcon.image.image
+                    .resizable().scaledToFit()
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            Button("Reset") {
+                withAnimation(.snappy(duration: 0.2)) {
+                    zoom = 1
+                    offset = .zero
+                }
+                lastZoom = 1
+                lastOffset = .zero
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Meadow.settingsTile)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    /// A small header wearing the banner as framed, so the crop reads in
+    /// place (Figma 777:856).
+    private func bannerPreview(_ profile: UserProfile) -> some View {
+        let width: CGFloat = 220
+        let height = width / aspectRatio
+        let crop = containerSize.width > 0 ? cropSize(in: containerSize) : CGSize(width: width, height: height)
+        let k = width / max(crop.width, 1)
+        let base = baseScale(for: crop)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("PREVIEW").font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear
+                    .frame(width: width, height: height)
+                    .overlay {
+                        Image(uiImage: image)
+                            .resizable()
+                            .frame(width: image.size.width * base * zoom * k,
+                                   height: image.size.height * base * zoom * k)
+                            .offset(x: offset.width * k, y: offset.height * k)
+                    }
+                    .clipped()
+                    .overlay(alignment: .bottomLeading) {
+                        AvatarView(profile: profile, size: 44)
+                            .overlay(Circle().stroke(Color(.secondarySystemGroupedBackground), lineWidth: 2.5))
+                            .padding(.leading, 10)
+                            .offset(y: 22)
+                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(profile.displayName).font(.footnote.bold())
+                    Text(profile.handleFormatted).font(.caption2).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.top, 26)
+                .padding(.bottom, 10)
+            }
+            .frame(width: width, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Preview of your banner")
     }
 
     // MARK: - Layout

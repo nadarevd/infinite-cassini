@@ -99,6 +99,12 @@ struct QuestBoard: Hashable, Sendable {
     var grantsRewards: Bool
     var syncedAt: Date
 
+    /// The social quests 054 added ("social-x", "social-discord") are
+    /// retired: Meadow's X and Discord are plain links in Settings, with no
+    /// reward. A server that still lists them, or a past claim of one, is
+    /// never shown.
+    static func isRetired(_ questID: String) -> Bool { questID.hasPrefix("social-") }
+
     /// The quest as its row should promise it. A quest's skin slot is granted
     /// once: a weekly quest comes back every Monday, but after the first claim
     /// it pays XP only, so the row stops saying "Rare skin".

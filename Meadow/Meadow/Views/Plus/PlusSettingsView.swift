@@ -9,19 +9,23 @@ struct PlusSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showManage = false
     @State private var purchase = PlusPurchase()
+    @State private var showSkins = false
 
     private var store: SubscriptionStore { model.subscriptions }
     private var plus: PlusMembership? { model.plus }
 
-    enum Shape: Equatable { case founding, paid, free }
+    typealias Shape = PlusDisplay.Shape
 
     /// Which of the three frames to draw. Pure on its inputs.
-    static func shape(_ plus: PlusMembership?, storeKitActive: Bool, now: Date = .now) -> Shape {
-        if plus?.status == .founding { return .founding }
-        return PlusEntitlement.isMember(server: plus, storeKitActive: storeKitActive, now: now) ? .paid : .free
+    static func shape(_ plus: PlusMembership?, storeKitActive: Bool, storeKitRefused: Bool = false,
+                      now: Date = .now) -> Shape {
+        PlusDisplay(server: plus, storeKitActive: storeKitActive, storeKitPlan: nil,
+                    storeKitRefused: storeKitRefused, now: now).shape
     }
 
-    private var shape: Shape { Self.shape(plus, storeKitActive: store.isSubscribed) }
+    /// The one refused-aware reading, shared with the Settings row.
+    private var display: PlusDisplay { model.plusDisplay }
+    private var shape: Shape { display.shape }
 
     var body: some View {
         List {
@@ -45,7 +49,16 @@ struct PlusSettingsView: View {
         }
         .refreshable { await model.refreshPlus() }
         .manageSubscriptionsSheet(isPresented: $showManage)
+        // The sheet runs in process: closing it is no trip to the background.
+        .onChange(of: showManage) { _, open in
+            guard !open else { return }
+            Task {
+                await store.refreshEntitlement()
+                await model.refreshPlusAfterRenewalChange()
+            }
+        }
         .plusPurchaseAlert(purchase)
+        .sheet(isPresented: $showSkins) { MarkerSkinPicker() }
     }
 
     // MARK: - Header
@@ -61,6 +74,7 @@ struct PlusSettingsView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("plus.header")
     }
 
     private var headerBadge: PlusBadgeKind? {
@@ -91,15 +105,18 @@ struct PlusSettingsView: View {
         }
     }
 
-    private var planTitle: String? {
-        ((serverIsStale ? nil : plus?.productID) ?? store.activePlan?.rawValue).flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
-    }
+    private var planTitle: String? { display.planTitle }
     /// The server lags a fresh purchase: free or lapsed there while StoreKit
-    /// already has an active subscription. StoreKit's dates win until it agrees.
-    private var serverIsStale: Bool { store.isSubscribed && plus?.isMember() != true }
+    /// already has an active subscription it may speak for. StoreKit's dates
+    /// win until it agrees.
+    private var serverIsStale: Bool { display.storeKitLeads }
     private var expiry: Date? { serverIsStale ? store.expirationDate : plus?.expiresAt ?? store.expirationDate }
     private var inTrial: Bool { serverIsStale ? store.isInIntroOffer : plus?.inTrial ?? store.isInIntroOffer }
-    private var willRenew: Bool { serverIsStale ? store.willAutoRenew : plus?.willRenew ?? store.willAutoRenew }
+    private var willRenew: Bool {
+        PlusRenewalRule.willRenew(server: plus?.willRenew,
+                                  storeKitSpeaks: store.isSubscribed && !model.isStoreKitPlusRefused,
+                                  storeKitLeads: serverIsStale, storeKitWillRenew: store.willAutoRenew)
+    }
 
     // MARK: - Founding
 
@@ -167,7 +184,7 @@ struct PlusSettingsView: View {
     }
 
     private var renewalPrice: String? {
-        ((serverIsStale ? nil : plus?.productID) ?? store.activePlan?.rawValue)
+        display.productID
             .flatMap(SubscriptionStore.Plan.init(rawValue:))
             .flatMap { store.offer(for: $0)?.displayPrice }
     }
@@ -202,25 +219,23 @@ struct PlusSettingsView: View {
         }
         .foregroundStyle(Meadow.link)
         .disabled(purchase.isBusy)
+        .accessibilityIdentifier("plus.restore")
     }
 
+    /// What membership includes, linked to where each one is set: the
+    /// switches themselves live with the settings people look for them in.
     private var accountSection: some View {
-        @Bindable var model = model
-        return Section {
-            Toggle("Background auto-plant", isOn: $model.settings.backgroundAutoPlant)
-            Toggle("Show badges by my name", isOn: Binding(
-                get: { plus?.showBadges ?? true },
-                set: { show in Task { await model.setShowBadges(show) } }))
-                .disabled(plus == nil)
-            NavigationLink { MarkerSkinPicker() } label: {
-                LabeledContent("Season skin",
-                               value: MarkerSkinCatalog.bundled.definition(for: model.me?.markerSkin ?? .matte).name)
+        Section {
+            SettingsNavRow(title: "Background auto-plant", icon: .sprout,
+                           value: model.settings.backgroundAutoPlant ? "On" : "Off") { PlantingSettingsView() }
+            SettingsButtonRow(title: "Season skin", icon: .palette,
+                              value: MarkerSkinCatalog.bundled.definition(for: model.me?.markerSkin ?? .matte).name) {
+                showSkins = true
             }
         } header: {
-            Text("On your account")
+            Text("Included")
         } footer: {
-            Text("Turn badges off and nobody sees your Meadow+ or rank badge. You keep everything else.")
+            Text("Background auto-plant lives in Planting & collecting. Badges and season skins live in Cosmetics.")
         }
-        .tint(Meadow.accent)
     }
 }

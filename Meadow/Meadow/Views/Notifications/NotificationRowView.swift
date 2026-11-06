@@ -15,6 +15,14 @@ import SwiftUI
 struct NotificationRowView: View {
     let notification: MeadowNotification
     var preview = NotificationPreview()
+    /// Set when this line stands for several rows (`NotificationGroup`):
+    /// the sentence counts them, and the row reads unread until all are read.
+    var group: NotificationGroup? = nil
+    /// A group's members are showing under it.
+    var isExpanded = false
+
+    private var grouped: NotificationGroup? { group?.isGrouped == true ? group : nil }
+    private var isRead: Bool { grouped?.isRead ?? notification.isRead }
 
     static let avatarSize: CGFloat = 46
     static let thumbnailSize: CGFloat = 44
@@ -35,7 +43,13 @@ struct NotificationRowView: View {
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if let quote = preview.quote {
+                if let grouped {
+                    Label(isExpanded ? "Hide them" : "Show all \(grouped.count)",
+                          systemImage: isExpanded ? "chevron.up" : "chevron.down")
+                        .labelStyle(.titleAndIcon)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else if let quote = preview.quote {
                     Text(preview.quoteIsSpeech ? "“\(quote)”" : quote)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -54,7 +68,7 @@ struct NotificationRowView: View {
         .padding(.horizontal, Self.horizontalPadding)
         .padding(.vertical, 10)
         .overlay(alignment: .leading) {
-            if !notification.isRead {
+            if !isRead {
                 Circle()
                     .fill(Color.accentColor)
                     .frame(width: 7, height: 7)
@@ -66,11 +80,12 @@ struct NotificationRowView: View {
         // sentence, the quote and the picture as four elements.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+        .accessibilityHint(grouped == nil ? "" : (isExpanded ? "Hides them" : "Shows each one"))
     }
 
     /// The people in semibold, then what they did, then how long ago.
     private var sentence: Text {
-        let action = notification.action(calling: preview.subjectNoun)
+        let action = grouped?.action ?? notification.action(calling: preview.subjectNoun)
         let age = Text(notification.lastEventAt.ageCompact).foregroundStyle(.secondary)
         if notification.kind.hasActors {
             let names = Text(notification.actorPhrase).fontWeight(.semibold)
@@ -86,10 +101,10 @@ struct NotificationRowView: View {
     }
 
     private var accessibilityText: String {
-        var parts = [notification.message(calling: preview.subjectNoun)]
-        if let quote = preview.quote { parts.append(quote) }
+        var parts = [grouped?.message ?? notification.message(calling: preview.subjectNoun)]
+        if grouped == nil, let quote = preview.quote { parts.append(quote) }
         parts.append(notification.lastEventAt.relativeShort)
-        if !notification.isRead { parts.insert("Unread", at: 0) }
+        if !isRead { parts.insert("Unread", at: 0) }
         return parts.joined(separator: ", ")
     }
 

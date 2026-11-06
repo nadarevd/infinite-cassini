@@ -86,8 +86,10 @@ enum AutoPlantRule {
     }
 
     /// What asked for an evaluation. In the background only a location fix
-    /// may, and only during an auto-collect session: that is the one time
-    /// Meadow is legitimately awake there, and it keeps no other way alive.
+    /// may plant, and only while background location runs for auto-collect
+    /// or for background auto-plant itself: those are the times Meadow is
+    /// legitimately awake there. A fix is also where the song is planted, so
+    /// the planting reads the song at the place it is heard.
     enum Trigger: Equatable {
         case musicOrTimer
         case locationFix
@@ -101,7 +103,9 @@ enum AutoPlantRule {
         /// the server inside the weekly 10).
         var isPremium: Bool
         var isForeground: Bool
-        var isCollecting: Bool
+        /// Location is being delivered with the app closed: an auto-collect
+        /// session, or background auto-plant's own (`watchesInBackground`).
+        var hasBackgroundLocation: Bool
         /// Meadow+ and its "Background auto-plant" switch.
         var plantsInBackground = true
         /// Background plants since midnight, against `backgroundDailyCap`.
@@ -111,7 +115,33 @@ enum AutoPlantRule {
             guard enabled, showsAppleMusic, isPremium else { return false }
             if isForeground { return true }
             return plantsInBackground && backgroundPlantsToday < AutoPlantRule.backgroundDailyCap
-                && isCollecting && trigger == .locationFix
+                && hasBackgroundLocation && trigger == .locationFix
+        }
+    }
+
+    /// Whether background auto-plant should hold location with Meadow closed.
+    ///
+    /// This is what used to be missing: background plants were only ever
+    /// evaluated on a fix, and fixes only reached a closed Meadow during an
+    /// auto-collect session, so with auto-plant alone iOS suspended the app
+    /// the moment it left the screen and nothing was ever read or planted.
+    ///
+    /// Everything here is the person's own opt-in, and nothing is held that
+    /// could not plant: no Home zone, the day's cap reached, or no "Always"
+    /// each mean no background location (Guideline 2.5.4).
+    struct BackgroundWatch: Equatable {
+        /// Auto-plant on, with Apple Music in the player and readable.
+        var autoPlant: Bool
+        var musicAuthorized: Bool
+        /// Meadow+ and its "Background auto-plant" switch.
+        var plantsInBackground: Bool
+        var authorizedAlways: Bool
+        var hasHome: Bool
+        var backgroundPlantsToday: Int
+
+        var holdsLocation: Bool {
+            autoPlant && musicAuthorized && plantsInBackground && authorizedAlways && hasHome
+                && backgroundPlantsToday < AutoPlantRule.backgroundDailyCap
         }
     }
 

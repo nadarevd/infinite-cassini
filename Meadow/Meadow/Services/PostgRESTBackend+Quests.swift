@@ -61,7 +61,7 @@ extension PostgRESTBackend {
         var progress: QuestProgress {
             QuestProgress(xp: xp, showBadge: showBadge, questsDone: questsDone, weekStreak: weekStreak,
                           skins: skins.map(\.reward),
-                          recentClaims: recentClaims.map {
+                          recentClaims: recentClaims.filter { !QuestBoard.isRetired($0.id) }.map {
                               CompletedQuest(questID: $0.id, title: $0.title, symbolName: $0.symbol,
                                              xp: $0.xp, claimedAt: $0.claimedAt)
                           })
@@ -108,7 +108,8 @@ extension PostgRESTBackend {
 
     /// `quest_board()` and `my_progress()` as the app reads them.
     static func board(rows: Data, progress: Data, at now: Date = .now) throws -> QuestBoard {
-        QuestBoard(quests: try decoder.decode([QuestRow].self, from: rows).map(\.quest),
+        QuestBoard(quests: try decoder.decode([QuestRow].self, from: rows).map(\.quest)
+                    .filter { !QuestBoard.isRetired($0.id) },
                    progress: try decoder.decode(ProgressRow.self, from: progress).progress,
                    grantsRewards: true, syncedAt: now)
     }

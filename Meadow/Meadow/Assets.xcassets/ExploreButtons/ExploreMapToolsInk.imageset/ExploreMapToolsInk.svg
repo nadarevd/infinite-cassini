@@ -1,0 +1,32 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g transform="translate(14.5 20)">
+<g id="Ink">
+<g id="Track 1a">
+<path d="M3.5 12H51.5Z" fill="black"/>
+<path d="M3.5 12H51.5" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+</g>
+<g id="Track 1b">
+<path d="M73.5 12H87.5Z" fill="black"/>
+<path d="M73.5 12H87.5" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+</g>
+<path id="Knob 1" d="M68.5 6C68.5 2.68629 65.8137 0 62.5 0C59.1863 0 56.5 2.68629 56.5 6V18C56.5 21.3137 59.1863 24 62.5 24C65.8137 24 68.5 21.3137 68.5 18V6Z" fill="#000000"/>
+<g id="Track 2a">
+<path d="M3.5 40H7.5Z" fill="black"/>
+<path d="M3.5 40H7.5" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+</g>
+<g id="Track 2b">
+<path d="M51.5 40H87.5Z" fill="black"/>
+<path d="M51.5 40H87.5" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+</g>
+<g id="Track 3a">
+<path d="M3.5 68H25.5Z" fill="black"/>
+<path d="M3.5 68H25.5" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+</g>
+<g id="Track 3b">
+<path d="M47.5 68H87.5Z" fill="black"/>
+<path d="M47.5 68H87.5" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+</g>
+<path id="Knob 3" d="M42.5 62C42.5 58.6863 39.8137 56 36.5 56C33.1863 56 30.5 58.6863 30.5 62V74C30.5 77.3137 33.1863 80 36.5 80C39.8137 80 42.5 77.3137 42.5 74V62Z" fill="#000000"/>
+</g>
+</g>
+</svg>

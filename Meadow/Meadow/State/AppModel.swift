@@ -50,6 +50,9 @@ final class AppModel {
     @ObservationIgnored var pushToken: String?
     /// Where a tapped push leads, for the Feed to open in its stack.
     var pushDestination: NotificationDestination?
+    /// Set by a screen that invites a post (the empty Feed); the root view
+    /// opens the composer and clears it.
+    var composeRequested = false
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -86,6 +89,8 @@ final class AppModel {
         var mapLook: MapLook = .meadow
         /// The wash colour of the `custom` map look.
         var mapTint: MapTint = .sage
+        /// Whether the plant button sits beside the tab bar or inside it.
+        var navigationBarStyle: NavigationBarStyle = .separate
         var autoCollectEnabled = true
         var notificationsEnabled = false
         #if DEBUG
@@ -171,6 +176,7 @@ final class AppModel {
             autoCollectEnabled   = value(.autoCollectEnabled, true)
             mapLook              = value(.mapLook, .meadow)
             mapTint              = value(.mapTint, .sage)
+            navigationBarStyle   = value(.navigationBarStyle, .separate)
             notificationsEnabled = value(.notificationsEnabled, false)
             #if DEBUG
             devPremiumOverride   = value(.devPremiumOverride, false)
@@ -205,6 +211,8 @@ final class AppModel {
             collectSession.autoCollectEnabled = settings.autoCollectEnabled
             if settings.showsAppleMusic != oldValue.showsAppleMusic
                 || settings.autoPlant != oldValue.autoPlant { syncAppleMusic() }
+            if settings.backgroundAutoPlant != oldValue.backgroundAutoPlant
+                || settings.autoPlantHome != oldValue.autoPlantHome { syncBackgroundAutoPlant() }
             // Here rather than in `setProvider`, because onboarding and the
             // pending signup draft set the provider directly, and a new Apple
             // Music listener kept searching the preview catalog until relaunch.
@@ -377,6 +385,7 @@ final class AppModel {
             player.onWillPlay = nil
             appleMusicOwnsPill = false
             autoPlanter.stopTicking()
+            syncBackgroundAutoPlant()
             return
         }
         wireAppleMusic()
@@ -427,7 +436,8 @@ final class AppModel {
         #if DEBUG
         if settings.devPremiumOverride { return true }
         #endif
-        return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed)
+        return PlusEntitlement.isMember(server: plus, storeKitActive: subscriptions.isSubscribed,
+                                        storeKitRefused: isStoreKitPlusRefused)
     }
 
     /// Whether a Meadow+ feature appears at all: always for a member, and for
@@ -486,8 +496,42 @@ final class AppModel {
     var plusAnswers = 0
     /// The server's last refusal of a transaction, for the purchase alert.
     var lastPlusSyncRefusal: PlusSyncError?
-    /// A purchase is in flight: its alert speaks for sync refusals, not a toast.
-    var isPurchasingPlus = false
+    /// A purchase or restore is in flight: its alert speaks for sync
+    /// refusals, not a toast.
+    var isPurchasingPlus: Bool { quietPlusSyncs > 0 }
+    /// How many purchases, restores and launch syncs are in flight. A count,
+    /// not a flag: when a restore overlaps the quiet launch sync, the first
+    /// to finish must not switch the toasts back on under the other.
+    var quietPlusSyncs = 0
+    /// The server's `other_account` refusal, kept per account so StoreKit's
+    /// hint stops making that account a member (`PlusEntitlement`).
+    var plusRefusal = PlusRefusalMemory.load() {
+        didSet { if plusRefusal != oldValue { plusRefusal.save() } }
+    }
+    /// The server's last member-or-not answer per account, kept across
+    /// launches (`PlusStoreKitHint`).
+    var plusLastAnswer = PlusLastAnswerMemory.load() {
+        didSet { if plusLastAnswer != oldValue { plusLastAnswer.save() } }
+    }
+    /// Every Meadow+ label (Settings row, Meadow+ screen) reads this, so
+    /// they agree with `isPremium` whatever StoreKit loaded and when.
+    var plusDisplay: PlusDisplay {
+        PlusDisplay(server: plus, storeKitActive: subscriptions.isSubscribed,
+                    storeKitPlan: subscriptions.activePlan?.rawValue, storeKitRefused: isStoreKitPlusRefused)
+    }
+    /// Whether StoreKit's hint must not count for whoever is signed in now
+    /// (`PlusStoreKitHint`).
+    var isStoreKitPlusRefused: Bool {
+        let account = auth?.userID ?? me?.id
+        return !PlusStoreKitHint.counts(server: plus, refused: plusRefusal.applies(to: account),
+                                        purchasedThisSession: account != nil && plusBridgeAccount == account,
+                                        lastKnownMember: plusLastAnswer.wasMember(account))
+    }
+    /// The account that bought Meadow+ in this session, whose StoreKit
+    /// state bridges the wait for the server.
+    var plusBridgeAccount: UUID?
+    /// Accounts whose StoreKit transaction went to the server this launch.
+    var plusSyncedAccounts: Set<UUID> = []
     #if DEBUG
     /// `adoptAccountForTesting`: the celebration ledger's key in tests.
     var testAccountID: UUID?
@@ -539,6 +583,8 @@ final class AppModel {
     private var seedAreasAsked: (at: Date, from: CLLocationCoordinate2D)?
     /// The quest board, claims and celebrations. See there.
     private(set) var quests: QuestCenter
+    /// Nameplates: the catalog and what you own (docs/nameplates/CONTRACT.md).
+    private(set) var nameplates: NameplateStore
     private(set) var activity: [DailyActivity] = []
 
     private var lastFetchCoordinate: CLLocationCoordinate2D?
@@ -579,6 +625,19 @@ final class AppModel {
         // Under XCTest (the test host and every AppModel a test builds) the
         // app stays on the demo world: no test may reach the real server.
         if Self.isUnderTest { loadedSettings.usesMeadowServer = false }
+        // `MEADOW_NAVBAR=inBar|separate`: either bar, on the demo world, for
+        // screenshots of the tab bar.
+        if let bar = ProcessInfo.processInfo.environment["MEADOW_NAVBAR"].flatMap(NavigationBarStyle.init) {
+            loadedSettings.navigationBarStyle = bar
+            loadedSettings.hasOnboarded = true
+            loadedSettings.usesMeadowServer = false
+        }
+        // `MEADOW_DEMO=1`: the demo world, onboarded, for screenshots that
+        // must never touch a real account.
+        if ProcessInfo.processInfo.environment["MEADOW_DEMO"] == "1" {
+            loadedSettings.hasOnboarded = true
+            loadedSettings.usesMeadowServer = false
+        }
         #endif
         settings = loadedSettings
 
@@ -612,9 +671,10 @@ final class AppModel {
                     guard let client else { throw AuthError.notSignedIn }
                     return try await client.uploadMedia(data, kind: kind, mimeType: "image/jpeg")
                 },
-                uploadVideo: { [weak client] data in
+                uploadVideo: { [weak client] fileURL, progress in
                     guard let client else { throw AuthError.notSignedIn }
-                    return try await client.uploadMedia(data, kind: .post, mimeType: "video/mp4")
+                    return try await client.uploadMediaFile(at: fileURL, kind: .post,
+                                                            mimeType: "video/mp4", progress: progress)
                 })
         } else {
             // Only a development build may land on the demo world. A shipped
@@ -650,6 +710,7 @@ final class AppModel {
         notifications = NotificationInbox(backend: resolvedBackend)
         posts = PostActions(backend: resolvedBackend, toasts: toasts)
         quests = QuestCenter(backend: resolvedBackend)
+        nameplates = NameplateStore(backend: resolvedBackend)
         // The demo world has no Apple Music account behind it, so it keeps
         // its playlist in memory rather than writing to a real library.
         #if DEBUG
@@ -765,6 +826,9 @@ final class AppModel {
             guard let self else { return }
             Task { await self.handleLocationChange(coordinate) }
         }
+        // Membership, "Always" and the settings are all read fresh as Meadow
+        // leaves the screen, which is when background auto-plant matters.
+        location.onLeavingForeground = { [weak self] in self?.syncBackgroundAutoPlant() }
 
         syncAppleMusic()
         #if DEBUG
@@ -795,7 +859,10 @@ final class AppModel {
         // UserDefaults) arrives with `hasOnboarded` false. Ask the account,
         // not the device, before choosing a screen.
         if auth?.isSignedIn == true && !settings.hasOnboarded {
-            await reloadProfile()
+            // Bounded: LaunchView waits on this, and a dead network must not
+            // hold it there. Out of time, the gate decides as it does when
+            // the fetch fails, and the full reload below tries again.
+            await reloadProfile(within: .seconds(8))
             _ = gateSignedInAccount()
         }
         // Only now does the app know which of the two screens is right. On a
@@ -820,6 +887,8 @@ final class AppModel {
         await loadGarden()
         await refreshWeeklyCounters()
         refreshQuests()
+        // Nameplate art and ownership: the bundled scenes draw until this lands.
+        Task { await nameplates.load() }
         Task { await nudgeIfOutdated() }
 
         // The demo world is planted around the *first GPS fix* (see
@@ -846,7 +915,7 @@ final class AppModel {
         // A renewal, lapse or refund may have reached the server meanwhile,
         // and StoreKit's local hint may have lapsed while the app slept.
         if subscriptions.isStarted { await subscriptions.refreshEntitlement() }
-        await refreshPlus()
+        await refreshPlusAfterRenewalChange()
     }
 
     /// Called whenever the user's position changes (GPS or simulator). One
@@ -1182,7 +1251,9 @@ final class AppModel {
         }
     }
 
-    private func performCollect(_ seed: Seed, auto: Bool = false) async -> CollectResult {
+    /// `announce: false` leaves the toast to the caller, for a pass that
+    /// collects several at once and says so in one line.
+    private func performCollect(_ seed: Seed, auto: Bool = false, announce: Bool = true) async -> CollectResult {
         do {
             guard let coordinate = location.actionableCoordinate else { return .locationUnknown }
             let result = try await backend.collect(seedID: seed.id, at: coordinate)
@@ -1192,7 +1263,7 @@ final class AppModel {
                 await refreshNearestSeed(around: coordinate)
                 collectSession.recordCollect(seedID: seed.id, title: seed.track.title,
                                              artist: seed.track.artistName, artworkURL: seed.track.artworkURL)
-                toasts.show("Collected “\(seed.track.title)” 🎶", symbol: "checkmark.seal.fill")
+                if announce { toasts.show(CollectReceipt.single(title: seed.track.title), symbol: "checkmark.seal.fill") }
                 autoAddToMyMeadow(seed.track)
                 await loadGarden()
                 refreshQuests()
@@ -1238,10 +1309,23 @@ final class AppModel {
         let candidates = nearbySeeds.filter {
             $0.visibility(viewer: viewer) == .revealed && $0.reach(from: coordinate, viewer: viewer).isCollectable
         }
+        // The first pass for an account picks up everything already in reach,
+        // which in a busy area was a toast per seed. That pass, and any other
+        // that lands several at once, says it in one line.
+        let firstPass = autoCollectViewer != viewer
+        autoCollectViewer = viewer
+        var titles: [String] = []
         for seed in candidates {
-            _ = await performCollect(seed, auto: true)
+            if await performCollect(seed, auto: true, announce: false) == .collected { titles.append(seed.track.title) }
+        }
+        if let text = CollectReceipt.toastText(titles: titles, firstPass: firstPass) {
+            toasts.show(text, symbol: "checkmark.seal.fill")
         }
     }
+
+    /// Whose first auto-collect pass has happened, so a sign-in (or a fresh
+    /// install) starts with a summary instead of a run of toasts.
+    private var autoCollectViewer: UUID?
 
     // MARK: - Garden
 
@@ -1431,10 +1515,19 @@ final class AppModel {
 
     /// Everything that belongs to the account rather than the device, cleared
     /// so the next person to sign in on this phone starts from nothing.
-    private func forgetAccount() {
+    func forgetAccount() {
         // Before anything else logs: an event credited to an account that is
         // no longer signed in is refused by the server.
         analytics.userID = nil
+        plusRefusal.forget()
+        plusBridgeAccount = nil
+        // Meadow+ belongs to the account: the next one to sign in must not
+        // inherit its membership, badge, sends or a waiting celebration.
+        plus = nil
+        plusSyncedAccounts = []
+        lastPlusSyncRefusal = nil
+        pendingMemberCelebration = false
+        plusCelebration = nil
         collectSession.end(.stopped)
         seedPlayer.dismiss()
         me = nil
@@ -1501,6 +1594,8 @@ final class AppModel {
     func applyPlus(_ membership: PlusMembership) {
         plus = membership
         plusAnswers += 1
+        plusRefusal.serverAnswered(membership)
+        plusLastAnswer.serverAnswered(membership, account: auth?.userID ?? me?.id)
         me?.plusBadge = membership.badge()
     }
 
@@ -1511,6 +1606,17 @@ final class AppModel {
         // refresh cancelled the in-flight request, blanked the profile, and
         // left a spinner that only a tab switch could clear.
         if let profile = try? await backend.currentProfile() { me = profile }
+    }
+
+    /// `reloadProfile`, given up after `limit`. Cancelling the fetch leaves
+    /// `me` as it was.
+    func reloadProfile(within limit: Duration) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.reloadProfile() }
+            group.addTask { try? await Task.sleep(for: limit) }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     /// Signup can't hide a failed save in a toast behind the onboarding screen.
@@ -1561,6 +1667,11 @@ final class AppModel {
             apply(skin: previous.markerSkin, shape: previous.markerShape)
             toasts.error(error.localizedDescription)
         }
+    }
+
+    /// The optimistic half of `equipNameplate` (AppModel+Nameplates).
+    func applyNameplate(_ nameplateID: String?) {
+        me?.nameplateID = nameplateID
     }
 
     private func apply(skin: MarkerSkin, shape: MarkerShape) {

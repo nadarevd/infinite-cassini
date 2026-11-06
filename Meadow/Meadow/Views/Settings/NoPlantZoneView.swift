@@ -24,6 +24,8 @@ struct NoPlantZoneView: View {
                 Section {
                     LabeledContent("Radius", value: DistanceText.format(home.radius))
                     editButton("Edit Home")
+                } header: {
+                    Text("Home")
                 } footer: {
                     Text("Auto-plant never plants inside this circle. Home stays on this iPhone.")
                 }
@@ -88,7 +90,7 @@ struct NoPlantZoneView: View {
     /// Opens the editor, which starts from the saved centre and radius.
     private func editButton(_ title: String) -> some View {
         Button(title) { isEditing = true }
-            .foregroundStyle(Meadow.statusSuccess)
+            .foregroundStyle(Meadow.link)
     }
 
     /// The whole circle in view, with a margin.

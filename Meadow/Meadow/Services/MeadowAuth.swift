@@ -126,7 +126,10 @@ enum AuthError: LocalizedError {
     /// The auth service's error codes that Meadow words itself.
     static func known(code: String?, message: String? = nil) -> AuthError? {
         if code == "EMAIL_BLOCKED" { return .emailBlocked }
-        if code == "INVALID_EMAIL" || message?.localizedCaseInsensitiveContains("invalid email") == true {
+        // "Invalid email or password" also contains "invalid email": a wrong
+        // password read as a bad address. Only zod's own wording counts.
+        if code == "INVALID_EMAIL_OR_PASSWORD" { return nil }
+        if code == "INVALID_EMAIL" || message?.localizedCaseInsensitiveContains("invalid email address") == true {
             return .invalidEmail
         }
         return nil
@@ -468,6 +471,61 @@ final class BetterAuthClient: MeadowAuth {
         return url
     }
 
+    /// Uploads a file from disk with progress, for video.
+    ///
+    /// `uploadMedia` builds the whole multipart body in memory and sends it
+    /// with `data(for:)`: fine for a 300 KB photo, wrong for a 20 MB movie on
+    /// a phone. This streams the body from a temporary file through an upload
+    /// task, so memory stays flat and `progress` can drive a real bar.
+    /// Cancelling the calling task cancels the upload.
+    func uploadMediaFile(at fileURL: URL,
+                         kind: ProfileMediaKind,
+                         mimeType: String,
+                         progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        guard let session else { throw AuthError.notSignedIn }
+
+        let boundary = "meadow-\(UUID().uuidString)"
+        let body = try await Task.detached(priority: .userInitiated) {
+            try MultipartFileBody.write(file: fileURL, kind: kind.rawValue,
+                                        mimeType: mimeType, boundary: boundary)
+        }.value
+        defer { try? FileManager.default.removeItem(at: body) }
+        try Task.checkCancellation()
+
+        var request = URLRequest(url: authURL.appending(path: "media"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(session)", forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        let (responseData, response) = try await Self.uploadNetwork.upload(
+            for: request, fromFile: body, delegate: UploadProgressDelegate(progress))
+        try Self.check(response, responseData)
+
+        guard let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
+              let urlString = json["url"] as? String,
+              let url = URL(string: urlString) else {
+            throw AuthError.server("Upload succeeded but returned no URL.")
+        }
+        progress(1)
+        return url
+    }
+
+    /// Same cookie rules as `network`, with room for a video on a slow link.
+    ///
+    /// The idle timeout stays at 15 seconds so a dead connection still fails
+    /// fast. The total is 300 seconds instead of 120: a 30 MB upload at
+    /// 1 Mbit/s (one bar of LTE) takes about four minutes, and the shared
+    /// 120 second budget is not enough for that.
+    private static let uploadNetwork: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 300
+        return URLSession(configuration: configuration)
+    }()
+
     // MARK: - Catalogue search
 
     func searchCatalog(_ term: String, storefront: String) async throws -> [MusicTrack] {
@@ -499,9 +557,10 @@ final class BetterAuthClient: MeadowAuth {
         // A server without the route yet: the purchase stands on StoreKit
         // until it has one, so this is not an error the person should see.
         if status == 404 { throw MeadowBackendError.unsupported(MeadowPlusContract.syncPath) }
-        // The one refusal a person can act on: this Apple subscription is
-        // tied to another Meadow account (or was bought for one).
-        if status == 403 || status == 409 { throw PlusSyncError.otherAccount }
+        // A refusal the server names: this Apple subscription is tied to
+        // another Meadow account, or it is a test purchase this account may
+        // not use. Any other 4xx is a plain failure.
+        if let refusal = PlusSyncError.refusal(status: status, body: data) { throw refusal }
         try Self.check(response, data)
         return try PostgRESTBackend.serverDecoder().decode(PlusMembership.self, from: data)
     }
@@ -535,5 +594,50 @@ final class BetterAuthClient: MeadowAuth {
                                  code: json?["code"] as? String,
                                  detail: "\(detail) (HTTP \(http.statusCode) from \(host)\(via))")
         }
+    }
+}
+
+/// Reports bytes sent for one upload task.
+private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let progress: @Sendable (Double) -> Void
+
+    init(_ progress: @escaping @Sendable (Double) -> Void) {
+        self.progress = progress
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        guard totalBytesExpectedToSend > 0 else { return }
+        // Held just short of 1: the bytes are out, but the server has not yet
+        // said it kept them. `uploadMediaFile` reports 1 once it has.
+        progress(min(Double(totalBytesSent) / Double(totalBytesExpectedToSend), 0.99))
+    }
+}
+
+/// A multipart/form-data body written to disk, so a movie is copied in
+/// chunks instead of loaded whole.
+enum MultipartFileBody {
+    static func write(file: URL, kind: String, mimeType: String, boundary: String) throws -> URL {
+        let ext = mimeType.hasPrefix("video/") ? (mimeType.contains("quicktime") ? "mov" : "mp4") : "jpg"
+        let head = "--\(boundary)\r\n"
+            + "Content-Disposition: form-data; name=\"kind\"\r\n\r\n\(kind)\r\n"
+            + "--\(boundary)\r\n"
+            + "Content-Disposition: form-data; name=\"file\"; filename=\"\(kind).\(ext)\"\r\n"
+            + "Content-Type: \(mimeType)\r\n\r\n"
+        let tail = "\r\n--\(boundary)--\r\n"
+
+        let output = URL.temporaryDirectory.appending(path: "meadow-upload-\(UUID().uuidString).multipart")
+        FileManager.default.createFile(atPath: output.path, contents: nil)
+        let writer = try FileHandle(forWritingTo: output)
+        defer { try? writer.close() }
+        let reader = try FileHandle(forReadingFrom: file)
+        defer { try? reader.close() }
+
+        try writer.write(contentsOf: Data(head.utf8))
+        while let chunk = try reader.read(upToCount: 1 << 20), !chunk.isEmpty {
+            try writer.write(contentsOf: chunk)
+        }
+        try writer.write(contentsOf: Data(tail.utf8))
+        return output
     }
 }

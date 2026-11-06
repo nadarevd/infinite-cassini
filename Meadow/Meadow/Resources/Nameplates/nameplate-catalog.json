@@ -1,0 +1,227 @@
+[
+ {
+  "id": "sunset",
+  "name": "Sunset",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 10,
+  "art_version": 1
+ },
+ {
+  "id": "snowfall",
+  "name": "Snowfall",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 20,
+  "art_version": 1
+ },
+ {
+  "id": "thunderstorm",
+  "name": "Thunderstorm",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 30,
+  "art_version": 1
+ },
+ {
+  "id": "aurora",
+  "name": "Aurora",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 40,
+  "art_version": 1
+ },
+ {
+  "id": "nightstars",
+  "name": "Night Stars",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 50,
+  "art_version": 1
+ },
+ {
+  "id": "golden",
+  "name": "Golden Hour",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 60,
+  "art_version": 1
+ },
+ {
+  "id": "fog",
+  "name": "Fog",
+  "grp": "weather",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 70,
+  "art_version": 1
+ },
+ {
+  "id": "clouds",
+  "name": "Clouds",
+  "grp": "nature",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 80,
+  "art_version": 1
+ },
+ {
+  "id": "rain",
+  "name": "Rain",
+  "grp": "nature",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 90,
+  "art_version": 1
+ },
+ {
+  "id": "meadow",
+  "name": "Meadow",
+  "grp": "nature",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 100,
+  "art_version": 1
+ },
+ {
+  "id": "toronto",
+  "name": "Toronto",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 110,
+  "art_version": 1
+ },
+ {
+  "id": "chicago",
+  "name": "Chicago",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 120,
+  "art_version": 1
+ },
+ {
+  "id": "newyork",
+  "name": "New York",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 130,
+  "art_version": 1
+ },
+ {
+  "id": "baltimore",
+  "name": "Baltimore",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 140,
+  "art_version": 1
+ },
+ {
+  "id": "montreal",
+  "name": "Montreal",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 150,
+  "art_version": 1
+ },
+ {
+  "id": "vancouver",
+  "name": "Vancouver",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 160,
+  "art_version": 1
+ },
+ {
+  "id": "seattle",
+  "name": "Seattle",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 170,
+  "art_version": 1
+ },
+ {
+  "id": "sanfrancisco",
+  "name": "San Francisco",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 180,
+  "art_version": 1
+ },
+ {
+  "id": "boston",
+  "name": "Boston",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 190,
+  "art_version": 1
+ },
+ {
+  "id": "losangeles",
+  "name": "Los Angeles",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 200,
+  "art_version": 1
+ },
+ {
+  "id": "miami",
+  "name": "Miami",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 210,
+  "art_version": 1
+ },
+ {
+  "id": "washingtondc",
+  "name": "Washington DC",
+  "grp": "city",
+  "availability": "free",
+  "earn_hint": null,
+  "sort": 220,
+  "art_version": 1
+ },
+ {
+  "id": "sakura",
+  "name": "Sakura Branch",
+  "grp": "fantasy",
+  "availability": "earned",
+  "earn_hint": "Reach level 10 in Quests.",
+  "sort": 230,
+  "art_version": 1
+ },
+ {
+  "id": "ember",
+  "name": "Ember",
+  "grp": "fantasy",
+  "availability": "earned",
+  "earn_hint": "Claim the Plant 25 seeds milestone in Quests.",
+  "sort": 240,
+  "art_version": 1
+ },
+ {
+  "id": "starfield",
+  "name": "Starfield",
+  "grp": "fantasy",
+  "availability": "earned",
+  "earn_hint": "Claim the Walk 50 km milestone in Quests.",
+  "sort": 250,
+  "art_version": 1
+ }
+]

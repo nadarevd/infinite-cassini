@@ -103,6 +103,17 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
+    /// Like `eventually`, but re-reads StoreKit each time: for state that
+    /// changes in the daemon without a transaction update (renewal info).
+    private func refreshUntil(_ timeout: TimeInterval, _ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        await store.refreshEntitlement()
+        while !condition(), Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+            await store.refreshEntitlement()
+        }
+    }
+
     // MARK: A) Reactive upgrade
 
     func testA1_GateThenMonthlyPurchaseFlipsMembershipWithoutRelaunch() async throws {
@@ -333,10 +344,12 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
         _ = try await model.purchasePlus(.yearly)
         let t = try XCTUnwrap(session.allTransactions().first)
         try session.disableAutoRenewForTransaction(identifier: t.identifier)
-        await store.refreshEntitlement()
+        // The test daemon applies the change asynchronously (seconds under
+        // load), so re-read renewal info until it lands rather than once.
+        await refreshUntil(60) { store.willAutoRenew == false }
         XCTAssertFalse(store.willAutoRenew)
         assertMemberGates()   // still in the free week
-        await eventually(30) { !store.isSubscribed }
+        await eventually(120) { !store.isSubscribed }
         model.plus = .free  // the server's answer once the trial ends
         assertFreeGates()
     }
@@ -357,12 +370,19 @@ final class PurchaseFlowStoreKitTests: XCTestCase {
     }
 
     func testB6_TimeRateAdvancesPastTrial() async throws {
+        // The free week is 7 s here, but the simulator's StoreKit test daemon
+        // records the renewal minutes later (observed 3 to 6 minutes on
+        // Xcode 27 / iOS 27, the same at ed84757) and often without posting it
+        // on `Transaction.updates`. So no fixed sleep: wait for the app's own
+        // re-checks after the lapse to pick the renewal up, with no manual
+        // refresh, under a deadline the daemon can meet.
+        executionTimeAllowance = 900
         session.timeRate = .oneSecondIsOneDay
         defer { session.timeRate = .realTime }
         _ = try await model.purchasePlus(.yearly)
-        let before = server.received.count
-        try await Task.sleep(for: .seconds(9))   // > 7 "days"
-        await eventually(5) { server.received.count > before }
+        XCTAssertTrue(store.isInIntroOffer)
+        await eventually(600) { store.isSubscribed && !store.isInIntroOffer }
+        XCTAssertTrue(store.isSubscribed, "renewal picked up without a relaunch")
         await store.refreshEntitlement()
         XCTAssertTrue(store.isSubscribed, "converted to paid, access continues")
         XCTAssertFalse(store.isInIntroOffer)

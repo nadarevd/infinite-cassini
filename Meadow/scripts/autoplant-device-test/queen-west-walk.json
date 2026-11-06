@@ -1,0 +1,15 @@
+{
+  "mode": "interval",
+  "interval": 5.0,
+  "speed": 1.6,
+  "waypoints": [
+    {"latitude": 43.64870, "longitude": -79.39630},
+    {"latitude": 43.64925, "longitude": -79.39370},
+    {"latitude": 43.64985, "longitude": -79.39080},
+    {"latitude": 43.65040, "longitude": -79.38800},
+    {"latitude": 43.65100, "longitude": -79.38520},
+    {"latitude": 43.65160, "longitude": -79.38230},
+    {"latitude": 43.65205, "longitude": -79.38010},
+    {"latitude": 43.65240, "longitude": -79.37910}
+  ]
+}

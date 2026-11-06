@@ -49,6 +49,8 @@ final class MockBackend: MeadowBackend {
         var worldSeeded = false
         /// Skins granted beyond the free ones (029's `user_marker_skins`).
         var myMarkerSkins: Set<MarkerSkin> = []
+        /// Earned nameplates (`user_nameplates`); free ones are everybody's.
+        var myNameplates: Set<String> = []
         /// Seeds you revealed (036's `seed_reveals`): they keep their song at any distance.
         var myReveals: Set<UUID> = []
         // Growth attribution (037), kept the way the server does.
@@ -94,6 +96,7 @@ final class MockBackend: MeadowBackend {
             plusShowBadges = value(.plusShowBadges, true)
             worldSeeded   = value(.worldSeeded, false)
             myMarkerSkins = value(.myMarkerSkins, [])
+            myNameplates  = value(.myNameplates, [])
             myReveals     = value(.myReveals, [])
             signupSource  = value(.signupSource, nil)
             referredBy    = value(.referredBy, nil)
@@ -305,6 +308,11 @@ final class MockBackend: MeadowBackend {
         seed.planterMarkerShape = planter?.markerShape ?? .circle
         seed.planterIsCurator = planter?.isCurator ?? false
         seed.planterIsOfficial = planter?.isOfficial ?? false
+        // `MEADOW_SEED_PLACE=<name>` names unnamed seeds, for Now Playing
+        // shots on a simulator with no place lookup.
+        if seed.placeName == nil, let place = ProcessInfo.processInfo.environment["MEADOW_SEED_PLACE"] {
+            seed.placeName = place
+        }
         return seed
     }
 
@@ -611,6 +619,20 @@ final class MockBackend: MeadowBackend {
         return ActivityPage(items: page, nextCursor: next)
     }
 
+    /// The server's posts-only filter (055) over the whole stream, then the
+    /// same cursor, so a page is always `limit` posts when that many exist.
+    func postsFeed(scope: FeedScope, place: Place?, after cursor: String?, limit: Int) async throws -> ActivityPage {
+        let formatter = ISO8601DateFormatter()
+        var stream = try await activityFeed(scope: scope, place: place, after: nil, limit: .max).items
+            .filter(\.isFeedPost)
+        if let cursor, let mark = formatter.date(from: cursor) {
+            stream = stream.filter { $0.createdAt < mark }
+        }
+        let page = Array(stream.prefix(limit))
+        let next = page.count == limit ? page.last.map { formatter.string(from: $0.createdAt) } : nil
+        return ActivityPage(items: page, nextCursor: next)
+    }
+
     private func activity(id: UUID, author: UserProfile, at date: Date,
                           payload: Activity.Payload, place: String? = nil,
                           likes: Int, comments: Int) -> Activity {
@@ -907,6 +929,10 @@ final class MockBackend: MeadowBackend {
         profile.isFollowedByMe = db.myFollows.contains(id)
         profile.followsYou = db.myFollowers.contains(id)
         profile.seedsPlanted = max(profile.seedsPlanted, db.seeds.filter { $0.planterID == id }.count)
+        profile.nameplateID = profile.nameplateID ?? MockFixtures.demoNameplate(for: id)
+        // `MEADOW_PLANTER_NAMEPLATE=<id>` dresses every persona in one plate,
+        // for Now Playing shots.
+        if let plate = ProcessInfo.processInfo.environment["MEADOW_PLANTER_NAMEPLATE"] { profile.nameplateID = plate }
         // Personas never sat through signup, so they have no pinned song.
         // Borrowing the last thing they planted keeps the profile showing what
         // a real account's would, without inventing a track they never chose.
@@ -1036,6 +1062,21 @@ final class MockBackend: MeadowBackend {
         save()
     }
 
+    func ownedNameplates() async throws -> Set<String> {
+        let free = NameplateStore.bundled.filter { $0.availability == .free }.map(\.id)
+        let earned = db.questLedger.entries.compactMap { NameplateRewards.nameplate(forQuest: $0.questID) }
+        let level = NameplateRewards.earned(byLevel: QuestLevels.level(forXP: db.questLedger.xp))
+        return Set(free).union(db.myNameplates).union(earned).union(level)
+    }
+
+    func equipNameplate(_ nameplateID: String?) async throws {
+        if let nameplateID, !(try await ownedNameplates()).contains(nameplateID) {
+            throw BackendError.constraint(code: "MWN01", message: "You don't have that nameplate yet.")
+        }
+        db.me.nameplateID = nameplateID
+        save()
+    }
+
     func updateProfile(_ profile: UserProfile) async throws {
         guard profile.id == db.me.id else { return }
         // The song as `PostgRESTBackend` would send it, then the server's guard
@@ -1046,6 +1087,7 @@ final class MockBackend: MeadowBackend {
         // The skin is equipped through `equipMarkerSkin`, never the profile patch.
         profile.markerSkin = db.me.markerSkin
         profile.markerShape = db.me.markerShape
+        profile.nameplateID = db.me.nameplateID
         db.me = profile
         save()
     }
@@ -1108,6 +1150,17 @@ final class MockBackend: MeadowBackend {
             .map(card)
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(limit))
+    }
+
+    /// Only your own collections exist in the demo world.
+    func collectedSeeds(by userID: UUID, limit: Int, before: Date?) async throws -> CollectedSeedsPage {
+        guard userID == db.me.id else { return CollectedSeedsPage(seeds: [], next: nil) }
+        let all = db.seeds
+            .filter { seed in db.myCollections[seed.id].map { before == nil || $0 < before! } ?? false }
+            .map(card)
+            .sorted { ($0.collectedAt ?? .distantPast) > ($1.collectedAt ?? .distantPast) }
+        let page = Array(all.prefix(limit))
+        return CollectedSeedsPage(seeds: page, next: page.count == limit ? page.last?.collectedAt : nil)
     }
 
     // MARK: - Stats

@@ -23,6 +23,7 @@ xcrun xccov view --report --only-targets <scratch>/tests.xcresult
 | `SeedReachTests` | `Seed.reach` / `visibility`: 50 m collect, 80 m reveal, 150 m discovery, expiry boundary, no fix, own and collected seeds, precedence, withheld tracks |
 | `PlantingMatchTests` | `Seed.nearestPlanting`: exact store id, expired plantings skipped, nearest wins, newest with no fix |
 | `NotificationCollapseTests` | one row per subject, absorbing events, actor window, the sentence and excerpt |
+| `NotificationGroupTests` | one line for one person's burst across subjects and for milestones landing together, what stays apart, the hour window, read state, the summary push's route |
 | `MilestoneTests` | the ladder, `shouldNotify` 0 to 300, copy; also that `docs/sql/004_milestones.sql` carries the same ladder (read from the host file system) |
 | `ArtworkPaletteTests` | OKLab round trip and gamut mapping, determinism, two colours, small logo, flat grey/black/white, transparency |
 | `SongSearchTests` | genre ranking, result split, search phases, stale answers never winning, failed shelves |

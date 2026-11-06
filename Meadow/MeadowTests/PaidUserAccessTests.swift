@@ -55,6 +55,152 @@ final class PaidUserAccessTests: XCTestCase {
         XCTAssertEqual(PlusSettingsView.shape(.free, storeKitActive: true, now: now), .paid)
     }
 
+    func testStoreKitRefusedForThisAccountIsNotMember() {
+        // Restore on account B with account A's Apple subscription: 409.
+        XCTAssertFalse(PlusEntitlement.isMember(server: .free, storeKitActive: true, storeKitRefused: true, now: now))
+        XCTAssertFalse(PlusEntitlement.isMember(server: nil, storeKitActive: true, storeKitRefused: true, now: now))
+        XCTAssertEqual(PlusSettingsView.shape(.free, storeKitActive: true, storeKitRefused: true, now: now), .free)
+        let member = paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400))
+        XCTAssertTrue(PlusEntitlement.isMember(server: member, storeKitActive: true, storeKitRefused: true, now: now),
+                      "the server's yes still wins")
+    }
+
+    func testRefusalIsRememberedPerAccount() {
+        let a = UUID(), b = UUID()
+        var memory = PlusRefusalMemory()
+        memory.refused(.notConfirmed, account: b)
+        XCTAssertFalse(memory.applies(to: b), "only other_account sticks")
+        memory.refused(.otherAccount, account: b)
+        XCTAssertTrue(memory.applies(to: b))
+        XCTAssertFalse(memory.applies(to: a), "another account keeps StoreKit's hint")
+        XCTAssertFalse(memory.applies(to: nil))
+        memory.serverAnswered(.free, now: now)
+        XCTAssertTrue(memory.applies(to: b), "a free answer does not clear it")
+        memory.serverAnswered(paid(SubscriptionPlanID.monthly, expires: now.addingTimeInterval(86_400)), now: now)
+        XCTAssertFalse(memory.applies(to: b), "the server saying member clears it")
+        memory.refused(.otherAccount, account: b)
+        memory.forget()
+        XCTAssertFalse(memory.applies(to: b), "signing out clears it")
+    }
+
+    func testRestoreAfterQuietLaunchRefusalNamesTheOtherAccount() {
+        let account = UUID()
+        var memory = PlusRefusalMemory()
+        // Launch: the quiet sync is refused, nothing shown.
+        memory.refused(.otherAccount, account: account)
+        // Restore: this attempt's refusal did not reach the outcome.
+        XCTAssertThrowsError(try PlusRestoreOutcome.restored(
+            refusal: nil, rememberedRefused: memory.applies(to: account), storeKitActive: true, isPremium: false)) {
+            XCTAssertEqual($0 as? PlusSyncError, .otherAccount, "not \"not found\"")
+        }
+        // Nothing active on the Apple Account: that really is "not found".
+        XCTAssertEqual(try PlusRestoreOutcome.restored(
+            refusal: nil, rememberedRefused: memory.applies(to: account), storeKitActive: false, isPremium: false), false)
+        XCTAssertEqual(PlusRestoreOutcome.otherAccount(refusal: nil, rememberedRefused: true, storeKitActive: true),
+                       .otherAccount, "purchase says the same")
+        XCTAssertNil(PlusRestoreOutcome.otherAccount(refusal: .notConfirmed, rememberedRefused: false, storeKitActive: true))
+    }
+
+    func testRestoreRefusedForOtherAccountIsNotSuccess() {
+        XCTAssertThrowsError(try PlusRestoreOutcome.restored(refusal: .otherAccount, isPremium: true)) {
+            XCTAssertEqual($0 as? PlusSyncError, .otherAccount)
+        }
+        XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: nil, isPremium: true), true)
+        XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: nil, isPremium: false), false)
+        XCTAssertEqual(try PlusRestoreOutcome.restored(refusal: .notConfirmed, isPremium: false), false)
+    }
+
+    func testStoreKitHintOnlyBridgesThisSessionsPurchase() {
+        let member = paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400))
+        // Launch on account B: server free, Apple subscription is A's.
+        XCTAssertFalse(PlusStoreKitHint.counts(server: .free, refused: false, purchasedThisSession: false,
+                                               lastKnownMember: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.counts(server: .free, refused: false, purchasedThisSession: false,
+                                               lastKnownMember: true, now: now),
+                       "the server's answer beats a remembered one")
+        // Bought just now and the server has not caught up.
+        XCTAssertTrue(PlusStoreKitHint.counts(server: .free, refused: false, purchasedThisSession: true,
+                                              lastKnownMember: false, now: now))
+        XCTAssertTrue(PlusStoreKitHint.counts(server: member, refused: false, purchasedThisSession: false,
+                                              lastKnownMember: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.counts(server: .free, refused: true, purchasedThisSession: true,
+                                               lastKnownMember: true, now: now),
+                       "a refusal beats the bridge")
+    }
+
+    func testStoreKitHintBeforeTheServerAnswers() {
+        XCTAssertFalse(PlusStoreKitHint.counts(server: nil, refused: false, purchasedThisSession: false,
+                                               lastKnownMember: false, now: now),
+                       "an account the server never called a member waits for it")
+        XCTAssertTrue(PlusStoreKitHint.counts(server: nil, refused: false, purchasedThisSession: true,
+                                              lastKnownMember: false, now: now),
+                      "this session's purchase bridges")
+        XCTAssertTrue(PlusStoreKitHint.counts(server: nil, refused: false, purchasedThisSession: false,
+                                              lastKnownMember: true, now: now),
+                      "last known member keeps the hint")
+        XCTAssertFalse(PlusStoreKitHint.counts(server: nil, refused: true, purchasedThisSession: true,
+                                               lastKnownMember: true, now: now))
+    }
+
+    func testLastAnswerIsKeptPerAccountAcrossLaunches() {
+        let suite = "PaidUserAccessTests.lastAnswer"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let a = UUID(), b = UUID()
+        var memory = PlusLastAnswerMemory()
+        memory.serverAnswered(paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400)), account: a, now: now)
+        memory.serverAnswered(.free, account: b, now: now)
+        memory.serverAnswered(PlusMembership.simulated("founding", now: now)!, account: nil, now: now)
+        memory.save(to: defaults)
+        let loaded = PlusLastAnswerMemory.load(from: defaults)
+        XCTAssertTrue(loaded.wasMember(a))
+        XCTAssertFalse(loaded.wasMember(b))
+        XCTAssertFalse(loaded.wasMember(UUID()), "another account never inherits it")
+        XCTAssertFalse(loaded.wasMember(nil))
+        var lapsed = loaded
+        lapsed.serverAnswered(.free, account: a, now: now)
+        XCTAssertFalse(lapsed.wasMember(a))
+    }
+
+    // MARK: - plus/sync refusals
+
+    private func body(_ json: String) -> Data { Data(json.utf8) }
+
+    func testSyncRefusalReadsTheReason() {
+        XCTAssertEqual(PlusSyncError.refusal(status: 403, body: body(#"{"reason":"other_account","error":"x"}"#)),
+                       .otherAccount)
+        XCTAssertEqual(PlusSyncError.refusal(status: 409, body: body(#"{"reason":"other_account"}"#)), .otherAccount)
+        XCTAssertEqual(PlusSyncError.refusal(status: 403, body: body(#"{"reason":"sandbox_not_allowed"}"#)),
+                       .sandboxNotAllowed)
+        XCTAssertNil(PlusSyncError.refusal(status: 403, body: body(#"{"reason":"wrong_bundle"}"#)))
+        XCTAssertNil(PlusSyncError.refusal(status: 403, body: body("Forbidden")), "a proxy's 403 is not a refusal")
+        XCTAssertNil(PlusSyncError.refusal(status: 400, body: body(#"{"reason":"other_account"}"#)))
+        XCTAssertNil(PlusSyncError.refusal(status: 200, body: body(#"{"reason":"other_account"}"#)))
+    }
+
+    func testSandboxRefusalIsNotRememberedAsAnotherAccount() {
+        let account = UUID()
+        var memory = PlusRefusalMemory()
+        memory.refused(.sandboxNotAllowed, account: account)
+        XCTAssertFalse(memory.applies(to: account))
+        XCTAssertNil(PlusRestoreOutcome.otherAccount(refusal: .sandboxNotAllowed, rememberedRefused: false,
+                                                     storeKitActive: true))
+        XCTAssertEqual(PlusSyncError.sandboxNotAllowed.errorDescription,
+                       "Meadow couldn't confirm this test purchase. Please contact support@plantasong.com.")
+        XCTAssertNotEqual(PlusSyncError.sandboxNotAllowed.errorDescription, PlusSyncError.otherAccount.errorDescription)
+    }
+
+    func testLaunchSyncsWhenServerAndStoreKitDisagree() {
+        let member = paid(SubscriptionPlanID.yearly, expires: now.addingTimeInterval(86_400))
+        XCTAssertTrue(PlusStoreKitHint.shouldSync(server: .free, storeKitActive: true, alreadySent: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: .free, storeKitActive: true, alreadySent: true, now: now),
+                       "once per account per launch")
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: .free, storeKitActive: false, alreadySent: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: member, storeKitActive: true, alreadySent: false, now: now))
+        XCTAssertFalse(PlusStoreKitHint.shouldSync(server: nil, storeKitActive: true, alreadySent: false, now: now))
+    }
+
     func testServerUnreachableUsesStoreKit() {
         XCTAssertTrue(PlusEntitlement.isMember(server: nil, storeKitActive: true, now: now))
         XCTAssertFalse(PlusEntitlement.isMember(server: nil, storeKitActive: false, now: now))
@@ -265,6 +411,23 @@ final class PaidUserAccessTests: XCTestCase {
             XCTAssertTrue(model.requirePremium(.seedLifetime), name)
             XCTAssertNil(model.paywall, "no paywall for \(name)")
         }
+    }
+
+    @MainActor
+    func testForgetAccountClearsMeadowPlus() throws {
+        let model = try mockModel()
+        model.applyPlus(PlusMembership.simulated("founding")!)
+        model.plusSyncedAccounts = [UUID()]
+        model.pendingMemberCelebration = true
+        model.lastPlusSyncRefusal = .otherAccount
+        model.plusBridgeAccount = UUID()
+        model.forgetAccount()
+        XCTAssertNil(model.plus, "the next account must not inherit the membership")
+        XCTAssertTrue(model.plusSyncedAccounts.isEmpty)
+        XCTAssertFalse(model.pendingMemberCelebration)
+        XCTAssertNil(model.lastPlusSyncRefusal)
+        XCTAssertNil(model.plusBridgeAccount)
+        XCTAssertNil(model.plusCelebration)
     }
 
     @MainActor

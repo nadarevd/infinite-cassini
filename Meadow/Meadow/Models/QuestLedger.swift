@@ -77,7 +77,7 @@ struct QuestLedger: Codable, Sendable {
 
     func progress(now: Date = .now) -> QuestProgress {
         let recent = entries.sorted { $0.claimedAt > $1.claimedAt }.prefix(30).compactMap { entry in
-            QuestFactory.definition(entry.questID).map {
+            return QuestFactory.definition(entry.questID).map {
                 CompletedQuest(questID: entry.questID, title: $0.title, symbolName: $0.symbolName,
                                xp: entry.xp, claimedAt: entry.claimedAt)
             }

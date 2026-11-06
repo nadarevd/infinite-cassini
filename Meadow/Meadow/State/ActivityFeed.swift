@@ -91,7 +91,7 @@ final class ActivityFeed: ActivityReacting {
             loadTask = nil
         }
         do {
-            let page = try await backend.activityFeed(scope: scope, place: place,
+            let page = try await backend.postsFeed(scope: scope, place: place,
                                                       after: replacing ? nil : cursor, limit: 20)
             guard !Task.isCancelled else { return }
 

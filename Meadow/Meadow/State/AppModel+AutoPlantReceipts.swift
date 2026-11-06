@@ -25,7 +25,7 @@ extension AppModel {
     /// them into one.
     private func notifyBackgroundPlant(_ planted: AutoPlanter.Planted) {
         guard let seedID = planted.seedID else { return }
-        let walk = autoPlanter.recordBackgroundPlant(planted, walk: collectSession.startedAt)
+        let walk = autoPlanter.recordBackgroundPlant(planted, walk: collectSession.startedAt ?? location.backgroundSince)
         if let grouped = AutoPlantReceipt.groupedNotice(titles: walk.map(\.title)) {
             AutoPlantNotifications.remove(ids: walk.compactMap(\.seedID).map(AutoPlantNotifications.identifier))
             AutoPlantNotifications.post(grouped, id: AutoPlantNotifications.groupID,

@@ -26,12 +26,17 @@ extension AppModel {
     func startStore() {
         subscriptions.onTransaction = { [weak self] jws in await self?.syncPlus(jws: jws) }
         subscriptions.onEntitlementChange = { [weak self] _ in
+            // A changed entitlement is worth sending again.
+            self?.plusSyncedAccounts = []
             Task { await self?.refreshPlus() }
         }
         // Ask to Buy approvals and other devices' purchases celebrate too;
         // the ledger still plays it once per account.
         // Only once the server has confirmed it: never celebrate a purchase
         // Meadow has not turned on.
+        subscriptions.onRenewalChange = { [weak self] in
+            Task { await self?.refreshPlusAfterRenewalChange() }
+        }
         subscriptions.onNewSubscription = { [weak self] in
             guard let self, self.plus?.isMember() == true else { return }
             self.celebrate(.member)
@@ -48,12 +53,40 @@ extension AppModel {
         guard auth?.isSignedIn == true || isOnDemoWorld else { return }
         do {
             applyPlus(try await backend.myPlus())
+            await syncStoreKitIfServerDisagrees()
         } catch MeadowBackendError.unsupported {
             plus = nil
         } catch {
             // Keep the last answer: a dropped connection must not take a
             // member's badge away, and the next launch or foreground asks again.
         }
+    }
+
+    /// Auto-renew changed in Apple's Manage Subscription. The server learns
+    /// it from Apple's notification, which can trail StoreKit by seconds, so
+    /// ask now and again shortly while the two still disagree.
+    func refreshPlusAfterRenewalChange() async {
+        for delay in [0, 4, 15, 45] {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            await refreshPlus()
+            guard let server = plus?.willRenew, subscriptions.isSubscribed,
+                  server != subscriptions.willAutoRenew else { return }
+        }
+    }
+
+    /// The server says free but StoreKit holds an active subscription: send
+    /// it once per account per launch, so a subscription that belongs to
+    /// another Meadow account is refused, and one that belongs here turns on.
+    private func syncStoreKitIfServerDisagrees() async {
+        guard let account = auth?.userID ?? me?.id,
+              PlusStoreKitHint.shouldSync(server: plus, storeKitActive: subscriptions.isSubscribed,
+                                          alreadySent: plusSyncedAccounts.contains(account)) else { return }
+        plusSyncedAccounts.insert(account)
+        // Quietly: a refusal here only keeps the account free, as the
+        // server already says; nobody asked for anything at launch.
+        quietPlusSyncs += 1
+        defer { quietPlusSyncs -= 1 }
+        await subscriptions.sendCurrentEntitlements()
     }
 
     /// One transaction to the server. Outside a purchase, silent on a
@@ -66,6 +99,7 @@ extension AppModel {
             applyPlus(try await backend.syncPlusTransaction(jws: jws))
         } catch let refusal as PlusSyncError {
             lastPlusSyncRefusal = refusal
+            plusRefusal.refused(refusal, account: auth?.userID ?? me?.id)
             // The one refusal worth a word: it explains why Meadow+ is not on.
             if !isPurchasingPlus {
                 toasts.show(refusal.localizedDescription, symbol: "person.crop.circle.badge.exclamationmark")
@@ -78,29 +112,53 @@ extension AppModel {
     func purchasePlus(_ plan: SubscriptionStore.Plan) async throws -> SubscriptionStore.PurchaseOutcome {
         let answersBefore = plusAnswers
         lastPlusSyncRefusal = nil
-        isPurchasingPlus = true
-        defer { isPurchasingPlus = false }
+        quietPlusSyncs += 1
+        defer { quietPlusSyncs -= 1 }
         let outcome = try await subscriptions.purchase(plan, account: auth?.userID ?? me?.id)
         switch outcome {
         case .subscribed:
+            // Paid in this session: StoreKit bridges until the server answers.
+            plusBridgeAccount = auth?.userID ?? me?.id
             guard PlusPurchaseCheck.serverConfirmed(answersBefore: answersBefore, answersAfter: plusAnswers,
                                                     membership: plus) else {
-                throw lastPlusSyncRefusal ?? PlusSyncError.notConfirmed
+                // A refusal remembered from launch still names the reason.
+                throw PlusRestoreOutcome.otherAccount(
+                    refusal: lastPlusSyncRefusal, rememberedRefused: plusRefusal.applies(to: auth?.userID ?? me?.id),
+                    storeKitActive: subscriptions.isSubscribed) ?? lastPlusSyncRefusal ?? PlusSyncError.notConfirmed
             }
             celebrate(.member)
         case .pending:
             toasts.show("Waiting for approval. Meadow+ starts as soon as it's given.", symbol: "clock")
         case .cancelled:
-            break
+            // An Apple Account that already subscribes answers Subscribe with
+            // Apple's "You're currently subscribed" and no new transaction.
+            // When that subscription is not this account's, say why.
+            await subscriptions.refreshEntitlement()
+            let account = auth?.userID ?? me?.id
+            if PlusPurchaseCheck.alreadySubscribedElsewhere(
+                storeKitActive: subscriptions.isSubscribed, membership: plus,
+                purchasedThisSession: account != nil && plusBridgeAccount == account) {
+                await subscriptions.sendCurrentEntitlements()
+                // The server's own refusal if it gave one (a sandbox
+                // transaction names that instead), else the other account.
+                if plus?.isMember() == true { return outcome }
+                throw lastPlusSyncRefusal ?? PlusSyncError.otherAccount
+            }
         }
         return outcome
     }
 
     /// Restore from any paywall or Settings; returns whether Meadow+ is on.
+    /// A refusal for another account throws its message instead.
     func restorePlus() async throws -> Bool {
+        lastPlusSyncRefusal = nil
+        quietPlusSyncs += 1
+        defer { quietPlusSyncs -= 1 }
         try await subscriptions.restore()
         await refreshPlus()
-        return isPremium
+        return try PlusRestoreOutcome.restored(refusal: lastPlusSyncRefusal,
+                                               rememberedRefused: plusRefusal.applies(to: auth?.userID ?? me?.id),
+                                               storeKitActive: subscriptions.isSubscribed, isPremium: isPremium)
     }
 
     /// "Show badges by my name". Optimistic, with the rollback announced.
@@ -221,5 +279,27 @@ enum PlusPurchaseCheck {
     static func serverConfirmed(answersBefore: Int, answersAfter: Int, membership: PlusMembership?,
                                 now: Date = .now) -> Bool {
         answersAfter > answersBefore && membership?.isMember(at: now) == true
+    }
+
+    /// Subscribe came back without a purchase while this Apple Account
+    /// already holds an active Meadow+ that the server does not count for
+    /// this Meadow account: it belongs to another one.
+    static func alreadySubscribedElsewhere(storeKitActive: Bool, membership: PlusMembership?,
+                                           purchasedThisSession: Bool, now: Date = .now) -> Bool {
+        storeKitActive && !purchasedThisSession && membership?.isMember(at: now) != true
+    }
+}
+
+/// Whether the Meadow+ screen says "Renews" or "Ends". Apple's renewal info
+/// on this device changes the moment the person cancels; the server hears of
+/// it only from Apple's notification, seconds or minutes later. So a "won't
+/// renew" from StoreKit wins whenever StoreKit speaks for this account.
+enum PlusRenewalRule {
+    static func willRenew(server: Bool?, storeKitSpeaks: Bool, storeKitLeads: Bool,
+                          storeKitWillRenew: Bool) -> Bool {
+        if storeKitLeads { return storeKitWillRenew }
+        guard let server else { return storeKitWillRenew }
+        if storeKitSpeaks, !storeKitWillRenew { return false }
+        return server
     }
 }

@@ -10,6 +10,7 @@ import CoreLocation
 /// the same way every time. Debug builds only; nothing reads it otherwise.
 enum Autopilot {
     enum Scene: String {
+        /// `explore`: `MEADOW_GENRE_FILTER=<genre>` turns the genre filter on.
         case explore, seed, expanded, plant, garden, feed, profile, reel
         /// Opens the song search and leaves it alone, for hand testing and
         /// screenshots of the sheet itself. Skips the weekly allowance check.
@@ -42,6 +43,9 @@ enum Autopilot {
         /// checks against Figma `Meadow/Markers`. `MEADOW_MARKERS_PAGE`
         /// picks materials, states, taper or motion.
         case markers
+        /// Every nameplate, full and compact, animating (`NameplateGallery`).
+        /// `MEADOW_NAMEPLATES_COUNT` limits how many, for frame-rate checks.
+        case nameplates
         /// Explore with the Quests sheet open on a fixed board, for the
         /// Figma comparison. `MEADOW_QUESTS` picks the frame (`QuestsFrame`).
         case quests
@@ -63,6 +67,10 @@ enum Autopilot {
         /// `MEADOW_PLUS_VARIANT` (`member`, `founding`) picks the badge;
         /// `MEADOW_PLUS_AT` freezes it at that many seconds, for frame sheets.
         case plusCelebration = "plus-celebration"
+        /// The navigation bar styles: walks the tabs and opens the create
+        /// button, then flips the style. `MEADOW_NAVBAR_FLIP=1` only flips,
+        /// for a recording over Settings (`MEADOW_SCREEN=settings-bottom`).
+        case navbar
     }
 
     static let plusVariant = ProcessInfo.processInfo.environment["MEADOW_PLUS_VARIANT"]

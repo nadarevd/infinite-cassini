@@ -70,10 +70,9 @@ struct ExploreMapView: View {
     /// A seed only playing in the pill is not selected: tapping the map collapses
     /// the card to the pill, and that is what shrinks its marker back.
     private func isSelected(_ cluster: SeedCluster) -> Bool {
-        if cluster.id == selectedCluster?.id { return true }
-        if cluster.isSingle, cluster.representative.id == mysterySeed?.id { return true }
-        guard model.seedPlayer.detent > .pill, let open = model.seedPlayer.seed?.id else { return false }
-        return cluster.isSingle && cluster.representative.id == open
+        cluster.isSelected(openStackID: selectedCluster?.id,
+                           mysterySeedID: mysterySeed?.id,
+                           playerSeedID: model.seedPlayer.detent > .pill ? model.seedPlayer.seed?.id : nil)
     }
 
     var body: some View {
@@ -303,6 +302,21 @@ struct ExploreMapView: View {
                 try? await Task.sleep(for: .seconds(4))
                 compassTapped()
             }
+            // `MEADOW_COMPASS_SPIN=1`: turns the map through north both ways,
+            // slow and fast, so a recording shows the needle following.
+            if Autopilot.scene == .compass, ProcessInfo.processInfo.environment["MEADOW_COMPASS_SPIN"] != nil {
+                try? await Task.sleep(for: .seconds(3))
+                follow.stop()
+                for (heading, seconds) in [(90.0, 2.0), (200, 1.5), (330, 1.5), (420, 1.2), (300, 0.8),
+                                           (-30, 2.5), (60, 1.0), (0, 1.5)] {
+                    guard let center = model.location.currentCoordinate else { break }
+                    withAnimation(.linear(duration: seconds)) {
+                        camera = .camera(MapCamera(centerCoordinate: center, distance: cameraDistance,
+                                                   heading: heading, pitch: cameraPitch))
+                    }
+                    try? await Task.sleep(for: .seconds(seconds + 0.3))
+                }
+            }
             if Autopilot.scene == .inbox {
                 try? await Task.sleep(for: .seconds(3))
                 showInbox = true
@@ -358,9 +372,7 @@ struct ExploreMapView: View {
                         toolsMenu
 
                         if model.showsPaidFeatures {
-                            mapButton("music.note.list", label: "Import to Apple Music") {
-                                showAppleMusic = true
-                            }
+                            appleMusicButton
                         }
 
                         questsButton
@@ -376,6 +388,19 @@ struct ExploreMapView: View {
                     // carries a label, so VoiceOver and Large Content still
                     // read them.
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
+                // Above the glass, not in it: inside the container the
+                // neighbouring glass drew over the badge and clipped it.
+                .overlayPreferenceValue(QuestsBadgeAnchor.self) { anchor in
+                    GeometryReader { proxy in
+                        if let anchor, questsReady > 0 {
+                            let rect = proxy[anchor]
+                            QuestsReadyBadge(count: questsReady)
+                                .position(x: rect.maxX - 3, y: rect.minY + 3)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .animation(.bouncy, value: questsReady)
                 }
                 ToastSlot(top: 8)
                 questToast
@@ -548,14 +573,24 @@ struct ExploreMapView: View {
             }
             #endif
         } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.title3)
+            ExploreGlyph.mapTools
                 .frame(width: 40, height: 40)
+                // A genre filter is on: a leaf-green dot where the unread
+                // badges sit, rather than tinting the circle.
+                .overlay(alignment: .topTrailing) {
+                    if model.activeGenreFilter != nil {
+                        Circle()
+                            .fill(Meadow.accent)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(.background, lineWidth: 1.5))
+                            .offset(x: 1, y: -1)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
         }
-        .glassEffect(model.activeGenreFilter == nil
-                     ? .regular
-                     : .regular.tint(Color.accentColor.opacity(0.5)), in: .circle)
+        .glassEffect(.regular, in: .circle)
         .accessibilityLabel("Map tools")
+        .accessibilityValue(model.activeGenreFilter == nil ? "" : "Genre filter on")
         .sheet(isPresented: $showMapColours) {
             MapColourSheet(selection: mapTintSelection)
                 .presentationDetents([.large])
@@ -616,8 +651,7 @@ struct ExploreMapView: View {
         return Button {
             showInbox = true
         } label: {
-            Image(systemName: "bell")
-                .font(.title3)
+            ExploreGlyph.inbox
                 .frame(width: 40, height: 40)
                 .overlay(alignment: .topTrailing) {
                     if unread > 0 {
@@ -639,9 +673,23 @@ struct ExploreMapView: View {
 
     /// Quests live here rather than in the tab bar — they're a thing you do
     /// while you're out walking, not a destination.
+    private var questsReady: Int {
+        #if DEBUG
+        // `MEADOW_QUESTS_READY=<n>` forces the badge, for checking big counts.
+        if let forced = ProcessInfo.processInfo.environment["MEADOW_QUESTS_READY"].flatMap(Int.init) { return forced }
+        #endif
+        return model.quests.readyCount
+    }
+
+    private var questsProgress: Double {
+        #if DEBUG
+        if let forced = ProcessInfo.processInfo.environment["MEADOW_QUESTS_PROGRESS"].flatMap(Double.init) { return forced }
+        #endif
+        return model.quests.board?.progress.level.fraction ?? 0
+    }
+
     private var questsButton: some View {
-        QuestsButton(progress: model.quests.board?.progress.level.fraction ?? 0,
-                     ready: model.quests.readyCount) {
+        QuestsButton(progress: questsProgress, ready: questsReady) {
             showQuests = true
             model.analytics.log(.questsOpened)
         }
@@ -676,18 +724,19 @@ struct ExploreMapView: View {
     /// in the top bar, so the primary action here is simply "take me back".
     private var locateButton: some View {
         Button(action: locateTapped) {
-            Image(systemName: isFollowing ? "location.fill" : "location")
-                .font(.title3)
+            // Following: the arrow itself turns leaf green, on the same
+            // glass (Figma 802:40883), rather than tinting the circle.
+            Group { isFollowing ? ExploreGlyph.following : ExploreGlyph.locate }
+                .id(isFollowing)
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 .frame(width: 44, height: 44)
                 // A plain button hit-tests only the drawn glyph, so taps on
                 // the glass around the arrow went to the map instead.
                 .contentShape(.circle)
-                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
-        .glassEffect(isFollowing
-                     ? .regular.tint(Color.accentColor.opacity(0.5))
-                     : .regular, in: .circle)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .bouncy(duration: 0.3), value: isFollowing)
+        .glassEffect(.regular, in: .circle)
         .accessibilityLabel("Follow my location")
         .accessibilityValue(isFollowing ? "On" : "Off")
         .accessibilityIdentifier("explore.locate")
@@ -793,16 +842,22 @@ struct ExploreMapView: View {
         }
     }
 
-    /// Small glass circle used by every top-bar map control.
-    private func mapButton(_ symbol: String, label: String, isActive: Bool = false,
-                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.title3)
+    /// Import to Apple Music (paid): the one button in Apple Music's own
+    /// colours, its app icon's red gradient with a white glyph (Figma 802:42620).
+    private var appleMusicButton: some View {
+        Button { showAppleMusic = true } label: {
+            ExploreGlyph.appleMusic
                 .frame(width: 40, height: 40)
+                .background(
+                    LinearGradient(colors: [Color(red: 0.914, green: 0.404, blue: 0.467),
+                                            Color(red: 0.902, green: 0.243, blue: 0.271)],
+                                   startPoint: .top, endPoint: .bottom),
+                    in: .circle)
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 4)
+                .contentShape(.circle)
         }
-        .glassEffect(isActive ? .regular.tint(Color.accentColor.opacity(0.5)) : .regular, in: .circle)
-        .accessibilityLabel(label)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Import to Apple Music")
     }
 
     /// Pitch the two-finger gesture settles on when tilting via the button.

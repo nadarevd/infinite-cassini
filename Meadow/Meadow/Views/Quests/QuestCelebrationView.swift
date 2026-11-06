@@ -59,7 +59,22 @@ struct QuestCelebrationView: View {
                 }
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.6), value: landed)
+        case .nameplate(let id):
+            NameplateView(nameplateID: id, name: model.me?.displayName ?? "",
+                          subtitle: model.nameplates.definition(id)?.name,
+                          avatar: AvatarView(profile: model.me, size: 31), size: .full)
+                .padding(14)
+                .background(Color(white: 0.11), in: .rect(cornerRadius: 20))
+                .scaleEffect(landed || reduceMotion ? 1 : 0.85)
+                .opacity(landed ? 1 : 0)
+                .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.6), value: landed)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(plateName(id)) nameplate")
         }
+    }
+
+    private func plateName(_ id: String) -> String {
+        model.nameplates.definition(id)?.name ?? id.capitalized
     }
 
     private func tierBefore(_ tier: RankTier) -> RankTier? {
@@ -81,6 +96,7 @@ struct QuestCelebrationView: View {
         switch celebration {
         case .levelUp(let level, _, _): "You reached Level \(level)"
         case .tierUp(let tier, _): tier.title
+        case .nameplate: "A new nameplate"
         }
     }
 
@@ -89,6 +105,7 @@ struct QuestCelebrationView: View {
         case .levelUp(let level, let xpToNext, _):
             level >= QuestLevels.cap ? "The top level" : "\(xpToNext) XP to Level \(level + 1)"
         case .tierUp(_, let level): "Level \(level). It now sits next to your name."
+        case .nameplate(let id): "\(plateName(id)) is yours. Wear it under your name on seeds and your profile."
         }
     }
 
@@ -97,6 +114,7 @@ struct QuestCelebrationView: View {
         case .levelUp(_, _, let skins):
             VStack(spacing: 0) {
                 ForEach(skins, id: \.slot) { SkinRewardRow(reward: $0) }
+                ForEach(model.quests.revealedNameplates, id: \.self) { NameplateRewardRow(nameplateID: $0) }
                 MeadowButton(title: "Continue") { dismiss() }.padding(.top, 24)
             }
             // The claim just granted these on the server; read them back so
@@ -105,10 +123,16 @@ struct QuestCelebrationView: View {
         case .tierUp(let tier, _):
             VStack(spacing: 14) {
                 TierTrack(current: tier, lit: trackSettled || reduceMotion).padding(.bottom, 30)
+                ForEach(model.quests.revealedNameplates, id: \.self) { NameplateRewardRow(nameplateID: $0) }
                 MeadowButton(title: "Done") { dismiss() }
                 Button("See all badges") { showsBadges = true }
                     .font(.headline)
                     .foregroundStyle(Meadow.link)
+            }
+        case .nameplate:
+            VStack(spacing: 0) {
+                ForEach(model.quests.revealedNameplates, id: \.self) { NameplateRewardRow(nameplateID: $0) }
+                MeadowButton(title: "Continue") { dismiss() }.padding(.top, 24)
             }
         }
     }
@@ -237,6 +261,45 @@ private struct SkinRewardRow: View {
                     .tint(Meadow.accent)
                     .accessibilityLabel("Use \(skin.definition.name)")
             }
+        }
+    }
+}
+
+/// "Ember · Nameplate", with Equip, or In use once it is on.
+private struct NameplateRewardRow: View {
+    var nameplateID: String
+    @Environment(AppModel.self) private var model
+
+    private var name: String { model.nameplates.definition(nameplateID)?.name ?? nameplateID.capitalized }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { words; equip }
+            VStack(alignment: .leading, spacing: 8) { words; equip }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(name) · Nameplate").font(.subheadline.weight(.semibold))
+            Text("Earned through Quests").font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var equip: some View {
+        if model.me?.nameplateID == nameplateID {
+            Label("In use", systemImage: "checkmark")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Meadow.accent)
+        } else {
+            Button("Equip") { Task { await model.equipNameplate(nameplateID) } }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Meadow.accent)
+                .accessibilityLabel("Equip \(name)")
         }
     }
 }

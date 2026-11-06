@@ -12,20 +12,30 @@ struct CollectSessionButton: View {
         let session = model.collectSession
         if session.isRunning {
             Button { session.end(.stopped) } label: {
-                // The time left always wins: at large text sizes the count
-                // goes first, then the seconds, then the stop glyph (the
-                // button is still labelled "Stop" for VoiceOver).
+                // At large text sizes or in a full bar the count goes first,
+                // then the seconds, then the time (the ring still shows it),
+                // and only then the ring (the button is still labelled
+                // "Stop" for VoiceOver).
                 ViewThatFits(in: .horizontal) {
                     pill(session, stop: true, seconds: true, count: true)
                     pill(session, stop: true, seconds: true, count: false)
                     pill(session, stop: true, seconds: false, count: false)
+                    // With every button on (Meadow+), the bar has a circle's
+                    // room: the ring alone, Figma's Collecting glyph (802:40865).
+                    pill(session, stop: true, seconds: false, count: false, time: false)
                     pill(session, stop: false, seconds: false, count: false)
                 }
-                .padding(.horizontal, 12)
+                .padding(.leading, 7)
+                .padding(.trailing, 8)
                 .frame(height: 40)
+                .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.tint(Theme.meadowGreen.opacity(0.45)).interactive(), in: .capsule)
+            // Figma option B (810:912): plain glass, no tint; the ring says it is running.
+            .glassEffect(.regular.interactive(), in: .capsule)
+            // First claim on the bar's free width, so the ring and count show
+            // whenever they fit rather than the bar splitting it evenly.
+            .layoutPriority(1)
             .accessibilityLabel("Stop auto-collect, \(session.collectedCount) collected")
             .animation(.bouncy, value: session.collectedCount)
         } else {
@@ -34,8 +44,7 @@ struct CollectSessionButton: View {
             } label: {
                 // A basket, not a leaf: with a leaf people read it as
                 // auto-plant, which is a different switch in the tools menu.
-                Image(systemName: "basket")
-                    .font(.title3)
+                ExploreGlyph.autoCollect
                     .frame(width: 40, height: 40)
             }
             .glassEffect(.regular.interactive(), in: .circle)
@@ -43,22 +52,26 @@ struct CollectSessionButton: View {
         }
     }
 
-    private func pill(_ session: CollectSession, stop: Bool, seconds: Bool, count: Bool) -> some View {
-        HStack(spacing: 6) {
+    private func pill(_ session: CollectSession, stop: Bool, seconds: Bool, count: Bool,
+                      time: Bool = true) -> some View {
+        HStack(spacing: 8) {
             if stop {
-                Image(systemName: "stop.fill")
-                    .font(.caption.weight(.bold))
+                CollectRunningGlyph(startedAt: session.startedAt, endsAt: session.endsAt)
             }
-            CollectSessionRemaining(endsAt: session.endsAt, showsSeconds: seconds)
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
+            if time {
+                CollectSessionRemaining(endsAt: session.endsAt, showsSeconds: seconds)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Meadow.ink)
+            }
             if count {
                 Text("\(session.collectedCount)")
-                    .font(.caption.weight(.bold))
+                    .font(.caption2.weight(.bold))
+                    .monospacedDigit()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
-                    .background(Theme.meadowGreen, in: Capsule())
-                    .foregroundStyle(.black)
+                    .background(Meadow.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(Meadow.ink)
                     .contentTransition(.numericText())
             }
         }

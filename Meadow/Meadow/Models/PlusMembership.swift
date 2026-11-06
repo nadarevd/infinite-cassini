@@ -111,11 +111,166 @@ enum SubscriptionPlanID {
 /// The one entitlement rule. The server's answer wins when there is one;
 /// StoreKit only fills the gap while a fresh purchase is still on its way to
 /// the server (or the server cannot be reached), so a person who just paid
-/// is never told they have not.
+/// is never told they have not. Once the server has refused this Apple
+/// Account's subscription for the signed-in account (it belongs to another
+/// Meadow account), StoreKit no longer speaks for this one.
 enum PlusEntitlement {
-    static func isMember(server: PlusMembership?, storeKitActive: Bool, now: Date = .now) -> Bool {
+    static func isMember(server: PlusMembership?, storeKitActive: Bool, storeKitRefused: Bool = false,
+                         now: Date = .now) -> Bool {
         if let server, server.isMember(at: now) { return true }
-        return storeKitActive
+        return storeKitActive && !storeKitRefused
+    }
+}
+
+/// Which Meadow account the server refused this Apple Account's
+/// subscription for (`other_account`). Kept until the server says that
+/// account is a member, or until it signs out; another account signing in
+/// is not covered by it, so StoreKit's hint works there again.
+struct PlusRefusalMemory: Equatable {
+    private(set) var account: UUID?
+
+    init(account: UUID? = nil) { self.account = account }
+
+    /// Kept across launches, so a relaunch shows the same Free before the
+    /// server (or the quiet launch sync) has answered again.
+    static let defaultsKey = "meadow.plusRefusedAccount"
+
+    static func load(from defaults: UserDefaults = .standard) -> PlusRefusalMemory {
+        PlusRefusalMemory(account: defaults.string(forKey: defaultsKey).flatMap(UUID.init(uuidString:)))
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        if let account { defaults.set(account.uuidString, forKey: Self.defaultsKey) }
+        else { defaults.removeObject(forKey: Self.defaultsKey) }
+    }
+
+    mutating func refused(_ refusal: PlusSyncError, account: UUID?) {
+        if refusal == .otherAccount, let account { self.account = account }
+    }
+
+    mutating func serverAnswered(_ membership: PlusMembership, now: Date = .now) {
+        if membership.isMember(at: now) { account = nil }
+    }
+
+    mutating func forget() { account = nil }
+
+    func applies(to account: UUID?) -> Bool {
+        account != nil && account == self.account
+    }
+}
+
+/// The server's last answer for each account on this device: member or
+/// not. Lets StoreKit's hint speak before the server answers at launch, but
+/// only for an account the server has already called a member.
+struct PlusLastAnswerMemory: Equatable {
+    private(set) var members: [String: Bool]
+
+    init(members: [String: Bool] = [:]) { self.members = members }
+
+    static let defaultsKey = "meadow.plusLastKnownMember"
+
+    static func load(from defaults: UserDefaults = .standard) -> PlusLastAnswerMemory {
+        PlusLastAnswerMemory(members: defaults.dictionary(forKey: defaultsKey) as? [String: Bool] ?? [:])
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(members, forKey: Self.defaultsKey)
+    }
+
+    mutating func serverAnswered(_ membership: PlusMembership, account: UUID?, now: Date = .now) {
+        guard let account else { return }
+        members[account.uuidString] = membership.isMember(at: now)
+    }
+
+    func wasMember(_ account: UUID?) -> Bool {
+        account.flatMap { members[$0.uuidString] } ?? false
+    }
+}
+
+/// Whether StoreKit's active state may stand in for the server. Not when
+/// the server refused it for this account, and not when the server already
+/// says free and nothing was bought in this session: an Apple Account's
+/// subscription can belong to another Meadow account, and only a sync
+/// tells. Before the server answers, only a purchase made in this session
+/// for this account, or the server's last answer for this account being
+/// member, keeps the hint; anything else waits for the server.
+enum PlusStoreKitHint {
+    static func counts(server: PlusMembership?, refused: Bool, purchasedThisSession: Bool,
+                       lastKnownMember: Bool, now: Date = .now) -> Bool {
+        if refused { return false }
+        guard let server else { return purchasedThisSession || lastKnownMember }
+        return server.isMember(at: now) || purchasedThisSession
+    }
+
+    /// Send the device's transaction to the server: StoreKit says active,
+    /// the server says free, and this account has not been sent it yet.
+    static func shouldSync(server: PlusMembership?, storeKitActive: Bool, alreadySent: Bool,
+                           now: Date = .now) -> Bool {
+        guard storeKitActive, !alreadySent, let server else { return false }
+        return !server.isMember(at: now)
+    }
+}
+
+/// What every Meadow+ label shows (the Settings row, the Meadow+ screen's
+/// header, plan and dates). One rule for all of them: StoreKit's plan and
+/// dates only speak when its hint counts (`PlusStoreKitHint`), so an
+/// account refused for another account's subscription reads Free
+/// everywhere, whatever StoreKit loaded and whenever.
+struct PlusDisplay: Equatable {
+    enum Shape: Equatable { case founding, paid, free }
+
+    let shape: Shape
+    /// The plan's product ID to name, if any.
+    let productID: String?
+    /// StoreKit is ahead of the server (a fresh purchase): its dates win.
+    let storeKitLeads: Bool
+
+    init(server: PlusMembership?, storeKitActive: Bool, storeKitPlan: String?, storeKitRefused: Bool,
+         now: Date = .now) {
+        let storeKitSpeaks = storeKitActive && !storeKitRefused
+        if server?.status == .founding {
+            shape = .founding
+        } else {
+            shape = PlusEntitlement.isMember(server: server, storeKitActive: storeKitActive,
+                                             storeKitRefused: storeKitRefused, now: now) ? .paid : .free
+        }
+        storeKitLeads = storeKitSpeaks && server?.isMember(at: now) != true
+        productID = shape == .free ? nil
+            : (storeKitLeads ? nil : server?.productID) ?? (storeKitSpeaks ? storeKitPlan : nil)
+    }
+
+    /// The Settings row's value.
+    var rowLabel: String {
+        switch shape {
+        case .founding: return "Founding"
+        case .paid: return planTitle ?? "Meadow+"
+        case .free: return "Free"
+        }
+    }
+
+    var planTitle: String? {
+        productID.flatMap(SubscriptionStore.Plan.init(rawValue:))?.title
+    }
+}
+
+/// What Restore Purchases says. A refusal for another account is that
+/// account's message, never "restored" and never "not found": refused in
+/// this attempt, or remembered from an earlier one (the quiet launch sync)
+/// while StoreKit still holds the subscription. "Not found" is only for an
+/// Apple Account with nothing active.
+enum PlusRestoreOutcome {
+    static func restored(refusal: PlusSyncError?, rememberedRefused: Bool = false, storeKitActive: Bool = false,
+                         isPremium: Bool) throws -> Bool {
+        if let refusal = otherAccount(refusal: refusal, rememberedRefused: rememberedRefused,
+                                      storeKitActive: storeKitActive) { throw refusal }
+        return isPremium
+    }
+
+    /// The other-account refusal to show, if any. Purchase uses it too.
+    static func otherAccount(refusal: PlusSyncError?, rememberedRefused: Bool,
+                             storeKitActive: Bool) -> PlusSyncError? {
+        if refusal == .otherAccount || (rememberedRefused && storeKitActive) { return .otherAccount }
+        return nil
     }
 }
 
