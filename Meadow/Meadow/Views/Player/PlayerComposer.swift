@@ -16,8 +16,10 @@ struct PlayerComposer: View, Equatable {
     /// Posts the text. Returns whether it went, so the draft is only cleared
     /// once there is somewhere else it lives.
     var send: (String) async -> Bool
+    /// The field's placeholder. A seed with a note asks for a reply to it.
+    var prompt: String = "Add a comment"
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.target == rhs.target }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.target == rhs.target && lhs.prompt == rhs.prompt }
 
     @State private var draft = ""
     @State private var isSending = false
@@ -43,8 +45,8 @@ struct PlayerComposer: View, Equatable {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Self.glyph)
                 .accessibilityHidden(true)
-            TextField("Add a comment", text: $draft,
-                      prompt: Text("Add a comment").foregroundStyle(Self.glyph),
+            TextField(prompt, text: $draft,
+                      prompt: Text(prompt).foregroundStyle(Self.glyph),
                       axis: .vertical)
                 .lineLimit(1...3)
                 .focused($writing)
@@ -97,5 +99,22 @@ struct PlayerComposer: View, Equatable {
             draft = ""
             writing = false
         }
+    }
+}
+
+/// What the page's comment field and empty thread say. A planter's note leads
+/// the thread, so for anyone but the planter the field is a reply to it, which
+/// is what it already posts as: an ordinary comment the planter is notified of.
+enum SeedReplyPrompt {
+    static let comment = "Add a comment"
+    static let replyToNote = "Reply to the note"
+
+    /// The planter commenting on their own seed is not replying to themselves.
+    static func composer(seed: Seed, viewer: UUID?) -> String {
+        hasNote(seed) && viewer != seed.planterID ? replyToNote : comment
+    }
+
+    static func hasNote(_ seed: Seed) -> Bool {
+        seed.message?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 }
