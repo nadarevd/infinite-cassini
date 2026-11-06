@@ -30,6 +30,7 @@ struct PlayerPageContent: View, Equatable {
         lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
     }
 
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The page's height, for `PlayerPageMetrics`.
     @State private var height: CGFloat = 0
@@ -45,7 +46,8 @@ struct PlayerPageContent: View, Equatable {
             .equatable()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .overlay(alignment: .bottom) {
-                PlayerComposer(target: seed.id, send: send)
+                PlayerComposer(target: seed.id, send: send,
+                               prompt: SeedReplyPrompt.composer(seed: seed, viewer: model.me?.id))
                     .equatable()
                     .padding(.horizontal, 20)
                     .padding(.bottom, 17)
