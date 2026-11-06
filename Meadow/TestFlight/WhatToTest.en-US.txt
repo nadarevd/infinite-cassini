@@ -1,14 +1,11 @@
-Meadow 0.3.3
+Meadow 1.1
 
-Meadow+ goes on sale on 4 November. Everyone who joins before then keeps Meadow+ for as long as Meadow offers it, so as a beta tester you're a Founding member and nothing changes for you.
-
-Fixed
-- Videos in posts: a video now shows up right away as an attachment, with a progress bar while it uploads and an X to cancel. Uploads are much faster.
-- If an attachment fails, you can retry or remove it, and a post never goes out with a missing video.
+New
+- Walk playlist. Open your Garden, tap the walking person, and pick where you're headed (Home or any place). Meadow fills the time it takes to walk there with songs you've collected, then saves it to Apple Music.
+- Reply to a note. When a seed has a note, the comment box now says "Reply to the note", so you can answer the person who planted it.
 
 Please try
-- Posting a video of up to a minute, and cancelling one halfway.
-
-Please don't buy Meadow+ in TestFlight. Test purchases don't count, and you already have it.
+- Making a walk playlist home and saving it to Apple Music.
+- Replying to a seed's note.
 
 Needs iOS 26.2 or later.
