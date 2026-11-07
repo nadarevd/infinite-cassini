@@ -498,7 +498,7 @@ final class PostgRESTBackend: MeadowBackend {
         ]
         if let cursor { query.append(URLQueryItem(name: "last_event_at", value: "lt.\(cursor)")) }
 
-        let data = try await request("notifications", query: query)
+        let data = try await inbox(query)
         let rows = try decoder.decode([NotificationRow].self, from: data)
         let items = rows.compactMap { $0.asNotification() }
 
@@ -510,8 +510,18 @@ final class PostgRESTBackend: MeadowBackend {
                                 unreadCount: try await unreadNotificationCount())
     }
 
+    /// 058's inbox, which has replies; the older view, which 1.0 and 1.1
+    /// read and which leaves them out, on a server before 058.
+    private func inbox(_ query: [URLQueryItem]) async throws -> Data {
+        do {
+            return try await request("notifications_v2", query: query)
+        } catch BackendError.constraint(let code, _) where Self.missingRelationCodes.contains(code) {
+            return try await request("notifications", query: query)
+        }
+    }
+
     func unreadNotificationCount() async throws -> Int {
-        let data = try await request("notifications", query: [
+        let data = try await inbox([
             URLQueryItem(name: "select", value: "kind"),
             URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
             URLQueryItem(name: "is_read", value: "is.false"),
