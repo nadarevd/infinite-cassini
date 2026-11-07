@@ -20,6 +20,10 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
     /// How far the thread is scrolled, 0 at rest and negative when pulled
     /// down past the top. Pulling down at the top returns to the card.
     var onScrollOffset: (CGFloat) -> Void
+    /// Who is reading, so their own comments offer no Reply.
+    var viewerID: UUID? = nil
+    /// Starts a reply to a comment (MEAD-002).
+    var reply: (SeedComment) -> Void = { _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
@@ -167,7 +171,9 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
                                 PlayerPinnedNote(message: note, planter: planter)
                             }
                             ForEach(comments) { comment in
-                                PlayerCommentRow(comment: comment) { hideAuthor(comment.authorID) }
+                                PlayerCommentRow(comment: comment,
+                                                 onHidden: { hideAuthor(comment.authorID) },
+                                                 onReply: comment.authorID == viewerID ? nil : { reply(comment) })
                                     .equatable()
                             }
                         }

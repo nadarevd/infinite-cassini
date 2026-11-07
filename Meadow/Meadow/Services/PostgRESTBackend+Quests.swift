@@ -6,6 +6,9 @@ extension PostgRESTBackend {
     /// PostgREST's answer for an RPC it has never heard of: 028 (or 034's
     /// `seed_areas`) not applied.
     static let missingFunctionCodes: Set<String> = ["PGRST202", "42883"]
+    /// PostgREST's "no such column" and Postgres's, for a server older than
+    /// the column the app is writing.
+    static let missingColumnCodes: Set<String> = ["PGRST204", "42703"]
 
     /// Runs a quest request, turning "no such function" into `unsupported`
     /// so the app can ship before the migration does.

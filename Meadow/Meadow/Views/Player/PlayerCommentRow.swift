@@ -5,9 +5,13 @@ struct PlayerCommentRow: View, Equatable {
     var comment: SeedComment
     /// Called once the author is muted or blocked, so the list can drop them.
     var onHidden: () -> Void
+    /// Starts a reply to this comment; nil on your own.
+    var onReply: (() -> Void)? = nil
 
     /// The comment alone: `onHidden` only ever drops this comment's author.
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.comment == rhs.comment }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.comment == rhs.comment && (lhs.onReply == nil) == (rhs.onReply == nil)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -29,6 +33,15 @@ struct PlayerCommentRow: View, Equatable {
                     .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
                     .padding(.top, 1.5)
+                if let handle = comment.replyToHandle {
+                    Label("@\(handle)", systemImage: "arrowshape.turn.up.left")
+                        .labelStyle(.titleAndIcon)
+                        .scaledFont(12)
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                        .padding(.top, 4)
+                        .accessibilityLabel("Replying to @\(handle)")
+                }
                 Text(UserTextLinks.attributed(comment.text))
                     .scaledFont(13)
                     .tracking(-0.23)
@@ -36,9 +49,17 @@ struct PlayerCommentRow: View, Equatable {
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6.5)
+                if let onReply {
+                    Button("Reply", action: onReply)
+                        .buttonStyle(.plain)
+                        .scaledFont(12, weight: .semibold)
+                        .foregroundStyle(.white.opacity(0.6))
+                        .padding(.top, 6)
+                        .accessibilityLabel("Reply to \(comment.authorDisplayName)")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
 
             // Under the age rather than beside it, so the menu costs the row
             // no width and — at 30pt — no height either.

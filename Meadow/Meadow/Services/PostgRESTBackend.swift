@@ -357,6 +357,9 @@ final class PostgRESTBackend: MeadowBackend {
         var author_is_official: Bool?
         var author_badge_kind: String?
         var author_badge_tier: String?
+        var reply_to_comment_id: UUID?
+        var reply_to_user_id: UUID?
+        var reply_to_handle: String?
 
         func asComment() -> SeedComment {
             SeedComment(
@@ -372,7 +375,10 @@ final class PostgRESTBackend: MeadowBackend {
                 authorIsCurator: author_is_curator ?? false,
                 authorIsOfficial: author_is_official ?? false,
                 authorPlusBadge: author_badge_kind.flatMap(PlusBadgeKind.init(rawValue:)),
-                authorBadgeTier: author_badge_tier.flatMap(RankTier.init(rawValue:)))
+                authorBadgeTier: author_badge_tier.flatMap(RankTier.init(rawValue:)),
+                replyToCommentID: reply_to_comment_id,
+                replyToUserID: reply_to_user_id,
+                replyToHandle: reply_to_handle)
         }
     }
 
@@ -492,7 +498,7 @@ final class PostgRESTBackend: MeadowBackend {
         ]
         if let cursor { query.append(URLQueryItem(name: "last_event_at", value: "lt.\(cursor)")) }
 
-        let data = try await request("notifications", query: query)
+        let data = try await inbox(query)
         let rows = try decoder.decode([NotificationRow].self, from: data)
         let items = rows.compactMap { $0.asNotification() }
 
@@ -504,8 +510,18 @@ final class PostgRESTBackend: MeadowBackend {
                                 unreadCount: try await unreadNotificationCount())
     }
 
+    /// 058's inbox, which has replies; the older view, which 1.0 and 1.1
+    /// read and which leaves them out, on a server before 058.
+    private func inbox(_ query: [URLQueryItem]) async throws -> Data {
+        do {
+            return try await request("notifications_v2", query: query)
+        } catch BackendError.constraint(let code, _) where Self.missingRelationCodes.contains(code) {
+            return try await request("notifications", query: query)
+        }
+    }
+
     func unreadNotificationCount() async throws -> Int {
-        let data = try await request("notifications", query: [
+        let data = try await inbox([
             URLQueryItem(name: "select", value: "kind"),
             URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
             URLQueryItem(name: "is_read", value: "is.false"),
@@ -624,17 +640,32 @@ final class PostgRESTBackend: MeadowBackend {
         return try decoder.decode([CommentRow].self, from: data).map { $0.asComment() }
     }
 
-    func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment {
+    func addComment(_ text: String, to seedID: UUID, replyingTo reply: CommentReply?) async throws -> SeedComment {
         try ObjectionableText.check(text)
-        let body = try JSONSerialization.data(withJSONObject: [
+        var fields: [String: String] = [
             "user_id": currentUserID.uuidString,
             "activity_id": seedID.uuidString,
             "text": text,
-        ])
+        ]
+        // The server decides who is answered from these (058); a client
+        // cannot aim a reply at anyone else.
+        switch reply {
+        case .note(let planter): fields["reply_to_user_id"] = planter.uuidString
+        case .comment(let parent): fields["reply_to_comment_id"] = parent.id.uuidString
+        case nil: break
+        }
         // `select=id`: the new row's id is all this reads back, and all the
         // column grant on the base table allows (009_lockdown.sql).
-        let data = try await request("activity_comments", method: "POST",
-                                     query: [URLQueryItem(name: "select", value: "id")], body: body)
+        let data: Data
+        do {
+            data = try await request("activity_comments", method: "POST",
+                                     query: [URLQueryItem(name: "select", value: "id")],
+                                     body: try JSONSerialization.data(withJSONObject: fields))
+        } catch BackendError.constraint(let code, _) where reply != nil && Self.missingColumnCodes.contains(code) {
+            // A server before 058 has no reply columns: post it as a plain
+            // comment rather than losing it.
+            return try await addComment(text, to: seedID, replyingTo: nil)
+        }
 
         // Only the id — the same trap `post` fell into. An insert returns the
         // *base table*, and the author's handle, name and avatar are not

@@ -40,7 +40,7 @@ final class NotificationSubjects {
     /// Resolves whatever in `items` has not been resolved yet.
     func load(for items: [MeadowNotification]) async {
         let ids = Array(Set(items.compactMap(\.subject.wireID)).subtracting(requested))
-        let commented = items.filter { $0.kind == .commented && comments[$0.id] == nil }
+        let commented = items.filter { $0.kind.isConversation && comments[$0.id] == nil }
         let commentPosts = Array(Set(commented.compactMap(\.subject.postID)))
         guard !ids.isEmpty || !commentPosts.isEmpty else { return }
 
@@ -64,7 +64,7 @@ final class NotificationSubjects {
     /// anyone it names, so a row never quotes a stranger it did not mention.
     nonisolated static func comment(for notification: MeadowNotification,
                                     in pool: [SeedComment]) -> SeedComment? {
-        guard notification.kind == .commented, let postID = notification.subject.postID else { return nil }
+        guard notification.kind.isConversation, let postID = notification.subject.postID else { return nil }
         let named = notification.actors.map(\.id)
         let onPost = pool.filter { $0.seedID == postID && named.contains($0.authorID) }
             .sorted { $0.createdAt > $1.createdAt }

@@ -223,7 +223,7 @@ struct SeedPlayerView: View {
                               openPlanter: { seed.planterID.map { openProfile = ProfileRoute(id: $0) } },
                               toggleLike: { toggleLike(seed) },
                               collect: { await collect(seed) },
-                              send: { await send($0, to: seed) },
+                              send: { await send($0, replyingTo: $1, to: seed) },
                               hideAuthor: { author in comments.removeAll { $0.authorID == author } },
                               hideSeed: { player.dismiss() },
                               onScrollOffset: scrolled)
@@ -377,9 +377,9 @@ struct SeedPlayerView: View {
         repeatThread = .loaded(comments.filter { $0.authorID != author })
     }
 
-    private func send(_ text: String, to seed: Seed) async -> Bool {
+    private func send(_ text: String, replyingTo reply: CommentReply?, to seed: Seed) async -> Bool {
         do {
-            let comment = try await model.backend.addComment(text, to: seed.id)
+            let comment = try await model.backend.addComment(text, to: seed.id, replyingTo: reply)
             comments.append(comment)
             player.update { $0.commentCount += 1 }
             return true

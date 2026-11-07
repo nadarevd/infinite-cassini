@@ -18,8 +18,23 @@ struct PlayerComposer: View, Equatable {
     var send: (String) async -> Bool
     /// The field's placeholder. A seed with a note asks for a reply to it.
     var prompt: String = "Add a comment"
+    /// A reply in progress to one comment (MEAD-002). Observed directly, so
+    /// it is left out of `==`.
+    var replying: CommentReplyDraft? = nil
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.target == rhs.target && lhs.prompt == rhs.prompt }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.target == rhs.target && lhs.prompt == rhs.prompt && lhs.replying === rhs.replying
+    }
+
+    /// The comment being answered, if a Reply was tapped.
+    private var answering: SeedComment? {
+        if case .comment(let parent) = replying?.target { return parent }
+        return nil
+    }
+
+    private var placeholder: String {
+        answering.map { "Reply to @\($0.authorHandle)" } ?? prompt
+    }
 
     @State private var draft = ""
     @State private var isSending = false
@@ -32,10 +47,39 @@ struct PlayerComposer: View, Equatable {
     private static let glyphSecondary = Color(red: 0x73 / 255, green: 0x73 / 255, blue: 0x73 / 255)
 
     var body: some View {
-        HStack(spacing: 10) {
-            field
-            sendButton
+        VStack(alignment: .leading, spacing: 8) {
+            if let answering {
+                replyChip(answering)
+            }
+            HStack(spacing: 10) {
+                field
+                sendButton
+            }
         }
+        .onChange(of: answering?.id) { _, id in
+            if id != nil { writing = true }
+        }
+    }
+
+    private func replyChip(_ parent: SeedComment) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "arrowshape.turn.up.left")
+                .accessibilityHidden(true)
+            Text("Replying to @\(parent.authorHandle)")
+                .lineLimit(1)
+            Button {
+                replying?.target = nil
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cancel reply")
+        }
+        .scaledFont(12, weight: .medium)
+        .foregroundStyle(.white.opacity(0.8))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .glassEffect(.regular, in: .capsule)
     }
 
     private var field: some View {
@@ -45,8 +89,8 @@ struct PlayerComposer: View, Equatable {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Self.glyph)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $draft,
-                      prompt: Text(prompt).foregroundStyle(Self.glyph),
+            TextField(placeholder, text: $draft,
+                      prompt: Text(placeholder).foregroundStyle(Self.glyph),
                       axis: .vertical)
                 .lineLimit(1...3)
                 .focused($writing)
@@ -98,13 +142,21 @@ struct PlayerComposer: View, Equatable {
         if await send(text) {
             draft = ""
             writing = false
+            replying?.target = nil
         }
     }
 }
 
+/// The reply the page's comment field is writing, shared between the thread's
+/// Reply buttons and the field.
+@MainActor @Observable
+final class CommentReplyDraft {
+    var target: CommentReply?
+}
+
 /// What the page's comment field and empty thread say. A planter's note leads
-/// the thread, so for anyone but the planter the field is a reply to it, which
-/// is what it already posts as: an ordinary comment the planter is notified of.
+/// the thread, so for anyone but the planter the field is a reply to it, and
+/// posts as one: the planter is notified as "replied to you" (058).
 enum SeedReplyPrompt {
     static let comment = "Add a comment"
     static let replyToNote = "Reply to the note"
@@ -112,6 +164,14 @@ enum SeedReplyPrompt {
     /// The planter commenting on their own seed is not replying to themselves.
     static func composer(seed: Seed, viewer: UUID?) -> String {
         hasNote(seed) && viewer != seed.planterID ? replyToNote : comment
+    }
+
+    /// What a comment from the field answers: the comment whose Reply was
+    /// tapped, else the note for anyone but the planter, else nothing.
+    static func reply(seed: Seed, viewer: UUID?, answering: CommentReply?) -> CommentReply? {
+        if let answering { return answering }
+        guard hasNote(seed), let planter = seed.planterID, viewer != planter else { return nil }
+        return .note(planter: planter)
     }
 
     static func hasNote(_ seed: Seed) -> Bool {

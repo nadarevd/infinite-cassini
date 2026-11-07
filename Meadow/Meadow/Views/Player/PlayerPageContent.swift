@@ -16,7 +16,8 @@ struct PlayerPageContent: View, Equatable {
     var openPlanter: () -> Void
     var toggleLike: () -> Void
     var collect: () async -> Void
-    var send: (String) async -> Bool
+    /// Posts a comment, and what it answers.
+    var send: (String, CommentReply?) async -> Bool
     /// Someone was muted or blocked from a comment; drop what they wrote.
     var hideAuthor: (UUID) -> Void
     /// The seed itself was reported or its planter blocked.
@@ -34,6 +35,7 @@ struct PlayerPageContent: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The page's height, for `PlayerPageMetrics`.
     @State private var height: CGFloat = 0
+    @State private var replying = CommentReplyDraft()
 
     private var metrics: PlayerPageMetrics {
         PlayerPageMetrics(height: height, isAccessibilitySize: typeSize.isAccessibilitySize)
@@ -42,12 +44,19 @@ struct PlayerPageContent: View, Equatable {
     var body: some View {
         PlayerSeedThread(seed: seed, header: song, planter: planter, comments: comments,
                          openPlanter: openPlanter, hideAuthor: hideAuthor,
-                         onScrollOffset: onScrollOffset)
+                         onScrollOffset: onScrollOffset,
+                         viewerID: model.me?.id,
+                         reply: { [replying] comment in replying.target = .comment(comment) })
             .equatable()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .overlay(alignment: .bottom) {
-                PlayerComposer(target: seed.id, send: send,
-                               prompt: SeedReplyPrompt.composer(seed: seed, viewer: model.me?.id))
+                PlayerComposer(target: seed.id,
+                               send: { [replying, seed, viewer = model.me?.id] text in
+                                   await send(text, SeedReplyPrompt.reply(seed: seed, viewer: viewer,
+                                                                          answering: replying.target))
+                               },
+                               prompt: SeedReplyPrompt.composer(seed: seed, viewer: model.me?.id),
+                               replying: replying)
                     .equatable()
                     .padding(.horizontal, 20)
                     .padding(.bottom, 17)

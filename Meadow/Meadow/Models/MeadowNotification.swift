@@ -49,6 +49,8 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
     enum Kind: Hashable, Codable, Sendable {
         case liked
         case commented
+        /// Someone answered your note or your comment (058).
+        case replied
         case reposted
         case followed
         case pickedUp
@@ -65,6 +67,7 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
             switch key {
             case "liked":       self = .liked
             case "commented":   self = .commented
+            case "replied":     self = .replied
             case "reposted":    self = .reposted
             case "followed":    self = .followed
             case "pickedUp":    self = .pickedUp
@@ -80,6 +83,7 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
             switch self {
             case .liked:            "liked"
             case .commented:        "commented"
+            case .replied:          "replied"
             case .reposted:         "reposted"
             case .followed:         "followed"
             case .pickedUp:         "pickedUp"
@@ -87,6 +91,9 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
             case .grew(let stage):  "grew.\(stage.rawValue)"
             }
         }
+
+        /// A comment is the news: read under its post, quoted in the row.
+        var isConversation: Bool { self == .commented || self == .replied }
 
         /// Whether this kind is made of people. Milestones are not, and a row
         /// that tries to show faces for one ends up showing an empty gap.
@@ -101,6 +108,7 @@ struct MeadowNotification: Identifiable, Hashable, Codable, Sendable {
             switch self {
             case .liked:     "heart.fill"
             case .commented: "bubble.left.fill"
+            case .replied:   "arrowshape.turn.up.left.fill"
             case .reposted:  "arrow.2.squarepath"
             case .followed:  "person.fill.badge.plus"
             case .pickedUp:  "basket.fill"
@@ -193,6 +201,7 @@ extension MeadowNotification {
         switch kind {
         case .liked:     return "liked \(name)"
         case .commented: return "commented on \(name)"
+        case .replied:   return "replied to you"
         case .reposted:  return "reposted \(name)"
         case .followed:  return "followed you"
         case .pickedUp:  return "picked up \(name)"

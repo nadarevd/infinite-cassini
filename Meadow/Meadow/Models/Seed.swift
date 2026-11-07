@@ -157,6 +157,20 @@ struct SeedComment: Identifiable, Codable, Hashable {
     /// Meadow+ and rank, as the server shows them (nil for free authors).
     var authorPlusBadge: PlusBadgeKind?
     var authorBadgeTier: RankTier?
+    /// Who this comment answers (058): a comment in the same thread, or the
+    /// note, which means the planter. Nil for a plain comment and on servers
+    /// before 058.
+    var replyToCommentID: UUID?
+    var replyToUserID: UUID?
+    /// Nil when that person is hidden from the viewer or gone.
+    var replyToHandle: String?
+}
+
+/// What a new comment answers (MEAD-002).
+enum CommentReply: Hashable {
+    /// The planter's note: the reply goes to the planter.
+    case note(planter: UUID)
+    case comment(SeedComment)
 }
 
 extension SeedComment {
@@ -178,7 +192,10 @@ extension SeedComment {
                   authorIsCurator: value(.authorIsCurator, false),
                   authorIsOfficial: value(.authorIsOfficial, false),
                   authorPlusBadge: value(.authorPlusBadge, nil),
-                  authorBadgeTier: value(.authorBadgeTier, nil))
+                  authorBadgeTier: value(.authorBadgeTier, nil),
+                  replyToCommentID: value(.replyToCommentID, nil),
+                  replyToUserID: value(.replyToUserID, nil),
+                  replyToHandle: value(.replyToHandle, nil))
     }
 }
 
