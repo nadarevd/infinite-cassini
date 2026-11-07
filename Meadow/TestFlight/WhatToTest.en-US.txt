@@ -1,11 +1,9 @@
-Meadow 1.1
+Meadow 1.2
 
 New
-- Walk playlist. Open your Garden, tap the walking person, and pick where you're headed (Home or any place). Meadow fills the time it takes to walk there with songs you've collected, then saves it to Apple Music.
-- Reply to a note. When a seed has a note, the comment box now says "Reply to the note", so you can answer the person who planted it.
+- Replies. Tap Reply under any comment to answer that person, and they'll get a notification. Replying to a seed's note now lets the planter know too, so you can actually hear back.
 
 Please try
-- Making a walk playlist home and saving it to Apple Music.
-- Replying to a seed's note.
+- Replying to someone's note, then replying back from the other side.
 
 Needs iOS 26.2 or later.
