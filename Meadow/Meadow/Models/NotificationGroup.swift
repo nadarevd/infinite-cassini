@@ -67,6 +67,8 @@ struct NotificationGroup: Identifiable, Hashable, Sendable {
         switch lead.kind {
         case .liked:     return "liked \(counted)"
         case .commented: return "commented on \(counted)"
+        // Counts replies, not posts, as the push does.
+        case .replied:   return "replied to you \(count) times"
         case .reposted:  return "reposted \(counted)"
         case .followed:  return "followed you"
         case .pickedUp:  return "picked up \(counted)"

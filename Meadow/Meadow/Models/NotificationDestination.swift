@@ -21,7 +21,7 @@ enum NotificationDestination: Equatable {
         case .post(let id, _):
             guard let post else { return .resolvePost(id) }
             // A comment is read under its post, wherever that post came from.
-            if notification.kind == .commented { return .post(post) }
+            if notification.kind.isConversation { return .post(post) }
             // A planting's post *is* the seed; the player is its page.
             switch post.payload {
             case .planted(let seed), .collected(let seed): return .seed(seed.id)

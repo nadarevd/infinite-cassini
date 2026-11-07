@@ -522,8 +522,8 @@ final class MockBackend: MeadowBackend {
         db.comments.filter { $0.seedID == seedID }.sorted { $0.createdAt < $1.createdAt }
     }
 
-    func addComment(_ text: String, to seedID: UUID) async throws -> SeedComment {
-        let comment = SeedComment(
+    func addComment(_ text: String, to seedID: UUID, replyingTo reply: CommentReply?) async throws -> SeedComment {
+        var comment = SeedComment(
             id: UUID(),
             seedID: seedID,
             authorID: db.me.id,
@@ -534,6 +534,16 @@ final class MockBackend: MeadowBackend {
             createdAt: Date(),
             authorIsCurator: db.me.isCurator,
             authorIsOfficial: db.me.isOfficial)
+        switch reply {
+        case .note(let planter):
+            comment.replyToUserID = planter
+            comment.replyToHandle = db.profiles.first { $0.id == planter }?.handle
+        case .comment(let parent):
+            comment.replyToCommentID = parent.id
+            comment.replyToUserID = parent.authorID
+            comment.replyToHandle = parent.authorHandle
+        case nil: break
+        }
         db.comments.append(comment)
         recountComments()
         save()

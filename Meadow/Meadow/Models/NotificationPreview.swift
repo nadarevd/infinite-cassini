@@ -55,7 +55,7 @@ struct NotificationPreview: Hashable {
                 preview.quote = excerpt
                 preview.quoteIsSpeech = true
             }
-            if notification.kind == .commented, let comment {
+            if notification.kind.isConversation, let comment {
                 // The comment is the news; the post is already named by the
                 // thumbnail and the noun.
                 preview.quote = comment.text
