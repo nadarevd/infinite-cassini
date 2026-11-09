@@ -17,6 +17,9 @@ struct SignupPermissionsView: View {
     @State private var requestingNotifications = false
     @State private var permissionError: String?
     @State private var refreshID = UUID()
+    /// Continue asked iOS for location; once it answers, the screen moves on
+    /// (App Review 5.1.1(iv): every way forward goes through the iOS prompt).
+    @State private var advanceAfterLocation = false
 
     private var locationGranted: Bool {
         model.location.authorizationStatus == .authorizedAlways
@@ -55,11 +58,11 @@ struct SignupPermissionsView: View {
             isBusy: requestingNotifications,
             errorMessage: permissionError,
             continueIdentifier: "signup.continue",
-            // Location stays skippable: Meadow is still a place to listen and
-            // plant without it, and a wall here loses the people most wary of
-            // sharing where they are.
+            // No way past the iOS prompt from here (App Review 5.1.1(iv)): the
+            // only skip is after iOS was asked and the answer was no, and it
+            // still goes through the notifications prompt.
             secondaryLabel: secondaryLabel,
-            onSecondary: onContinue,
+            onSecondary: { Task { await finish() } },
             onBack: onBack,
             onContinue: primaryAction
         ) {
@@ -84,13 +87,20 @@ struct SignupPermissionsView: View {
                     symbol: "bell.fill", title: "Notifications", isOptional: true,
                     reason: notificationReason, reasonIsAlert: false,
                     isOn: notificationsOn,
-                    actionLabel: notificationActionLabel,
-                    action: { Task { await requestNotifications() } },
+                    // Asked by Continue, right after location.
+                    actionLabel: nil, action: {},
                     identifier: "signup.notifications")
             }
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await refreshPermissions() }
+        }
+        .onChange(of: model.location.authorizationStatus) { _, status in
+            guard advanceAfterLocation, status != .notDetermined else { return }
+            advanceAfterLocation = false
+            // Said no: stay, so the screen can offer Settings or going on
+            // without it. Said yes: straight on to notifications.
+            if locationState == .granted { Task { await finish() } }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: locationGranted)
         .sensoryFeedback(.success, trigger: locationGranted) { _, granted in granted }
@@ -101,7 +111,7 @@ struct SignupPermissionsView: View {
 
     private var primaryLabel: String {
         switch locationState {
-        case .notAsked: return "Allow location"
+        case .notAsked: return OnboardingStep.permissions.continueLabel
         case .granted:  return OnboardingStep.permissions.continueLabel
         case .denied:   return model.location.authorizationStatus == .restricted
             ? OnboardingStep.permissions.continueLabel : "Open Settings"
@@ -110,7 +120,7 @@ struct SignupPermissionsView: View {
 
     private var secondaryLabel: String? {
         switch locationState {
-        case .notAsked: return "Not now"
+        case .notAsked: return nil
         case .granted:  return nil
         case .denied:   return model.location.authorizationStatus == .restricted
             ? nil : "Continue without location"
@@ -119,10 +129,12 @@ struct SignupPermissionsView: View {
 
     private func primaryAction() {
         switch locationState {
-        case .notAsked: locationAction()
-        case .granted:  onContinue()
+        case .notAsked:
+            advanceAfterLocation = true
+            model.location.requestPermission()
+        case .granted:  Task { await finish() }
         case .denied:
-            if model.location.authorizationStatus == .restricted { onContinue() } else { openSettings() }
+            if model.location.authorizationStatus == .restricted { Task { await finish() } } else { openSettings() }
         }
     }
 
@@ -167,18 +179,6 @@ struct SignupPermissionsView: View {
                     .foregroundStyle(reasonIsAlert ? Meadow.statusError : Meadow.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                // iOS only offers "Always" once when-in-use is granted, so the
-                // upgrade is a second, later ask. It is a link in the reason
-                // rather than a button: location is already working, this is
-                // a refinement of it.
-                if title == "Location", model.location.authorizationStatus == .authorizedWhenInUse {
-                    Button("Allow while closed") { model.location.requestAlwaysPermission() }
-                        .font(.subheadline.weight(.semibold))
-                        .multilineTextAlignment(.leading)
-                        .foregroundStyle(Meadow.accent)
-                        .frame(minHeight: 32)
-                        .accessibilityIdentifier("signup.location.always")
-                }
             }
 
             Spacer(minLength: Meadow.Space.s)
@@ -209,29 +209,10 @@ struct SignupPermissionsView: View {
         }
     }
 
-    /// Nil until the device has said where notifications stand, so the row
-    /// never offers to ask for something already decided.
-    private var notificationActionLabel: String? {
-        guard let notificationStatus else { return nil }
-        return notificationStatus == .denied ? "Settings" : "Allow"
-    }
-
     private var notificationReason: String {
         if notificationStatus == .denied { return "Off. Turn it on in Settings." }
         if notificationsOn, notificationStatus == .provisional { return "Delivered quietly." }
         return "When you pass a seed."
-    }
-
-    private func locationAction() {
-        if model.location.authorizationStatus == .denied || !locationServicesAvailable {
-            openSettings()
-        } else if model.location.authorizationStatus == .authorizedWhenInUse {
-            // iOS only offers "Always" once when-in-use is granted, so the
-            // second tap escalates rather than asking again for what it has.
-            model.location.requestAlwaysPermission()
-        } else {
-            model.location.requestPermission()
-        }
     }
 
     private func openSettings() {
@@ -253,6 +234,14 @@ struct SignupPermissionsView: View {
         // Merely visiting this screen must not opt someone into notifications.
         if !notificationsGranted { model.settings.notificationsEnabled = false }
         locationServicesAvailable = servicesAvailable
+    }
+
+    /// Every way off the screen: the notifications prompt if iOS has not
+    /// asked yet, then on. Saying no there is fine.
+    @MainActor
+    private func finish() async {
+        if notificationStatus == .notDetermined { await requestNotifications() }
+        onContinue()
     }
 
     @MainActor
