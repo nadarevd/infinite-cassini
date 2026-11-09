@@ -1,9 +1,6 @@
-Meadow 1.2
+Meadow 1.2.1
 
-New
-- Replies. Tap Reply under any comment to answer that person, and they'll get a notification. Replying to a seed's note now lets the planter know too, so you can actually hear back.
-
-Please try
-- Replying to someone's note, then replying back from the other side.
+Fixed
+- Sign-up asks for location and notifications with one Continue button, straight to the iOS prompts. You can still say no there and use Meadow.
 
 Needs iOS 26.2 or later.
