@@ -41,9 +41,6 @@ struct ExploreMapView: View {
     /// Ground metres per screen point, for sizing the cluster radius.
     @State private var metersPerPoint: Double = 1
     @State private var mapHeight: Double = 1
-    /// When the Apple Music explainer shows. A "Not now" earns one more look
-    /// a few days later; Settings → Music provider can change it any time.
-    @State private var appleMusicPrompt = AppleMusicPrompt.load()
     @State private var mapWidth: Double = 1
     /// The heading the compass needle reads, live during a rotation.
     @State private var liveCamera = MapLiveCamera()
@@ -415,54 +412,11 @@ struct ExploreMapView: View {
                 dropsRemainingPill(remaining)
             }
 
-            if appleMusicPrompt.isShown(featureOn: model.appleMusicInPlayerShown != .off) {
-                appleMusicExplainer
-            }
+            // No Apple Music explainer card: a message before a permission
+            // prompt that can be dismissed is what App Review 5.1.1(iv)
+            // rejects. Settings → Apple Music turns it on, straight to iOS.
         }
         .padding(.horizontal, 16)
-    }
-
-    /// The one-time offer to show the Music app in the player. Up here with the
-    /// rest of the map's chrome, since the player owns the bottom of the screen.
-    private var appleMusicExplainer: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "music.note")
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Listening in Apple Music?")
-                    .font(.subheadline.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Meadow can show the song in its player and let you plant it right here. You can change this in Settings.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Show What I'm Playing") {
-                    appleMusicPrompt.accept()
-                    appleMusicPrompt.save()
-                    Task { await model.setShowsAppleMusic(true) }
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.small)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Not now", systemImage: "xmark") {
-                appleMusicPrompt.dismiss()
-                appleMusicPrompt.save()
-                model.analytics.log(.appleMusicResult, ["choice": .string("not_now")])
-            }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                // The glyph is 13pt; the target is padded to the 44pt minimum
-                // without moving it. Taps on the drawn X kept missing.
-                .contentShape(.rect.inset(by: -16))
-        }
-        .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
-        // Over the map, not in a scroll view: past this size the card would
-        // cover the whole screen and its button would truncate.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// Everything that changes how the map *looks*, in one menu.

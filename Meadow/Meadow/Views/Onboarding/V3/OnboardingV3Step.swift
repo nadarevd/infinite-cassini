@@ -68,7 +68,7 @@ enum OnboardingV3Step: Int, CaseIterable, Comparable, Identifiable {
         case .song: "Use this song"
         case .plant: "Use my location"
         case .account: "Create account"
-        case .notifications: "Allow notifications"
+        case .notifications: "Continue"
         case .land: "Start wandering"
         }
     }

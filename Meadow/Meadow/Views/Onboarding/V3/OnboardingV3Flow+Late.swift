@@ -59,19 +59,13 @@ extension OnboardingV3Flow {
                 Task { await createAccount() }
             }
         case .notifications:
-            VStack(spacing: Meadow.Space.xs) {
-                OnboardingV3CTA(title: step.callToAction) {
-                    Task {
-                        await session.allowNotifications(model, exampleTrack: demo.chosenTrack?.title)
-                        machine.advance()
-                    }
-                }
-                Button("Not now") {
-                    model.analytics.log(.notificationsResult, ["choice": .string("not_now"),
-                                                               "surface": .string("onboarding_v3")])
+            // One way on, through the iOS prompt; saying no there is fine
+            // (App Review 5.1.1(iv): no Not now in front of a permission).
+            OnboardingV3CTA(title: step.callToAction) {
+                Task {
+                    await session.allowNotifications(model, exampleTrack: demo.chosenTrack?.title)
                     machine.advance()
                 }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Meadow.link).frame(height: 40)
             }
         case .land:
             OnboardingV3CTA(title: step.callToAction) { finish() }
