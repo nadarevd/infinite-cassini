@@ -277,6 +277,27 @@ struct OnboardingFlow: View {
         // Both credentials in one form: AutoFill and the Keychain save
         // prompt only work when they can see the pair together.
         VStack(alignment: .leading, spacing: Meadow.Space.l) {
+            // The tour ends here, so this is the only door for somebody who
+            // took it: Apple must be on offer, as it is on the hero (TestFlight
+            // feedback, 2026-11-06). It skips the checkboxes below, so the
+            // agreement is stated where the tap happens.
+            if AppConfig.appleSignInEnabled {
+                VStack(spacing: Meadow.Space.s) {
+                    AppleSignInButton(onFinished: { finishAppleSignIn() }, adaptsToScheme: true)
+                        .accessibilityIdentifier("signup.apple")
+                    Text(TermsAgreement.text(prefix: "By continuing, you agree to the"))
+                        .font(.caption)
+                        .foregroundStyle(Meadow.inkSecondary)
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: Meadow.Space.s) {
+                        Rectangle().fill(Meadow.inkSecondary.opacity(0.3)).frame(height: 1)
+                        Text("or with email").font(.footnote).foregroundStyle(Meadow.inkSecondary)
+                            .fixedSize()
+                        Rectangle().fill(Meadow.inkSecondary.opacity(0.3)).frame(height: 1)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
             VStack(alignment: .leading, spacing: Meadow.Space.m) {
             MeadowField(label: "Email", helper: emailHelper.text, status: emailHelper.status,
                         accessory: emailAccessory, hasText: !email.isEmpty,

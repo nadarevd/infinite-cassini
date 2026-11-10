@@ -1002,6 +1002,9 @@ final class AppModel {
             nearbyFailures = 0
             nearbyRetry?.cancel()
             nearbyRetry = nil
+        } catch BackendError.signedOut {
+            // Nobody to fetch for: no toast, and nothing to retry until sign-in.
+            return
         } catch {
             guard NearbyRefetch.isCurrent(fetch: fetch, latestStarted: nearbyFetchCount) else { return }
             // Seeds from the last place that answered are not near you now.
@@ -1346,6 +1349,7 @@ final class AppModel {
             // Pulling to refresh supersedes the request already in flight.
             // That is the feature working, not an error worth a toast.
         } catch let error as URLError where error.code == .cancelled {
+        } catch BackendError.signedOut {
         } catch {
             toasts.error(error.localizedDescription)
         }

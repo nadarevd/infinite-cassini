@@ -60,6 +60,14 @@ final class PostgRESTBackend: MeadowBackend {
 
     // MARK: - HTTP plumbing
 
+    /// RPCs the server grants to `authenticated` only (checked against
+    /// production's grants, 2026-11-10). The ones the 6-10 Nov logs showed
+    /// refused as `anon`.
+    nonisolated static let signedInOnly: Set<String> = [
+        "rpc/nearby_seeds_v3", "rpc/garden_planted", "rpc/record_walk", "rpc/quest_board",
+        "rpc/my_progress", "rpc/planting_allowance", "rpc/my_nameplates",
+    ]
+
     /// Cookie-free, for the same reason `BetterAuthClient` is: the data API
     /// shares a parent domain with the auth service, so a session cookie set by
     /// one would be replayed by the other. Authentication here is the JWT in the
@@ -107,6 +115,11 @@ final class PostgRESTBackend: MeadowBackend {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+
+        // Account-only functions are granted to `authenticated` alone; asked
+        // for signed out (a location fix after the session ended, a load that
+        // outran sign-in) they can only fail, as a toast. Not sent at all.
+        if !auth.isSignedIn, Self.signedInOnly.contains(path) { throw BackendError.signedOut }
 
         let positionUse = PositionBudget.Use(path: path)
         if let positionUse, !positionBudget.take(positionUse) { throw PositionBudget.refusal }

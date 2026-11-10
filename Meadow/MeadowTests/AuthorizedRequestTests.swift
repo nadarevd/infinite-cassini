@@ -103,6 +103,36 @@ final class AuthorizedRequestTests: XCTestCase {
         XCTAssertTrue(StubProtocol.seen.isEmpty)
     }
 
+    /// TestFlight, 2026-11-06: "You don't have permission to do that" on first
+    /// open. Signed out, account-only RPCs went out as `anon` (49 refusals on
+    /// 9 Nov alone). They must not leave the phone.
+    func testSignedOutAccountOnlyCallsNeverReachTheNetwork() async throws {
+        let auth = FakeAuth()
+        auth.userID = nil
+        StubProtocol.reset(Array(repeating: (200, "[]"), count: 10))
+        let backend = try PostgRESTBackend(auth: auth, network: StubProtocol.session)
+        for path in PostgRESTBackend.signedInOnly.sorted() {
+            do {
+                _ = try await backend.request(path, method: "POST", body: Data("{}".utf8))
+                XCTFail("\(path) went out signed out")
+            } catch BackendError.signedOut {
+            } catch {
+                XCTFail("\(path): \(error)")
+            }
+        }
+        XCTAssertTrue(StubProtocol.seen.isEmpty)
+    }
+
+    func testSignedOutPublicReadsStillGoOut() async throws {
+        let auth = FakeAuth()
+        auth.userID = nil
+        StubProtocol.reset([(200, "[]")])
+        let backend = try PostgRESTBackend(auth: auth, network: StubProtocol.session)
+        _ = try await backend.request("rpc/social_quests", method: "POST", body: Data("{}".utf8))
+        XCTAssertEqual(StubProtocol.seen.count, 1)
+        XCTAssertNil(StubProtocol.seen.first?.value(forHTTPHeaderField: "Authorization"))
+    }
+
     func testTheBackendHoldsBackPositionCallsPastItsBudget() async throws {
         StubProtocol.reset(Array(repeating: (200, "[]"), count: 40))
         let backend = try PostgRESTBackend(auth: FakeAuth(), network: StubProtocol.session)

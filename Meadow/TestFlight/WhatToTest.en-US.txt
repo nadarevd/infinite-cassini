@@ -1,6 +1,7 @@
-Meadow 1.2.1
+Meadow 1.2.2
 
 Fixed
-- Sign-up asks for location and notifications with one Continue button, straight to the iOS prompts. You can still say no there and use Meadow.
+- Taking the tour no longer hides Continue with Apple. You can sign up with Apple right after the tour.
+- No more "You don't have permission to do that" message when you open Meadow.
 
 Needs iOS 26.2 or later.

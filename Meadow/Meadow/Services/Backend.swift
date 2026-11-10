@@ -291,9 +291,14 @@ enum BackendError: LocalizedError {
     /// meant `collect` could never match on it — the string it was testing for
     /// had already been replaced by the friendly wording.
     case constraint(code: String, message: String)
+    /// An account-only request asked for while nobody is signed in. Raised
+    /// before the request goes out: sent, it would run as `anon` and come back
+    /// "permission denied" (the TestFlight toast of 2026-11-06). Never shown.
+    case signedOut
 
     var errorDescription: String? {
         switch self {
+        case .signedOut:                   return "Sign in to see this."
         case .notFound:                    return "That item no longer exists."
         case .notConfigured(let what):     return what
         case .network(let detail):         return detail
