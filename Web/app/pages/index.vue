@@ -6,7 +6,7 @@ import { CTA_URL } from '~/utils/appStore'
 import { HERO_SKY_PICK_SCRIPT } from '~/data/heroSkies'
 import { Check, Copy } from '@lucide/vue'
 import { logBetaEvent, readBetaAttribution, type BetaAttribution } from '~/utils/betaAttribution'
-useMeadowSeo({ title: 'Meadow — Songs left in real places', description: 'Meadow is an iOS app for leaving songs in real places. Seeds show up as mysteries within 500 m; walk within 50 m to hear one and keep it.' })
+useMeadowSeo({ title: 'Meadow', description: 'Meadow is an iOS app for leaving songs in real places. Seeds show up as mysteries within 500 m; walk within 50 m to hear one and keep it.' })
 // Pick the hero sky before first paint (see app/data/heroSkies.ts).
 useHead({ script: [{ key: 'hero-sky', innerHTML: HERO_SKY_PICK_SCRIPT, tagPosition: 'head', tagPriority: 'critical' }] })
 

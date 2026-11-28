@@ -16,19 +16,19 @@ useMeadowSeo({
  * beta promise. Everything below only answers questions, in one column, so
  * the page has a single next step and no second set of numbers that could
  * drift from the sheet's. Meadow+ goes on sale through the App Store at
- * paid launch on 4 November 2026; the TestFlight beta sells nothing.
+ * paid launch; the TestFlight beta sells nothing.
  * Every line must match docs/marketing/facts.md and Meadow/docs/PRICING.md.
  */
 const questions = [
   {
     question: "What does Meadow cost?",
     answer:
-      "Meadow is free to download and use. Meadow+ is an optional auto-renewing subscription, sold by Apple on the App Store from 4 November 2026. The TestFlight beta is free.",
+      "Meadow is free to download and use. Meadow+ is an optional auto-renewing subscription, sold by Apple on the App Store once Meadow launches there. The TestFlight beta is free.",
   },
   {
     question: "What do I get for joining during the beta?",
     answer:
-      "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it. The account you create before paid launch on 4 November 2026 is the one that qualifies.",
+      "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it. The account you create before paid launch is the one that qualifies.",
   },
   {
     question: "What else comes with Meadow+?",
@@ -53,7 +53,7 @@ const questions = [
   {
     question: "What will Meadow+ cost?",
     answer:
-      "Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. It is sold by Apple, renews automatically until you cancel, and goes on sale on 4 November 2026. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
+      "Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. It is sold by Apple, renews automatically until you cancel, and goes on sale when Meadow launches on the App Store. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
   },
 ];
 </script>
@@ -84,7 +84,7 @@ const questions = [
         <NuxtLink class="button button-ghost" to="/demo">Try the demo <ArrowRight :size="16" /></NuxtLink>
       </div>
       <p class="answers-fine">
-        On the App Store from 4 November 2026; join the TestFlight beta today. Prices are in US dollars.
+        Coming soon to the App Store; join the TestFlight beta today. Prices are in US dollars.
         Meadow+ renews automatically until you cancel in your Apple Account settings.
       </p>
     </section>

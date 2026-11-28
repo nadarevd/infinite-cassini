@@ -65,7 +65,7 @@ const sections: LegalSection[] = [
         <p>
           Meadow is free to use, and Meadow+ is an optional auto-renewing
           subscription sold by Apple. Meadow is a public beta on TestFlight
-          now and on the App Store from 4 November 2026. It may change over
+          now and coming soon to the App Store. It may change over
           time.
         </p>
         <p>
@@ -100,7 +100,7 @@ const sections: LegalSection[] = [
     <template #beta>
       <p>
         Meadow is available as a public beta through Apple's TestFlight now,
-        and on the App Store from 4 November 2026. Beta builds are
+        and coming soon to the App Store. Beta builds are
         unfinished. Features may change, stop working or be removed, data may
         be lost, and the service may be unavailable at times.
       </p>
@@ -149,7 +149,7 @@ const sections: LegalSection[] = [
         Meadow+ is an optional subscription, sold and billed by Apple through
         the App Store under Apple's terms. It costs $4.99 a month, or $35.99 a
         year with a one-week free trial, and goes on sale at paid launch on
-        4 November 2026. It renews automatically until you cancel, which you
+        the App Store. It renews automatically until you cancel, which you
         can do at least 24 hours before it renews in Settings, Apple Account,
         Subscriptions.
       </p>

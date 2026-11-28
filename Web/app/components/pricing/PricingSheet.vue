@@ -73,7 +73,7 @@ const selected = ref<"yearly" | "monthly">("yearly");
       <AppStoreLink class="join">Join the beta and get Meadow+</AppStoreLink>
 
       <p class="promise">
-        Meadow+ is sold by Apple in the app from 4 November 2026 and renews
+        Meadow+ is sold by Apple in the app once Meadow is on the App Store, and renews
         automatically until you cancel. Everyone who joins before paid launch
         keeps Meadow+ for as long as Meadow offers it.
       </p>

@@ -92,7 +92,7 @@ const sections: LegalSection[] = [
       </p>
       <p>
         Meadow is available as a public beta through Apple's TestFlight now,
-        and on the App Store from 4 November 2026. You can contact us about this policy or your information
+        and coming soon to the App Store. You can contact us about this policy or your information
         at <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a>.
       </p>
     </template>

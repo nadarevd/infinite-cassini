@@ -34,7 +34,7 @@ export const HOME_FAQ: FAQItem[] = [
   {
     question: "When can I get Meadow?",
     answer:
-      "On the App Store from 4 November 2026. Until then, join the public beta on TestFlight: install Apple's free TestFlight app on an iPhone with iOS 26.2 or later, then open the Meadow invite link from this site. Android is not currently planned.",
+      "Coming soon to the App Store. Until then, join the public beta on TestFlight: install Apple's free TestFlight app on an iPhone with iOS 26.2 or later, then open the Meadow invite link from this site. Android is not currently planned.",
   },
 ];
 

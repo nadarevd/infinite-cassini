@@ -5,7 +5,7 @@ useMeadowSeo({ title: 'Join the beta — Meadow', description: 'Meadow is in pub
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">Public beta on TestFlight</p><h1>Join the Meadow beta</h1><p class="page-description">Meadow is on the App Store from 4 November 2026. Anyone with an iPhone can try it today through Apple's TestFlight.</p></header>
+    <header class="page-intro"><p class="eyebrow">Public beta on TestFlight</p><h1>Join the Meadow beta</h1><p class="page-description">Meadow is coming soon to the App Store. Anyone with an iPhone can try it today through Apple's TestFlight.</p></header>
     <ol class="beta-steps body-copy">
       <li>On your iPhone, install <a class="text-link" href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener noreferrer">TestFlight</a> from the App Store. It is free and made by Apple.</li>
       <li>Open the Meadow invite below on the same iPhone and tap Accept, then Install.</li>
