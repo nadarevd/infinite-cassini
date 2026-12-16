@@ -461,6 +461,21 @@ input:focus-visible {
   color: #fff;
 }
 
+/* The drawer is a white sheet wherever the header sits, so its content keeps
+   the normal ink even while the pill above it is in its over-sky white. */
+.header-shell .mobile-navigation .nav-link:not(.router-link-exact-active) {
+  color: var(--foreground);
+  text-shadow: none !important;
+}
+.header-shell .mobile-navigation .nav-link:not(.router-link-exact-active):hover {
+  color: var(--primary);
+}
+.header-shell .mobile-navigation .discord-icon {
+  background: #fff;
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
 /* Reduce Transparency: a plain white pill, no glass. */
 .solid-header .navigation {
   background: #fff;
