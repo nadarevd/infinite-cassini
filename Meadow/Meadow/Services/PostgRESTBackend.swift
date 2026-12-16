@@ -66,7 +66,7 @@ final class PostgRESTBackend: MeadowBackend {
     nonisolated static let signedInOnly: Set<String> = [
         "rpc/nearby_seeds_v3", "rpc/garden_planted", "rpc/record_walk", "rpc/quest_board",
         "rpc/my_progress", "rpc/planting_allowance", "rpc/my_nameplates",
-        "rpc/record_views", "rpc/post_view_counts", "rpc/set_post_quote",
+        "rpc/record_views", "rpc/post_view_counts", "rpc/set_post_quote", "rpc/post_reactors",
     ]
 
     /// Cookie-free, for the same reason `BetterAuthClient` is: the data API
@@ -1294,6 +1294,32 @@ final class PostgRESTBackend: MeadowBackend {
     /// same row rather than two that drift apart.
     func setLiked(_ liked: Bool, activityID: UUID) async throws {
         try await setReaction("activity_likes", on: activityID, present: liked)
+    }
+
+    func reactors(of postID: UUID, kind: PostReaction, before: Date?, limit: Int) async throws -> [PostReactor] {
+        struct Row: Decodable {
+            var id: UUID
+            var handle: String
+            var display_name: String
+            var avatar_url: String?
+            var is_premium: Bool?
+            var is_curator: Bool?
+            var is_official: Bool?
+            var reacted_at: Date
+        }
+        var params: [String: Any] = [
+            "p_post": postID.uuidString, "p_kind": kind.rawValue, "p_limit": min(limit, 50),
+        ]
+        if let before { params["p_before"] = Self.cursorString(before) }
+        let rows: [Row] = try await rpc("post_reactors", params: params)
+        return rows.map {
+            PostReactor(actor: ActivityActor(id: $0.id, displayName: $0.display_name, handle: $0.handle,
+                                             avatarURL: $0.avatar_url.flatMap(URL.init(string:)),
+                                             isPremium: $0.is_premium ?? false,
+                                             isCurator: $0.is_curator ?? false,
+                                             isOfficial: $0.is_official ?? false),
+                        at: $0.reacted_at)
+        }
     }
 
     private struct QuoteRow: Decodable {

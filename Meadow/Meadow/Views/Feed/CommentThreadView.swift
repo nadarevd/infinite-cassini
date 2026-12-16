@@ -154,18 +154,6 @@ struct PostCommentRow: View {
                     .accessibilityValue(likes == 1 ? "1 like" : "\(likes) likes")
                     .accessibilityAddTraits(comment.isLikedByMe ? [.isSelected, .isButton] : .isButton)
             }
-            if let views = comment.viewCount {
-                HStack(spacing: 6) {
-                    Image(systemName: "eye").font(.system(size: 17))
-                    if views > 0 {
-                        Text(views.compactCount).font(.footnote).monospacedDigit()
-                    }
-                }
-                .foregroundStyle(.secondary)
-                .frame(width: 92, height: 40, alignment: .leading)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(views == 1 ? "1 view" : "\(views) views")
-            }
             Spacer(minLength: 0)
         }
         .padding(.top, 2)

@@ -21,6 +21,8 @@ struct PostDetailView: View {
     }
     /// A reply opened on its own page.
     @State private var openComment: SeedComment?
+    /// The list of people behind the Likes or Reposts count.
+    @State private var openReactors: PostReaction?
     /// The quoted post, opened from its card.
     @State private var openQuoted: Activity?
     /// The thread failed to load. Replying stays off until it loads, so a
@@ -73,6 +75,9 @@ struct PostDetailView: View {
         .safeAreaInset(edge: .bottom) { composer }
         .navigationDestination(item: $openProfile) { id in
             PublicProfileView(userID: id)
+        }
+        .navigationDestination(item: $openReactors) { kind in
+            PostReactorsView(postID: live.id, kind: kind)
         }
         .navigationDestination(item: $openQuoted) { post in
             PostDetailView(activity: post)
@@ -209,8 +214,13 @@ struct PostDetailView: View {
 
     private var counts: some View {
         HStack(spacing: 18) {
-            count(live.counts.reposts, "Reposts")
-            count(live.counts.likes, "Likes")
+            // A count with people behind it opens the list of them.
+            Button { openReactors = .reposts } label: { count(live.counts.reposts, "Reposts") }
+                .buttonStyle(.plain)
+                .disabled(live.counts.reposts == 0)
+            Button { openReactors = .likes } label: { count(live.counts.likes, "Likes") }
+                .buttonStyle(.plain)
+                .disabled(live.counts.likes == 0)
             count(comments.count, "Replies")
             if let views = model.views.posts[live.id] {
                 HStack(spacing: 4) {
@@ -227,6 +237,8 @@ struct PostDetailView: View {
             Text("\(value)").font(.subheadline.weight(.semibold)).monospacedDigit()
             Text(label).font(.subheadline).foregroundStyle(.secondary)
         }
+        .frame(minHeight: 36)
+        .contentShape(.rect)
     }
 
     private var actions: some View {

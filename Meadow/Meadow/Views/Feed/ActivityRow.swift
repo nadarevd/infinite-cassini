@@ -289,18 +289,6 @@ struct ActivityRow: View {
                    isOn: activity.isLikedByMe, tint: .pink,
                    label: "Like", action: onLike)
             Spacer(minLength: 8)
-            if let views = model.views.posts[activity.id] {
-                HStack(spacing: 6) {
-                    Image(systemName: "eye").font(.system(size: 16, weight: .regular))
-                    if views > 0 {
-                        Text(views.compactCount).font(.footnote).monospacedDigit()
-                    }
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(views == 1 ? "1 view" : "\(views) views")
-                Spacer(minLength: 8)
-            }
             ShareLink(item: activity.shareText) {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 16, weight: .regular))

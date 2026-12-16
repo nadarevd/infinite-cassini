@@ -70,6 +70,9 @@ protocol MeadowBackend: AnyObject {
     func setLiked(_ liked: Bool, commentID: UUID) async throws
     /// Reports posts and comments that were shown on screen (061).
     func recordViews(posts: [UUID], comments: [UUID]) async throws
+    /// The people who liked or reposted a post, newest first (063). `before`
+    /// is the last row's time, for the next page.
+    func reactors(of postID: UUID, kind: PostReaction, before: Date?, limit: Int) async throws -> [PostReactor]
     /// Makes a post the caller has just written a quote of another (062).
     func setQuote(postID: UUID, quotedID: UUID) async throws
     /// What each of these posts quotes. A post that quotes nothing is absent.

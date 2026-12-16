@@ -496,6 +496,8 @@ final class MockBackend: MeadowBackend {
         applyLike(liked, to: activityID)
     }
 
+    func reactors(of postID: UUID, kind: PostReaction, before: Date?, limit: Int) async throws -> [PostReactor] { [] }
+
     /// Quotes live for the session in the demo world.
     private var demoQuotes: [UUID: UUID] = [:]
 
