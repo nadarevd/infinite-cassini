@@ -14,6 +14,8 @@ final class AppModel {
     let location = LocationService()
     let player = PreviewPlayer()
     let toasts = ToastCenter()
+    /// View counts on posts and replies, and reporting what was seen.
+    let views = ViewCounts()
     /// The map markers' enter, leave, plant and collect beats.
     let markerBeats = MarkerBeats()
     /// The Apple Music playlist collected songs go to. See `AppModel+MyMeadow`.
@@ -56,6 +58,8 @@ final class AppModel {
     /// Set by a screen that invites a post (the empty Feed); the root view
     /// opens the composer and clears it.
     var composeRequested = false
+    /// A post to quote: opens the composer with it inside.
+    var quoteRequested: Activity?
 
     /// Things that have happened to you. Owned here rather than by the inbox
     /// screen, because the unread badge outlives that screen — a count that
@@ -1530,6 +1534,7 @@ final class AppModel {
     func forgetAccount() {
         // The next account on this phone must be given the token again.
         pushTokenUploaded = nil
+        views.reset()
         // Before anything else logs: an event credited to an account that is
         // no longer signed in is refused by the server.
         analytics.userID = nil

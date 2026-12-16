@@ -21,6 +21,8 @@ struct PostDetailView: View {
     }
     /// A reply opened on its own page.
     @State private var openComment: SeedComment?
+    /// The quoted post, opened from its card.
+    @State private var openQuoted: Activity?
     /// The thread failed to load. Replying stays off until it loads, so a
     /// reply never lands alone in a thread that only looked empty.
     @State private var commentsFailed = false
@@ -45,6 +47,12 @@ struct PostDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 author
                 payload
+                if let quoted = model.views.quotes[live.id] {
+                    QuoteCard(quoted: quoted)
+                        .onTapGesture {
+                            if case .post(let post) = quoted { openQuoted = post }
+                        }
+                }
                 timestamp
                 Divider()
                 counts
@@ -66,12 +74,18 @@ struct PostDetailView: View {
         .navigationDestination(item: $openProfile) { id in
             PublicProfileView(userID: id)
         }
+        .navigationDestination(item: $openQuoted) { post in
+            PostDetailView(activity: post)
+        }
         .navigationDestination(item: $openComment) { comment in
             CommentThreadView(thread: thread, post: live, focusID: comment.id) { text, target in
                 await post(text, replyingTo: target)
             }
         }
                 .task {
+            // Opening a post is a view of it.
+            model.views.want(live.id, in: model)
+            model.views.saw(post: live.id, by: live.actor.id, in: model)
             await loadComments()
         }
         .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
@@ -99,6 +113,7 @@ struct PostDetailView: View {
     private var author: some View {
         HStack(spacing: 4) {
             authorButton
+            Spacer(minLength: 0)
             ModerationMenu(subject: live.reportSubject, author: live.actor, post: live,
                            onHidden: { dismiss() })
         }
@@ -120,7 +135,6 @@ struct PostDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
             }
             .contentShape(.rect)
         }
@@ -198,6 +212,12 @@ struct PostDetailView: View {
             count(live.counts.reposts, "Reposts")
             count(live.counts.likes, "Likes")
             count(comments.count, "Replies")
+            if let views = model.views.posts[live.id] {
+                HStack(spacing: 4) {
+                    Text(views.compactCount).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text("Views").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
             Spacer(minLength: 0)
         }
     }
@@ -213,8 +233,22 @@ struct PostDetailView: View {
         HStack(spacing: 0) {
             action(symbol: "bubble.right", isOn: false, tint: .secondary,
                    label: "Reply") { writing = true }
-            action(symbol: "arrow.2.squarepath", isOn: live.isRepostedByMe,
-                   tint: Meadow.accent, label: "Repost") { react(repost: true) }
+            Menu {
+                Button(live.isRepostedByMe ? "Undo repost" : "Repost",
+                       systemImage: "arrow.2.squarepath") { react(repost: true) }
+                if model.views.canQuote {
+                    Button("Quote", systemImage: "quote.bubble") { model.quoteRequested = live }
+                }
+            } label: {
+                Image(systemName: "arrow.2.squarepath")
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(live.isRepostedByMe ? Meadow.accent : .secondary)
+                    .frame(width: 72, height: 40, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Repost")
+            .accessibilityAddTraits(live.isRepostedByMe ? [.isSelected, .isButton] : .isButton)
             action(symbol: live.isLikedByMe ? "heart.fill" : "heart",
                    isOn: live.isLikedByMe, tint: .pink, label: "Like") { react(repost: false) }
             Spacer(minLength: 0)
@@ -260,12 +294,14 @@ struct PostDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
         } else {
-            VStack(alignment: .leading, spacing: 16) {
-                // Replies to the post only. What answers a reply is on that
-                // reply's own page, one tap in, with its count on the bubble.
-                ForEach(thread.topLevel) { comment in
+            // Replies to the post only. What answers a reply is on that
+            // reply's own page, one tap in, with its count on the bubble.
+            PostCommentList(comments: thread.topLevel, thread: thread,
+                            onOpen: { openComment = $0 }) { comment, continues, chained in
                     PostCommentRow(comment: comment, replyCount: thread.replyCount(comment.id),
+                                   continues: continues, compact: chained,
                                    onOpen: { openComment = comment },
+                                   onProfile: { openProfile = comment.authorID },
                                    onReply: {
                                        replyingTo = comment
                                        writing = true
@@ -278,8 +314,9 @@ struct PostDetailView: View {
                                        if replyingTo?.authorID == comment.authorID { replyingTo = nil }
                                        comments.removeAll { $0.authorID == comment.authorID }
                                    })
-                }
             }
+            // The rule above the list already closes the post's actions.
+            .padding(.top, -14)
         }
     }
 

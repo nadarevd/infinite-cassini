@@ -18,7 +18,10 @@ struct MeadowApp: App {
                 .onChange(of: scenePhase) { _, new in
                     // Back from the background only (it passes through
                     // inactive on the way): launch is `start()`'s job.
-                    if new == .background { wasInBackground = true }
+                    if new == .background {
+                        wasInBackground = true
+                        model.views.flush(in: model)
+                    }
                     if new == .active, wasInBackground {
                         wasInBackground = false
                         Task { await model.didBecomeActive() }

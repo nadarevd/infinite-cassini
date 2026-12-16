@@ -21,6 +21,8 @@ struct ModerationMenu: View {
     /// The "…" glyph for rows in a list, or a labelled row for places with room
     /// to say what it is, such as the player's Info popover.
     var appearance: Appearance = .ellipsis
+    /// The "…" glyph's tap target. 30 where rows are tight; 44 where there is room.
+    var hitSize: CGFloat = 30
 
     enum Appearance { case ellipsis, row }
 
@@ -87,7 +89,7 @@ struct ModerationMenu: View {
                 Image(systemName: "ellipsis")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: hitSize, height: hitSize)
                     .contentShape(.rect)
                     .accessibilityLabel("More options")
             case .row:

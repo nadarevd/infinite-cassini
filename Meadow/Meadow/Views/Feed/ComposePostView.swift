@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
 struct ComposePostView: View {
     /// Words that failed to send last time, offered again.
     var initial: PostActions.Draft?
+    /// The post this one will carry inside it.
+    var quoting: Activity? = nil
     var onPublish: (PostActions.Draft) async throws -> Void
 
     @Environment(AppModel.self) private var model
@@ -45,7 +47,7 @@ struct ComposePostView: View {
                         // Vertical axis, so Return inserts a paragraph instead
                         // of submitting. A post that cannot hold two paragraphs
                         // is a status, not a post.
-                        TextField("What did you find?", text: $text, axis: .vertical)
+                        TextField(quoting == nil ? "What did you find?" : "Add your take", text: $text, axis: .vertical)
                             .font(.body)
                             .lineLimit(6...30)
                             .focused($writing)
@@ -54,6 +56,7 @@ struct ComposePostView: View {
 
                     if !list.isEmpty { mediaStrip }
                     if let attached { seedAttachment(attached) }
+                    if let quoting { QuoteCard(quoted: .post(quoting)) }
 
                     if let attachmentNote {
                         Label(attachmentNote, systemImage: "exclamationmark.circle")
@@ -202,7 +205,8 @@ struct ComposePostView: View {
         isSending = true
         failure = nil
         do {
-            try await onPublish(PostActions.Draft(text: trimmed, media: list.media, seed: attached))
+            try await onPublish(PostActions.Draft(text: trimmed, media: list.media, seed: attached,
+                                                  quoting: quoting))
             dismiss()
         } catch {
             failure = error.localizedDescription

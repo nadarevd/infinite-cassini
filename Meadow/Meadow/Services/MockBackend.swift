@@ -496,6 +496,19 @@ final class MockBackend: MeadowBackend {
         applyLike(liked, to: activityID)
     }
 
+    /// Quotes live for the session in the demo world.
+    private var demoQuotes: [UUID: UUID] = [:]
+
+    func setQuote(postID: UUID, quotedID: UUID) async throws {
+        demoQuotes[postID] = quotedID
+    }
+
+    func quotes(for postIDs: [UUID]) async throws -> [UUID: QuotedPost] { [:] }
+
+    /// The demo world counts nothing: there is nobody else in it to look.
+    func recordViews(posts: [UUID], comments: [UUID]) async throws {}
+    func viewCounts(posts: [UUID]) async throws -> [UUID: Int] { [:] }
+
     func setLiked(_ liked: Bool, commentID: UUID) async throws {
         guard let index = db.comments.firstIndex(where: { $0.id == commentID }) else {
             throw BackendError.notFound

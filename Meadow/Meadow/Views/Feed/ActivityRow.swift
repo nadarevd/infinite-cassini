@@ -30,7 +30,7 @@ struct ActivityRow: View {
                 repostBanner(reposter)
             }
             HStack(alignment: .top, spacing: 10) {
-                Button(action: onOpenProfile) { avatar }
+                Button(action: onOpenProfile) { avatar.contentShape(Circle()) }
                     .buttonStyle(.plain)
 
                 // Tight, and opened up deliberately where it matters. One
@@ -39,12 +39,19 @@ struct ActivityRow: View {
                 // unrelated blocks rather than one post — the name and the
                 // sentence belong together, the attachment is separate.
                 VStack(alignment: .leading, spacing: 2) {
-                    Button(action: onOpenProfile) { header }
-                        .buttonStyle(.plain)
+                    // Not a button. In a list the avatar is the only way to
+                    // the person; the name, handle and date are part of the
+                    // post and open it like the rest of the row. The profile
+                    // is on the name once the post is open.
+                    header
                         // Room for the menu, which is overlaid rather than
                         // laid out beside this.
                         .padding(.trailing, 26)
+                        .accessibilityAction(named: "Open profile", onOpenProfile)
                     payloadBody
+                    if !isReply, let quoted = model.views.quotes[activity.id] {
+                        QuoteCard(quoted: quoted).padding(.top, 8)
+                    }
                     // No action bar under a reply. A comment carries no likes
                     // or reposts of its own in this schema, so the buttons
                     // would silently act on the parent post instead — a heart
@@ -76,6 +83,14 @@ struct ActivityRow: View {
         // Every post opens, not only the ones carrying a seed. A photo, a clip
         // or a plain sentence is still a post with replies underneath it.
         .onTapGesture(perform: onOpen)
+        // On screen for a second is a view; flicked past is not.
+        .task(id: activity.id) {
+            guard !isReply, !activity.isPending else { return }
+            model.views.want(activity.id, in: model)
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            model.views.saw(post: activity.id, by: activity.actor.id, in: model)
+        }
     }
 
     /// Sits above the avatar, not beside the name.
@@ -134,8 +149,8 @@ struct ActivityRow: View {
     private var header: some View {
         HStack(spacing: 0) {
             UserNameLine(actor: activity.actor, date: activity.createdAt)
-            Spacer(minLength: 0)
         }
+        .contentShape(.rect)
     }
 
     @ViewBuilder
@@ -245,15 +260,47 @@ struct ActivityRow: View {
             action(symbol: "bubble.right", count: activity.counts.comments,
                    isOn: false, tint: .secondary, label: "Replies", action: onOpen)
             Spacer(minLength: 8)
-            action(symbol: "arrow.2.squarepath", count: activity.counts.reposts,
-                   isOn: activity.isRepostedByMe, tint: Meadow.accent,
-                   label: "Repost", action: onRepost)
+            // Two ways to pass a post on: as it is, or inside a post of
+            // your own.
+            Menu {
+                Button(activity.isRepostedByMe ? "Undo repost" : "Repost",
+                       systemImage: "arrow.2.squarepath", action: onRepost)
+                if model.views.canQuote {
+                    Button("Quote", systemImage: "quote.bubble") { model.quoteRequested = activity }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.2.squarepath")
+                        .font(.system(size: 16, weight: .regular))
+                    if activity.counts.reposts > 0 {
+                        Text("\(activity.counts.reposts)").font(.footnote).monospacedDigit()
+                    }
+                }
+                .foregroundStyle(activity.isRepostedByMe ? Meadow.accent : .secondary)
+                .compactHitTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Repost")
+            .accessibilityAddTraits(activity.isRepostedByMe ? [.isSelected, .isButton] : .isButton)
+            .sensoryFeedback(.impact(weight: .light), trigger: activity.isRepostedByMe)
             Spacer(minLength: 8)
             action(symbol: activity.isLikedByMe ? "heart.fill" : "heart",
                    count: activity.counts.likes,
                    isOn: activity.isLikedByMe, tint: .pink,
                    label: "Like", action: onLike)
             Spacer(minLength: 8)
+            if let views = model.views.posts[activity.id] {
+                HStack(spacing: 6) {
+                    Image(systemName: "eye").font(.system(size: 16, weight: .regular))
+                    if views > 0 {
+                        Text(views.compactCount).font(.footnote).monospacedDigit()
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(views == 1 ? "1 view" : "\(views) views")
+                Spacer(minLength: 8)
+            }
             ShareLink(item: activity.shareText) {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 16, weight: .regular))
@@ -266,6 +313,10 @@ struct ActivityRow: View {
         // Spread across the content column the way X spaces its row, ending a
         // little short of the edge so Share does not crowd the margin.
         .padding(.trailing, 8)
+        // The gaps between the buttons belong to the post: a tap that misses
+        // an icon opens the post and nothing else.
+        .contentShape(.rect)
+        .onTapGesture(perform: onOpen)
     }
 
     private func action(symbol: String, count: Int?, isOn: Bool, tint: Color,
