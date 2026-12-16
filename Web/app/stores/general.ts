@@ -49,8 +49,7 @@ export const useGeneralStore = defineStore("general", () => {
    * "Get Meadow+", "Let's wander", "Find your soundtrack", and the rest.
    *
    * AppStoreLink is now a real link, so this is only for code that needs to
-   * open the beta programmatically. It opens the TestFlight invite (or the
-   * App Store, once released) in a new tab.
+   * open the listing programmatically. It opens the App Store in a new tab.
    */
   function onCTAClick() {
     window.open(CTA_URL, "_blank", "noopener");

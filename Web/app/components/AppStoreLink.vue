@@ -4,8 +4,8 @@ import { CTA_LINK_ATTRS } from "~/utils/appStore";
 /**
  * The site's one call-to-action link.
  *
- * Opens the public TestFlight beta in a new tab today, and the App Store
- * listing once `APP_STORE_RELEASED` is flipped in ~/utils/appStore.
+ * Opens Meadow's App Store listing in a new tab (the App Store app itself on
+ * an iPhone). The address lives in ~/utils/appStore.
  */
 </script>
 

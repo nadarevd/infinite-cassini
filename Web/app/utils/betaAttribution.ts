@@ -1,5 +1,5 @@
 /**
- * Where a /beta visitor came from, and the two counts the page sends.
+ * Where a /download (or old /beta) visitor came from, and the two counts the page sends.
  *
  * The counts go to Meadow's own server (`log_beta_visit`, sheepjet migration
  * 037), never to a third party. What is sent is the link's tags and nothing
@@ -67,7 +67,8 @@ export function prefersNoTracking(): boolean {
 
 /**
  * Fire and forget. `keepalive` lets the click's request outlive the tab
- * switching to TestFlight; a failure costs one count and is never shown.
+ * switching to the App Store (`testflight_click` is that tap; the name dates
+ * from the beta and the server accepts only these two); a failure costs one count and is never shown.
  */
 export function logBetaEvent(api: string, event: BetaEvent, attribution: BetaAttribution): void {
   if (prefersNoTracking()) return

@@ -126,7 +126,7 @@ function start() {
 
 onMounted(() => {
   const root = document.documentElement
-  if (root.dataset.sky !== 'noon' && root.dataset.sky !== 'golden') root.dataset.sky = Math.random() < 0.5 ? 'noon' : 'golden'
+  root.dataset.sky = 'noon'
   skyId.value = root.dataset.sky as HeroSky['id']
   if (document.readyState === 'complete') start()
   else window.addEventListener('load', start, { once: true })

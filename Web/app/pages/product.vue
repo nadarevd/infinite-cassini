@@ -23,7 +23,7 @@ const steps = [
     eyebrow: "Plant",
     title: "Leave a song",
     body: "Choose a track, drop it where you are standing, and add a note for whoever finds it. A favourite corner becomes a small discovery waiting for somebody else.",
-    note: "Plant as many as you like during the beta. Seeds expire, so the map keeps changing.",
+    note: "Plant up to 3 a day on a free account, or as many as you like with Meadow+. Seeds expire, so the map keeps changing.",
     scene: "plant",
   },
   {

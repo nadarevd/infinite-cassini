@@ -19,8 +19,9 @@ useHead({ script: [{ key: 'hero-sky', innerHTML: HERO_SKY_PICK_SCRIPT, tagPositi
  * publisher is stated once.
  *
  * No offers: the app itself is free (Meadow+ is an in-app subscription), and
- * installUrl follows CTA_URL, so it switches to the App Store on release day.
- * No rating, since there are no App Store ratings yet. The FAQPage is built from HOME_FAQ,
+ * installUrl is the App Store listing (CTA_URL). The free offer is stated so
+ * search engines can show "Free"; Meadow+ is an in-app subscription and is
+ * not listed as an offer. No rating until the App Store shows one. The FAQPage is built from HOME_FAQ,
  * the same list the accordion renders.
  */
 const homeUrl = `${SITE_URL}/`
@@ -54,11 +55,15 @@ useHead({
             '@id': `${SITE_URL}/#app`,
             name: 'Meadow',
             applicationCategory: 'MusicApplication',
-            operatingSystem: 'iOS',
+            operatingSystem: 'iOS 26.2 or later',
             url: homeUrl,
             image: `${SITE_URL}${DEFAULT_OG_IMAGE}`,
             description: 'Leave a song in a real place. Walk nearby to discover what someone else left behind, and collect it for good.',
             installUrl: CTA_URL,
+            downloadUrl: CTA_URL,
+            datePublished: '2026-12-15',
+            softwareVersion: '1.2.2',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
             publisher: { '@id': organizationId },
           },
           faqPageSchema(HOME_FAQ, homeUrl),
@@ -70,7 +75,7 @@ useHead({
 
 /*
  * Invite links from the app now point here (/?ref=CODE&utm_…) instead of
- * /beta. Read them the same way /beta does: from the address bar once Nuxt
+ * /download. Read them the same way /download does: from the address bar once Nuxt
  * is ready, logged with logBetaEvent. Only a visit that carries a tag or an
  * invite code is counted, so plain home page traffic sends nothing.
  */
