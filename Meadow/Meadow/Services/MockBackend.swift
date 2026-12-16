@@ -496,6 +496,30 @@ final class MockBackend: MeadowBackend {
         applyLike(liked, to: activityID)
     }
 
+    func reactors(of postID: UUID, kind: PostReaction, before: Date?, limit: Int) async throws -> [PostReactor] { [] }
+
+    /// Quotes live for the session in the demo world.
+    private var demoQuotes: [UUID: UUID] = [:]
+
+    func setQuote(postID: UUID, quotedID: UUID) async throws {
+        demoQuotes[postID] = quotedID
+    }
+
+    func quotes(for postIDs: [UUID]) async throws -> [UUID: QuotedPost] { [:] }
+
+    /// The demo world counts nothing: there is nobody else in it to look.
+    func recordViews(posts: [UUID], comments: [UUID]) async throws {}
+    func viewCounts(posts: [UUID]) async throws -> [UUID: Int] { [:] }
+
+    func setLiked(_ liked: Bool, commentID: UUID) async throws {
+        guard let index = db.comments.firstIndex(where: { $0.id == commentID }) else {
+            throw BackendError.notFound
+        }
+        guard db.comments[index].isLikedByMe != liked else { return }
+        db.comments[index].isLikedByMe = liked
+        db.comments[index].likeCount = max(0, (db.comments[index].likeCount ?? 0) + (liked ? 1 : -1))
+    }
+
     /// One store of likes, keyed by activity id — and a planted seed's activity
     /// id is the seed's own, so liking from the feed and liking from the seed
     /// sheet are the same row rather than two that drift apart.
@@ -520,6 +544,11 @@ final class MockBackend: MeadowBackend {
 
     func comments(for seedID: UUID) async throws -> [SeedComment] {
         db.comments.filter { $0.seedID == seedID }.sorted { $0.createdAt < $1.createdAt }
+            .map { comment in
+                var comment = comment
+                comment.likeCount = comment.likeCount ?? 0
+                return comment
+            }
     }
 
     func addComment(_ text: String, to seedID: UUID, replyingTo reply: CommentReply?) async throws -> SeedComment {

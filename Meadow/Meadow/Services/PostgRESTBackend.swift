@@ -66,6 +66,7 @@ final class PostgRESTBackend: MeadowBackend {
     nonisolated static let signedInOnly: Set<String> = [
         "rpc/nearby_seeds_v3", "rpc/garden_planted", "rpc/record_walk", "rpc/quest_board",
         "rpc/my_progress", "rpc/planting_allowance", "rpc/my_nameplates",
+        "rpc/record_views", "rpc/post_view_counts", "rpc/set_post_quote", "rpc/post_reactors",
     ]
 
     /// Cookie-free, for the same reason `BetterAuthClient` is: the data API
@@ -373,6 +374,11 @@ final class PostgRESTBackend: MeadowBackend {
         var reply_to_comment_id: UUID?
         var reply_to_user_id: UUID?
         var reply_to_handle: String?
+        /// Absent before 060.
+        var like_count: Int?
+        var liked_by_me: Bool?
+        /// Absent before 061.
+        var view_count: Int?
 
         func asComment() -> SeedComment {
             SeedComment(
@@ -391,7 +397,10 @@ final class PostgRESTBackend: MeadowBackend {
                 authorBadgeTier: author_badge_tier.flatMap(RankTier.init(rawValue:)),
                 replyToCommentID: reply_to_comment_id,
                 replyToUserID: reply_to_user_id,
-                replyToHandle: reply_to_handle)
+                replyToHandle: reply_to_handle,
+                likeCount: like_count,
+                isLikedByMe: liked_by_me ?? false,
+                viewCount: view_count)
         }
     }
 
@@ -1287,10 +1296,100 @@ final class PostgRESTBackend: MeadowBackend {
         try await setReaction("activity_likes", on: activityID, present: liked)
     }
 
-    private func setReaction(_ table: String, on activityID: UUID, present: Bool) async throws {
+    func reactors(of postID: UUID, kind: PostReaction, before: Date?, limit: Int) async throws -> [PostReactor] {
+        struct Row: Decodable {
+            var id: UUID
+            var handle: String
+            var display_name: String
+            var avatar_url: String?
+            var is_premium: Bool?
+            var is_curator: Bool?
+            var is_official: Bool?
+            var reacted_at: Date
+        }
+        var params: [String: Any] = [
+            "p_post": postID.uuidString, "p_kind": kind.rawValue, "p_limit": min(limit, 50),
+        ]
+        if let before { params["p_before"] = Self.cursorString(before) }
+        let rows: [Row] = try await rpc("post_reactors", params: params)
+        return rows.map {
+            PostReactor(actor: ActivityActor(id: $0.id, displayName: $0.display_name, handle: $0.handle,
+                                             avatarURL: $0.avatar_url.flatMap(URL.init(string:)),
+                                             isPremium: $0.is_premium ?? false,
+                                             isCurator: $0.is_curator ?? false,
+                                             isOfficial: $0.is_official ?? false),
+                        at: $0.reacted_at)
+        }
+    }
+
+    private struct QuoteRow: Decodable {
+        var activity_id: UUID
+        var quoted_activity_id: UUID?
+    }
+
+    func setQuote(postID: UUID, quotedID: UUID) async throws {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "p_post": postID.uuidString, "p_quoted": quotedID.uuidString,
+        ])
+        _ = try await request("rpc/set_post_quote", method: "POST", body: body)
+    }
+
+    func quotes(for postIDs: [UUID]) async throws -> [UUID: QuotedPost] {
+        guard !postIDs.isEmpty else { return [:] }
+        func list(_ ids: some Sequence<UUID>) -> String {
+            "in.(\(ids.map(\.uuidString).joined(separator: ",")))"
+        }
+        let data = try await request("activity_quotes", query: [
+            URLQueryItem(name: "activity_id", value: list(postIDs)),
+            URLQueryItem(name: "select", value: "activity_id,quoted_activity_id"),
+        ])
+        let links = try decoder.decode([QuoteRow].self, from: data)
+        let wanted = Set(links.compactMap(\.quoted_activity_id))
+        var found: [UUID: Activity] = [:]
+        if !wanted.isEmpty {
+            // Through the feed's view, so a hidden or blocked author's post
+            // comes back as nothing and the card says unavailable.
+            let items = try await page([URLQueryItem(name: "id", value: list(wanted))],
+                                       limit: wanted.count + 1).items
+            for item in items { found[item.id] = item }
+        }
+        var result: [UUID: QuotedPost] = [:]
+        for link in links {
+            result[link.activity_id] = link.quoted_activity_id.flatMap { found[$0] }.map(QuotedPost.post)
+                ?? .unavailable
+        }
+        return result
+    }
+
+    private struct ViewReport: Encodable {
+        var p_posts: [UUID]
+        var p_comments: [UUID]
+    }
+
+    private struct ViewCountRow: Decodable {
+        var id: UUID
+        var views: Int
+    }
+
+    func recordViews(posts: [UUID], comments: [UUID]) async throws {
+        let body = try JSONEncoder().encode(ViewReport(p_posts: posts, p_comments: comments))
+        _ = try await request("rpc/record_views", method: "POST", body: body)
+    }
+
+    func viewCounts(posts: [UUID]) async throws -> [UUID: Int] {
+        let rows: [ViewCountRow] = try await rpc("post_view_counts", params: ["p_ids": posts.map(\.uuidString)])
+        return Dictionary(rows.map { ($0.id, $0.views) }, uniquingKeysWith: max)
+    }
+
+    func setLiked(_ liked: Bool, commentID: UUID) async throws {
+        try await setReaction("activity_comment_likes", on: commentID, present: liked, key: "comment_id")
+    }
+
+    private func setReaction(_ table: String, on activityID: UUID, present: Bool,
+                             key: String = "activity_id") async throws {
         if present {
             let body = try JSONSerialization.data(withJSONObject: [
-                "activity_id": activityID.uuidString,
+                key: activityID.uuidString,
                 "user_id": currentUserID.uuidString,
             ])
             // A duplicate is not an error (the user already reacted), so the
@@ -1299,7 +1398,7 @@ final class PostgRESTBackend: MeadowBackend {
                                   headers: ["Prefer": "resolution=ignore-duplicates"])
         } else {
             _ = try await request(table, method: "DELETE", query: [
-                URLQueryItem(name: "activity_id", value: "eq.\(activityID.uuidString)"),
+                URLQueryItem(name: key, value: "eq.\(activityID.uuidString)"),
                 URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
             ])
         }

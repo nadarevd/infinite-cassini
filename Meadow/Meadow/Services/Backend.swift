@@ -66,6 +66,19 @@ protocol MeadowBackend: AnyObject {
     /// written post has no seed to hang a like on — and a planted seed's
     /// activity id *is* its seed id, so the two never disagree.
     func setLiked(_ liked: Bool, activityID: UUID) async throws
+    /// Likes or unlikes one comment under a post (060).
+    func setLiked(_ liked: Bool, commentID: UUID) async throws
+    /// Reports posts and comments that were shown on screen (061).
+    func recordViews(posts: [UUID], comments: [UUID]) async throws
+    /// The people who liked or reposted a post, newest first (063). `before`
+    /// is the last row's time, for the next page.
+    func reactors(of postID: UUID, kind: PostReaction, before: Date?, limit: Int) async throws -> [PostReactor]
+    /// Makes a post the caller has just written a quote of another (062).
+    func setQuote(postID: UUID, quotedID: UUID) async throws
+    /// What each of these posts quotes. A post that quotes nothing is absent.
+    func quotes(for postIDs: [UUID]) async throws -> [UUID: QuotedPost]
+    /// Views per post; a post never seen is absent (061).
+    func viewCounts(posts: [UUID]) async throws -> [UUID: Int]
     func comments(for seedID: UUID) async throws -> [SeedComment]
     /// `replyingTo` names who the comment answers (058); nil is a plain comment.
     func addComment(_ text: String, to seedID: UUID, replyingTo: CommentReply?) async throws -> SeedComment

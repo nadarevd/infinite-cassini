@@ -1,3 +1,4 @@
+import UserNotifications
 import Foundation
 import UIKit
 
@@ -32,7 +33,20 @@ extension AppModel {
         if !settings.showsAppleMusic { await setShowsAppleMusic(true) }
         settings.autoPlant = settings.showsAppleMusic
         // Every plant sends a receipt; outside the app that is a notification.
-        if settings.autoPlant { _ = await NotificationService.requestPermission() }
+        if settings.autoPlant {
+            // When this is the first time iOS asks, a yes here is the person's
+            // answer about Meadow's notifications as a whole. It used to leave
+            // Meadow's own switch off, so the phone was never registered and
+            // comments, likes and pickups were silently dropped by the server.
+            // An answer given earlier, in onboarding or Settings, is left alone.
+            let center = UNUserNotificationCenter.current()
+            let undecided = await center.notificationSettings().authorizationStatus == .notDetermined
+            let granted = await NotificationService.requestPermission()
+            if undecided, granted {
+                settings.notificationsEnabled = true
+                await refreshPushRegistration()
+            }
+        }
         requestAlwaysForBackgroundAutoPlant()
     }
 

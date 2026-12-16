@@ -153,6 +153,8 @@ struct MainTabView: View {
 
     @State private var showPlant = false
     @State private var showCompose = false
+    /// The post the open composer is quoting, if it was opened by Quote.
+    @State private var composeQuote: Activity?
 
     var body: some View {
         TabView(selection: tabSelection) {
@@ -283,10 +285,20 @@ struct MainTabView: View {
         .onChange(of: model.composeRequested) { _, requested in
             guard requested else { return }
             model.composeRequested = false
+            composeQuote = nil
+            showCompose = true
+        }
+        .onChange(of: model.quoteRequested) { _, post in
+            guard let post else { return }
+            model.quoteRequested = nil
+            composeQuote = post
             showCompose = true
         }
         .sheet(isPresented: $showCompose) {
-            ComposePostView(initial: model.posts.failedDraft) { draft in
+            // A quote starts clean; otherwise a post that failed to send comes
+            // back, with what it was quoting.
+            ComposePostView(initial: composeQuote == nil ? model.posts.failedDraft : nil,
+                            quoting: composeQuote ?? model.posts.failedDraft?.quoting) { draft in
                 guard let author = model.me?.actor else { throw AuthError.notSignedIn }
                 // A post belongs to the room it was written in. Optional, so a
                 // post with no fix still sends — it simply has no room yet.

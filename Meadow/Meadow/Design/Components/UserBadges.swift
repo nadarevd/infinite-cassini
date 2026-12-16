@@ -127,7 +127,9 @@ struct UserNameLine: View {
                     .font(font.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .frame(minWidth: 28, alignment: .leading)
+                    // The floor is for a long name being squeezed; a name
+                    // shorter than it ("Ev") must not be padded out to it.
+                    .frame(minWidth: actor.displayName.count > 3 ? 28 : nil, alignment: .leading)
                 UserBadges(actor, size: badgeSize)
                 Text(actor.handleFormatted)
                     .font(font)

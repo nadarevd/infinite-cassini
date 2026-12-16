@@ -13,7 +13,18 @@ struct PostDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var live: Activity
-    @State private var comments: [SeedComment] = []
+    /// The replies, held where the reply pages pushed from here can reach them.
+    @State private var thread = PostThread()
+    private var comments: [SeedComment] {
+        get { thread.comments }
+        nonmutating set { thread.comments = newValue }
+    }
+    /// A reply opened on its own page.
+    @State private var openComment: SeedComment?
+    /// The list of people behind the Likes or Reposts count.
+    @State private var openReactors: PostReaction?
+    /// The quoted post, opened from its card.
+    @State private var openQuoted: Activity?
     /// The thread failed to load. Replying stays off until it loads, so a
     /// reply never lands alone in a thread that only looked empty.
     @State private var commentsFailed = false
@@ -21,6 +32,11 @@ struct PostDetailView: View {
     @State private var isSending = false
     @State private var isLoading = true
     @State private var openProfile: UUID?
+    /// The comment being answered, once its Reply is tapped. The server has
+    /// taken a reply target since 058 and the seed player has sent one since
+    /// 1.0.1; this page sent none, so there was no way to answer one person
+    /// under a post and they were never told.
+    @State private var replyingTo: SeedComment?
     @FocusState private var writing: Bool
 
     init(activity: Activity) {
@@ -33,6 +49,12 @@ struct PostDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 author
                 payload
+                if let quoted = model.views.quotes[live.id] {
+                    QuoteCard(quoted: quoted)
+                        .onTapGesture {
+                            if case .post(let post) = quoted { openQuoted = post }
+                        }
+                }
                 timestamp
                 Divider()
                 counts
@@ -45,13 +67,30 @@ struct PostDetailView: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
+        // Dragging the page down takes the keyboard with it; there was no
+        // other way to put it away without sending.
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Post")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { composer }
         .navigationDestination(item: $openProfile) { id in
             PublicProfileView(userID: id)
         }
+        .navigationDestination(item: $openReactors) { kind in
+            PostReactorsView(postID: live.id, kind: kind)
+        }
+        .navigationDestination(item: $openQuoted) { post in
+            PostDetailView(activity: post)
+        }
+        .navigationDestination(item: $openComment) { comment in
+            CommentThreadView(thread: thread, post: live, focusID: comment.id) { text, target in
+                await post(text, replyingTo: target)
+            }
+        }
                 .task {
+            // Opening a post is a view of it.
+            model.views.want(live.id, in: model)
+            model.views.saw(post: live.id, by: live.actor.id, in: model)
             await loadComments()
         }
         .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
@@ -79,6 +118,7 @@ struct PostDetailView: View {
     private var author: some View {
         HStack(spacing: 4) {
             authorButton
+            Spacer(minLength: 0)
             ModerationMenu(subject: live.reportSubject, author: live.actor, post: live,
                            onHidden: { dismiss() })
         }
@@ -100,7 +140,6 @@ struct PostDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
             }
             .contentShape(.rect)
         }
@@ -175,9 +214,20 @@ struct PostDetailView: View {
 
     private var counts: some View {
         HStack(spacing: 18) {
-            count(live.counts.reposts, "Reposts")
-            count(live.counts.likes, "Likes")
+            // A count with people behind it opens the list of them.
+            Button { openReactors = .reposts } label: { count(live.counts.reposts, "Reposts") }
+                .buttonStyle(.plain)
+                .disabled(live.counts.reposts == 0)
+            Button { openReactors = .likes } label: { count(live.counts.likes, "Likes") }
+                .buttonStyle(.plain)
+                .disabled(live.counts.likes == 0)
             count(comments.count, "Replies")
+            if let views = model.views.posts[live.id] {
+                HStack(spacing: 4) {
+                    Text(views.compactCount).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text("Views").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
             Spacer(minLength: 0)
         }
     }
@@ -187,14 +237,30 @@ struct PostDetailView: View {
             Text("\(value)").font(.subheadline.weight(.semibold)).monospacedDigit()
             Text(label).font(.subheadline).foregroundStyle(.secondary)
         }
+        .frame(minHeight: 36)
+        .contentShape(.rect)
     }
 
     private var actions: some View {
         HStack(spacing: 0) {
             action(symbol: "bubble.right", isOn: false, tint: .secondary,
                    label: "Reply") { writing = true }
-            action(symbol: "arrow.2.squarepath", isOn: live.isRepostedByMe,
-                   tint: Meadow.accent, label: "Repost") { react(repost: true) }
+            Menu {
+                Button(live.isRepostedByMe ? "Undo repost" : "Repost",
+                       systemImage: "arrow.2.squarepath") { react(repost: true) }
+                if model.views.canQuote {
+                    Button("Quote", systemImage: "quote.bubble") { model.quoteRequested = live }
+                }
+            } label: {
+                Image(systemName: "arrow.2.squarepath")
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(live.isRepostedByMe ? Meadow.accent : .secondary)
+                    .frame(width: 72, height: 40, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Repost")
+            .accessibilityAddTraits(live.isRepostedByMe ? [.isSelected, .isButton] : .isButton)
             action(symbol: live.isLikedByMe ? "heart.fill" : "heart",
                    isOn: live.isLikedByMe, tint: .pink, label: "Like") { react(repost: false) }
             Spacer(minLength: 0)
@@ -240,38 +306,69 @@ struct PostDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
         } else {
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(comments) { comment in
-                    HStack(alignment: .top, spacing: 10) {
-                        ZStack {
-                            if let url = ProfileMediaFiles.resolve(comment.authorAvatarURL) {
-                                ArtworkView(url: url, size: 32, cornerRadius: 16)
-                            } else {
-                                AvatarPlaceholder(size: 32)
-                            }
-                        }
-                        .frame(width: 32, height: 32)
-                        .clipShape(Circle())
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            UserNameLine(actor: comment.author, date: comment.createdAt,
-                                         font: .footnote, badgeSize: 13)
-                            Text(UserTextLinks.attributed(comment.text))
-                                .font(.subheadline)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                        ModerationMenu(subject: .comment(comment.id), author: comment.author,
-                                       onHidden: { comments.removeAll { $0.authorID == comment.authorID } })
-                    }
-                }
+            // Replies to the post only. What answers a reply is on that
+            // reply's own page, one tap in, with its count on the bubble.
+            PostCommentList(comments: thread.topLevel, thread: thread,
+                            onOpen: { openComment = $0 }) { comment, continues, chained in
+                    PostCommentRow(comment: comment, replyCount: thread.replyCount(comment.id),
+                                   continues: continues, compact: chained,
+                                   onOpen: { openComment = comment },
+                                   onProfile: { openProfile = comment.authorID },
+                                   onReply: {
+                                       replyingTo = comment
+                                       writing = true
+                                   },
+                                   onLike: {
+                                       thread.toggleLike(comment.id, backend: model.backend,
+                                                         toasts: model.toasts)
+                                   },
+                                   onHidden: {
+                                       if replyingTo?.authorID == comment.authorID { replyingTo = nil }
+                                       comments.removeAll { $0.authorID == comment.authorID }
+                                   })
             }
+            // The rule above the list already closes the post's actions.
+            .padding(.top, -14)
         }
     }
 
     private var composer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let replyingTo {
+                replyChip(replyingTo)
+            }
+            composerRow
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func replyChip(_ parent: SeedComment) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "arrowshape.turn.up.left")
+                .accessibilityHidden(true)
+            Text("Replying to @\(parent.authorHandle)")
+                .lineLimit(1)
+            Button {
+                replyingTo = nil
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cancel reply")
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color(.secondarySystemBackground), in: Capsule())
+    }
+
+    private var composerRow: some View {
         HStack(spacing: 10) {
-            TextField("Post your reply", text: $draft, axis: .vertical)
+            TextField(replyingTo.map { "Reply to @\($0.authorHandle)" } ?? "Post your reply",
+                      text: $draft, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($writing)
                 .textFieldStyle(.plain)
@@ -293,9 +390,6 @@ struct PostDetailView: View {
             .disabled(isSending || isLoading || commentsFailed
                       || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 
     // MARK: - Actions
@@ -342,30 +436,47 @@ struct PostDetailView: View {
     private func send() async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        guard let author = model.me else { return }
+        let target = replyingTo
+        draft = ""
+        replyingTo = nil
+        writing = false
+        if await !post(text, replyingTo: target) {
+            draft = text
+            // The person may have been hidden meanwhile; only offer them back
+            // if their comment is still on the page.
+            if let target, comments.contains(where: { $0.id == target.id }) { replyingTo = target }
+        }
+    }
+
+    /// Posts a reply to the post, or to one comment under it. Shared with the
+    /// reply pages. False when it did not go.
+    private func post(_ text: String, replyingTo target: SeedComment?) async -> Bool {
+        guard let author = model.me else { return false }
         // Optimistic, like every post action: the reply shows now, counts
         // everywhere move, and a failure takes it back and returns the words.
         let pending = SeedComment(id: UUID(), seedID: live.id, authorID: author.id,
                                   authorHandle: author.handle, authorDisplayName: author.displayName,
                                   authorAvatarURL: author.avatarURL, text: text, createdAt: .now,
-                                  authorIsCurator: author.isCurator, authorIsOfficial: author.isOfficial)
+                                  authorIsCurator: author.isCurator, authorIsOfficial: author.isOfficial,
+                                  replyToCommentID: target?.id, replyToUserID: target?.authorID,
+                                  replyToHandle: target?.authorHandle)
         comments.append(pending)
         live.counts.comments += 1
-        draft = ""
-        writing = false
         isSending = true
         defer { isSending = false }
         let backend = model.backend
         let parentID = live.id
         let sent = await model.posts.reply(text, to: live, by: author.actor) {
-            try await backend.addComment(text, to: parentID)
+            try await backend.addComment(text, to: parentID, replyingTo: target.map { .comment($0) })
         }.value
-        if let sent, let index = comments.firstIndex(where: { $0.id == pending.id }) {
-            comments[index] = sent
-        } else if sent == nil {
+        guard let sent else {
             comments.removeAll { $0.id == pending.id }
             live.counts.comments = max(0, live.counts.comments - 1)
-            draft = text
+            return false
         }
+        if let index = comments.firstIndex(where: { $0.id == pending.id }) {
+            comments[index] = sent
+        }
+        return true
     }
 }

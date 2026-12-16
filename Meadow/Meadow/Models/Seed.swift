@@ -164,6 +164,12 @@ struct SeedComment: Identifiable, Codable, Hashable {
     var replyToUserID: UUID?
     /// Nil when that person is hidden from the viewer or gone.
     var replyToHandle: String?
+    /// Likes on this comment (060). Nil when the server cannot take one yet,
+    /// and on a comment still being sent, so no heart is offered.
+    var likeCount: Int?
+    var isLikedByMe: Bool = false
+    /// Times this comment has been shown (061). Nil before the server counts.
+    var viewCount: Int?
 }
 
 /// What a new comment answers (MEAD-002).
@@ -195,7 +201,10 @@ extension SeedComment {
                   authorBadgeTier: value(.authorBadgeTier, nil),
                   replyToCommentID: value(.replyToCommentID, nil),
                   replyToUserID: value(.replyToUserID, nil),
-                  replyToHandle: value(.replyToHandle, nil))
+                  replyToHandle: value(.replyToHandle, nil),
+                  likeCount: value(.likeCount, nil),
+                  isLikedByMe: value(.isLikedByMe, false),
+                  viewCount: value(.viewCount, nil))
     }
 }
 

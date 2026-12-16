@@ -18,6 +18,8 @@ final class PostActions {
         var text: String
         var media: [PostMedia]
         var seed: Seed?
+        /// The post this one carries inside it (062).
+        var quoting: Activity?
     }
 
     /// The last post that failed to send. The composer opens with it.
@@ -42,7 +44,19 @@ final class PostActions {
     @discardableResult
     func publish(_ draft: Draft, by author: ActivityActor, at location: WriteLocation?) -> Task<Void, Never> {
         publish(draft, by: author, placeIDs: location?.placeIDs, placeName: location?.placeName) { [backend] in
-            try await backend.post(draft.text, media: draft.media, seedID: draft.seed?.id, at: location)
+            let posted = try await backend.post(draft.text, media: draft.media,
+                                                seedID: draft.seed?.id, at: location)
+            if let quoted = draft.quoting {
+                do {
+                    try await backend.setQuote(postID: posted.id, quotedID: quoted.id)
+                } catch {
+                    // A quote without what it quotes is a different post from
+                    // the one written. Take it back; the draft is kept.
+                    try? await backend.deletePost(posted.id)
+                    throw error
+                }
+            }
+            return posted
         }
     }
 

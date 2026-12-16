@@ -10,6 +10,13 @@ import Foundation
 /// Here, adding a kind of content is a case in `Payload` and a branch in one
 /// row view. Nothing else changes: not the store, not the pagination, not the
 /// list.
+/// The post a quote post carries (062).
+enum QuotedPost: Hashable, Sendable {
+    case post(Activity)
+    /// Deleted, or by someone hidden from the viewer.
+    case unavailable
+}
+
 struct Activity: Identifiable, Hashable, Sendable {
     let id: UUID
     let actor: ActivityActor
