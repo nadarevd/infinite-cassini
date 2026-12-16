@@ -66,6 +66,8 @@ protocol MeadowBackend: AnyObject {
     /// written post has no seed to hang a like on — and a planted seed's
     /// activity id *is* its seed id, so the two never disagree.
     func setLiked(_ liked: Bool, activityID: UUID) async throws
+    /// Likes or unlikes one comment under a post (060).
+    func setLiked(_ liked: Bool, commentID: UUID) async throws
     func comments(for seedID: UUID) async throws -> [SeedComment]
     /// `replyingTo` names who the comment answers (058); nil is a plain comment.
     func addComment(_ text: String, to seedID: UUID, replyingTo: CommentReply?) async throws -> SeedComment

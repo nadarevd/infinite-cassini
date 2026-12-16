@@ -48,6 +48,9 @@ final class AppModel {
     /// This phone's APNs token, once APNs has said it. Kept to unregister it
     /// at sign-out. See `AppModel+Push`.
     @ObservationIgnored var pushToken: String?
+    /// When this process last gave the server `pushToken`, so coming back to
+    /// the foreground confirms the registration without repeating the upload.
+    @ObservationIgnored var pushTokenUploaded: (token: String, at: Date)?
     /// Where a tapped push leads, for the Feed to open in its stack.
     var pushDestination: NotificationDestination?
     /// Set by a screen that invites a post (the empty Feed); the root view
@@ -916,6 +919,11 @@ final class AppModel {
         // and StoreKit's local hint may have lapsed while the app slept.
         if subscriptions.isStarted { await subscriptions.refreshEntitlement() }
         await refreshPlusAfterRenewalChange()
+        // Launch was the only time the token was confirmed, and an upload that
+        // failed then stayed failed until the next cold start, which for an
+        // app left in the switcher can be weeks. Only when notifications are
+        // on: off means there is nothing to confirm or remove here.
+        if settings.notificationsEnabled { await refreshPushRegistration() }
     }
 
     /// Called whenever the user's position changes (GPS or simulator). One
@@ -1520,6 +1528,8 @@ final class AppModel {
     /// Everything that belongs to the account rather than the device, cleared
     /// so the next person to sign in on this phone starts from nothing.
     func forgetAccount() {
+        // The next account on this phone must be given the token again.
+        pushTokenUploaded = nil
         // Before anything else logs: an event credited to an account that is
         // no longer signed in is refused by the server.
         analytics.userID = nil

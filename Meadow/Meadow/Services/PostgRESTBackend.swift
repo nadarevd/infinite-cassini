@@ -373,6 +373,9 @@ final class PostgRESTBackend: MeadowBackend {
         var reply_to_comment_id: UUID?
         var reply_to_user_id: UUID?
         var reply_to_handle: String?
+        /// Absent before 060.
+        var like_count: Int?
+        var liked_by_me: Bool?
 
         func asComment() -> SeedComment {
             SeedComment(
@@ -391,7 +394,9 @@ final class PostgRESTBackend: MeadowBackend {
                 authorBadgeTier: author_badge_tier.flatMap(RankTier.init(rawValue:)),
                 replyToCommentID: reply_to_comment_id,
                 replyToUserID: reply_to_user_id,
-                replyToHandle: reply_to_handle)
+                replyToHandle: reply_to_handle,
+                likeCount: like_count,
+                isLikedByMe: liked_by_me ?? false)
         }
     }
 
@@ -1287,10 +1292,15 @@ final class PostgRESTBackend: MeadowBackend {
         try await setReaction("activity_likes", on: activityID, present: liked)
     }
 
-    private func setReaction(_ table: String, on activityID: UUID, present: Bool) async throws {
+    func setLiked(_ liked: Bool, commentID: UUID) async throws {
+        try await setReaction("activity_comment_likes", on: commentID, present: liked, key: "comment_id")
+    }
+
+    private func setReaction(_ table: String, on activityID: UUID, present: Bool,
+                             key: String = "activity_id") async throws {
         if present {
             let body = try JSONSerialization.data(withJSONObject: [
-                "activity_id": activityID.uuidString,
+                key: activityID.uuidString,
                 "user_id": currentUserID.uuidString,
             ])
             // A duplicate is not an error (the user already reacted), so the
@@ -1299,7 +1309,7 @@ final class PostgRESTBackend: MeadowBackend {
                                   headers: ["Prefer": "resolution=ignore-duplicates"])
         } else {
             _ = try await request(table, method: "DELETE", query: [
-                URLQueryItem(name: "activity_id", value: "eq.\(activityID.uuidString)"),
+                URLQueryItem(name: key, value: "eq.\(activityID.uuidString)"),
                 URLQueryItem(name: "user_id", value: "eq.\(currentUserID.uuidString)"),
             ])
         }

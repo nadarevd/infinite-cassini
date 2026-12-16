@@ -26,10 +26,15 @@ extension AppModel {
         let token = RemotePush.hex(data)
         pushToken = token
         guard !needsAuthentication, settings.notificationsEnabled else { return }
+        // APNs answers every registration, and the app now asks each time it
+        // comes forward; the same token within a day is already on the server.
+        if let last = pushTokenUploaded, last.token == token,
+           Date.now.timeIntervalSince(last.at) < 24 * 60 * 60 { return }
         Task {
-            // No toast: nobody asked for this, and the next launch tries again.
+            // No toast: nobody asked for this, and the next foreground tries again.
             do {
                 try await backend.registerDeviceToken(token, environment: RemotePush.current)
+                pushTokenUploaded = (token, .now)
             } catch {
                 #if DEBUG
                 print("[push] token upload failed: \(error)")
@@ -41,6 +46,7 @@ extension AppModel {
     /// Before signing out, while the session can still say whose token it is.
     func unregisterPushToken() async {
         guard let pushToken, !needsAuthentication else { return }
+        pushTokenUploaded = nil
         do {
             try await backend.unregisterDeviceToken(pushToken)
         } catch {
