@@ -5,6 +5,8 @@
  * Prices and the promise follow docs/marketing/facts.md (F25, X7, X19).
  * The website sells nothing (Meadow+ is bought in the app, through Apple), so
  * the plan cards only toggle a visual selection and the button follows CTA_URL.
+ * Founding membership closed in October 2026; the line under the button is for
+ * the people who have it, not an offer.
  *
  * The "Free:" column follows Meadow/docs/PRICING.md. Free accounts have no
  * background auto-plant at all, so that row says "Not included" rather than
@@ -70,12 +72,12 @@ const selected = ref<"yearly" | "monthly">("yearly");
         </button>
       </div>
 
-      <AppStoreLink class="join">Join the beta and get Meadow+</AppStoreLink>
+      <AppStoreLink class="join">Get Meadow on the App Store</AppStoreLink>
 
       <p class="promise">
-        Meadow+ is sold by Apple in the app once Meadow is on the App Store, and renews
-        automatically until you cancel. Everyone who joins before paid launch
-        keeps Meadow+ for as long as Meadow offers it.
+        Meadow is free to download. Meadow+ is sold by Apple in the app and renews
+        automatically until you cancel. Founding members from the beta keep
+        Meadow+ for as long as Meadow offers it.
       </p>
       <p class="links">
         Prices in USD ·

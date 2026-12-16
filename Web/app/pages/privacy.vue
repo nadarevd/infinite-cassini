@@ -31,7 +31,7 @@ const CONTACT = "support@plantasong.com";
 /** OWNER: no age gate exists in the app. */
 const MIN_AGE = "13";
 /** OWNER: set the effective date when published. */
-const updated = "October 14, 2026";
+const updated = "December 16, 2026";
 
 const sections: LegalSection[] = [
   { id: "summary", title: "Summary" },
@@ -91,8 +91,7 @@ const sections: LegalSection[] = [
         the personal information described in this policy.
       </p>
       <p>
-        Meadow is available as a public beta through Apple's TestFlight now,
-        and coming soon to the App Store. You can contact us about this policy or your information
+        Meadow is available on the App Store for iPhone. You can contact us about this policy or your information
         at <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a>.
       </p>
     </template>
@@ -271,8 +270,8 @@ const sections: LegalSection[] = [
         cookies or store information in your browser.
       </p>
       <p>
-        The page at plantasong.com/beta counts visits and taps on its
-        TestFlight button, and the home page counts visits that arrive
+        The page at plantasong.com/download counts visits and taps on its
+        App Store button, and the home page counts visits that arrive
         through a link with campaign tags or an invite code. Each count includes the campaign tags in the link
         you followed (such as <code>utm_source</code>) and an invite code if
         the link had one, and is sent to our server. The count does not
@@ -281,7 +280,7 @@ const sections: LegalSection[] = [
         Do Not Track or Global Privacy Control turned on.
       </p>
       <p>
-        Links to TestFlight, the App Store, Discord or other sites take you to
+        Links to the App Store, TestFlight, Discord or other sites take you to
         services operated by others, under their own privacy policies.
       </p>
     </template>
@@ -430,15 +429,14 @@ const sections: LegalSection[] = [
       <p>
         We keep your account, profile and content for as long as your account
         exists. Seeds disappear from the map when they expire (after 5 days
-        on a free account, or 30 days with Meadow+, which every account created before paid
-        launch has), but the seed record stays in our database, and
+        on a free account, or 30 days with Meadow+), but the seed record stays in our database, and
         in the gardens of people who collected it, until you delete the seed
         or your account.
       </p>
       <ul>
         <li>Usage records are deleted automatically after 180 days.</li>
         <li>
-          Campaign counts from the /beta and home pages contain no personal identifiers
+          Campaign counts from the /download and home pages contain no personal identifiers
           and are kept for up to about a year.
         </li>
         <li>

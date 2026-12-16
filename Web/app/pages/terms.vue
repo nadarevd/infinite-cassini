@@ -30,15 +30,15 @@ const CONTACT = "support@plantasong.com";
 /** OWNER: no age gate exists in the app (same as privacy.vue). */
 const MIN_AGE = "13";
 /** OWNER: set the effective date when published. */
-const updated = "October 14, 2026";
+const updated = "December 16, 2026";
 
 const sections: LegalSection[] = [
   { id: "summary", title: "Summary" },
   { id: "agreement", title: "This agreement" },
-  { id: "beta", title: "TestFlight and the App Store" },
+  { id: "beta", title: "The App Store" },
   { id: "eligibility", title: "Who can use Meadow" },
   { id: "account", title: "Your account" },
-  { id: "meadow-plus", title: "Meadow+ and early testers" },
+  { id: "meadow-plus", title: "Meadow+ and Founding members" },
   { id: "your-content", title: "What you plant and post" },
   { id: "acceptable-use", title: "Acceptable use" },
   { id: "moderation", title: "Reports and enforcement" },
@@ -64,9 +64,8 @@ const sections: LegalSection[] = [
       <div class="callout">
         <p>
           Meadow is free to use, and Meadow+ is an optional auto-renewing
-          subscription sold by Apple. Meadow is a public beta on TestFlight
-          now and coming soon to the App Store. It may change over
-          time.
+          subscription sold by Apple. Meadow is available on the App Store
+          for iPhone. It may change over time.
         </p>
         <p>
           You keep ownership of what you plant and post, and you let us use it
@@ -99,16 +98,16 @@ const sections: LegalSection[] = [
 
     <template #beta>
       <p>
-        Meadow is available as a public beta through Apple's TestFlight now,
-        and coming soon to the App Store. Beta builds are
-        unfinished. Features may change, stop working or be removed, data may
-        be lost, and the service may be unavailable at times.
+        Meadow is available on the App Store for iPhone. It is a new app and
+        still changing. Features may change, stop working or be removed, and
+        the service may be unavailable at times. Test builds offered through
+        Apple's TestFlight are unfinished, and data in them may be lost.
       </p>
       <p>
         Meadow is free to download and use. Meadow+ is an optional
         auto-renewing subscription sold by Apple (see
-        <a href="#meadow-plus">Meadow+ and early testers</a>). Your use of
-        TestFlight and the App Store is also subject to Apple's terms.
+        <a href="#meadow-plus">Meadow+ and Founding members</a>). Your use of
+        the App Store and TestFlight is also subject to Apple's terms.
       </p>
     </template>
 
@@ -148,29 +147,29 @@ const sections: LegalSection[] = [
       <p>
         Meadow+ is an optional subscription, sold and billed by Apple through
         the App Store under Apple's terms. It costs $4.99 a month, or $35.99 a
-        year with a one-week free trial, and goes on sale at paid launch on
-        the App Store. It renews automatically until you cancel, which you
+        year with a one-week free trial, in US dollars; Apple shows the price
+        in your country before you subscribe. It renews automatically until you cancel, which you
         can do at least 24 hours before it renews in Settings, Apple Account,
         Subscriptions.
       </p>
 
-      <h3>The early tester promise</h3>
+      <h3>The Founding member promise</h3>
       <div class="callout">
         <p>
-          <strong>Everyone who joins before paid launch keeps Meadow+ for as
-          long as Meadow offers it.</strong>
+          <strong>Founding members keep Meadow+ for as long as Meadow offers
+          it.</strong>
         </p>
       </div>
       <ul>
         <li>
-          <strong>Who qualifies.</strong> Anyone who creates a Meadow account
-          before the day Meadow+ first goes on sale ("paid launch"). The
-          account creation date in our records decides it. We will announce
-          the paid launch date at least 14 days ahead.
+          <strong>Who qualifies.</strong> Accounts that joined during the
+          beta and were made Founding members. Our records decide it, and you
+          can see your membership in the app under Settings, Membership.
+          Founding membership is closed to new accounts.
         </li>
         <li>
           <strong>What you get.</strong> Meadow+ as it exists at any given
-          time, at no charge, on the account you created before paid launch.
+          time, at no charge, on your Founding account.
           You will not be asked to pay for it on that account.
         </li>
         <li>
@@ -184,8 +183,8 @@ const sections: LegalSection[] = [
           over time, for everyone, paying or not.
         </li>
         <li>
-          <strong>What it does not cover.</strong> Accounts created on or
-          after paid launch; moving Meadow+ to another account; accounts
+          <strong>What it does not cover.</strong> Accounts that are not
+          Founding members; moving Meadow+ to another account; accounts
           suspended or removed for breaking these terms; and any separate paid
           add-ons Meadow may sell, unless we say they are part of Meadow+.
         </li>
@@ -297,7 +296,7 @@ const sections: LegalSection[] = [
       <p>
         We may suspend or remove your account if you break these terms, if
         your account creates a legal or safety risk, or if we stop offering
-        Meadow. We may also end the beta or Meadow as a whole.
+        Meadow. We may also end Meadow as a whole.
       </p>
       <p>
         The sections on content licences already granted, disclaimers and

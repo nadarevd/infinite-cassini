@@ -6,29 +6,29 @@ import PricingWalk from "~/components/pricing/PricingWalk.vue";
 useMeadowSeo({
   title: "Pricing — Meadow",
   description:
-    "Meadow is free to use. Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
+    "Meadow is free to use. Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. Collecting songs is free and unlimited.",
 });
 
 /**
  * One pitch, then answers.
  *
- * The sheet above is the whole offer: what Meadow+ adds, both prices and the
- * beta promise. Everything below only answers questions, in one column, so
- * the page has a single next step and no second set of numbers that could
- * drift from the sheet's. Meadow+ goes on sale through the App Store at
- * paid launch; the TestFlight beta sells nothing.
+ * The sheet above is the whole offer: what Meadow+ adds and both prices.
+ * Everything below only answers questions, in one column, so the page has a
+ * single next step and no second set of numbers that could drift from the
+ * sheet's. Meadow+ is sold in the app through the App Store; the website
+ * sells nothing.
  * Every line must match docs/marketing/facts.md and Meadow/docs/PRICING.md.
  */
 const questions = [
   {
     question: "What does Meadow cost?",
     answer:
-      "Meadow is free to download and use. Meadow+ is an optional auto-renewing subscription, sold by Apple on the App Store once Meadow launches there. The TestFlight beta is free.",
+      "Meadow is free to download and use. Meadow+ is an optional auto-renewing subscription, sold by Apple inside the app.",
   },
   {
-    question: "What do I get for joining during the beta?",
+    question: "I joined during the beta. Do I keep Meadow+?",
     answer:
-      "Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it. The account you create before paid launch is the one that qualifies.",
+      "Founding members keep Meadow+ for as long as Meadow offers it, at no charge, on the account that has it. Founding membership is closed to new accounts. You can see yours in the app under Settings, Membership.",
   },
   {
     question: "What else comes with Meadow+?",
@@ -38,7 +38,7 @@ const questions = [
   {
     question: "How long do seeds last?",
     answer:
-      "During the beta, 30 days. After paid launch, seeds planted with Meadow+ last 30 days and seeds planted with a free account last 5 days. Songs you collect stay in your garden either way, including everything you collect in the beta.",
+      "Seeds planted with Meadow+ last 30 days and seeds planted with a free account last 5 days. Songs you collect stay in your garden either way.",
   },
   {
     question: "Is collecting free?",
@@ -51,9 +51,9 @@ const questions = [
       "No. Meadow plays 30-second previews from Apple’s catalogue, which needs no subscription.",
   },
   {
-    question: "What will Meadow+ cost?",
+    question: "What does Meadow+ cost?",
     answer:
-      "Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. It is sold by Apple, renews automatically until you cancel, and goes on sale when Meadow launches on the App Store. Everyone who joins before paid launch keeps Meadow+ for as long as Meadow offers it.",
+      "Meadow+ is $4.99 a month, or $35.99 a year with a one-week free trial. The yearly plan saves 40%. It is sold by Apple in the app and renews automatically until you cancel, which you can do in your Apple Account settings.",
   },
 ];
 </script>
@@ -70,7 +70,7 @@ const questions = [
       <div class="pricing-hero-inner">
         <PricingSheet />
         <p class="pricing-free">
-          Meadow stays free to use: collecting is unlimited, and after paid launch free seeds last 5 days.
+          Meadow is free to use: collecting is unlimited, and free seeds last 5 days.
         </p>
       </div>
     </section>
@@ -84,7 +84,7 @@ const questions = [
         <NuxtLink class="button button-ghost" to="/demo">Try the demo <ArrowRight :size="16" /></NuxtLink>
       </div>
       <p class="answers-fine">
-        Coming soon to the App Store; join the TestFlight beta today. Prices are in US dollars.
+        Meadow is on the App Store for iPhone. Prices are in US dollars and may differ by country.
         Meadow+ renews automatically until you cancel in your Apple Account settings.
       </p>
     </section>

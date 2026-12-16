@@ -43,10 +43,12 @@ offscreen, on hover/focus, and in hidden tabs; reduced motion starts paused and
 disables transitions.
 
 Navigation no longer exposes login/signup buttons. Acquisition CTAs use
-`AppStoreLink.vue`, which currently opens the public TestFlight beta
-(`TESTFLIGHT_URL`) in a new tab. At App Store launch, replace `APP_STORE_URL` in `app/utils/appStore.ts` with the
-real listing before launch. The current `id0000000000` URL is intentionally a
-placeholder and does not resolve to Meadow.
+`AppStoreLink.vue` (text and button links) and `AppStoreBadge.vue` (Apple's
+official badge, unmodified), which open the App Store listing set in
+`app/utils/appStore.ts`. Meadow has been on the App Store since 15 December
+2026. The same app id feeds the Smart App Banner meta tag in `nuxt.config.ts`.
+`/download` is the public download page. `/beta` is a permanent redirect to it
+(`routeRules` in `nuxt.config.ts`), so old links and scheduled posts keep working.
 
 Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,
 but `GameRules` in `Meadow/Models/Seed.swift` wins where they disagree. As of

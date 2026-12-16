@@ -33,7 +33,12 @@ withDefaults(
 </template>
 
 <style scoped>
-.home-phone {
+/*
+ * :where() keeps this default at the lowest specificity, so the width a parent
+ * sets on the phone always wins, whatever order the two stylesheets load in.
+ * Without it the phone could paint at the full stage width for a moment.
+ */
+:where(.home-phone) {
   display: block;
   width: 100%;
   height: auto;

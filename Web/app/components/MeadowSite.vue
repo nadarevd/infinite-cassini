@@ -43,7 +43,7 @@ let frame = 0
 function measureSky() {
   frame = 0
   // Any page whose hero is the painted sky marks it with data-sky-hero (the
-  // home page and /beta today), so the header needs no list of routes.
+  // home page and /download today), so the header needs no list of routes.
   const hero = document.querySelector('[data-sky-hero]')
   overSky.value = !solid.value && !!hero && hero.getBoundingClientRect().bottom > 76
 }
@@ -59,7 +59,7 @@ watch(() => route.path, () => nextTick(measureSky))
 </script>
 
 <template>
-  <div class="landing" :class="{ 'immersive-home': route.path === '/' || route.path === '/beta', 'immersive-demo': route.path === '/demo' }"
+  <div class="landing" :class="{ 'immersive-home': route.path === '/' || route.path === '/download', 'immersive-demo': route.path === '/demo' }"
     @keydown.esc="mobileMenuOpen = false">
     <a class="skip-link" href="#main">Skip to content</a>
     <div ref="headerShell" class="header-shell" :class="{ 'over-sky': overSky, 'solid-header': solid }">
@@ -77,7 +77,7 @@ watch(() => route.path, () => nextTick(measureSky))
               aria-label="Meadow on Discord">
               <BaseDiscordIcon :size="17" />
             </a>
-            <AppStoreLink class="button button-primary">Join the beta
+            <AppStoreLink class="button button-primary">Get Meadow
               <ArrowRight :size="15" />
             </AppStoreLink>
           </div>
@@ -108,7 +108,7 @@ watch(() => route.path, () => nextTick(measureSky))
               aria-label="Meadow on Discord">
               <BaseDiscordIcon :size="18" />
             </a>
-            <AppStoreLink class="button button-primary">Join the beta
+            <AppStoreLink class="button button-primary">Get Meadow
               <ArrowRight :size="15" />
             </AppStoreLink>
           </div>

@@ -34,10 +34,12 @@ export const HERO_SKIES: HeroSky[] = [
 ]
 
 /**
- * Each page load shows one of the two at random. The choice is made by an
+ * Every page load shows the noon sky (it used to be a random pick of the
+ * two; golden stays defined in case it returns). The choice is made by an
  * inline script in the page head (pages/index.vue) before first paint and
  * stored as <html data-sky>, so the still that CSS shows and the live shader
  * agree and nothing swaps after load. Without JavaScript it is noon.
  */
 export const HERO_SKY_FALLBACK: HeroSky['id'] = 'noon'
-export const HERO_SKY_PICK_SCRIPT = "document.documentElement.dataset.sky=Math.random()<.5?'noon':'golden'"
+// Owner's choice (2026-12-16): always the bright blue noon sky, no random pick.
+export const HERO_SKY_PICK_SCRIPT = "document.documentElement.dataset.sky='noon'"

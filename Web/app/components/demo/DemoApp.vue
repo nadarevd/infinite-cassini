@@ -245,7 +245,7 @@ function restart() {
         </div>
 
         <div class="controls-row">
-          <AppStoreLink class="m-button m-button-primary testflight">Join on TestFlight</AppStoreLink>
+          <AppStoreLink class="m-button m-button-primary testflight">Get Meadow</AppStoreLink>
           <DemoMapControls
             class="controls"
             :following="following"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Mail, Play } from '@lucide/vue'
+import { Mail } from '@lucide/vue'
 /**
  * The invitation closes every page with the app's first screen: the
  * WelcomeField backdrop redrawn in CSS, its white button, and a few
@@ -16,13 +16,13 @@ const pins = [
     <section class="footer-invitation" aria-labelledby="footer-invitation-title">
       <img v-for="pin in pins" :key="pin.skin" class="invitation-pin" :class="`pin-${pin.skin}`" :style="{ width: `${pin.w}px` }"
         :src="`/images/app/markers/marker-${pin.skin}-sm.webp`" alt="" loading="lazy" aria-hidden="true" />
-      <div class="invitation-copy"><h2 id="footer-invitation-title">The public beta<br />is open.</h2><p>Coming soon to the App Store.<br />Collecting is free and unlimited.<br />Seeds planted in the beta last 30 days.<br />After paid launch, free seeds last 5.</p><AppStoreLink class="button-app button-app-light invitation-button"><Play :size="17" fill="currentColor" aria-hidden="true" />Join on TestFlight <ArrowRight :size="17" /></AppStoreLink></div>
+      <div class="invitation-copy"><h2 id="footer-invitation-title">Meadow is on<br />the App Store.</h2><p>Free to download on iPhone.<br />Collecting is free and unlimited.<br />Free seeds last 5 days.<br />Meadow+ seeds last 30.</p><AppStoreBadge class="invitation-button" /></div>
     </section>
     <div class="footer-content">
       <div class="footer-columns">
         <div class="footer-about"><NuxtLink to="/" class="brand" aria-label="Meadow home"><img src="/meadow-logo.svg" alt="Meadow" width="154" height="36" /></NuxtLink><p>An iOS app for leaving songs<br />in real places.</p><a href="mailto:support@plantasong.com" class="contact-link"><Mail :size="16" /> Say hello</a></div>
         <nav aria-label="Footer company links"><h3>Meadow</h3><NuxtLink to="/">Home</NuxtLink><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/pricing">Pricing</NuxtLink><NuxtLink to="/team">Team</NuxtLink><NuxtLink to="/resources">Contact</NuxtLink></nav>
-        <nav aria-label="Footer product links"><h3>Explore</h3><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/examples">Ways to wander</NuxtLink><NuxtLink to="/resources">Questions & answers</NuxtLink><AppStoreLink>Join the beta on TestFlight</AppStoreLink><a class="discord-link" v-bind="DISCORD_LINK_ATTRS"><BaseDiscordIcon :size="15" /> Discord community</a></nav>
+        <nav aria-label="Footer product links"><h3>Explore</h3><NuxtLink to="/product">The app</NuxtLink><NuxtLink to="/examples">Ways to wander</NuxtLink><NuxtLink to="/resources">Questions & answers</NuxtLink><AppStoreLink>Download on the App Store</AppStoreLink><a class="discord-link" v-bind="DISCORD_LINK_ATTRS"><BaseDiscordIcon :size="15" /> Discord community</a></nav>
       </div>
       <div class="footer-legal"><span>Meadow</span><div><NuxtLink to="/privacy">Privacy Policy</NuxtLink><NuxtLink to="/terms">Terms of Use</NuxtLink><a href="mailto:support@plantasong.com">Contact</a></div></div>
     </div>

@@ -23,7 +23,7 @@ const steps = [
     key: 'plant',
     reach: 'Where you stand',
     title: 'Plant a song',
-    body: 'Pick a track from Apple Music’s catalogue, add a note if you like, and drop it where you are. It stays on that spot for 5 days on a free account, or 30 days with Meadow+, which everyone in the beta has.',
+    body: 'Pick a track from Apple Music’s catalogue, add a note if you like, and drop it where you are. It stays on that spot for 5 days on a free account, or 30 days with Meadow+.',
     label: 'Planting in Meadow: the sheet for Sunflower by Post Malone and Swae Lee with the note “A little sunshine for your walk.”, then your seed appearing on the map where you stand.',
   },
   {
@@ -154,7 +154,7 @@ h3 { margin: 10px 0 0; font-size: 24px; line-height: 1.15; font-weight: 700; let
 .step-body { margin: 10px 0 0; max-width: 36ch; font-size: 15px; line-height: 1.6; color: var(--muted-foreground); }
 
 @media (max-width: 900px) {
-  .steps { grid-template-columns: 1fr; gap: 56px; max-width: 460px; }
+  .steps { grid-template-columns: 1fr; gap: 56px; max-width: 460px; margin-inline: auto; }
   .scene { height: 380px; }
 }
 @media (max-width: 767px) { .how { padding-block: 72px 24px; } }

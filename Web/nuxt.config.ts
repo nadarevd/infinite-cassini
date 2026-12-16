@@ -31,7 +31,7 @@ export default defineNuxtConfig({
       // keyless raster basemap, so this is an upgrade rather than a hard
       // requirement — see Web/docs/demo.md.
       maptilerKey: '',
-      // Meadow's PostgREST, which /beta posts its two counts to
+      // Meadow's PostgREST, which /download posts its two counts to
       // (`log_beta_visit`, sheepjet 037). Override with NUXT_PUBLIC_MEADOW_API.
       meadowApi: 'https://meadow-api.sheepjet.net',
     },
@@ -56,6 +56,9 @@ export default defineNuxtConfig({
   // page (docs/marketing/meadow-plus-beta-terms.md), send it to the section of
   // the live terms that carries the promise.
   routeRules: {
+    // The old TestFlight page, now the download page. Old posts and invite
+    // links still carry /beta?utm_...&ref=..., so the query must survive.
+    '/beta': { redirect: { to: '/download', statusCode: 301 } },
     '/meadow-plus-beta': { redirect: { to: '/terms#meadow-plus', statusCode: 302 } },
   },
 
@@ -83,9 +86,11 @@ export default defineNuxtConfig({
         { name: 'application-name', content: 'Meadow' },
         { name: 'apple-mobile-web-app-title', content: 'Meadow' },
         { name: 'author', content: 'Meadow' },
-        // The app is iOS-only, so Smart App Banner is worth having once the
-        // App Store id exists. Replace the placeholder before shipping.
-        // { name: 'apple-itunes-app', content: 'app-id=REPLACE_ME' },
+        // Smart App Banner: Safari on iPhone and iPad shows Meadow's App Store
+        // bar at the top of every page ("View", or "Open" once installed).
+        // Other browsers ignore it. The id is APP_STORE_ID in
+        // app/utils/appStore.ts; keep the two in step.
+        { name: 'apple-itunes-app', content: 'app-id=6819078888' },
       ],
       link: [
         // The SVG is the one modern browsers use; the 32px PNG covers Safari
