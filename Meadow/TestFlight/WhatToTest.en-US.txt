@@ -1,7 +1,20 @@
-Meadow 1.2.2
+Meadow 1.2.3
+
+New
+- Replies are real conversations now. Tap any reply to open it, see what it answers, and reply to it. An answered reply shows its first answer right under it.
+- Like a reply.
+- Quote a post. Tap repost and choose Quote to share a post with your own words or photos on top.
+- See who liked or reposted a post. Open the post and tap the Likes or Reposts count.
+- Posts and replies show how many times they've been viewed when you open them.
+
+Better
+- Replies are easier to read and tap, with bigger text and icons.
+- In the feed, tapping a post's name or date opens the post. Tap the photo to open the profile.
+- Drag down to put the keyboard away while replying.
 
 Fixed
-- Taking the tour no longer hides Continue with Apple. You can sign up with Apple right after the tour.
-- No more "You don't have permission to do that" message when you open Meadow.
+- You now hear about every comment on your post, not only the first one from each person.
+- Turning on auto-plant now turns on Meadow's notifications too.
+- Notifications are more reliable after Meadow has been in the background for a long time.
 
 Needs iOS 26.2 or later.
