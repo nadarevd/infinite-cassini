@@ -72,8 +72,8 @@ const paused = ref(false)
     </div>
 
     <div class="hero-copy">
-      <h1 id="hero-title">Every song<br />has a place.</h1>
-      <p class="hero-summary">Plant a song somewhere that means something to you.<br class="wide-break" /> Take a walk and hear what someone left for you.</p>
+      <h1 id="hero-title">Someone left<br />a song for you.</h1>
+      <p class="hero-summary">Somewhere in your city, someone planted a song.<br class="wide-break" /> Take a walk and discover what they wanted you to hear.</p>
       <div class="hero-actions">
         <AppStoreBadge />
         <NuxtLink to="/demo" class="button-app hero-secondary">Try it in your browser</NuxtLink>
@@ -271,7 +271,7 @@ h1 {
   .motion-toggle { right: 14px; bottom: 100px; }
 }
 @media (max-width: 380px) {
-  h1 { font-size: 42px; }
+  h1 { font-size: clamp(34px, 11.8vw, 42px); }
   .hero-stage { height: 470px; }
 }
 </style>
