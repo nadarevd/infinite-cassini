@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Mail } from '@lucide/vue'
+import FooterWalk from './home/FooterWalk.vue'
 const route = useRoute()
 const pins = [
   { skin: 'cherry', w: 92 }, { skin: 'vinyl', w: 84 }, { skin: 'sparkle', w: 66 }, { skin: 'metallic', w: 62 },
@@ -9,8 +10,7 @@ const pins = [
 <template>
   <footer class="meadow-footer">
     <section v-if="route.path === '/'" class="home-invitation" aria-labelledby="footer-invitation-title">
-      <!-- Static GTA view from the demo’s OpenFreeMap basemap. Keep credits visible at every size. -->
-      <img class="region-map" src="/images/toronto-region.webp" alt="" width="3300" height="1620" loading="lazy" />
+      <FooterWalk />
       <div class="home-invitation-inner">
         <div class="closing-copy">
           <h2 id="footer-invitation-title">Every song<br />has a place.</h2>
@@ -65,15 +65,6 @@ const pins = [
 }
 .closing-copy p { margin: 20px 0 30px; font-size: 21px; letter-spacing: -.02em; }
 .closing-copy small { display: block; margin-top: 14px; font-size: 14px; }
-.region-map {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 79% 50%;
-  mask-image: linear-gradient(90deg, transparent 4%, #0002 29%, black 56%);
-}
 .map-credit {
   position: absolute;
   bottom: 0;
@@ -86,11 +77,10 @@ const pins = [
 }
 .map-credit a:hover { text-decoration: underline; }
 @media (max-width: 767px) {
-  .home-invitation-inner { padding: 56px 16px 270px; text-align: center; }
+  .home-invitation-inner { padding: 56px 16px 370px; text-align: center; }
   .closing-copy h2 { font-size: clamp(44px, 12vw, 60px); }
   .closing-copy p { font-size: 17px; margin: 16px 0 22px; }
   .closing-copy small { font-size: 12px; }
-  .region-map { mask-image: linear-gradient(transparent 20%, #0001 44%, black 62%); }
   .map-credit { font-size: 9px; }
 }
 
