@@ -9,6 +9,8 @@ const pins = [
 <template>
   <footer class="meadow-footer">
     <section v-if="route.path === '/'" class="home-invitation" aria-labelledby="footer-invitation-title">
+      <!-- Static GTA view from the demo’s OpenFreeMap basemap. Keep credits visible at every size. -->
+      <img class="region-map" src="/images/toronto-region.webp" alt="" width="3300" height="1620" loading="lazy" />
       <div class="home-invitation-inner">
         <div class="closing-copy">
           <h2 id="footer-invitation-title">Every song<br />has a place.</h2>
@@ -16,13 +18,12 @@ const pins = [
           <AppStoreBadge />
           <small>Free on iPhone · Collect as many songs as you like.</small>
         </div>
-        <div class="closing-record" aria-hidden="true">
-          <div class="record-label">
-            <img src="/meadow-logo.svg" alt="" width="154" height="36" />
-            <span>Side A</span>
-          </div>
-        </div>
       </div>
+      <small class="map-credit">
+        <a href="https://openfreemap.org/">OpenFreeMap</a> ·
+        <a href="https://openmaptiles.org/">© OpenMapTiles</a> ·
+        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      </small>
     </section>
     <section v-else class="footer-invitation" aria-labelledby="footer-invitation-title">
       <img v-for="pin in pins" :key="pin.skin" class="invitation-pin" :class="`pin-${pin.skin}`" :style="{ width: `${pin.w}px` }"
@@ -44,7 +45,7 @@ const pins = [
 .home-invitation {
   position: relative;
   overflow: hidden;
-  background: #d9f3df;
+  background: #f4f2ee;
   color: #103c2c;
 }
 .home-invitation-inner {
@@ -63,51 +64,33 @@ const pins = [
 }
 .closing-copy p { margin: 20px 0 30px; font-size: 21px; letter-spacing: -.02em; }
 .closing-copy small { display: block; margin-top: 14px; font-size: 14px; }
-.closing-record {
+.region-map {
   position: absolute;
-  left: 77%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(56%, 660px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, transparent 46%, #090a0cd9 46.1% 46.5%, transparent 46.6% 58%, #090a0cd9 58.1% 58.6%, transparent 58.7%),
-    repeating-radial-gradient(circle, #ffffff13 0 1px, transparent 1.4px 4px),
-    conic-gradient(from 22deg, #111315, #41484b 12%, #161919 21%, #090a0d 35%, #171a1b 50%, #46454f 62%, #181a1f 71%, #080909 85%, #111315);
-  box-shadow: inset 0 0 0 5px #141519, 0 18px 36px #15392938;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 79% 50%;
+  mask-image: linear-gradient(90deg, transparent 4%, #0002 29%, black 56%);
 }
-.record-label {
+.map-credit {
   position: absolute;
-  inset: 31%;
-  border-radius: 50%;
-  background: linear-gradient(150deg, #ffdf94, #ffa5a8 52%, #c6adff);
-  box-shadow: 0 0 0 10px #101114, 0 0 0 11px #ffffff38;
-  transform: rotate(-12deg);
-  container-type: inline-size;
+  bottom: 0;
+  right: 0;
+  padding: 4px 7px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #29342e;
+  background: #ffffffea;
 }
-.record-label img, .record-label span, .record-label::after {
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-.record-label img { top: 29%; width: 65%; height: auto; }
-.record-label span { top: 74%; color: #151317; text-transform: uppercase; font: 600 6cqw monospace; letter-spacing: .12em; }
-.record-label::after {
-  content: "";
-  top: 50%;
-  width: 6%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #d9f3df;
-  box-shadow: inset 0 2px 3px #0006;
-}
+.map-credit a:hover { text-decoration: underline; }
 @media (max-width: 767px) {
   .home-invitation-inner { padding: 56px 16px 270px; text-align: center; }
   .closing-copy h2 { font-size: clamp(44px, 12vw, 60px); }
   .closing-copy p { font-size: 17px; margin: 16px 0 22px; }
   .closing-copy small { font-size: 12px; }
-  .closing-record { width: 404px; left: 50%; top: calc(100% - 24px); }
+  .region-map { mask-image: linear-gradient(transparent 20%, #0001 44%, black 62%); }
+  .map-credit { font-size: 9px; }
 }
 
 .meadow-footer { margin-top: auto; background: #fff; border-top: 1px solid #e5e9e1; }
