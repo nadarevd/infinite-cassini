@@ -175,6 +175,8 @@ function time(seconds: number) {
 .sleeve img { left: 6%; height: auto; transform: rotate(var(--tilt)); }
 .disc {
   right: 7%;
+  /* Independent translate keeps the spindle fixed while rotate animates. */
+  transition-property: translate;
   border-radius: 50%;
   background:
     radial-gradient(circle, var(--label) 24%, transparent 24.5%),
@@ -188,7 +190,7 @@ function time(seconds: number) {
     conic-gradient(#a34570, #ffb7a8, #9a426b, #e88da8, #a34570);
 }
 .record:is(:hover, :focus-within, .playing) img { transform: translateX(-4%) rotate(-5deg); }
-.record:is(:hover, :focus-within, .playing) .disc { transform: translateX(7%); }
+.record:is(:hover, :focus-within, .playing) .disc { translate: 7% 0; }
 .playing .disc { animation: turn 4s linear infinite; }
 @keyframes turn { to { rotate: 360deg; } }
 .shell {
