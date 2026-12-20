@@ -1,118 +1,251 @@
 <script setup lang="ts">
-/**
- * Songs planted in Meadow, on a ring seen from the inside (after Lightswind's
- * 3D Image Ring), turning on its own.
- *
- * Eighteen square covers sit on a cylinder, each rotateY'd to its slot and pushed out to
- * the radius, facing in. The camera stands inside the ring, so the cover
- * straight ahead is the furthest away and the ones at the sides curve toward
- * you; covers behind the camera face away and are hidden by
- * backface-visibility. The whole ring is moved toward the camera by --shift
- * so the nearest covers stay inside the perspective distance.
- *
- * The spin is CSS only. It runs while the ring is on screen (useSceneLoop),
- * pauses on hover or keyboard focus, and stands still for reduced motion.
- */
-const songs = [
-  { title: 'FAKE LOVE', artist: 'BTS', art: 'fake-love' },
-  { title: 'Mr. Brightside', artist: 'The Killers', art: 'mr-brightside' },
-  { title: 'Night Job', artist: 'Bas feat. J. Cole', art: 'night-job' },
-  { title: 'Dreams', artist: 'Fleetwood Mac', art: 'dreams' },
-  { title: 'Pink + White', artist: 'Frank Ocean', art: 'pink-white' },
-  { title: 'Super Shy', artist: 'NewJeans', art: 'super-shy' },
-  { title: 'Haggstrom', artist: 'C418', art: 'haggstrom' },
-  { title: 'Essence', artist: 'Wizkid feat. Tems', art: 'essence' },
-  { title: 'Sea of Cloud', artist: 'Nujabes', art: 'sea-of-cloud' },
-  { title: 'Midnight City', artist: 'M83', art: 'midnight-city' },
-  { title: 'Thank Me Later', artist: 'Drake', art: 'thank-me-later' },
-  { title: 'Redbone', artist: 'Childish Gambino', art: 'redbone' },
-  { title: 'Crazy Form', artist: 'ATEEZ', art: 'crazy-form' },
-  { title: 'Harvest Moon', artist: 'Neil Young', art: 'harvest-moon' },
-  { title: 'Iceman', artist: 'Drake', art: 'iceman' },
-  { title: 'Passionfruit', artist: 'Drake', art: 'passionfruit' },
-  { title: 'SOS', artist: 'SZA', art: 'sos' },
-  { title: 'Death of Peace of Mind', artist: 'Bad Omens', art: 'death-of-peace-of-mind' },
+import { ArrowUpRight, Pause, Play } from '@lucide/vue'
+
+// Canadian Apple Music catalogue. Only fetch audio after an explicit play request.
+const records = [
+  {
+    title: "Passionfruit",
+    artist: 'Drake',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/18/9d/b8/189db80b-bfa8-89d1-1514-5fcb7e5cf8f4/00602557611526.rgb.jpg/600x600bb.jpg',
+    preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3d/b7/73/3db773ac-bade-82c1-c570-4a699945d1f6/mzaf_13103071700695768982.plus.aac.p.m4a',
+    link: 'https://music.apple.com/ca/album/passionfruit/1440891750?i=1440892167',
+    finish: 'amber',
+  },
+  {
+    title: "Autumn Leaves",
+    artist: 'BTS',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/4c/97/6f/4c976f5c-5196-1221-8517-ddfcb0ba514c/8804775070341_Cover.jpg/600x600bb.jpg',
+    preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b4/ad/8f/b4ad8f7a-cc27-68ef-44b8-4793d424b766/mzaf_15082933470754784304.plus.aac.p.m4a',
+    link: 'https://music.apple.com/ca/album/autumn-leaves/1598661880?i=1598661898',
+    finish: 'rose',
+  },
+  {
+    title: "Style (Taylor's Version)",
+    artist: 'Taylor Swift',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/11/a6/80/11a680e6-2e48-08fa-5e87-3f18e838d31f/23UM1IM11868.rgb.jpg/600x600bb.jpg',
+    preview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bd/5d/72/bd5d726f-f082-732a-bfac-102ab3739ec7/mzaf_13805328136345741566.plus.aac.p.m4a',
+    link: 'https://music.apple.com/ca/album/style-taylors-version/1708308989?i=1708308996',
+    finish: 'sky',
+  },
 ]
-const step = 360 / songs.length
-const { root, running, reduced } = useSceneLoop(0.2)
+
+const active = ref<number>()
+const playing = ref(false)
+const failed = ref(false)
+const position = ref(0)
+const duration = ref(0)
+let audio: HTMLAudioElement | undefined
+
+function clearPlayer() {
+  const previous = audio
+  audio = undefined
+  previous?.pause()
+  playing.value = false
+  position.value = duration.value = 0
+  failed.value = false
+}
+
+onBeforeUnmount(clearPlayer)
+
+async function toggle(index: number) {
+  const record = records[index]
+  if (!record) return
+  if (index !== active.value || !audio || failed.value) {
+    clearPlayer()
+    active.value = index
+    const player = new Audio(record.preview)
+    audio = player
+    player.onloadedmetadata = () => {
+      if (player === audio && Number.isFinite(player.duration)) duration.value = player.duration
+    }
+    player.ontimeupdate = () => {
+      if (player === audio) position.value = player.currentTime
+    }
+    player.onplay = () => {
+      if (player === audio) playing.value = true
+    }
+    player.onpause = () => {
+      if (player === audio) playing.value = false
+    }
+    player.onended = () => {
+      if (player === audio) {
+        playing.value = false
+        player.currentTime = 0
+      }
+    }
+    player.onerror = () => {
+      if (player === audio) {
+        playing.value = false
+        failed.value = true
+      }
+    }
+  }
+  const current = audio
+  if (!current.paused) return current.pause()
+  try {
+    await current.play()
+  } catch (error) {
+    if (current !== audio || (error instanceof DOMException && error.name === 'AbortError')) return
+    playing.value = false
+    failed.value = true
+  }
+}
+
+function seek(event: Event) {
+  if (audio) audio.currentTime = (event.target as HTMLInputElement).valueAsNumber
+}
+
+function time(seconds: number) {
+  return '0:' + String(Math.floor(seconds)).padStart(2, '0')
+}
 </script>
 
 <template>
-  <div ref="root" class="song-ring" :class="{ running, reduced }" role="region" aria-label="Songs planted in Meadow" tabindex="0">
-    <div class="ring-stage">
-      <ul class="ring">
-        <li v-for="(song, index) in songs" :key="song.art" class="cover" :style="{ '--a': `${index * step}deg` }">
-          <img :src="`/images/albums/${song.art}.webp`" :alt="`${song.title} by ${song.artist}`" width="600" height="600"
-            draggable="false" loading="lazy" decoding="async" />
-        </li>
-      </ul>
-    </div>
-  </div>
+  <ul class="bin" aria-label="Song previews">
+    <li v-for="(record, i) in records" :key="record.link" class="record"
+      :class="[record.finish, { playing: active === i && playing }]">
+      <button class="sleeve" type="button" :aria-label="(active === i && playing ? 'Pause ' : 'Preview ') + record.title"
+        @click="toggle(i)">
+        <span class="disc" />
+        <img :src="record.artwork" :alt="record.title + ' by ' + record.artist"
+          loading="lazy" decoding="async" width="600" height="600" draggable="false" />
+      </button>
+      <div class="shell">
+        <div class="label">
+          <strong>{{ record.title }}</strong>
+          <span>{{ record.artist }}</span>
+        </div>
+        <div class="transport">
+          <button type="button" :aria-label="(active === i && playing ? 'Pause ' : 'Play ') + record.title + ' preview'"
+            @click="toggle(i)">
+            <Pause v-if="active === i && playing" :size="17" fill="currentColor" />
+            <Play v-else :size="17" fill="currentColor" />
+          </button>
+          <span v-if="active === i && failed" class="error" role="status">Preview unavailable</span>
+          <template v-else>
+            <input type="range" min="0" :max="active === i && duration || 30" step="0.1"
+              :disabled="active !== i || !duration" :value="active === i ? position : 0"
+              :aria-label="'Seek ' + record.title" @input="seek" />
+            <span class="time">{{ active === i && duration ? time(duration - position) : '0:30' }}</span>
+          </template>
+          <a :href="record.link" target="_blank" rel="noopener noreferrer"
+            :aria-label="'Open ' + record.title + ' in Apple Music'" title="Open in Apple Music">
+            <ArrowUpRight :size="18" />
+          </a>
+        </div>
+      </div>
+    </li>
+  </ul>
 </template>
 
 <style scoped>
-.song-ring {
-  position: relative;
-  /* Lives inside .section-inner like How it works; the ring is sized from
-     this box (container query units) instead of breaking out to 100vw. */
-  container-type: inline-size;
-  margin-top: 40px;
-  overflow: hidden;
-  outline: none;
-  /* Soft fade where the ring meets the container edges. */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-}
-.ring-stage {
-  /* Everything scales from the card width so the geometry keeps its shape. */
-  --w: clamp(110px, 16cqi, 210px);
-  --h: var(--w);
-  /* Radius: eighteen square cards, 20deg apart, with a small gap between
-     neighbours (chord 2r*sin(10deg) = 1.1w). */
-  --r: calc(var(--w) * 3.17);
-  --shift: calc(var(--w) * 2.5);
-  --spin: 80s;
-  position: relative;
-  height: calc(var(--h) + 160px);
-  perspective: calc(var(--w) * 7.5);
-  perspective-origin: 50% 50%;
-}
-.ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  /* A point, not a box: a sized ring's own edges draw as hairlines once it
-     is pushed toward the camera in 3D. The covers hang off its centre. */
-  width: 0;
-  height: 0;
-  margin: 0;
-  padding: 0;
+.bin {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
   list-style: none;
-  transform-style: preserve-3d;
-  transform: translateZ(var(--shift)) rotateY(0deg);
-  animation: spin var(--spin) linear infinite;
-  animation-play-state: paused;
+  margin: 24px 0 0;
+  padding: 24px 0;
 }
-.running .ring { animation-play-state: running; }
-.song-ring:hover .ring,
-.song-ring:focus-within .ring { animation-play-state: paused; }
-@keyframes spin {
-  from { transform: translateZ(var(--shift)) rotateY(0deg); }
-  to { transform: translateZ(var(--shift)) rotateY(-360deg); }
+.amber { --tint: #fff0de; --ink: #87471c; --tilt: -4deg; --label: #e8863c; }
+.rose { --tint: #fce8ef; --ink: #943960; --tilt: -1deg; --label: #ffeac3; }
+.sky { --tint: #e5f1fb; --ink: #335e84; --tilt: 3deg; --label: #a6d5ee; }
+.sleeve, .transport button {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-.cover {
+.sleeve {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.32;
+  cursor: pointer;
+  margin-bottom: 20px;
+}
+.sleeve img, .disc {
   position: absolute;
-  left: calc(var(--w) / -2);
-  top: calc(var(--h) / -2);
-  width: var(--w);
-  height: var(--h);
-  transform: rotateY(var(--a)) translateZ(calc(var(--r) * -1));
-  backface-visibility: hidden;
-  border-radius: 0;
-  overflow: hidden;
-  box-shadow: 0 18px 40px #0e130f26;
+  top: 5%;
+  width: 68%;
+  aspect-ratio: 1;
+  box-shadow: 0 14px 24px -7px #18151b47;
+  transition: transform .4s ease;
 }
-.cover img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
-.reduced .ring { animation: none; }
-.song-ring:focus-visible { outline: 2px solid var(--primary); outline-offset: -6px; }
+.sleeve img { left: 6%; height: auto; transform: rotate(var(--tilt)); }
+.disc {
+  right: 7%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--label) 24%, transparent 24.5%),
+    repeating-radial-gradient(circle, #ffffff18 0 .55px, transparent .8px 3px),
+    conic-gradient(#101016, #484854, #0b0b10, #202027, #101016, #484854, #0b0b10, #202027, #101016);
+}
+.rose .disc {
+  background:
+    radial-gradient(circle, var(--label) 24%, transparent 24.5%),
+    repeating-radial-gradient(circle, #ffffff28 0 .55px, transparent .8px 3px),
+    conic-gradient(#a34570, #ffb7a8, #9a426b, #e88da8, #a34570);
+}
+.record:is(:hover, :focus-within, .playing) img { transform: translateX(-4%) rotate(-5deg); }
+.record:is(:hover, :focus-within, .playing) .disc { transform: translateX(7%); }
+.playing .disc { animation: turn 4s linear infinite; }
+@keyframes turn { to { rotate: 360deg; } }
+.shell {
+  padding: 0 4px 4px;
+  border-radius: 22px;
+  background: var(--tint);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px #1426190b, 0 4px 12px #14261908;
+}
+.label, .transport { display: flex; align-items: center; gap: 10px; }
+.label { padding: 12px; justify-content: space-between; font-size: 14px; letter-spacing: -.02em; }
+.label strong { color: #191d1a; font-weight: 600; }
+.label span { white-space: nowrap; }
+.transport {
+  background: white;
+  padding: 10px 6px 10px 12px;
+  border: 1px solid #112e2110;
+  border-radius: 18px;
+}
+.transport button, .transport a {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.transport button { background: var(--ink); color: white; }
+.transport a:hover { background: var(--tint); }
+.transport input { flex: 1; min-width: 0; height: 32px; accent-color: var(--ink); cursor: pointer; }
+.transport input:disabled {
+  appearance: none;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--tint);
+  cursor: default;
+}
+.transport input:disabled::-webkit-slider-thumb { appearance: none; }
+.transport input:disabled::-moz-range-thumb { visibility: hidden; }
+.time, .error { font-size: 13px; font-variant-numeric: tabular-nums; }
+.error { flex: 1; }
+.bin :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 1010px) {
+  .bin {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    padding-inline: 12px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 12px;
+    scrollbar-width: thin;
+  }
+  .record { flex: 0 0 min(84%, 342px); scroll-snap-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleeve img, .disc { transition: none; }
+  .playing .disc { animation: none; }
+}
 </style>
