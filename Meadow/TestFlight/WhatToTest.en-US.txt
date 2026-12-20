@@ -1,20 +1,23 @@
-Meadow 1.2.3
+Meadow 1.2.4
 
 New
-- Replies are real conversations now. Tap any reply to open it, see what it answers, and reply to it. An answered reply shows its first answer right under it.
-- Like a reply.
-- Quote a post. Tap repost and choose Quote to share a post with your own words or photos on top.
-- See who liked or reposted a post. Open the post and tap the Likes or Reposts count.
-- Posts and replies show how many times they've been viewed when you open them.
+- Control Apple Music from Meadow. Skip, go back and pause from the now playing pill, and open it up for a scrubber and volume.
+- The now playing pill takes its colour from the album art. Turn it off in Settings, Appearance.
+- Songs planted by people you follow show up in your feed and on their profile, wherever you are. You still have to walk there to collect them.
+- A day of planting is one post now. Swipe through the covers, or open it to see every seed on a map.
+- See all your live seeds on the map, anywhere in the world.
+- Open any profile as a full page from its sheet.
 
 Better
-- Replies are easier to read and tap, with bigger text and icons.
-- In the feed, tapping a post's name or date opens the post. Tap the photo to open the profile.
-- Drag down to put the keyboard away while replying.
+- Your dot glides along the map as you walk.
+- Recenter is smooth.
+- New seeds around you appear on their own, no restart needed.
+- Auto-plant sends one summary a day, in the evening, in place of one notification per song.
+- Album art slides in when the song changes.
 
 Fixed
-- You now hear about every comment on your post, not only the first one from each person.
-- Turning on auto-plant now turns on Meadow's notifications too.
-- Notifications are more reliable after Meadow has been in the background for a long time.
+- Exporting to Apple Music no longer makes a new playlist every time.
+- Pinching your Garden no longer opens a song.
+- A seed sometimes showed no planter.
 
 Needs iOS 26.2 or later.

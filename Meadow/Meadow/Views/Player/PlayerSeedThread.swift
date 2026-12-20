@@ -13,6 +13,9 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
     var header: Header
     /// Loaded alongside the comments; nil until then, and the row waits.
     var planter: UserProfile?
+    var planterFailed = false
+    /// The thread has loaded for this seed; until then the empty line stays away.
+    var commentsLoaded = true
     var comments: [SeedComment]
     var openPlanter: () -> Void
     /// Someone was muted or blocked from a comment; drop what they wrote.
@@ -26,7 +29,7 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
     var reply: (SeedComment) -> Void = { _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
+        lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.planterFailed == rhs.planterFailed && lhs.commentsLoaded == rhs.commentsLoaded && lhs.comments == rhs.comments
     }
 
     @Environment(\.displayScale) private var displayScale
@@ -74,7 +77,7 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             planterIdentity(name: gone.label, handle: nil, badges: nil) { AvatarPlaceholder(size: 31) }
                 .accessibilityElement(children: .combine)
         } else {
-            let row = PlanterRow(seed: seed, planter: planter)
+            let row = PlanterRow(seed: seed, planter: planter, failed: planterFailed)
             Button(action: openPlanter) {
                 NameplateView(nameplateID: row.nameplateID, name: row.name,
                               subtitle: row.subtitle, avatar: AvatarView(profile: planter, size: 31),
@@ -94,6 +97,9 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
             .accessibilityElement(children: .combine)
             .accessibilityLabel(row.accessibilityLabel)
             .accessibilityHint("Opens their profile")
+            // A skeleton while the profile loads, so no stand-in name flashes.
+            .redacted(reason: row.isLoading ? .placeholder : [])
+            .disabled(row.isLoading)
         }
     }
 
@@ -158,10 +164,12 @@ struct PlayerSeedThread<Header: View>: View, Equatable {
                         .accessibilityAddTraits(.isHeader)
 
                     if note == nil && comments.isEmpty {
+                        if commentsLoaded {
                         Text("No comments yet. Say something nice.")
                             .scaledFont(13)
                             .foregroundStyle(.white.opacity(0.5))
                             .padding(.top, 8)
+                        }
                     } else {
                         VStack(spacing: 10) {
                             // The note leads the thread rather than sitting under
@@ -216,14 +224,23 @@ struct PlanterRow: Equatable {
     var subtitle: String
     var accessibilityLabel: String
 
-    init(seed: Seed, planter: UserProfile?) {
+    /// Shown when the profile could not be fetched, so the row is never a
+    /// bare avatar and badges.
+    static let fallbackName = "Planter"
+    /// Placeholder text under the redaction while loading.
+    static let loadingName = "Loading name"
+    /// No profile yet and no failure: drawn as a skeleton.
+    var isLoading: Bool
+
+    init(seed: Seed, planter: UserProfile?, failed: Bool = false) {
         let profile = planter?.id == seed.planterID ? planter : nil
+        isLoading = profile == nil && !failed
         nameplateID = profile?.nameplateID
-        name = profile?.displayName ?? " "
+        name = profile?.displayName ?? (failed ? Self.fallbackName : Self.loadingName)
         let when = seed.createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide))
         subtitle = "Planted \(when)"
         let handle = profile.map { ", \($0.handleFormatted)" } ?? ""
-        accessibilityLabel = "\(profile?.displayName ?? "Planter")\(handle), \(subtitle)"
+        accessibilityLabel = isLoading ? "Loading planter" : "\(profile?.displayName ?? "Planter")\(handle), \(subtitle)"
     }
 
     /// The seed's place for the line under the plate: its neighbourhood or

@@ -9,7 +9,7 @@ import os
 final class AutoPlanter {
 
     /// One auto-plant that went through: a toast with Undo in the
-    /// foreground, a local notification in the background.
+    /// foreground, the day overview's count in the background.
     struct Planted: Equatable {
         let seedID: UUID?
         let title: String
@@ -17,10 +17,6 @@ final class AutoPlanter {
         let inBackground: Bool
     }
 
-    /// Background plants on the current walk, newest first, so the third
-    /// one folds the notifications into one.
-    private(set) var walkPlants: [Planted] = []
-    private var walk: Date?
     /// Background plants per day, for `AutoPlantRule.backgroundDailyCap`.
     private var backgroundDay: (day: Date, count: Int)?
 
@@ -82,22 +78,6 @@ final class AutoPlanter {
         defer { isPlanting = false }
         await plant(listening)
         return decision
-    }
-
-    /// Adds a background plant to its walk and returns the walk so far. A
-    /// different walk (another collect session) starts over.
-    func recordBackgroundPlant(_ planted: Planted, walk: Date?) -> [Planted] {
-        if walk != self.walk {
-            walkPlants = []
-            self.walk = walk
-        }
-        walkPlants.insert(planted, at: 0)
-        return walkPlants
-    }
-
-    /// An undone plant leaves its walk.
-    func forgetWalkPlant(seedID: UUID) {
-        walkPlants.removeAll { $0.seedID == seedID }
     }
 
     /// The light foreground timer. The system player posts nothing as time

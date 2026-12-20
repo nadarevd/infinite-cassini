@@ -451,16 +451,40 @@ struct MainTabView: View {
         }
     }
 
+    /// A seed-shaped holder for the pill scene's fixture song.
+    private static var pillStandIn: Seed? {
+        let blueprint = MockFixtures.nearbyBlueprints[5]
+        let here = MockFixtures.torontoAnchor
+        return Seed(id: UUID(), planterID: nil, track: MockFixtures.fallbackTrack(for: blueprint),
+                    message: nil, latitude: here.latitude, longitude: here.longitude,
+                    createdAt: .now, expiresAt: .now.addingTimeInterval(86_400),
+                    pickUpCount: 0, likeCount: 0, placeName: nil)
+    }
+
     /// The `pill` scene: a nearby seed's song "playing" in the Music app, the
     /// seed held behind the pill, optionally opened to a larger size.
     private func openPillScene() async {
         let env = ProcessInfo.processInfo.environment
-        guard var seed = await busiestNearbySeed() else { return }
+        // With no seed nearby (a simulator with no location yet), a fixture
+        // song alone, unplanted, so the pill still shows.
+        let found = await busiestNearbySeed()
+        guard var seed = found ?? Self.pillStandIn else { return }
         if let artwork = env["MEADOW_PILL_ARTWORK"].flatMap(URL.init(string:)) { seed.track.artworkURL = artwork }
         if let title = env["MEADOW_PILL_TITLE"] { seed.track.title = title }
+        // The tinted pill setting, on by default now: `MEADOW_PILL_TINT=0`
+        // turns it off, any other value on. Saved like any toggle, so a later
+        // run without the variable keeps it.
+        if let tint = env["MEADOW_PILL_TINT"], !tint.isEmpty { model.settings.tintedPill = tint != "0" }
         model.mockAppleMusic(seed.track)
         // Unplanted: the Music app's song with no seed behind it, for the leaf.
-        guard (env["MEADOW_PILL_UNPLANTED"] ?? "").isEmpty else { return }
+        guard found != nil, (env["MEADOW_PILL_UNPLANTED"] ?? "").isEmpty else {
+            // The plant card is the only larger size an unplanted song has.
+            if env["MEADOW_PILL_DETENT"] != nil {
+                try? await Task.sleep(for: .seconds(1))
+                model.seedPlayer.set(.card)
+            }
+            return
+        }
         model.seedPlayer.open(seed)
         model.seedPlayer.collapseToPill()
         try? await Task.sleep(for: .seconds(1))

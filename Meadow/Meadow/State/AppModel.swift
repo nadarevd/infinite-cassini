@@ -52,6 +52,8 @@ final class AppModel {
     @ObservationIgnored var pushToken: String?
     /// When this process last gave the server `pushToken`, so coming back to
     /// the foreground confirms the registration without repeating the upload.
+    /// The Garden export is running; a second tap is ignored.
+    @ObservationIgnored private var isExportingPlaylist = false
     @ObservationIgnored var pushTokenUploaded: (token: String, at: Date)?
     /// Where a tapped push leads, for the Feed to open in its stack.
     var pushDestination: NotificationDestination?
@@ -98,6 +100,18 @@ final class AppModel {
         var mapTint: MapTint = .sage
         /// Whether the plant button sits beside the tab bar or inside it.
         var navigationBarStyle: NavigationBarStyle = .separate
+        /// Washes the now playing pill with the song's cover colours, still
+        /// rather than moving (`PillTint`). On unless the person turned it off.
+        var tintedPill: Bool {
+            get { tintedPillChoice ?? true }
+            set { tintedPillChoice = newValue }
+        }
+        /// What the person chose for `tintedPill`, nil until they touch the
+        /// switch. Nil is left out of the saved settings entirely, which is how
+        /// "never set" (on, and follows the default) differs from "set off".
+        /// A new key: the first 1.2.4 test builds saved `tintedPill: false` for
+        /// everyone as a plain default, which says nothing about a choice.
+        var tintedPillChoice: Bool?
         var autoCollectEnabled = true
         var notificationsEnabled = false
         #if DEBUG
@@ -184,6 +198,7 @@ final class AppModel {
             mapLook              = value(.mapLook, .meadow)
             mapTint              = value(.mapTint, .sage)
             navigationBarStyle   = value(.navigationBarStyle, .separate)
+            tintedPillChoice     = value(.tintedPillChoice, nil)
             notificationsEnabled = value(.notificationsEnabled, false)
             #if DEBUG
             devPremiumOverride   = value(.devPremiumOverride, false)
@@ -232,8 +247,7 @@ final class AppModel {
     /// Session-only genre filter for the Explore map (nil = show everything).
     var activeGenreFilter: String? {
         didSet {
-            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: oldValue, hidden: hiddenMysteries),
-                                     to: visibleSeeds)
+            markerBeats.seedsChanged(from: mapSeeds(genre: oldValue), to: visibleSeeds)
         }
     }
 
@@ -551,8 +565,7 @@ final class AppModel {
     /// Every change reaches `markerBeats`, which plays it on the map.
     private(set) var nearbySeeds: [Seed] = [] {
         didSet {
-            markerBeats.seedsChanged(from: Self.visible(oldValue, genre: activeGenreFilter, hidden: hiddenMysteries),
-                                     to: visibleSeeds)
+            markerBeats.seedsChanged(from: mapSeeds(nearby: oldValue), to: visibleSeeds)
         }
     }
     /// Mysteries fetched but drawn only as rustle from where you are now
@@ -560,13 +573,18 @@ final class AppModel {
     var hiddenMysteries: Set<UUID> = [] {
         didSet {
             guard hiddenMysteries != oldValue else { return }
-            markerBeats.seedsChanged(from: Self.visible(nearbySeeds, genre: activeGenreFilter, hidden: oldValue),
-                                     to: visibleSeeds)
+            markerBeats.seedsChanged(from: mapSeeds(hidden: oldValue), to: visibleSeeds)
         }
     }
     /// Seeds a reveal is being asked for, so overlapping fixes ask once.
     @ObservationIgnored var revealsAsked: Set<UUID> = []
-    private(set) var plantedSeeds: [Seed] = []
+    /// Also on the map, wherever they are (`OwnSeedsOnMap`), so a change
+    /// plays there too.
+    private(set) var plantedSeeds: [Seed] = [] {
+        didSet {
+            markerBeats.seedsChanged(from: mapSeeds(planted: oldValue), to: visibleSeeds)
+        }
+    }
     private(set) var collectedSeeds: [Seed] = []
     /// This week's plantings and this account's limit, from the server.
     private(set) var allowance = PlantingAllowance.standard
@@ -599,6 +617,10 @@ final class AppModel {
     private var nearbyFetchCount = 0
     private var nearbyFailures = 0
     private var nearbyRetry: Task<Void, Never>?
+    /// When the map's seeds last came back, for `refreshNearbyIfStale`.
+    @ObservationIgnored private var nearbyFetchedAt: Date?
+    /// A freshness refresh is in flight; another waits for it.
+    @ObservationIgnored private var nearbyRefreshing = false
     @ObservationIgnored private var fixes = FixCoalescer<CLLocationCoordinate2D>()
     /// The plant sheet open now, for the funnel. See `AppModel+Activation`.
     @ObservationIgnored var plantFlow: PlantFlowVisit?
@@ -928,6 +950,9 @@ final class AppModel {
         // app left in the switcher can be weeks. Only when notifications are
         // on: off means there is nothing to confirm or remove here.
         if settings.notificationsEnabled { await refreshPushRegistration() }
+        // Your seeds from another device or auto-plant, for the map's own
+        // seeds layer (`OwnSeedsOnMap`) as much as the garden.
+        await loadGarden(maxAge: 120)
     }
 
     /// Called whenever the user's position changes (GPS or simulator). One
@@ -999,7 +1024,20 @@ final class AppModel {
         if seedPlayer.seed?.id == seedID { seedPlayer.dismiss() }
     }
 
-    func refreshNearby(force: Bool = false) async {
+    /// Fetches the map's seeds again if they are older than `maxAge`, so a
+    /// seed someone else planted nearby appears without a restart. Driven
+    /// by Explore while it is on screen and the app is active. Quiet: a
+    /// failure here is retried like any other but shows no toast, since the
+    /// person did nothing.
+    func refreshNearbyIfStale(olderThan maxAge: TimeInterval) async {
+        guard !nearbyRefreshing,
+              NearbyRefetch.isStale(fetchedAt: nearbyFetchedAt, now: .now, maxAge: maxAge) else { return }
+        nearbyRefreshing = true
+        defer { nearbyRefreshing = false }
+        await refreshNearby(force: true, quiet: true)
+    }
+
+    func refreshNearby(force: Bool = false, quiet: Bool = false) async {
         guard let coordinate = location.currentCoordinate else { return }
         if !force, lastFetchCoordinate != nil { return }
         nearbyFetchCount += 1
@@ -1011,6 +1049,7 @@ final class AppModel {
             nearbySeeds = seeds
             updateBands(at: coordinate)
             lastFetchCoordinate = coordinate
+            nearbyFetchedAt = .now
             nearbyFailures = 0
             nearbyRetry?.cancel()
             nearbyRetry = nil
@@ -1025,7 +1064,9 @@ final class AppModel {
             }
             // Pace refusals (MW429, MW430) are the app asking too fast, not
             // something the person can act on: retried quietly.
-            if nearbyFailures == 0, !PositionBudget.isPaceRefusal(error) { toasts.error(error.localizedDescription) }
+            if !quiet, nearbyFailures == 0, !PositionBudget.isPaceRefusal(error) {
+                toasts.error(error.localizedDescription)
+            }
             nearbyFailures += 1
             scheduleNearbyRetry()
             return
@@ -1112,9 +1153,22 @@ final class AppModel {
         seed.visibility(viewer: backend.currentUserID)
     }
 
-    /// Seeds to draw on the map: inside the mystery band or revealed, and
-    /// honoring the genre filter.
-    var visibleSeeds: [Seed] { Self.visible(nearbySeeds, genre: activeGenreFilter, hidden: hiddenMysteries) }
+    /// Seeds to draw on the map: inside the mystery band or revealed, plus
+    /// your own live seeds anywhere (`OwnSeedsOnMap`), honoring the genre
+    /// filter. Drawing only: proximity logic reads `nearbySeeds`.
+    var visibleSeeds: [Seed] { mapSeeds() }
+
+    /// `visibleSeeds` with any input swapped for an older value, so the
+    /// marker beats compare like with like.
+    private func mapSeeds(nearby: [Seed]? = nil, planted: [Seed]? = nil,
+                          genre: String?? = nil, hidden: Set<UUID>? = nil) -> [Seed] {
+        let nearby = nearby ?? nearbySeeds
+        let genre = genre ?? activeGenreFilter
+        let far = OwnSeedsOnMap.far(own: planted ?? plantedSeeds, nearby: nearby, viewer: backend.currentUserID,
+                                    now: .now, skin: me?.markerSkin, shape: me?.markerShape)
+        return Self.visible(nearby, genre: genre, hidden: hidden ?? hiddenMysteries)
+            + Self.visible(far, genre: genre, hidden: [])
+    }
 
     private static func visible(_ seeds: [Seed], genre: String?, hidden: Set<UUID>) -> [Seed] {
         seeds.filter { !hidden.contains($0.id) && (genre == nil || $0.track.genre == genre) }
@@ -1534,6 +1588,8 @@ final class AppModel {
     func forgetAccount() {
         // The next account on this phone must be given the token again.
         pushTokenUploaded = nil
+        // The day's auto-plant summary names this account's songs.
+        AutoPlantNotifications.reset()
         views.reset()
         // Before anything else logs: an event credited to an account that is
         // no longer signed in is refused by the server.
@@ -1716,21 +1772,34 @@ final class AppModel {
         toasts.show("Music provider: \(kind.displayName)", symbol: kind.symbolName)
     }
 
-    /// Export collected seeds to an Apple Music playlist.
+    /// Export collected seeds to today's "Meadow Seeds <date>" playlist: made
+    /// on the first tap, topped up with only the new songs after that.
     func exportCollectedToPlaylist() async {
         // The Garden's toolbar button was handing out a Meadow+ feature that
         // the Import sheet gates properly. Anyone who noticed would conclude
         // the paywall was theatre.
         guard requirePremium(.playlistImport) else { return }
+        // Held here, not in the view, so a recreated view cannot start a second.
+        guard !isExportingPlaylist else { return }
         let tracks = collectedSeeds.map(\.track)
         guard !tracks.isEmpty else {
             toasts.show("Collect some seeds first 🌱", symbol: "basket")
             return
         }
+        isExportingPlaylist = true
+        defer { isExportingPlaylist = false }
         let name = "Meadow Seeds \(Date.now.formatted(.dateTime.month(.abbreviated).day()))"
         do {
-            let summary = try await AppleMusicPlaylistExporter.export(tracks: tracks, to: .newPlaylist(name: name))
-            toasts.show("Added \(summary.added) songs to “\(summary.playlistName)” in Apple Music", symbol: "music.note.list")
+            let done = try await AppleMusicPlaylistExporter.exportToNamedPlaylist(tracks: tracks, name: name)
+            let songs = done.added == 1 ? "1 new song" : "\(done.added) new songs"
+            switch done.result {
+            case .created:
+                toasts.show("Added \(done.added) songs to “\(done.playlistName)” in Apple Music", symbol: "music.note.list")
+            case .updated:
+                toasts.show("Added \(songs) to “\(done.playlistName)”", symbol: "music.note.list")
+            case .alreadyUpToDate:
+                toasts.show("“\(done.playlistName)” is already up to date", symbol: "checkmark.circle")
+            }
         } catch {
             toasts.error(error.localizedDescription)
         }

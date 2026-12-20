@@ -6,6 +6,11 @@ struct PublicProfileView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Present only inside a sheet; see `EnvironmentValues.openFullProfile`.
+    @Environment(\.openFullProfile) private var openFullProfile
+    /// Where the profile's top is on screen, which in a sheet is the sheet's
+    /// top: how far up it has been dragged (`ProfileScroll.translucency`).
+    @State private var sheetTop: CGFloat = 0
     @State private var profile: UserProfile?
     /// Set when the profile could not be fetched, so the screen offers a
     /// retry rather than a spinner that never ends.
@@ -55,8 +60,29 @@ struct PublicProfileView: View {
                         onFollowing: { followList = .init(direction: .following, userID: profile.id) },
                         collapseLine: topInset,
                         onCollapsedChange: { isCollapsed = $0 }) {
+                        // One height for all three (`ProfileHeaderButton.height`),
+                        // one glass, full-strength icons: dimmed circles beside
+                        // the Follow capsule read as disabled.
                         HStack(spacing: 8) {
                             followButton(profile)
+                            if let openFullProfile {
+                                // Out of the sheet and onto a page of its own,
+                                // as from the Feed. Only in a sheet: on a page
+                                // there is nowhere further to go.
+                                Button {
+                                    openFullProfile(profile.id)
+                                } label: {
+                                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .frame(width: ProfileHeaderButton.height,
+                                               height: ProfileHeaderButton.height)
+                                        .contentShape(.circle)
+                                        .glassEffect(.regular.interactive(), in: .circle)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Open full profile")
+                            }
                             // Reporting an account, not one of its posts: the
                             // pattern people look for is on the profile, and a
                             // profile is its own reportable thing.
@@ -66,9 +92,9 @@ struct PublicProfileView: View {
                                                       displayName: profile.displayName,
                                                       handle: profile.handle,
                                                       avatarURL: profile.avatarURL),
-                                onHidden: { dismiss() })
-                                .padding(6)
-                                .background(.thinMaterial, in: Circle())
+                                onHidden: { dismiss() },
+                                appearance: .glassCircle,
+                                hitSize: ProfileHeaderButton.height)
                         }
                     }
 
@@ -77,7 +103,9 @@ struct PublicProfileView: View {
                     // so a post you had just read in the feed was unreachable
                     // from the person who wrote it.
                     ProfileActivityView(userID: userID, reloadToken: reloadToken,
-                                        pinnedTop: topInset)
+                                        pinnedTop: topInset,
+                                        translucency: ProfileScroll.translucency(
+                                            sheetTop: sheetTop, isInSheet: openFullProfile != nil))
                 }
             } else if loadFailed {
                 ContentUnavailableView {
@@ -100,6 +128,7 @@ struct PublicProfileView: View {
         // status bar, so only whatever part of it the profile overlaps counts.
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { minY in
             topInset = ProfileScroll.pinnedTop(scrollViewMinY: minY)
+            sheetTop = minY
         }
         .ignoresSafeArea(edges: .top)
         .scrollEdgeEffectHidden(true, for: .top)
@@ -146,9 +175,13 @@ struct PublicProfileView: View {
         postCount = try? await model.backend.postCount(of: userID)
     }
 
-    @ViewBuilder
+    /// Glass drawn here rather than by `.glass` / `.glassProminent`, which
+    /// size the capsule from their own padding: the circles beside it could
+    /// not match that height. Same looks: clear glass when following, the
+    /// accent-tinted glass when not.
     private func followButton(_ profile: UserProfile) -> some View {
-        let button = Button {
+        let following = profile.isFollowedByMe
+        return Button {
             Task {
                 let newValue = !profile.isFollowedByMe
                 guard await model.setFollowing(newValue, userID: profile.id) else { return }
@@ -156,17 +189,25 @@ struct PublicProfileView: View {
                 self.profile?.followerCount += newValue ? 1 : -1
             }
         } label: {
-            Label(profile.isFollowedByMe ? "Following" : "Follow",
-                  systemImage: profile.isFollowedByMe ? "checkmark" : "plus")
+            Label(following ? "Following" : "Follow", systemImage: following ? "checkmark" : "plus")
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle(following ? Color.primary : Color.white)
+                .padding(.horizontal, 16)
+                .frame(height: ProfileHeaderButton.height)
+                .contentShape(.capsule)
+                .glassEffect(following ? .regular.interactive()
+                                       : .regular.tint(Color.accentColor).interactive(),
+                             in: .capsule)
         }
-
-        if profile.isFollowedByMe {
-            button.buttonStyle(.glass)
-        } else {
-            button.buttonStyle(.glassProminent)
-        }
+        .buttonStyle(.plain)
     }
+}
+
+/// The profile header's row of glass buttons: Follow, open full profile,
+/// "…". One height, so the circles' diameter is the capsule's, and 44 so
+/// each is a full tap target.
+enum ProfileHeaderButton {
+    static let height: CGFloat = 44
 }
 
 /// Identifies which follow list a profile screen is pushing to.

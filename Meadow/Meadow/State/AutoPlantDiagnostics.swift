@@ -17,7 +17,7 @@ final class AutoPlantDiagnostics {
     static let shared = AutoPlantDiagnostics()
 
     struct Entry: Identifiable, Equatable {
-        enum Kind: String { case session, fix, music, decision, plant, gate, state }
+        enum Kind: String { case session, fix, music, decision, plant, gate, state, lifecycle }
         let id = UUID()
         let time: Date
         let kind: Kind
@@ -33,6 +33,8 @@ final class AutoPlantDiagnostics {
     private var lastMusic: String?
     private var lastMusicAt = Date.distantPast
     private var lastGate: String?
+    private var lastDecision: String?
+    private var lifecycleObservers: [NSObjectProtocol] = []
 
     static var fileURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -57,6 +59,28 @@ final class AutoPlantDiagnostics {
         if let text = try? String(contentsOf: Self.fileURL, encoding: .utf8) {
             entries = text.split(separator: "\n").suffix(Self.cap).map {
                 Entry(time: .distantPast, kind: .state, text: String($0), appState: "")
+            }
+        }
+        observeLifecycle()
+    }
+
+    /// When the app is suspended, woken, or killed is the likeliest reason a
+    /// song went unplanted overnight, and nothing else records it. A launch
+    /// after a kill shows as a new "launched" line with no "terminating".
+    private func observeLifecycle() {
+        record(.lifecycle, "app launched or diagnostics started")
+        let center = NotificationCenter.default
+        let events: [(Notification.Name, String)] = [
+            (UIApplication.didEnterBackgroundNotification, "entered background"),
+            (UIApplication.willEnterForegroundNotification, "entering foreground"),
+            (UIApplication.willTerminateNotification, "terminating"),
+            (UIApplication.didReceiveMemoryWarningNotification, "memory warning"),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, "phone locking (protected data off)"),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, "phone unlocked (protected data on)"),
+        ]
+        lifecycleObservers = events.map { name, text in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.record(.lifecycle, text) }
             }
         }
     }
@@ -96,17 +120,30 @@ final class AutoPlantDiagnostics {
         record(.gate, text)
     }
 
-    func decision(_ decision: AutoPlantRule.Decision) {
+    /// Logged when the decision or the song changes: the 5 s timer asks
+    /// again and again, and a line per tick pushed an evening's worth of
+    /// history out of the 2000-line window within hours.
+    func decision(_ decision: AutoPlantRule.Decision, song: String? = nil) {
+        let text: String
         switch decision {
-        case .plant(let id): record(.decision, "decision: plant \(id)")
-        case .skip(let why): record(.decision, "decision: skipped (\(why))")
+        case .plant(let id): text = "decision: plant \(id)"
+        case .skip(let why): text = "decision: skipped (\(why))"
         }
+        let key = "\(text) \(song ?? "-")"
+        guard key != lastDecision else { return }
+        lastDecision = key
+        record(.decision, text + (song.map { " song=\($0)" } ?? ""))
     }
+
+    /// An evaluation that did not run the rule at all: a plant already in
+    /// flight, so the tick was dropped.
+    func busy() { record(.decision, "evaluation dropped: a plant is already in flight") }
 
     func clear() {
         entries = []
         lastMusic = nil
         lastGate = nil
+        lastDecision = nil
         try? FileManager.default.removeItem(at: Self.fileURL)
     }
 

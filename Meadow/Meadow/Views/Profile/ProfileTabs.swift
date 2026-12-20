@@ -17,6 +17,32 @@ enum ProfileScroll {
             .first ?? 0
         return max(0, statusBar - scrollViewMinY) + toolbarRow
     }
+
+    /// How see-through the profile's own chrome (the tab strip) should be,
+    /// 0 for today's opaque look and 1 to let the sheet's glass show.
+    ///
+    /// A sheet at a partial detent is Liquid Glass with the map behind it,
+    /// and the strip's opaque fill read as a black band across it. At the
+    /// large detent, and on a pushed page, the system draws the sheet opaque,
+    /// and so does the strip. Keyed to where the sheet's top is rather than
+    /// to the detent, which nothing below the presenter can read, and ramped
+    /// so a drag between detents fades instead of popping. Pure, so
+    /// `ProfileSheetLookTests` pins it.
+    static func translucency(sheetTop: CGFloat, isInSheet: Bool) -> CGFloat {
+        guard isInSheet else { return 0 }
+        // The large detent sits under the status bar, below 140pt on every
+        // phone; the medium one starts near the middle of the screen.
+        let opaqueAt: CGFloat = 130, clearAt: CGFloat = 220
+        return min(max((sheetTop - opaqueAt) / (clearAt - opaqueAt), 0), 1)
+    }
+}
+
+extension EnvironmentValues {
+    /// Set by a sheet that can show somebody's profile (the notifications
+    /// panel, the player's planter link): leaves the sheet and opens that
+    /// profile as a full page on the Feed. Nil on a full page already, which
+    /// is what hides the button there.
+    @Entry var openFullProfile: ((UUID) -> Void)? = nil
 }
 
 /// The bottom of a tab's list: asks for the next page once it comes within a

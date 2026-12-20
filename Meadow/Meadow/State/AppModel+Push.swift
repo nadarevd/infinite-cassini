@@ -58,6 +58,15 @@ extension AppModel {
         }
     }
 
+    /// Somebody's profile as a full page, from a sheet that was showing it
+    /// (`EnvironmentValues.openFullProfile`): on the Feed's stack, where a
+    /// profile from a post or a push opens. The caller closes its sheet.
+    func openFullProfile(_ id: UUID) {
+        seedPlayer.collapseToPill()
+        selectedTab = .feed
+        pushDestination = .profile(id)
+    }
+
     /// A tapped push. Routed by the same table as a tapped inbox row; a post
     /// and a profile open on the Feed, whose stack is where the inbox opens
     /// them too, and a seed opens in the player.

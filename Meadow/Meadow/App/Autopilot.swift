@@ -37,7 +37,8 @@ enum Autopilot {
         /// replaces the cover with a URL, for cover checks; `MEADOW_PILL_TITLE`
         /// overrides the title, for truncation checks; `MEADOW_PILL_DETENT`
         /// (`card`, `page`) opens it a second later; `MEADOW_PILL_UNPLANTED`
-        /// leaves the seed out, so the pill offers to plant the song.
+        /// leaves the seed out, so the pill offers to plant the song;
+        /// `MEADOW_PILL_TINT=1` turns the tinted pill on, `=0` off.
         case pill
         /// Every marker skin and state on one page (`MarkerGallery`), for
         /// checks against Figma `Meadow/Markers`. `MEADOW_MARKERS_PAGE`

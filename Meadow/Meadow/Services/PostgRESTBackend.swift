@@ -1443,13 +1443,24 @@ final class PostgRESTBackend: MeadowBackend {
         }
         var profile = row.asProfile()
         if id != currentUserID {
-            let follows = try await request("follows", query: [
-                URLQueryItem(name: "select", value: "id"),
-                URLQueryItem(name: "follower_id", value: "eq.\(currentUserID.uuidString)"),
-                URLQueryItem(name: "followee_id", value: "eq.\(id.uuidString)"),
-            ])
-            let rows = (try? decoder.decode([[String: UUID]].self, from: follows)) ?? []
-            profile.isFollowedByMe = !rows.isEmpty
+            // Only the follow button reads this. A hiccup on this second
+            // request used to throw the whole profile away, and the callers'
+            // `try?` turned that into a planter row with no name or avatar.
+            // The profile itself is already in hand, so a miss here reads as
+            // "not following" and cancellation still propagates.
+            do {
+                let follows = try await request("follows", query: [
+                    URLQueryItem(name: "select", value: "id"),
+                    URLQueryItem(name: "follower_id", value: "eq.\(currentUserID.uuidString)"),
+                    URLQueryItem(name: "followee_id", value: "eq.\(id.uuidString)"),
+                ])
+                let rows = (try? decoder.decode([[String: UUID]].self, from: follows)) ?? []
+                profile.isFollowedByMe = !rows.isEmpty
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                profile.isFollowedByMe = false
+            }
         }
         return profile
     }

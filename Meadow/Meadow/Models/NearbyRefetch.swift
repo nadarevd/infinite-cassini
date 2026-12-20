@@ -32,4 +32,31 @@ enum NearbyRefetch {
     static func isCurrent(fetch: Int, latestStarted: Int) -> Bool {
         fetch == latestStarted
     }
+
+    // MARK: - Freshness
+
+    /// How old the map's seeds may get while Explore is on screen. Before
+    /// 1.2.4 they were fetched only at launch and after walking 150 m, so a
+    /// seed someone else planted nearby never showed until a relaunch.
+    /// Three calls a minute, well inside the map's 22 (`PositionBudget`).
+    static let refreshInterval: TimeInterval = 20
+    /// How often the map checks whether its seeds are due.
+    static let checkInterval: TimeInterval = 5
+    /// Back on Explore, or back from the background: seeds older than this
+    /// are fetched at once.
+    static let returnAge: TimeInterval = 5
+
+    /// Whether seeds fetched at `fetchedAt` are due again at `now`. Never
+    /// fetched counts as due.
+    static func isStale(fetchedAt: Date?, now: Date, maxAge: TimeInterval) -> Bool {
+        guard let fetchedAt else { return true }
+        return now.timeIntervalSince(fetchedAt) >= maxAge
+    }
+
+    /// Whether the map may refresh now: not under a finger, and not while
+    /// the person flings the map about (a follow glide is fine; it never
+    /// settles while walking).
+    static func mayRefresh(touching: Bool, cameraSettled: Bool, following: Bool) -> Bool {
+        !touching && (cameraSettled || following)
+    }
 }

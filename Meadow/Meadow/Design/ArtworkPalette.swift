@@ -82,7 +82,12 @@ actor ArtworkPaletteStore {
         // Nil means "could not look", not "no colours": a failed download is
         // not cached, so the next open tries again instead of staying green.
         let task = Task<ArtworkPalette?, Never> {
-            guard let image = await ArtworkStore.shared.image(for: url, maxPixel: Self.thumbnailPixels),
+            // The Music app's own cover comes from memory, the same image the
+            // cover shows, so the tint is always that cover's.
+            let image = ItemArtworkImages.isHandle(url)
+                ? ItemArtworkImages.shared.image(for: url)
+                : await ArtworkStore.shared.image(for: url, maxPixel: Self.thumbnailPixels)
+            guard let image,
                   let cgImage = image.cgImage
             else { return nil }
             return await Task.detached(priority: .utility) {

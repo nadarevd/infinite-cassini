@@ -36,8 +36,48 @@ extension AppModel {
     /// song (a library-only one has no catalogue id for anyone to play).
     var plantableAppleTrack: MusicTrack? {
         guard isUnplantedNowPlaying, let track = appleMusicTrack,
-              track.provider != .appleMusic else { return nil }
+              track.provider != .appleMusic, !systemMusic.isTrackStale else { return nil }
         return track
+    }
+
+    /// Whether `track` is the Music app's song, which the player drives as a
+    /// remote: back, next and a scrubber, rather than a preview's play.
+    ///
+    /// By store id alone, as a planting is matched (`nearestPlanting`): a
+    /// seed of this song may carry another provider than the Music app's
+    /// copy, and keyed on the full id its card showed a preview's bar and a
+    /// play that paused the Music app. Every remote check goes through here.
+    func isAppleMusic(_ track: MusicTrack?) -> Bool {
+        guard let track, let apple = appleMusicTrack else { return false }
+        return apple.providerTrackID == track.providerTrackID
+    }
+
+    /// Whether the cover for `track` may still be on its way: the Music app's
+    /// song while its catalogue copy is being looked up. The player keeps the
+    /// last cover up meanwhile instead of a placeholder. `track` is nil in
+    /// the moment a streamed song has no name yet, which is the same wait.
+    func artworkPending(for track: MusicTrack?) -> Bool {
+        guard appleMusicOwnsPill, systemMusic.isResolvingArtwork || systemMusic.isReadingItemArtwork
+        else { return false }
+        return track == nil || isAppleMusic(track)
+    }
+
+    /// The cover to show for `track`. For the Music app's song, the system
+    /// player's own artwork when it was read for this very song (a handle,
+    /// `ItemArtworkImages`), else the catalogue's; for anything else its own
+    /// URL. A track still showing the last song's name gets the last song's
+    /// catalogue cover, never the new item's. The cover, the pill's tint and
+    /// the card's colours all read this, so they always agree.
+    func artworkURL(for track: MusicTrack?) -> URL? {
+        guard let track else { return nil }
+        guard isAppleMusic(track) else { return track.artworkURL }
+        return systemMusic.itemArtworkURL(for: track.providerTrackID) ?? track.artworkURL
+    }
+
+    /// The side the next cover slides in from, for a song change made with
+    /// Meadow's own back and next. Nil (a crossfade) for anything else.
+    func artworkDirection(for track: MusicTrack?) -> SkipDirection? {
+        isAppleMusic(track) ? systemMusic.songDirection : nil
     }
 
     /// Whether the pill has anything bigger to become.

@@ -122,6 +122,10 @@ final class NameplateTests: XCTestCase {
         let seed = makeSeed()
         let loading = PlanterRow(seed: seed, planter: nil)
         XCTAssertNil(loading.nameplateID)
+        XCTAssertTrue(loading.isLoading, "a skeleton while loading, no stand-in name")
+        let failed = PlanterRow(seed: seed, planter: nil, failed: true)
+        XCTAssertFalse(failed.isLoading)
+        XCTAssertEqual(failed.name, PlanterRow.fallbackName, "never a blank name once the fetch failed")
         XCTAssertTrue(loading.subtitle.hasPrefix("Planted "))
         var stale = UserProfile(id: UUID(), handle: "other", displayName: "Other")
         stale.nameplateID = "ember"

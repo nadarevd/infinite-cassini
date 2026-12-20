@@ -48,6 +48,8 @@ struct FeedView: View {
             }
             .sheet(isPresented: $showInbox) {
                 NotificationInboxView()
+                    // Closes this sheet itself, on the push route below.
+                    .environment(\.openFullProfile) { id in model.openFullProfile(id) }
             }
             // A tapped push (AppModel+Push). Initial too: a push that launched
             // Meadow set this before the Feed existed.

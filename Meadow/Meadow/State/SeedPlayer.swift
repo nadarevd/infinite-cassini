@@ -167,6 +167,17 @@ final class SeedPlayer {
         if let repeatSong, repeatSong.track.id != track.id { self.repeatSong = nil }
     }
 
+    /// The Music app moved on to another song while the card described the
+    /// last one. Lets that one go but stays open: back and next on the card
+    /// are pressed to keep looking, so the card re-picks the new song's seed
+    /// or plant card. The page drops to the card, since its thread was the
+    /// old seed's. The caller closes to the pill if nothing is describable.
+    func songChanged() {
+        seed = nil
+        repeatSong = nil
+        if detent > .card { detent = .card }
+    }
+
     /// The seed is gone, but the music may not be.
     func closeSeed(isPlaying: Bool) {
         seed = nil
@@ -193,4 +204,9 @@ final class SeedPlayer {
 @Observable
 final class PlayerDrag {
     var offset: CGFloat = 0
+    /// The finger on the card is scrubbing the Music app's song, decided at
+    /// its first 8pt (`PlayerScrubber`). The card's own drag ignores it
+    /// meanwhile: one finger either scrubs or moves the card, never both.
+    /// Read only inside gesture callbacks, so not observed.
+    @ObservationIgnored var isScrubbing = false
 }

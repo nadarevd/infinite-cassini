@@ -41,3 +41,26 @@ final class NearbyRefetchTests: XCTestCase {
                        "a slow fetch from the walk must not overwrite home")
     }
 }
+
+/// Seeds planted by someone else used to appear only after a relaunch: the
+/// map fetched at launch and after 150 m of walking, never on a timer.
+final class NearbyFreshnessTests: XCTestCase {
+
+    func testStaleness() {
+        let t0 = Date(timeIntervalSinceReferenceDate: 1_000)
+        check(NearbyRefetch.isStale(fetchedAt: nil, now: t0, maxAge: 20), "never fetched is due")
+        check(!NearbyRefetch.isStale(fetchedAt: t0, now: t0 + 19, maxAge: 20), "19 s old is fresh")
+        check(NearbyRefetch.isStale(fetchedAt: t0, now: t0 + 20, maxAge: 20), "20 s old is due")
+        check(NearbyRefetch.refreshInterval <= 30, "a seed planted nearby shows within half a minute")
+        check(60 / NearbyRefetch.refreshInterval <= 6, "the timer stays far inside the map's budget")
+    }
+
+    func testNotUnderAFingerOrAFling() {
+        check(!NearbyRefetch.mayRefresh(touching: true, cameraSettled: true, following: true), "never under a finger")
+        check(!NearbyRefetch.mayRefresh(touching: false, cameraSettled: false, following: false),
+              "not while a flung map is still moving")
+        check(NearbyRefetch.mayRefresh(touching: false, cameraSettled: false, following: true),
+              "a follow glide does not hold it off")
+        check(NearbyRefetch.mayRefresh(touching: false, cameraSettled: true, following: false), "a resting map refreshes")
+    }
+}

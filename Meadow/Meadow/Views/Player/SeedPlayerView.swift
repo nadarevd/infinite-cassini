@@ -25,13 +25,19 @@ struct SeedPlayerView: View {
     /// morphs it rather than cross-fading two different views.
     @Namespace private var glass
     @State private var comments: [SeedComment] = []
-    @State private var loadedCommentsFor: UUID?
+    /// The seed `comments` belong to, once they loaded; nil while loading or after a failure.
+    @State private var commentsFor: UUID?
+    /// The seed whose planter fetch failed, so the row says "Planter" rather than loading.
+    @State private var planterFailedFor: UUID?
     /// Loaded with the comments: the page's planter row, and the name a seed
     /// is reported by.
     @State private var planterProfile: UserProfile?
     /// The open repeat song's conversation.
     @State private var repeatThread: RepeatSongThread = .loading
     @State private var openProfile: ProfileRoute?
+    /// The store id of the last Music app song with a track, for telling a
+    /// real song change from a nameless gap (see `musicMovedOn`).
+    @State private var lastAppleSong: String?
 
     /// `UUID` is not `Identifiable`, and `.sheet(item:)` needs one.
     private struct ProfileRoute: Identifiable { let id: UUID }
@@ -112,6 +118,10 @@ struct SeedPlayerView: View {
         .sheet(item: $openProfile) { route in
             NavigationStack {
                 PublicProfileView(userID: route.id)
+                    .environment(\.openFullProfile) { id in
+                        openProfile = nil
+                        model.openFullProfile(id)
+                    }
                     // A profile reached from here is modal and has no back
                     // button. Drag-to-dismiss does not save it either: the
                     // profile's own scroll view bounces at the top for
@@ -148,12 +158,18 @@ struct SeedPlayerView: View {
             if detent == .pill { player.playbackChanged(to: model.playingTrack) }
         }
         // The Music app moved on to another song. A card still describing the
-        // last one, planted or not, would be describing the wrong song; a seed
-        // opened from the map is left alone, since it never was about the music.
-        .onChange(of: appleTrack?.id) { old, new in
-            guard new != nil, player.detent > .pill,
-                  player.seed == nil || player.seed?.track.id == old else { return }
-            player.closeSeed(isPlaying: true)
+        // last one, planted or not, would be describing the wrong song, so it
+        // lets that one go and stays open for the new one (next and back on
+        // the card are pressed to keep looking). A seed opened from the map is
+        // left alone, since it never was about the music.
+        // By store id, as `AppModel.isAppleMusic` matches a seed to the song,
+        // and against the last song that had one: a streamed song can pass
+        // through a moment with no track, and that gap is not a song.
+        .onChange(of: appleTrack?.providerTrackID, initial: true) { _, new in
+            guard let new else { return }
+            defer { lastAppleSong = new }
+            guard let old = lastAppleSong, old != new else { return }
+            musicMovedOn(from: old)
         }
         .task(id: pollsAppleMusic) {
             guard pollsAppleMusic else { return }
@@ -164,11 +180,13 @@ struct SeedPlayerView: View {
         }
         // The cached palette first and synchronously, so reopening a seed paints
         // its own colours on the first frame instead of flashing green.
-        .onChange(of: track?.artworkURL, initial: true) { _, url in
+        // The cover actually shown: for the Music app's song that can be the
+        // system player's own artwork (`AppModel.artworkURL(for:)`).
+        .onChange(of: model.artworkURL(for: track), initial: true) { _, url in
             if let hit = ArtworkPaletteStore.shared.cached(url) { player.palette = hit }
         }
-        .task(id: track?.artworkURL) {
-            player.palette = await ArtworkPaletteStore.shared.palette(for: track?.artworkURL)
+        .task(id: model.artworkURL(for: track)) {
+            player.palette = await ArtworkPaletteStore.shared.palette(for: model.artworkURL(for: track))
         }
     }
 
@@ -180,25 +198,62 @@ struct SeedPlayerView: View {
     /// Figma centres 143pt of content in the 186pt card under 14pt of grabber,
     /// which lands the track row 28.5pt down.
     private func cardLayer(_ handle: some Gesture) -> some View {
-        cardContent
-            .padding(.top, 28.5)
-            .contentShape(.rect)
-            .gesture(handle)
-            // Figma's 14.5pt under the stats, and measured at its natural
-            // height so the card grows when larger text needs it.
-            .padding(.bottom, 14.5)
+        let remote = model.isAppleMusic(cardTrack)
+        return VStack(spacing: 0) {
+            if remote {
+                // The Music app's card: the song and its remote, the volume
+                // with them, then what to do with the song, each group apart.
+                cardContent(.media)
+                    .padding(.top, 28.5)
+                    .contentShape(.rect)
+                    .gesture(handle)
+                // Outside the drag, on purpose: the volume is a UIKit slider,
+                // and the card's drag recognising a sideways slide would
+                // cancel it. Hence the card drawn in two halves around it.
+                if showsCardVolume, !AudioRoute.shared.isAirPlay {
+                    SystemVolumeRow(topInset: 8)
+                        .padding(.horizontal, 24)
+                }
+                cardContent(.actions)
+                    .padding(.top, 16)
+                    .contentShape(.rect)
+                    .gesture(handle)
+            } else {
+                cardContent(.all)
+                    .padding(.top, 28.5)
+                    .contentShape(.rect)
+                    .gesture(handle)
+            }
+        }
+            // Figma's 14.5pt under the stats, a little more under the plant
+            // button, and measured at its natural height so the card grows
+            // when larger text needs it.
+            .padding(.bottom, remote ? 18 : 14.5)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                 player.cardHeight = max(PlayerTravel.cardHeight, height)
             }
     }
 
+    /// The track the card describes, as `cardContent` picks it.
+    private var cardTrack: MusicTrack? {
+        model.openableSeed?.track ?? model.openableRepeat?.track ?? appleTrack
+    }
+
+    /// The Music app's volume at the foot of its card. Not on the shortest
+    /// phones, where the card with the transport is already a third of the
+    /// screen; the side buttons do the same job.
+    private var showsCardVolume: Bool {
+        model.isAppleMusic(cardTrack) && screen.height >= 700
+    }
+
     @ViewBuilder
-    private var cardContent: some View {
+    private func cardContent(_ part: PlayerCardPart) -> some View {
         if let seed = model.openableSeed {
             PlayerCardContent(seed: seed,
                               toggleLike: { toggleLike(seed) },
-                              collect: { await collect(seed) })
+                              collect: { await collect(seed) },
+                              part: part)
                 .equatable()
         } else if let song = model.openableRepeat {
             PlayerRepeatCardContent(song: song,
@@ -207,7 +262,9 @@ struct SeedPlayerView: View {
                 .equatable()
         } else if model.isUnplantedNowPlaying, let appleTrack {
             PlayerPlantCardContent(track: appleTrack,
-                                   plant: { model.plantFromPlayer(appleTrack) })
+                                   plant: { model.plantFromPlayer(appleTrack) },
+                                   isStale: model.systemMusic.isTrackStale,
+                                   part: part)
                 .equatable()
         }
     }
@@ -219,7 +276,9 @@ struct SeedPlayerView: View {
         if let seed = player.seed {
             PlayerPageContent(seed: seed,
                               planter: planterProfile?.id == seed.planterID ? planterProfile : nil,
-                              comments: comments,
+                              planterFailed: planterFailedFor == seed.id,
+                              commentsLoaded: commentsFor == seed.id,
+                              comments: commentsFor == seed.id ? comments : [],
                               openPlanter: { seed.planterID.map { openProfile = ProfileRoute(id: $0) } },
                               toggleLike: { toggleLike(seed) },
                               collect: { await collect(seed) },
@@ -274,6 +333,23 @@ struct SeedPlayerView: View {
     /// geometry afresh when it ends: the layers it is handed to skip
     /// re-evaluation while only the panel moves, so they keep the copy they
     /// were first given.
+    /// The card follows the Music app to its new song, unless it shows
+    /// something that was never about that music: a seed from the map, or a
+    /// profile's repeat song.
+    private func musicMovedOn(from old: String) {
+        guard player.detent > .pill else { return }
+        if let seed = player.seed, seed.track.providerTrackID != old { return }
+        if let song = player.repeatSong, song.track.providerTrackID != old { return }
+        player.songChanged()
+        if let seed = model.openableSeed {
+            // Opened properly, not only drawn: its comments and planter
+            // load, and Close goes back to the music rather than stopping it.
+            player.open(seed)
+        } else if !model.pillOpensCard {
+            player.set(.pill)
+        }
+    }
+
     private var dragGesture: some Gesture {
         // `.global`, not the default `.local`. The panel is anchored to the
         // bottom, so growing it moves its top edge — and the grab area with it,
@@ -282,10 +358,19 @@ struct SeedPlayerView: View {
         // reads as a shake. Screen space cannot move.
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
+                // A scrub on the card's bar is not a card drag.
+                guard !player.drag.isScrubbing else {
+                    if player.drag.offset != 0 { player.drag.offset = 0 }
+                    return
+                }
                 // Up is negative, and up grows the panel.
                 player.drag.offset = -value.translation.height
             }
             .onEnded { value in
+                guard !player.drag.isScrubbing else {
+                    player.drag.offset = 0
+                    return
+                }
                 let travel = travel(in: screen)
                 // Velocity decides as much as position: a firm flick should
                 // land where it was thrown, not where the finger stopped.
@@ -332,12 +417,44 @@ struct SeedPlayerView: View {
     // MARK: - Comments
 
     private func loadComments() async {
-        guard let seed = player.seed, loadedCommentsFor != seed.id else { return }
-        loadedCommentsFor = seed.id
-        comments = (try? await model.backend.comments(for: seed.id)) ?? []
+        guard let seed = player.seed else { return }
+        // Never leave the previous seed's thread or author under this one
+        // while it loads.
+        if commentsFor != seed.id { comments = []; commentsFor = nil }
+        if planterProfile?.id != seed.planterID { planterProfile = nil }
+        if planterFailedFor != seed.id { planterFailedFor = nil }
+        async let thread: Void = loadThread(of: seed)
+        async let author: Void = loadPlanter(of: seed)
+        _ = await (thread, author)
+    }
+
+    /// `.task(id:)` cancels a load when the player moves to another seed. A
+    /// cancelled load writes nothing, and a failed one is not marked loaded,
+    /// so either is retried on the next open. (Marking first and swallowing
+    /// the cancel with `try?` once left the planter nil for good: a blank
+    /// avatar with badges and no name.)
+    private func loadThread(of seed: Seed) async {
+        guard commentsFor != seed.id else { return }
+        let fetched = try? await model.backend.comments(for: seed.id)
+        guard !Task.isCancelled, player.seed?.id == seed.id else { return }
+        comments = fetched ?? []
+        commentsFor = fetched == nil ? nil : seed.id
+    }
+
+    /// Assigned as soon as its own fetch returns, not after the comments.
+    private func loadPlanter(of seed: Seed) async {
         // A deleted planter has no profile to fetch; asking would only fail.
-        guard let planterID = seed.planterID else { planterProfile = nil; return }
-        planterProfile = try? await model.backend.profile(planterID)
+        guard let id = seed.planterID, planterProfile?.id != id else { return }
+        let profile = await Self.fetchPlanter(id, model.backend)
+        guard !Task.isCancelled, player.seed?.id == seed.id else { return }
+        planterProfile = profile
+        planterFailedFor = profile == nil ? seed.id : nil
+    }
+
+    /// The planter's profile, nil for a deleted account or a failed fetch.
+    private static func fetchPlanter(_ id: UUID?, _ backend: any MeadowBackend) async -> UserProfile? {
+        guard let id else { return nil }
+        return try? await backend.profile(id)
     }
 
     /// A repeat song's thread. `unavailable` while the server has none (024),
@@ -380,7 +497,18 @@ struct SeedPlayerView: View {
     private func send(_ text: String, replyingTo reply: CommentReply?, to seed: Seed) async -> Bool {
         do {
             let comment = try await model.backend.addComment(text, to: seed.id, replyingTo: reply)
-            comments.append(comment)
+            if commentsFor == seed.id {
+                comments.append(comment)
+            } else {
+                // The thread never loaded, so an append would land in a list
+                // that is not shown. Retry the load, which now includes the
+                // new comment; if that fails too, show what is known.
+                await loadThread(of: seed)
+                if commentsFor != seed.id, player.seed?.id == seed.id {
+                    comments = [comment]
+                    commentsFor = seed.id
+                }
+            }
             player.update { $0.commentCount += 1 }
             return true
         } catch {

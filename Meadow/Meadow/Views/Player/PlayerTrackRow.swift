@@ -24,8 +24,11 @@ struct PlayerTrackRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A staged panel has no audio but keeps the button: its absence is the
-    /// first thing anyone who has seen the real one would notice.
-    private var playable: Bool { staging != nil || model.canPlay(track) }
+    /// first thing anyone who has seen the real one would notice. The Music
+    /// app's song has its play in the transport row under the scrubber.
+    private var playable: Bool {
+        staging != nil || (model.canPlay(track) && !model.isAppleMusic(track))
+    }
 
     private static let artistWhite = Color.white.opacity(0.55)
 
@@ -80,7 +83,7 @@ struct PlayerTrackRow: View {
     /// Two shadows, as drawn: a tight one for the edge and a softer, lower one
     /// for the lift off the panel.
     private func cover(_ size: CGFloat) -> some View {
-        ArtworkView(url: track.artworkURL, size: size, cornerRadius: 8)
+        SongArtwork(track: track, size: size, cornerRadius: 8)
             .shadow(color: .black.opacity(0.45), radius: 4.5, y: 2)
             .shadow(color: .black.opacity(0.25), radius: 5, y: 4)
             .accessibilityHidden(true)
@@ -111,13 +114,16 @@ struct PlayerPlayButton: View {
     var repeatSong: RepeatSong?
     var size: CGFloat = 40
     var style: Style = .veil
+    /// A touch target larger than the drawn button, for the pill, where the
+    /// controls sit edge to edge at 44pt.
+    var hitSize: CGFloat? = nil
 
     @Environment(AppModel.self) private var model
 
     /// Glyphs grow with the button, from Figma's 22pt play at 40.
     private var scale: CGFloat { size / 40 }
 
-    private var isAppleMusic: Bool { model.appleMusicTrack?.id == track.id }
+    private var isAppleMusic: Bool { model.isAppleMusic(track) }
     private var isLoading: Bool { !isAppleMusic && model.player.isLoading(track) }
     private var isPlayingThis: Bool {
         isAppleMusic ? model.systemMusic.current?.isPlaying == true
@@ -155,7 +161,8 @@ struct PlayerPlayButton: View {
                         .overlay(Circle().strokeBorder(PlayerChip.edge, lineWidth: 0.5))
                 }
             }
-            .contentShape(.circle)
+            .frame(width: max(size, hitSize ?? 0), height: max(size, hitSize ?? 0))
+            .contentShape(hitSize == nil ? AnyShape(.circle) : AnyShape(.rect))
         }
         .buttonStyle(.plain)
         .foregroundStyle(style == .veil ? Color.white : Color.primary)
