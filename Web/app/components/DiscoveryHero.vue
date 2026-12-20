@@ -73,7 +73,7 @@ const paused = ref(false)
 
     <div class="hero-copy">
       <h1 id="hero-title">Every song<br />has a place.</h1>
-      <p class="hero-summary">Meadow is an iPhone app where people plant songs around the city.<br class="wide-break" /> You have to walk to them. That's it.</p>
+      <p class="hero-summary">Plant a song somewhere that means something to you.<br class="wide-break" /> Take a walk and hear what someone left for you.</p>
       <div class="hero-actions">
         <AppStoreBadge />
         <NuxtLink to="/demo" class="button-app hero-secondary">Try it in your browser</NuxtLink>

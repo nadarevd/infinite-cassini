@@ -7,7 +7,7 @@ import HomeSeedNote from '~/components/home/HomeSeedNote.vue'
  * The rest of the app, named plainly: notes, auto-collect, quests, skins.
  *
  * Everything here is the app's own material: the note and replies are the
- * seed sheet drawn in HTML with the demo world's content, the Lock Screen card is
+ * seed sheet drawn in HTML with an example conversation, the Lock Screen card is
  * drawn to its Figma frame, the badges are QuestBadge from Assets.xcassets
  * and the skins are markers exported from Figma Meadow/Markers. No stock or
  * generated photography.
@@ -38,8 +38,8 @@ const { root, running, reduced } = useSceneLoop(0.25)
 <template>
   <section ref="root" class="why section-inner" :class="{ running, reduced }" aria-labelledby="why-title">
     <header class="why-head">
-      <SectionBadge :icon="Sprout">Also in the app</SectionBadge>
-      <h2 id="why-title">Notes, auto-collect,<br /><span>quests and skins.</span></h2>
+      <SectionBadge :icon="Sprout">Your walk</SectionBadge>
+      <h2 id="why-title">Make the walk<br /><span>your own.</span></h2>
     </header>
 
     <div class="bento">
@@ -49,7 +49,7 @@ const { root, running, reduced } = useSceneLoop(0.25)
         </div>
         <div class="tile-text">
           <h3>Every seed can <span>carry a note.</span></h3>
-          <p>Whoever planted it can say why they picked that spot. Anyone who finds it can reply.</p>
+          <p>“Our band played its first show here.” If a song finds you at just the right moment, reply and let them know.</p>
         </div>
       </article>
 
@@ -91,7 +91,7 @@ const { root, running, reduced } = useSceneLoop(0.25)
         </div>
         <div class="tile-text">
           <h3>Skins for <span>your seeds.</span></h3>
-          <p>Pick one in Edit Profile and every seed you plant wears it on the map.</p>
+          <p>Leave a vinyl record at the corner where you had your first date. Or a cherry blossom somewhere, just for fun.</p>
         </div>
       </article>
     </div>

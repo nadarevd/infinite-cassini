@@ -3,23 +3,21 @@ import { MapPin, Pin } from '@lucide/vue'
 
 /**
  * A seed's note and its replies, drawn as the seed sheet draws them rather
- * than cropped from a screenshot. The content is the app's demo world
- * (MockFixtures.swift): Meadow's curated Harvest Moon seed, its note, and
- * comment templates from Marcus, Dee and Jules.
+ * than cropped from a screenshot. The conversation is illustrative.
  *
  * The replies arrive one by one on the parent's --loop clock; the parent
  * section decides whether it runs (useSceneLoop) and freezes it for reduced
  * motion, when every reply shows.
  */
 const replies = [
-  { name: 'Marcus', handle: 'northyorkbeats', age: '5h', text: 'Picked this up on my lunch walk — instant add.' },
-  { name: 'Dee', handle: 'scarboroughsounds', age: '3h', text: 'Been sleeping on this artist, thanks for the wake-up.' },
-  { name: 'Jules', handle: 'patiowave', age: '1h', text: 'This block just got 10x better.' },
+  { name: 'Marcus', handle: 'northyorkbeats', age: '5h', text: 'I’m at that stop right now.' },
+  { name: 'Dee', handle: 'scarboroughsounds', age: '3h', text: 'My dad used to play this in the kitchen.' },
+  { name: 'Jules', handle: 'patiowave', age: '1h', text: 'I let the first streetcar go by.' },
 ]
 </script>
 
 <template>
-  <figure class="seed-note" aria-label="Example seed in Meadow: Harvest Moon by Neil Young, planted by Meadow with the note “Our pick for this corner. Welcome to Meadow.” and replies from three people who found it.">
+  <figure class="seed-note" aria-label="Example seed in Meadow: Harvest Moon by Neil Young, planted by Sam with the note “We danced here while we waited for the last streetcar.” and replies from three people who found it.">
     <header class="song">
       <img src="/images/app/scene/harvest-moon.webp" alt="" width="240" height="240" loading="lazy" />
       <div>
@@ -32,8 +30,8 @@ const replies = [
     <div class="pinned">
       <span class="avatar">♪</span>
       <div>
-        <p class="meta"><Pin :size="11" /> Pinned · Meadow</p>
-        <p>Our pick for this corner. Welcome to Meadow.</p>
+        <p class="meta"><Pin :size="11" /> Pinned · Sam</p>
+        <p>We danced here while we waited for the last streetcar.</p>
       </div>
     </div>
 

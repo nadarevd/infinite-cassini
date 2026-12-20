@@ -22,10 +22,12 @@ import { HOME_FAQ } from "~/data/homeFaq";
     <section class="song-showcase section-inner" aria-labelledby="showcase-title">
       <div class="showcase-head">
         <SectionBadge :icon="Sprout">Planted by people, not playlists</SectionBadge>
-        <h2 id="showcase-title">Songs you would not<br /><span>have searched for.</span></h2>
-        <p>Each seed is a song someone planted at a spot in Toronto, sometimes with a note about why.</p>
+        <h2 id="showcase-title">Remember when music was<br /><span>something someone gave you?</span></h2>
+        <p>A friend made you a mixtape. Your older sister handed you a CD and said, “Skip to track four.” For the next month, that song went everywhere with you.</p>
+        <p>Somewhere along the way, we started letting play counts decide what to hear next. Meadow is our way back.</p>
       </div>
       <SongRing />
+      <p class="record-prompt">No charts. No algorithms. Just people sharing music with people.</p>
     </section>
 
     <HomeHowItWorks />
@@ -34,8 +36,8 @@ import { HOME_FAQ } from "~/data/homeFaq";
 
     <section class="community-band section-inner" aria-labelledby="community-title">
       <div>
-        <h2 id="community-title">Talk to other <span>planters.</span></h2>
-        <p>Swap finds, argue about what belongs where, and hear what is being planted before anyone else does.</p>
+        <h2 id="community-title">What song takes you <span>back?</span></h2>
+        <p>Tell us about the song, who gave it to you and where you’d plant it today.</p>
       </div>
       <a class="button-app button-app-dark community-cta" v-bind="DISCORD_LINK_ATTRS">
         <BaseDiscordIcon :size="18" /> Join the Discord
@@ -113,8 +115,16 @@ import { HOME_FAQ } from "~/data/homeFaq";
   gap: 22px;
   text-align: center;
 }
+.record-prompt {
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 500;
+  text-wrap: balance;
+}
 .showcase-head p {
-  max-width: 500px;
+  max-width: 60ch;
+  text-wrap: pretty;
   margin: 0;
   font-size: 16px;
   line-height: 1.6;

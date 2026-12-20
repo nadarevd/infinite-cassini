@@ -23,21 +23,21 @@ const steps = [
     key: 'plant',
     reach: 'Where you stand',
     title: 'Plant a song',
-    body: 'Pick a track from Apple Music’s catalogue, add a note if you like, and drop it where you are. It stays on that spot for 5 days on a free account, or 30 days with Meadow+.',
+    body: 'Go to the bench where you used to sit with someone you miss. Pick a song from Apple Music and plant it there. Add a note if you’d like.',
     label: 'Planting in Meadow: the sheet for Sunflower by Post Malone and Swae Lee with the note “A little sunshine for your walk.”, then your seed appearing on the map where you stand.',
   },
   {
     key: 'find',
     reach: 'Within 500 m',
     title: 'Follow the question marks',
-    body: 'Seeds near you show up as mysteries. Rustling grass hints at more further out, and the compass points to the nearest one.',
+    body: 'Open the map. Each question mark is a song someone left nearby. Follow the compass to the closest one, or pick a street you’ve never walked down.',
     label: 'The Meadow map around you with mystery seeds, question marks in different skins, lighting up as your range reaches them.',
   },
   {
     key: 'hear',
     reach: 'Within 50 m',
     title: 'Hear it, then keep it',
-    body: 'Step inside the ring and the song reveals itself for good. Collect it and it stays in your garden, even after it leaves the map.',
+    body: 'Get close enough and the song reveals itself. Listen to a 30-second preview and read any note they left. Collect it and it’s yours to keep in your garden.',
     label: 'Walking up to a mystery seed: it reveals its album cover, and the player opens with Harvest Moon by Neil Young.',
   },
 ] as const
@@ -49,7 +49,7 @@ const { root, running, reduced } = useSceneLoop(0.3)
   <section id="how-it-works" ref="root" class="how section-inner" :class="{ running, reduced }" aria-labelledby="how-title">
     <header class="how-head">
       <SectionBadge :icon="Footprints">How it works</SectionBadge>
-      <h2 id="how-title">The closer you get,<br /><span>the more you hear.</span></h2>
+      <h2 id="how-title">Where would you<br /><span>leave a song?</span></h2>
     </header>
     <ol class="steps">
       <li v-for="(step, index) in steps" :key="step.key" class="step">
