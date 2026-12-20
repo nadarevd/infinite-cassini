@@ -99,7 +99,7 @@ export default defineNuxtModule({
 
     nuxt.hook('pages:resolved', (pages) => {
       const entries: SitemapEntry[] = staticPages(pages)
-        .filter(page => !NOINDEX_PATHS.includes(page.path))
+        .filter(page => !NOINDEX_PATHS.includes(page.path) && !nuxt.options.routeRules?.[page.path]?.redirect)
         .sort((a, b) => a.path.localeCompare(b.path))
         .map((page) => {
           const lastmod = fullHistory && page.file ? git(['log', '-1', '--format=%cs', '--', page.file], cwd) : ''

@@ -41,7 +41,6 @@ export default defineNuxtConfig({
   // must not prefix them with their folder as well.
   components: [
     { path: '~/components/demo', pathPrefix: false },
-    { path: '~/components/product', pathPrefix: false },
     { path: '~/components/home', pathPrefix: false },
     '~/components',
   ],
@@ -56,6 +55,7 @@ export default defineNuxtConfig({
   // page (docs/marketing/meadow-plus-beta-terms.md), send it to the section of
   // the live terms that carries the promise.
   routeRules: {
+    '/product': { redirect: { to: '/demo', statusCode: 301 } },
     // The old TestFlight page, now the download page. Old posts and invite
     // links still carry /beta?utm_...&ref=..., so the query must survive.
     '/beta': { redirect: { to: '/download', statusCode: 301 } },

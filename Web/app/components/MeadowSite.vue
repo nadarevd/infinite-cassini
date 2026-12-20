@@ -9,7 +9,7 @@ const mobileMenuOpen = ref(false)
 const route = useRoute()
 const links = [
   { label: 'Home', to: '/' },
-  { label: 'How does it work?', to: '/product' },
+  { label: 'How does it work?', to: '/demo' },
   { label: 'Pricing', to: '/pricing' },
   { label: 'Resources', to: '/resources' },
   { label: 'Team', to: '/team' },

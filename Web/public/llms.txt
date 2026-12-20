@@ -15,7 +15,6 @@ Meadow is on the App Store (released 15 December 2026) for iPhone with iOS 26.2 
 ## Pages
 
 - [Home](https://www.plantasong.com/): what Meadow is and how it works
-- [Product](https://www.plantasong.com/product): features in detail
 - [Pricing](https://www.plantasong.com/pricing): free tier and Meadow+
 - [Try it in your browser](https://www.plantasong.com/demo): interactive demo map
 - [Get Meadow](https://www.plantasong.com/download): download page
