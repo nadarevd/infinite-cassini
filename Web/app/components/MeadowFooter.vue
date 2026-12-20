@@ -8,19 +8,19 @@ const pins = [
 
 <template>
   <footer class="meadow-footer">
-    <section v-if="route.path === '/'" class="valley" aria-labelledby="footer-invitation-title">
-      <img class="landscape" src="/images/meadow-landscape.jpg" width="2400" height="1600" loading="lazy" alt="" />
-      <div class="valley-inner">
+    <section v-if="route.path === '/'" class="home-invitation" aria-labelledby="footer-invitation-title">
+      <div class="home-invitation-inner">
         <div class="closing-copy">
           <h2 id="footer-invitation-title">Every song<br />has a place.</h2>
           <p>What song would you leave here?</p>
           <AppStoreBadge />
           <small>Free on iPhone · Collect as many songs as you like.</small>
         </div>
-        <div class="valley-pins" aria-hidden="true">
-          <span v-for="skin in ['vinyl', 'cherry', 'sparkle']" :key="skin" :class="skin">
-            <img :src="`/images/app/markers/hero-${skin}.webp`" alt="" loading="lazy" />
-          </span>
+        <div class="closing-record" aria-hidden="true">
+          <div class="record-label">
+            <img src="/meadow-logo.svg" alt="" width="154" height="36" />
+            <span>Side A</span>
+          </div>
         </div>
       </div>
     </section>
@@ -41,27 +41,13 @@ const pins = [
 </template>
 
 <style scoped>
-.valley {
+.home-invitation {
   position: relative;
-  isolation: isolate;
-  background: #102c32;
-  color: white;
+  overflow: hidden;
+  background: #d9f3df;
+  color: #103c2c;
 }
-.landscape, .valley::after {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -2;
-  object-fit: cover;
-  object-position: center 56%;
-}
-.valley::after {
-  content: "";
-  z-index: -1;
-  background: linear-gradient(90deg, #061e29e6, #061e29a8 30%, transparent 66%);
-}
-.valley-inner {
+.home-invitation-inner {
   max-width: 1180px;
   margin: auto;
   padding: 96px 40px;
@@ -77,32 +63,51 @@ const pins = [
 }
 .closing-copy p { margin: 20px 0 30px; font-size: 21px; letter-spacing: -.02em; }
 .closing-copy small { display: block; margin-top: 14px; font-size: 14px; }
-.valley-pins span { position: absolute; transform: translate(-50%, -100%); }
-.valley-pins img { display: block; width: 100%; filter: drop-shadow(0 6px 6px #08182055); }
-.valley-pins span::before {
-  content: "";
+.closing-record {
   position: absolute;
-  bottom: -4%;
-  left: 23%;
-  width: 54%;
-  height: 9%;
-  border: 1px solid #ffffffdd;
-  background: #ffffff38;
+  left: 77%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(56%, 660px);
+  aspect-ratio: 1;
   border-radius: 50%;
-  box-shadow: 0 0 0 5px #ffffff26;
+  background:
+    radial-gradient(circle, transparent 46%, #090a0cd9 46.1% 46.5%, transparent 46.6% 58%, #090a0cd9 58.1% 58.6%, transparent 58.7%),
+    repeating-radial-gradient(circle, #ffffff13 0 1px, transparent 1.4px 4px),
+    conic-gradient(from 22deg, #111315, #41484b 12%, #161919 21%, #090a0d 35%, #171a1b 50%, #46454f 62%, #181a1f 71%, #080909 85%, #111315);
+  box-shadow: inset 0 0 0 5px #141519, 0 18px 36px #15392938;
 }
-.valley-pins .vinyl { width: 96px; left: 80%; top: 79%; }
-.valley-pins .cherry { width: 68px; left: 59%; top: 60%; }
-.valley-pins .sparkle { width: 51px; left: 91%; top: 47%; }
+.record-label {
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #ffdf94, #ffa5a8 52%, #c6adff);
+  box-shadow: 0 0 0 10px #101114, 0 0 0 11px #ffffff38;
+  transform: rotate(-12deg);
+  container-type: inline-size;
+}
+.record-label img, .record-label span, .record-label::after {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.record-label img { top: 29%; width: 65%; height: auto; }
+.record-label span { top: 74%; color: #151317; text-transform: uppercase; font: 600 6cqw monospace; letter-spacing: .12em; }
+.record-label::after {
+  content: "";
+  top: 50%;
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d9f3df;
+  box-shadow: inset 0 2px 3px #0006;
+}
 @media (max-width: 767px) {
-  .valley-inner { padding: 56px 16px 270px; text-align: center; }
-  .valley::after { background: linear-gradient(#061e29dc, #061e298c 48%, transparent 73%); }
+  .home-invitation-inner { padding: 56px 16px 270px; text-align: center; }
   .closing-copy h2 { font-size: clamp(44px, 12vw, 60px); }
   .closing-copy p { font-size: 17px; margin: 16px 0 22px; }
   .closing-copy small { font-size: 12px; }
-  .valley-pins .vinyl { left: 72%; top: 87%; width: 78px; }
-  .valley-pins .cherry { left: 27%; top: 74%; width: 56px; }
-  .valley-pins .sparkle { display: none; }
+  .closing-record { width: 404px; left: 50%; top: calc(100% - 24px); }
 }
 
 .meadow-footer { margin-top: auto; background: #fff; border-top: 1px solid #e5e9e1; }
