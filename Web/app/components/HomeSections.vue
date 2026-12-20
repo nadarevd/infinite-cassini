@@ -7,7 +7,7 @@ import { HOME_FAQ } from "~/data/homeFaq";
 
 /**
  * Everything on the home page below the hero, in the order a visitor needs
- * it: how the walk works, what people have planted, what it is like to use,
+ * it: what people have planted, how the walk works, what it is like to use,
  * then questions.
  *
  * Headings follow the app's headline rule (Meadow.emphasised in
@@ -19,8 +19,6 @@ import { HOME_FAQ } from "~/data/homeFaq";
 
 <template>
   <div class="home-sections">
-    <HomeHowItWorks />
-
     <section class="song-showcase section-inner" aria-labelledby="showcase-title">
       <div class="showcase-head">
         <SectionBadge :icon="Sprout">Planted by people, not playlists</SectionBadge>
@@ -29,6 +27,8 @@ import { HOME_FAQ } from "~/data/homeFaq";
       </div>
       <SongRing />
     </section>
+
+    <HomeHowItWorks />
 
     <HomeWhyMeadow />
 
