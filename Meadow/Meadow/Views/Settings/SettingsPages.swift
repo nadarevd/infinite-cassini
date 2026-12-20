@@ -214,8 +214,9 @@ struct PrivacySafetySettingsView: View {
 
 // MARK: - Appearance (772:362)
 
-/// The navigation bar style. Meadow follows the iOS appearance, so there is
-/// no theme choice here.
+/// The navigation bar style, and whether the now playing pill takes on the
+/// cover's colours. Meadow follows the iOS appearance, so there is no theme
+/// choice here.
 struct AppearanceSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -231,6 +232,7 @@ struct AppearanceSettingsView: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         List {
             Section {
                 Picker("Navigation bar style", selection: style) {
@@ -243,6 +245,14 @@ struct AppearanceSettingsView: View {
                 Text("Navigation")
             } footer: {
                 Text("Choose whether the plant button floats beside the tab bar or sits in the middle of it.")
+            }
+
+            Section {
+                Toggle("Tinted pill", isOn: $model.settings.tintedPill)
+            } header: {
+                Text("Now playing")
+            } footer: {
+                Text("Colours the now playing pill with the album art.")
             }
         }
         .navigationTitle("Appearance")

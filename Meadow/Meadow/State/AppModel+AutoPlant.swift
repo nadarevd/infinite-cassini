@@ -119,7 +119,9 @@ extension AppModel {
             : "gate closed: enabled=\(conditions.enabled) music=\(conditions.showsAppleMusic)"
               + " premium=\(conditions.isPremium) foreground=\(foreground)"
               + " bgLocation=\(conditions.hasBackgroundLocation) bgSwitch=\(conditions.plantsInBackground)"
-              + " today=\(conditions.backgroundPlantsToday) trigger=\(trigger)")
+              + " today=\(conditions.backgroundPlantsToday)/\(AutoPlantRule.backgroundDailyCap)"
+              + (conditions.backgroundPlantsToday >= AutoPlantRule.backgroundDailyCap ? " (DAILY CAP REACHED)" : "")
+              + " musicAuth=\(SystemMusicNowPlaying.isAuthorized) trigger=\(trigger)")
         #endif
         guard conditions.allow(trigger) else { return }
         let surroundings = AutoPlantRule.Surroundings(location: location.actionableCoordinate,
@@ -129,14 +131,20 @@ extension AppModel {
         }
         #if DEBUG
         autoPlanter.logIfChanged(decision, storeID: listening?.storeID)
-        if let decision { diagnostics.decision(decision) }
+        if let decision { diagnostics.decision(decision, song: listening.map { "\($0.title) / \($0.artist)" }) }
+        else if listening != nil { diagnostics.busy() }
         #endif
     }
 
     /// Through `plantSeed`, the manual plant's own path, so the same location
     /// and allowance checks apply. Quiet when that refused or failed.
     private func autoPlant(_ song: AutoPlantRule.Listening, inBackground: Bool) async {
-        guard let storeID = song.storeID else { return }
+        guard let storeID = song.storeID else {
+            #if DEBUG
+            AutoPlantDiagnostics.shared.record(.plant, "no store ID for \(song.title); cannot plant")
+            #endif
+            return
+        }
         let track = await systemMusic.plantableTrack(storeID: storeID, for: song)
         // Quiet: the receipt below replaces the generic planted toast.
         let outcome = await plantSeed(track: track, message: nil, announce: false, auto: true)
@@ -148,6 +156,10 @@ extension AppModel {
         guard outcome == .planted else { return }
         if inBackground {
             autoPlanter.countBackgroundPlant()
+            #if DEBUG
+            AutoPlantDiagnostics.shared.record(.plant, "background plants today: "
+                + "\(autoPlanter.backgroundPlants())/\(AutoPlantRule.backgroundDailyCap)")
+            #endif
             // The twentieth releases background location until tomorrow.
             syncBackgroundAutoPlant()
         }
@@ -167,6 +179,7 @@ extension AppModel {
         do {
             try await backend.unplantSeed(id: seedID)
             forgetPlantedSeed(seedID)
+            AutoPlantNotifications.recordUndo(seedID: seedID)
             return true
         } catch {
             toasts.error(AutoPlantUndo.failureMessage(for: error))
@@ -189,8 +202,10 @@ extension AppModel {
                 try? await Task.sleep(for: .seconds(3))
                 switch kind {
                 case "autoplant":
-                    announceAutoPlant(.init(seedID: nil, title: "Instant Crush (feat. Julian Casablancas)",
-                                            artist: "Daft Punk", inBackground: false))
+                    // The toast only: announceAutoPlant would schedule a real
+                    // day-overview notification with an inflated count.
+                    toasts.show(AutoPlantReceipt.toastText(title: "Instant Crush (feat. Julian Casablancas)"),
+                                symbol: "leaf.fill", action: .init(title: "Undo") {})
                 case "cover":
                     toasts.show("Cover saved to Photos.\nIn Music: \(MyMeadowPlaylist.name) › Edit › choose it.",
                                 action: .init(title: "Open Music") {})

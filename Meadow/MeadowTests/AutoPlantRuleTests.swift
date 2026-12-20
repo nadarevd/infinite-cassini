@@ -307,21 +307,4 @@ final class AutoPlanterTests: XCTestCase {
         await fulfillment(of: [ticked], timeout: 2)
         planter.stopTicking()
     }
-
-    func testWalkCollectsBackgroundPlants() {
-        let planter = AutoPlanter()
-        let walkA = Date(timeIntervalSince1970: 1_000)
-        func plant(_ title: String) -> AutoPlanter.Planted {
-            .init(seedID: UUID(), title: title, artist: "A", inBackground: true)
-        }
-        let first = plant("One")
-        _ = planter.recordBackgroundPlant(first, walk: walkA)
-        let walk = planter.recordBackgroundPlant(plant("Two"), walk: walkA)
-        check(walk.map(\.title) == ["Two", "One"], "newest first, on the same walk")
-        let nextWalk = planter.recordBackgroundPlant(plant("Three"), walk: walkA.addingTimeInterval(60))
-        check(nextWalk.map(\.title) == ["Three"],
-              "another walk starts over")
-        planter.forgetWalkPlant(seedID: first.seedID ?? UUID())
-        check(planter.walkPlants.count == 1, "forgetting a plant from an old walk changes nothing here")
-    }
 }

@@ -241,6 +241,88 @@ enum AppleMusicPlaylistExporter {
         return ExportSummary(playlistName: destination.displayName, added: songs.count, skipped: skipped)
     }
 
+    /// What the Garden's one-tap export did.
+    struct DayExport: Equatable {
+        enum Result: Equatable { case created, updated, alreadyUpToDate }
+        var playlistName: String
+        var result: Result
+        var added: Int
+        var skipped: Int
+    }
+
+    /// A song as the "which are new" decision sees it.
+    struct SongKey: Equatable {
+        var id: String
+        var isrc: String?
+    }
+
+    /// The songs not yet in a playlist, first-seen order, repeats dropped.
+    /// A library entry's id is not the catalog id, so presence is judged on
+    /// catalog id and on ISRC (which also catches a song added by hand), the
+    /// same rule `AppleMusicLibrary` uses for "My Meadow". Pure, so it is tested.
+    static func missing(_ songs: [SongKey], presentIDs: Set<String>, presentISRCs: Set<String>) -> [SongKey] {
+        var ids = presentIDs, isrcs = presentISRCs
+        var result: [SongKey] = []
+        for song in songs {
+            guard !ids.contains(song.id), !(song.isrc.map(isrcs.contains) ?? false) else { continue }
+            ids.insert(song.id)
+            if let isrc = song.isrc { isrcs.insert(isrc) }
+            result.append(song)
+        }
+        return result
+    }
+
+    /// Files the tracks in the library playlist called `name`, creating it
+    /// only when none exists. Tapping Export twice in a day used to make a
+    /// second playlist of the same name holding every song again. With
+    /// several of that name the first returned is used.
+    static func exportToNamedPlaylist(tracks: [MusicTrack], name: String) async throws -> DayExport {
+        try await authorize()
+        var songs: [Song] = []
+        var skipped = 0
+        for track in tracks {
+            let request = MusicCatalogResourceRequest<Song>(
+                matching: \.id, equalTo: MusicItemID(track.providerTrackID))
+            if let song = try? await request.response().items.first { songs.append(song) } else { skipped += 1 }
+        }
+        guard !songs.isEmpty else {
+            throw MusicCatalogError.unavailable("None of the selected seeds could be matched in the Apple Music catalog.")
+        }
+        do {
+            var lookup = MusicLibraryRequest<Playlist>()
+            lookup.filter(text: name)
+            let existing = try await lookup.response().items.first { $0.name == name }
+            guard let existing else {
+                _ = try await MusicLibrary.shared.createPlaylist(
+                    name: name,
+                    description: "Songs you collected while wandering, planted by real people. From Meadow.",
+                    items: uniqued(songs))
+                return DayExport(playlistName: name, result: .created, added: uniqued(songs).count, skipped: skipped)
+            }
+            let entries = try await existing.with([.tracks]).tracks ?? []
+            var presentIDs = Set(entries.map { $0.id.rawValue })
+            var presentISRCs = Set<String>()
+            for case .song(let song) in entries {
+                if let catalogID = song.playParameters.flatMap(catalogID(of:)) { presentIDs.insert(catalogID) }
+                if let isrc = song.isrc { presentISRCs.insert(isrc) }
+            }
+            let fresh = Set(missing(songs.map { SongKey(id: $0.id.rawValue, isrc: $0.isrc) },
+                                    presentIDs: presentIDs, presentISRCs: presentISRCs).map(\.id))
+            var added = 0
+            for song in uniqued(songs) where fresh.contains(song.id.rawValue) {
+                try await MusicLibrary.shared.add(song, to: existing)
+                added += 1
+            }
+            return DayExport(playlistName: name, result: added == 0 ? .alreadyUpToDate : .updated,
+                             added: added, skipped: skipped)
+        } catch let error as MusicCatalogError {
+            throw error
+        } catch {
+            throw MusicCatalogError.unavailable(
+                "Apple Music rejected the write. MusicKit needs a paid developer membership with the MusicKit service enabled. (\(error.localizedDescription))")
+        }
+    }
+
     /// Songs in first-seen order with repeats removed: collecting the same
     /// song twice is two finds but one playlist entry.
     static func uniqued(_ songs: [Song]) -> [Song] {

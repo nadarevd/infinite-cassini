@@ -12,6 +12,9 @@ struct PlayerPageContent: View, Equatable {
     var seed: Seed
     /// Loaded alongside the comments; nil until then, and the row waits.
     var planter: UserProfile?
+    /// The planter fetch failed; the row stops looking like it is loading.
+    var planterFailed = false
+    var commentsLoaded = true
     var comments: [SeedComment]
     var openPlanter: () -> Void
     var toggleLike: () -> Void
@@ -28,7 +31,7 @@ struct PlayerPageContent: View, Equatable {
     var onScrollOffset: (CGFloat) -> Void = { _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.comments == rhs.comments
+        lhs.seed == rhs.seed && lhs.planter == rhs.planter && lhs.planterFailed == rhs.planterFailed && lhs.commentsLoaded == rhs.commentsLoaded && lhs.comments == rhs.comments
     }
 
     @Environment(AppModel.self) private var model
@@ -42,7 +45,7 @@ struct PlayerPageContent: View, Equatable {
     }
 
     var body: some View {
-        PlayerSeedThread(seed: seed, header: song, planter: planter, comments: comments,
+        PlayerSeedThread(seed: seed, header: song, planter: planter, planterFailed: planterFailed, commentsLoaded: commentsLoaded, comments: comments,
                          openPlanter: openPlanter, hideAuthor: hideAuthor,
                          onScrollOffset: onScrollOffset,
                          viewerID: model.me?.id,
@@ -69,9 +72,12 @@ struct PlayerPageContent: View, Equatable {
     private var song: some View {
         VStack(alignment: .leading, spacing: 9) {
             PlayerTrackRow(track: seed.track, seed: seed, isHero: true, heroCover: metrics.cover)
-            LivePlaybackProgressBar(track: seed.track)
+            LivePlaybackProgressBar(track: seed.track, showsVolume: metrics.showsVolume)
                 .padding(.horizontal, 4)
                 .padding(.top, 7)
+                // The Music app's remote and volume are one group, the chips
+                // the next: the same gap the card leaves above its actions.
+                .padding(.bottom, model.isAppleMusic(seed.track) ? 8 : 0)
             // Reporting lives in Info rather than as a "…" on the planter
             // row, which reads as the profile link's twin.
             PlayerChipRow(seed: seed,
@@ -93,13 +99,17 @@ struct PlayerPageContent: View, Equatable {
 struct PlayerPageMetrics: Equatable {
     var cover: CGFloat
     var top: CGFloat
+    /// The Music app's volume slider under its transport. Left off the
+    /// shortest phones, where it would push the thread under the composer;
+    /// the side buttons still work there.
+    var showsVolume = true
 
     init(height: CGFloat, isAccessibilitySize: Bool) {
         // 0 before the first layout: draw as Figma does, then settle.
         switch height {
         case 0, 780...: (cover, top) = (220, 30)  // iPhone 17 and up
         case 700..<780: (cover, top) = (170, 22)  // iPhone 13 mini
-        default: (cover, top) = (120, 14)         // iPhone SE
+        default: (cover, top, showsVolume) = (120, 14, false) // iPhone SE
         }
         if isAccessibilitySize { cover = min(cover, 140) }
     }

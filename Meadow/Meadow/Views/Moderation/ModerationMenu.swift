@@ -24,7 +24,9 @@ struct ModerationMenu: View {
     /// The "…" glyph's tap target. 30 where rows are tight; 44 where there is room.
     var hitSize: CGFloat = 30
 
-    enum Appearance { case ellipsis, row }
+    /// `glassCircle`: a full-strength "…" in a Liquid Glass circle `hitSize`
+    /// across, to sit beside glass buttons (the profile header's Follow).
+    enum Appearance { case ellipsis, row, glassCircle }
 
     @Environment(AppModel.self) private var model
     @State private var state = ModerationState()
@@ -91,6 +93,14 @@ struct ModerationMenu: View {
                     .foregroundStyle(.secondary)
                     .frame(width: hitSize, height: hitSize)
                     .contentShape(.rect)
+                    .accessibilityLabel("More options")
+            case .glassCircle:
+                Image(systemName: "ellipsis")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: hitSize, height: hitSize)
+                    .contentShape(.circle)
+                    .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("More options")
             case .row:
                 Label("Report or block", systemImage: "flag")

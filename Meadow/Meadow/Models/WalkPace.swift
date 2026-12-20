@@ -120,11 +120,31 @@ struct MapFollow: Equatable {
     /// Points of drag that mean "let me look elsewhere".
     static let panThreshold: Double = 12
 
+    /// The recenter flight in progress, by number, so a late timeout from an
+    /// older flight cannot end a newer one.
+    ///
+    /// Why it exists (1.2.4): every fix used to start its own short camera
+    /// move while following, and one landing mid-flight cancelled the flight
+    /// and began again from wherever the camera had got to. MapKit stretches a
+    /// long move, so each restart covered a sliver of the way, and tapping
+    /// Locate from across town took 30 to 40 seconds of tiny steps. Fixes now
+    /// wait until the flight lands.
+    private(set) var flight: Int?
+    private var flightCount = 0
+    /// A finger touched the map during the flight. MapKit cancels a camera
+    /// animation under a pinch, so the next settle ends the flight wherever
+    /// it got to.
+    private var flightTouched = false
+
     /// A touch on the map moved `distance` points from where it started.
     /// A tap (no travel) keeps following, so tapping a marker does not.
     mutating func touchMoved(distance: Double) {
         isTouching = true
-        if distance >= Self.panThreshold { isFollowing = false }
+        if flight != nil { flightTouched = true }
+        if distance >= Self.panThreshold {
+            isFollowing = false
+            flight = nil
+        }
     }
 
     mutating func touchEnded() { isTouching = false }
@@ -132,10 +152,41 @@ struct MapFollow: Equatable {
     /// The locate button: follow again. It never touches the walk simulator.
     mutating func locate() { isFollowing = true }
 
+    /// Follow again, flying there first: fixes hold until `landed` or a
+    /// settle that `cameraSettled` accepts. Returns the flight's number.
+    @discardableResult
+    mutating func beginFlight() -> Int {
+        isFollowing = true
+        flightCount += 1
+        flight = flightCount
+        flightTouched = false
+        return flightCount
+    }
+
+    /// The flight `id` is over (its timeout fired). Ignored for an older flight.
+    mutating func landed(_ id: Int) {
+        if flight == id { flight = nil }
+    }
+
+    /// The camera stopped moving. Ends the flight when it stopped on the
+    /// target, or when a finger touched the map on the way (MapKit cancels
+    /// the animation then). A settle elsewhere without a touch is the move
+    /// the flight itself interrupted, and is ignored. True if a flight ended.
+    mutating func cameraSettled(nearTarget: Bool) -> Bool {
+        guard flight != nil, nearTarget || flightTouched else { return false }
+        flight = nil
+        return true
+    }
+
     /// Something moved the camera elsewhere on purpose (the compass framing a seed).
-    mutating func stop() { isFollowing = false }
+    mutating func stop() {
+        isFollowing = false
+        flight = nil
+    }
+
+    var isFlying: Bool { flight != nil }
 
     /// Whether a new fix, real or simulated, moves the camera. A fix never
     /// changes `isFollowing`.
-    var followsFix: Bool { isFollowing && !isTouching }
+    var followsFix: Bool { isFollowing && !isTouching && flight == nil }
 }

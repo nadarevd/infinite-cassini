@@ -57,6 +57,16 @@ struct NotificationList: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $openPost) { PostDetailView(activity: $0) }
             .navigationDestination(item: $openProfile) { PublicProfileView(userID: $0) }
+            #if DEBUG
+            // `MEADOW_INBOX_PROFILE=1` with the `inbox` scene: opens the first
+            // row's person, for checking the profile over the sheet's glass.
+            .task {
+                guard ProcessInfo.processInfo.environment["MEADOW_INBOX_PROFILE"] != nil else { return }
+                for _ in 0..<20 where shown.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+                try? await Task.sleep(for: .seconds(1))
+                openProfile = shown.lazy.compactMap { $0.actors.first?.id }.first
+            }
+            #endif
             .navigationDestination(isPresented: $showsAll) {
                 NotificationList(limit: nil, closeSheet: closeSheet)
             }

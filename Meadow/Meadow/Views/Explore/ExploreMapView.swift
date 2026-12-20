@@ -8,6 +8,7 @@ struct ExploreMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var camera: MapCameraPosition = .automatic
@@ -19,6 +20,28 @@ struct ExploreMapView: View {
     @State private var cameraHeading: Double = 0
     @State private var cameraCenter: CLLocationCoordinate2D?
     @State private var follow = MapFollow()
+    /// Where the blue dot and its ring are drawn. Glides from fix to fix
+    /// (`UserMarkerGlide`) and is only ever drawn: planting, collecting and
+    /// the camera's own checks read `model.location`.
+    @State private var userDot: CLLocationCoordinate2D?
+    @State private var glide = UserMarkerGlide()
+    /// Where the recenter flight in progress is headed (`MapFollow.flight`).
+    @State private var flightTarget: CLLocationCoordinate2D?
+    /// The latest follow glide, played by `mapCameraKeyframeAnimator`.
+    @State private var followStep = FollowStep()
+    /// The dot's latest glide, played by a clock in its annotation.
+    @State private var dotGlide = DotGlide()
+    /// The reveal ring's centre: the fix, reached with MapKit's own move.
+    @State private var ringCenter: CLLocationCoordinate2D?
+    /// Metres to points at the camera's last rest, for `dotGlide`'s start.
+    @State private var groundToScreen: GroundToScreen?
+    /// The camera's shape as a finger leaves it, adopted at the next fix or
+    /// Locate. Not observed: written every frame of a pinch, it must not
+    /// re-render the map.
+    @State private var liveShape = MapLiveShape()
+    /// A tilt from the menu is easing until then; follow steps wait, or the
+    /// step would start from a half-tilted camera and hold it there.
+    @State private var shapingUntil = Date.distantPast
     private var isFollowing: Bool { follow.isFollowing }
     @GestureState private var isTouchingMap = false
     /// False until the camera has been put on the person with the saved
@@ -54,7 +77,9 @@ struct ExploreMapView: View {
     private static let clusterRadiusPoints: Double = 46
 
     private var clusters: [SeedCluster] {
-        SeedClustering.cluster(model.visibleSeeds,
+        // Your own far seeds only around the screen (`OwnSeedsOnMap`).
+        SeedClustering.cluster(OwnSeedsOnMap.drawable(model.visibleSeeds, user: model.location.currentCoordinate,
+                                                      region: settledRegion),
                                thresholdMeters: Self.clusterRadiusPoints * metersPerPoint)
     }
 
@@ -73,21 +98,36 @@ struct ExploreMapView: View {
     }
 
     var body: some View {
+        // The reader measures how metres on the ground map to screen points
+        // (`GroundToScreen`), for the dot's glide.
+        MapReader { proxy in
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate, .pitch]) {
             if model.settings.mapLook == .custom {
                 MapWash(tint: model.settings.mapTint, scheme: colorScheme)
             }
 
-            if let user = model.location.currentCoordinate {
+            // The annotation sits on the fix; the dot inside it glides there
+            // from where it was drawn (`DotGlide`), as a SwiftUI offset, so
+            // only the dot moves each frame and no seed marker is rebuilt.
+            // MapKit itself ignores the duration of an animated coordinate
+            // and runs its own ~0.3 s move, which put the dot ahead of the
+            // following camera. The ring takes MapKit's short move to the
+            // fix (`ringCenter`), so it slides rather than jumps.
+            if let user = userDot {
                 // One ring: reveal and collect (owner, 0.3.0).
-                MapCircle(center: user, radius: GameRules.revealRadius)
+                MapCircle(center: ringCenter ?? user, radius: GameRules.revealRadius)
                     .foregroundStyle(Color.accentColor.opacity(0.06))
                     .stroke(Color.accentColor.opacity(0.35), lineWidth: 1.5)
                     // Above the custom look's wash, which tinted it at the same level.
                     .mapOverlayLevel(level: .aboveLabels)
 
                 Annotation("", coordinate: user, anchor: .center) {
-                    UserDotView()
+                    // Timed from the clock, not from a trigger: MapKit may
+                    // rebuild an annotation's view when its coordinate
+                    // changes, which would drop a trigger-started animation.
+                    TimelineView(DotGlide.Frames(glide: dotGlide)) { context in
+                        UserDotView().offset(dotGlide.offset(at: context.date))
+                    }
                 }
                 .annotationTitles(.hidden)
             }
@@ -139,6 +179,42 @@ struct ExploreMapView: View {
         }
         .mapStyle(model.settings.mapLook.style(elevation: .realistic))
         .mapControlVisibility(.hidden)
+        // The follow glide: only the centre moves, so the zoom, tilt and
+        // heading the camera has stay as they are. A finger on the map
+        // cancels it, as MapKit cancels any camera animation.
+        .mapCameraKeyframeAnimator(trigger: followStep) { start in
+            KeyframeTrack(\MapCamera.centerCoordinate) {
+                LinearKeyframe(followStep.center ?? start.centerCoordinate, duration: followStep.seconds)
+            }
+        }
+        // `MapProxy.convert` answers nil while the camera animates, which
+        // while following is always, so the scale is measured when it rests.
+        .onMapCameraChange(frequency: .onEnd) { context in
+            groundToScreen = GroundToScreen(center: context.camera.centerCoordinate, proxy: proxy) ?? groundToScreen
+            liveShape.clear()
+        }
+        // Under a finger: a glide's offset is in screen points from its
+        // start, so a pinch or turn would pull the dot off its track; it goes
+        // straight to the fix instead. The new zoom, tilt and heading are
+        // kept for the next follow step, since back-to-back glides rarely
+        // let the camera settle.
+        .onMapCameraChange(frequency: .continuous) { context in
+            guard isTouchingMap else { return }
+            if dotGlide.seconds > 0 { dotGlide = DotGlide() }
+            liveShape.record(context.camera,
+                             scale: GroundToScreen(center: context.camera.centerCoordinate, proxy: proxy))
+        }
+        .onChange(of: model.location.currentCoordinate) { _, newValue in
+            guard let coordinate = newValue else {
+                glide.reset()
+                userDot = nil; ringCenter = nil
+                return
+            }
+            let move = glide.fix(coordinate, at: .now, reduceMotion: reduceMotion)
+            showDot(at: coordinate, move, proxy: proxy)
+            if follow.followsFix { followCamera(to: coordinate, move: move) }
+        }
+        }
         .ignoresSafeArea(edges: .bottom)
         // Tapping the map dismisses an open seed; panning, zooming and rotating
         // leave it alone.
@@ -176,7 +252,18 @@ struct ExploreMapView: View {
             let metresTall = context.region.span.latitudeDelta * 111_000
             metersPerPoint = mapHeight > 0 ? metresTall / mapHeight : 1
             settledRegion = context.region
-            guard hasPlacedCamera else { return }
+            // A recenter flight ends when the camera settles on its target,
+            // or wherever it stopped if a finger caught it on the way. Caught
+            // up after the camera below is adopted, so it starts from there.
+            let landed = flightTarget.map { target in
+                follow.cameraSettled(nearTarget: UserMarkerGlide.metres(from: context.camera.centerCoordinate, to: target)
+                                     <= RecenterFlight.landingTolerance)
+            } ?? false
+            defer { if landed { flightEnded() } }
+            // Mid-flight the camera is wherever MapKit's arc has it, which
+            // is no zoom the person chose; a settle then is the move the
+            // flight cut short.
+            guard hasPlacedCamera, !follow.isFlying else { return }
             cameraDistance = context.camera.distance
             cameraPitch = context.camera.pitch
             cameraHeading = context.camera.heading
@@ -222,22 +309,14 @@ struct ExploreMapView: View {
             if let heading = Autopilot.compassHeading { cameraHeading = heading }
             #endif
             if let user = model.location.currentCoordinate {
+                // Back on screen the dot starts where you are, not gliding
+                // in from wherever it was when the map was left.
+                glide.place(user, at: .now)
+                dotGlide = DotGlide()
+                userDot = user; ringCenter = user
                 camera = .camera(MapCamera(centerCoordinate: user, distance: saved.distance,
                                            heading: saved.heading, pitch: saved.pitch))
-                hasPlacedCamera = true
-            }
-        }
-        .onChange(of: model.location.currentCoordinate) { _, newValue in
-            guard let coordinate = newValue else { return }
-            if follow.followsFix {
-                // Never longer than the gap between fixes, so one move ends
-                // before the next starts.
-                withAnimation(.easeInOut(duration: min(0.4, model.location.walkPace.interval))) {
-                    camera = .camera(MapCamera(centerCoordinate: coordinate,
-                                               distance: cameraDistance,
-                                               heading: cameraHeading,
-                                               pitch: cameraPitch))
-                }
+                cameraCenter = user
                 hasPlacedCamera = true
             }
         }
@@ -289,8 +368,27 @@ struct ExploreMapView: View {
         // partial detent gets the system's Liquid Glass, as Quests does.
         .sheet(isPresented: $showInbox) {
             NotificationInboxView(limit: 5)
+                .environment(\.openFullProfile) { id in
+                    showInbox = false
+                    model.openFullProfile(id)
+                }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        // Seeds others planted appear while the map is open: fetched again
+        // when they are 20 s old, and at once on coming back to this tab or
+        // to the app. Runs only while Explore is on screen and the app is
+        // active (the task ends on either), never under a finger.
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            await model.refreshNearbyIfStale(olderThan: NearbyRefetch.returnAge)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(NearbyRefetch.checkInterval))
+                guard !Task.isCancelled else { return }
+                guard NearbyRefetch.mayRefresh(touching: isTouchingMap, cameraSettled: liveCamera.isSettled,
+                                               following: follow.isFollowing) else { continue }
+                await model.refreshNearbyIfStale(olderThan: NearbyRefetch.refreshInterval)
+            }
         }
         .task {
             await model.notifications.refreshUnreadCount()
@@ -784,16 +882,133 @@ struct ExploreMapView: View {
     /// It used to stop the simulator and jump to the real fix.
     private func locateTapped() {
         follow.locate()
-        // Keeps the zoom, tilt and heading the person chose; it used to
-        // reset the zoom to 900m on every tap.
-        if let user = model.location.currentCoordinate {
-            withAnimation(.easeInOut) {
-                camera = .camera(MapCamera(centerCoordinate: user,
-                                           distance: cameraDistance,
-                                           heading: cameraHeading,
-                                           pitch: cameraPitch))
-            }
+        if let user = model.location.currentCoordinate { fly(to: user) }
+    }
+
+    // MARK: - Following
+
+    /// Moves the dot to a new fix: a straight glide over about the gap
+    /// between fixes, or at once for a first fix, a big jump or Reduce Motion.
+    ///
+    /// The annotation jumps to the fix and, in the same update, the dot
+    /// starts offset back to where it was drawn, then slides to zero. With
+    /// the follow camera's linear track of the same length, the two cancel
+    /// and the dot stays centred.
+    private func showDot(at coordinate: CLLocationCoordinate2D, _ move: UserMarkerGlide.Move, proxy: MapProxy) {
+        var start = CGSize.zero
+        // Measured at the fix where the map answers (a tilted map scales
+        // differently away from its centre), else the last measurement.
+        if case .glide = move, let from = glide.from,
+           let scale = GroundToScreen(center: coordinate, proxy: proxy) ?? liveShape.scale ?? groundToScreen {
+            start = scale.points(from: coordinate, to: from)
         }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            userDot = coordinate
+            if move == .snap { ringCenter = coordinate }
+            dotGlide = DotGlide(start: start, startedAt: .now, seconds: move.duration)
+        }
+        if case .glide(let seconds) = move {
+            withAnimation(.linear(duration: seconds)) { ringCenter = coordinate }
+        }
+    }
+
+    /// The camera keeps the person centred: the same linear glide as the
+    /// dot, from the same moment, so the dot stays put while the map slides
+    /// under it. A camera far from the fix (a jump, or one a pinch left
+    /// mid-flight) flies instead, since short glides chained toward a far
+    /// target are what crawled.
+    private func followCamera(to coordinate: CLLocationCoordinate2D, move: UserMarkerGlide.Move) {
+        let isFar = cameraCenter.map { UserMarkerGlide.metres(from: $0, to: coordinate) > UserMarkerGlide.snapDistance } ?? true
+        guard hasPlacedCamera, !isFar else {
+            fly(to: coordinate)
+            return
+        }
+        guard Date.now >= shapingUntil else { return }
+        adoptLiveShape()
+        cameraCenter = coordinate
+        let target = MapCameraPosition.camera(MapCamera(centerCoordinate: coordinate, distance: cameraDistance,
+                                                        heading: cameraHeading, pitch: cameraPitch))
+        switch move {
+        case .glide(let seconds):
+            // MapKit runs its own ~0.3 s move for an animated `camera`
+            // change whatever duration it is given, so following came in
+            // bursts. A keyframe track is played for the length asked.
+            followStep = FollowStep(number: followStep.number + 1, center: coordinate, seconds: seconds)
+        case .snap:
+            // Reduce Motion or a first fix: the dot snapped, so the camera
+            // does too, or the dot would jump off centre and the map slide
+            // back under it.
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) { camera = target }
+        }
+    }
+
+    /// Takes the zoom, tilt and heading a finger left, if the camera has not
+    /// settled since (a settle adopts them itself).
+    private func adoptLiveShape() {
+        guard let shape = liveShape.camera else { return }
+        cameraDistance = shape.distance
+        cameraHeading = shape.heading
+        cameraPitch = shape.pitch
+        if let scale = liveShape.scale { groundToScreen = scale }
+        liveShape.clear()
+    }
+
+    /// One unbroken flight to `coordinate` that keeps the person's zoom,
+    /// tilt and heading (it used to reset the zoom to 900 m on every tap).
+    /// Fixes hold until it lands (`MapFollow.flight`), then the camera
+    /// catches up with wherever the person walked meanwhile. A pan on the
+    /// way cancels it and stops following, as before.
+    private func fly(to coordinate: CLLocationCoordinate2D) {
+        adoptLiveShape()
+        // A second tap mid-flight: the flight already heads here and will
+        // land itself. (cameraCenter is its target, so the shortcut below
+        // would read 0 m and leave the flight with nothing to land it.)
+        guard !follow.isFlying else { return }
+        let metres = cameraCenter.map { UserMarkerGlide.metres(from: $0, to: coordinate) }
+        // Already there (Locate tapped while centred): a flight to where the
+        // camera is gets no landing settle and would hold fixes until the
+        // timeout while the dot walked off centre. Follow as normal instead.
+        if hasPlacedCamera, let metres, metres <= RecenterFlight.landingTolerance {
+            follow.locate()
+            flightTarget = nil
+            followCamera(to: coordinate, move: reduceMotion ? .snap : .glide(0.5))
+            return
+        }
+        let target = MapCameraPosition.camera(MapCamera(centerCoordinate: coordinate, distance: cameraDistance,
+                                                        heading: cameraHeading, pitch: cameraPitch))
+        cameraCenter = coordinate
+        hasPlacedCamera = true
+        guard !reduceMotion else {
+            follow.locate()
+            flightTarget = nil
+            camera = target
+            return
+        }
+        let id = follow.beginFlight()
+        flightTarget = coordinate
+        let seconds = RecenterFlight.duration(metres: metres)
+        withAnimation(.easeInOut(duration: seconds)) { camera = target }
+        // In case the landing settle never comes (MapKit ran long, or
+        // another move took over): fixes must not stay held.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds + 1.5))
+            guard follow.flight == id else { return }
+            follow.landed(id)
+            flightEnded()
+        }
+    }
+
+    /// The flight is over: glide the rest of the way to the person, who may
+    /// have walked on while it flew.
+    private func flightEnded() {
+        flightTarget = nil
+        guard follow.followsFix, let user = model.location.currentCoordinate,
+              let center = cameraCenter, UserMarkerGlide.metres(from: center, to: user) > 1 else { return }
+        followCamera(to: user, move: reduceMotion ? .snap : .glide(0.5))
     }
 
     /// Import to Apple Music (paid): the one button in Apple Music's own
@@ -821,7 +1036,9 @@ struct ExploreMapView: View {
 
     private func setPitch(_ pitch: Double) {
         guard let center = cameraCenter ?? model.location.currentCoordinate else { return }
+        adoptLiveShape()
         cameraPitch = pitch
+        shapingUntil = .now.addingTimeInterval(0.45)
         withAnimation(.easeInOut(duration: 0.45)) {
             camera = .camera(MapCamera(centerCoordinate: center,
                                        distance: cameraDistance,
@@ -854,24 +1071,122 @@ private extension VerticalAlignment {
     static let topBarRow = VerticalAlignment(TopBarRow.self)
 }
 
+/// One follow glide of the camera: a new number starts it.
+struct FollowStep: Equatable {
+    var number = 0
+    var center: CLLocationCoordinate2D?
+    var seconds: TimeInterval = 0
+}
+
+/// How a short step on the ground near the centre shows on screen, as a
+/// linear map from metres east and north to points. Measured through the
+/// map, so it includes zoom, heading and tilt.
+struct GroundToScreen: Equatable {
+    static let metresPerDegree = 111_320.0
+
+    var east: CGSize
+    var north: CGSize
+
+    init(east: CGSize, north: CGSize) {
+        self.east = east
+        self.north = north
+    }
+
+    init?(center: CLLocationCoordinate2D, proxy: MapProxy) {
+        let probe = 10.0
+        let eastPoint = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude
+                                               + probe / (Self.metresPerDegree * cos(center.latitude * .pi / 180)))
+        let northPoint = CLLocationCoordinate2D(latitude: center.latitude + probe / Self.metresPerDegree,
+                                                longitude: center.longitude)
+        guard let middle = proxy.convert(center, to: .local),
+              let e = proxy.convert(eastPoint, to: .local),
+              let n = proxy.convert(northPoint, to: .local) else { return nil }
+        east = CGSize(width: (e.x - middle.x) / probe, height: (e.y - middle.y) / probe)
+        north = CGSize(width: (n.x - middle.x) / probe, height: (n.y - middle.y) / probe)
+    }
+
+    /// The on-screen vector from `a` to `b`, nearby points.
+    func points(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> CGSize {
+        let metresNorth = (b.latitude - a.latitude) * Self.metresPerDegree
+        let metresEast = (b.longitude - a.longitude) * Self.metresPerDegree * cos(a.latitude * .pi / 180)
+        return CGSize(width: east.width * metresEast + north.width * metresNorth,
+                      height: east.height * metresEast + north.height * metresNorth)
+    }
+}
+
+/// One glide of the dot: from `start` points away from its annotation's
+/// centre, linearly to the centre over `seconds` from `startedAt`.
+struct DotGlide: Equatable {
+    var start: CGSize = .zero
+    var startedAt = Date.distantPast
+    var seconds: TimeInterval = 0
+
+    func offset(at date: Date) -> CGSize {
+        guard seconds > 0 else { return .zero }
+        let left = 1 - min(max(date.timeIntervalSince(startedAt) / seconds, 0), 1)
+        return CGSize(width: start.width * left, height: start.height * left)
+    }
+
+    /// A frame each display refresh while the glide runs, then none, so a
+    /// dot at rest costs nothing.
+    struct Frames: TimelineSchedule {
+        let glide: DotGlide
+
+        func entries(from startDate: Date, mode: TimelineScheduleMode) -> [Date] {
+            let end = glide.startedAt.addingTimeInterval(glide.seconds)
+            guard glide.seconds > 0, end > startDate else { return [startDate] }
+            // Above any display's rate; SwiftUI draws at the display's own.
+            let step = mode == .lowFrequency ? 1.0 : 1.0 / 120
+            return Array(stride(from: startDate, through: end, by: step)) + [end]
+        }
+    }
+}
+
+/// The camera's shape under a finger, kept for the next follow step. A
+/// plain class on purpose: nothing re-renders when it changes.
+final class MapLiveShape {
+    private(set) var camera: MapCamera?
+    private(set) var scale: GroundToScreen?
+
+    func record(_ camera: MapCamera, scale: GroundToScreen?) {
+        self.camera = camera
+        if let scale { self.scale = scale }
+    }
+
+    func clear() {
+        camera = nil
+        scale = nil
+    }
+}
+
 /// Pulsing blue "you are here" dot.
+///
+/// The pulse is read off the clock rather than started on appear: MapKit
+/// rebuilds the annotation's view when its coordinate changes, which
+/// restarted the pulse at every fix. Still under Reduce Motion.
 struct UserDotView: View {
-    @State private var pulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 0 to 1 and back over 2.8 s, eased like the old 1.4 s ease in and out.
+    static func pulse(at date: Date) -> Double {
+        (1 - cos(date.timeIntervalSinceReferenceDate / 1.4 * .pi)) / 2
+    }
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(Color.blue.opacity(0.25))
-                .frame(width: 44, height: 44)
-                .scaleEffect(pulsing ? 1.25 : 0.8)
-                .opacity(pulsing ? 0.2 : 0.6)
-                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: pulsing)
-            Circle()
-                .fill(Color.blue)
-                .frame(width: 16, height: 16)
-                .overlay(Circle().stroke(.white, lineWidth: 3))
-                .shadow(radius: 3)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            let pulse = reduceMotion ? 0.5 : Self.pulse(at: context.date)
+            ZStack {
+                Circle()
+                    .fill(Color.blue.opacity(0.25))
+                    .frame(width: 44, height: 44)
+                    .scaleEffect(0.8 + 0.45 * pulse)
+                    .opacity(0.6 - 0.4 * pulse)
+                Circle()
+                    .fill(Color.blue)
+                    .frame(width: 16, height: 16)
+                    .overlay(Circle().stroke(.white, lineWidth: 3))
+                    .shadow(radius: 3)
+            }
         }
-        .onAppear { pulsing = true }
     }
 }

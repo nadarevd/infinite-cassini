@@ -34,6 +34,9 @@ struct GardenPhotoGrid: View {
     @State private var anchorIndex = 0
     @State private var anchorCenter: CGPoint = .zero
     @State private var pinchStart: PinchStart?
+    /// Whether a pinch is, or just was, going on, so a finger on a cover
+    /// never opens it.
+    @State private var tapGuard = PinchTapGuard()
 
     private struct PinchStart {
         var tile: CGFloat
@@ -137,28 +140,35 @@ struct GardenPhotoGrid: View {
     }
 
     private func cover(_ seed: Seed, size: CGFloat, captioned: Bool) -> some View {
-        Button { open(seed) } label: {
-            ArtworkView(url: seed.track.artworkURL, size: size, cornerRadius: 0)
-                .frame(width: size, height: size)
-                .clipped()
-                .overlay(alignment: .bottomLeading) {
-                    // At one cover per row there is room to say what it is,
-                    // the way Photos shows a date on a single photo.
-                    if captioned {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(seed.track.title).font(.headline)
-                            Text(seed.track.artistName).font(.subheadline).opacity(0.8)
-                        }
-                        .lineLimit(1)
-                        .foregroundStyle(.white)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.55)],
-                                                   startPoint: .top, endPoint: .bottom))
+    ArtworkView(url: seed.track.artworkURL, size: size, cornerRadius: 0)
+            .frame(width: size, height: size)
+            .clipped()
+            .overlay(alignment: .bottomLeading) {
+                // At one cover per row there is room to say what it is,
+                // the way Photos shows a date on a single photo.
+                if captioned {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(seed.track.title).font(.headline)
+                        Text(seed.track.artistName).font(.subheadline).opacity(0.8)
                     }
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LinearGradient(colors: [.clear, .black.opacity(0.55)],
+                                               startPoint: .top, endPoint: .bottom))
                 }
+            }
+        .contentShape(.rect)
+        // A tap gesture rather than a Button: the Button fired as a finger
+        // landed or lifted during a pinch and opened Now Playing. A tap is
+        // honoured only when no pinch is, or has just been, in progress.
+        .onTapGesture {
+            guard tapGuard.allowsTap(at: .now) else { return }
+            open(seed)
         }
-        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open(seed) }
         .accessibilityLabel("\(seed.track.title), \(seed.track.artistName)")
     }
 
@@ -167,6 +177,7 @@ struct GardenPhotoGrid: View {
     private var pinch: some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.01)
             .onChanged { value in
+                tapGuard.pinchChanged(at: .now)
                 if pinchStart == nil {
                     let i = index(at: value.startLocation, level)
                     anchorIndex = i
@@ -183,7 +194,10 @@ struct GardenPhotoGrid: View {
                     x: start.location.x + (start.center.x - start.location.x) * ratio,
                     y: start.location.y + (start.center.y - start.location.y) * ratio)
             }
-            .onEnded { _ in settle() }
+            .onEnded { _ in
+                tapGuard.pinchEnded(at: .now)
+                settle()
+            }
     }
 
     /// Past the densest and the largest layouts the pinch still gives a
@@ -219,5 +233,33 @@ struct GardenPhotoGrid: View {
         } completion: {
             if pinchStart == nil { liveTile = nil }
         }
+    }
+}
+
+/// Keeps a pinch from also being a tap. Pure, with the time passed in.
+///
+/// A pinch with a finger on a cover used to open that album: the cover's tap
+/// fired as a finger landed or lifted. A tap counts only when no pinch is
+/// live and none ended in the last `cooldown`, which covers the fingers
+/// coming off one at a time.
+struct PinchTapGuard: Equatable {
+    static let cooldown: TimeInterval = 0.4
+    private(set) var isPinching = false
+    private var lastActivity: Date?
+
+    mutating func pinchChanged(at now: Date) {
+        isPinching = true
+        lastActivity = now
+    }
+
+    mutating func pinchEnded(at now: Date) {
+        isPinching = false
+        lastActivity = now
+    }
+
+    func allowsTap(at now: Date) -> Bool {
+        guard !isPinching else { return false }
+        guard let lastActivity else { return true }
+        return now.timeIntervalSince(lastActivity) >= Self.cooldown
     }
 }

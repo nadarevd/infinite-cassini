@@ -97,6 +97,8 @@ struct ProfileActivityView: View {
     /// the status bar plus any navigation bar. The profile's scroll view must
     /// name its coordinate space `ProfileScroll.space`.
     var pinnedTop: CGFloat = 0
+    /// See `ProfileScroll.translucency`: 0 opaque, 1 the sheet's glass.
+    var translucency: CGFloat = 0
 
     @Environment(AppModel.self) private var model
     @State private var tab: ProfileTab? = .lane(.posts)
@@ -123,7 +125,8 @@ struct ProfileActivityView: View {
             // frame of a scroll. Measured here, it was `@State` on this view,
             // so each frame re-ran this body and with it the pager and every
             // lane. Now a frame only redraws the 46-point bar.
-            ProfileStickyTabBar(tabs: visibleTabs, progress: progress, pinnedTop: pinnedTop) { item in
+            ProfileStickyTabBar(tabs: visibleTabs, progress: progress, pinnedTop: pinnedTop,
+                                translucency: translucency) { item in
                 withAnimation(.snappy(duration: 0.3)) { tab = item }
             }
             .zIndex(1)
@@ -217,6 +220,7 @@ private struct ProfileStickyTabBar: View {
     var tabs: [ProfileTab]
     var progress: CGFloat
     var pinnedTop: CGFloat
+    var translucency: CGFloat = 0
     var onSelect: (ProfileTab) -> Void
 
     /// How far the bar is pushed down to stay pinned. Clamped inside the
@@ -236,11 +240,21 @@ private struct ProfileStickyTabBar: View {
                     .background(alignment: .bottom) {
                         // Pinned, the bar also fills the strip above it, so rows
                         // do not scroll by behind the status and navigation bars.
-                        Color(.systemBackground)
-                            .frame(height: 46 + (stick > 0 ? pinnedTop : 0))
+                        fill.frame(height: 46 + (stick > 0 ? pinnedTop : 0))
                     }
                     .offset(y: stick)
             }
+    }
+
+    /// Opaque on a page and a full-height sheet, as before. Over a partial
+    /// sheet's glass it fades out so the glass shows, the divider and the
+    /// underline carry the strip, and a bar material takes over once the
+    /// strip pins, so rows scrolling under it stay out of the icons' way.
+    private var fill: some View {
+        ZStack {
+            Color(.systemBackground).opacity(1 - translucency)
+            Rectangle().fill(.bar).opacity(translucency * min(stick / 12, 1))
+        }
     }
 
     private var tabBar: some View {
@@ -301,6 +315,8 @@ private struct ProfileLanePage: View {
     /// depend on what you have liked or reposted, so unlike the feed it cannot
     /// just patch a row in place — the row may not be in the list yet.
     @State private var externalReactions = 0
+    /// The day of plantings pushed from a grouped row (`PlantedDayView`).
+    @State private var openDay: PlantedDay.ID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -308,17 +324,27 @@ private struct ProfileLanePage: View {
                 Color.clear.frame(height: restingHeight ?? 200)
             } else if let store, !store.items.isEmpty {
                 LazyVStack(spacing: 0) {
-                    ForEach(store.items, id: \.timelineID) { activity in
-                        ActivityRow(
-                            activity: activity,
-                            showsPinned: lane == .posts && activity.isPinned && activity.repostedBy == nil,
-                            onLike: { store.toggleLike(activity) },
-                            onRepost: { store.toggleRepost(activity) },
-                            // A reply opens the thread it answers. See
-                            // `Activity.openTarget`.
-                            onOpen: { onOpenPost(activity.openTarget) },
-                            onOpenProfile: { onOpenProfile(activity.actor.id) },
-                            onHidden: { store.hide(activity) })
+                    // A day with three or more plantings is one row, so a walk
+                    // with auto-plant does not bury the person's posts.
+                    ForEach(PlantedDayGrouping.entries(store.items, ownerID: userID)) { entry in
+                        switch entry {
+                        case .activity(let activity):
+                            ActivityRow(
+                                activity: activity,
+                                showsPinned: lane == .posts && activity.isPinned && activity.repostedBy == nil,
+                                onLike: { store.toggleLike(activity) },
+                                onRepost: { store.toggleRepost(activity) },
+                                // A reply opens the thread it answers. See
+                                // `Activity.openTarget`.
+                                onOpen: { onOpenPost(activity.openTarget) },
+                                onOpenProfile: { onOpenProfile(activity.actor.id) },
+                                onHidden: { store.hide(activity) })
+                        case .plantedDay(let day):
+                            PlantedDayRow(day: day,
+                                          onOpenSeed: { onOpenPost($0.openTarget) },
+                                          onOpenDay: { openDay = day.id },
+                                          onOpenProfile: { onOpenProfile(day.ownerID) })
+                        }
                         Divider()
                     }
                     if store.hasMore {
@@ -340,10 +366,24 @@ private struct ProfileLanePage: View {
                 ProgressView().padding(.vertical, 40)
             }
         }
+        .navigationDestination(item: $openDay) { dayID in
+            if let store {
+                PlantedDayView(store: store, dayID: dayID, ownerID: userID, onOpenProfile: onOpenProfile)
+            }
+        }
         .task(id: reloadToken &+ externalReactions) {
             let store = store ?? ProfileActivityStore(backend: model.backend, userID: userID, lane: lane)
             if self.store == nil { self.store = store }
             await store.load(userID: userID, lane: lane)
+            #if DEBUG
+            // `MEADOW_PROFILE_DAY=1`: opens the first grouped day, for checks.
+            if ProcessInfo.processInfo.environment["MEADOW_PROFILE_DAY"] != nil, lane == .posts, openDay == nil {
+                for case .plantedDay(let day) in PlantedDayGrouping.entries(store.items, ownerID: userID) {
+                    openDay = day.id
+                    break
+                }
+            }
+            #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: .meadowDidReact)) { note in
             guard let store, let change = ActivityReactionChange.from(note) else { return }
