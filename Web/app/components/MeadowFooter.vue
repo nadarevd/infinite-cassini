@@ -56,6 +56,7 @@ const pins = [
   text-align: left;
 }
 .closing-copy h2 {
+  color: var(--foreground);
   margin: 0;
   font-size: clamp(56px, 6vw, 84px);
   line-height: .99;
