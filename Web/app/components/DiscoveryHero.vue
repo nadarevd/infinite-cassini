@@ -55,6 +55,10 @@ const makerMapScript =
 
 /** The pause button stops the sky's drifting clouds. */
 const paused = ref(false)
+// Preserve SaaSCity’s exact verification markup in the server response.
+const saasCityBadge = `<a href="https://saascity.io" target="_blank" rel="noopener">
+  <img src="https://saascity.io/badges/featured-dark.svg" alt="Featured on SaaSCity" width="150" height="54" />
+</a>`
 </script>
 
 <template>
@@ -91,6 +95,7 @@ const paused = ref(false)
           aria-label="Connect with me on MakerMap" target="_blank" rel="noopener noreferrer">
           <img src="https://www.makermap.lol/badge/themeadowapp.svg" alt="Connect with me on MakerMap" width="300" height="54" ref="makerMapImg" @load="makerMapOk = true" @error="makerMapOk = false" />
         </a>
+        <span class="saascity-badge" v-html="saasCityBadge" />
         <!--
           MakerMap verifies the badge by finding its script tag in the page, so the
           line from makermap.lol ships as is. Its own badge lands in this hidden
@@ -179,8 +184,9 @@ h1 {
   text-shadow: 0 1px 16px #0f2f4a55;
 }
 .hero-badges { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 22px; }
-.ph-badge, .makermap-badge { display: block; line-height: 0; }
-.ph-badge img, .makermap-badge img { display: block; height: 44px; filter: drop-shadow(0 6px 18px #0f2f4a33); }
+.ph-badge, .makermap-badge, .saascity-badge { display: block; line-height: 0; }
+.ph-badge img, .makermap-badge img, .saascity-badge :deep(img) { display: block; height: 44px; filter: drop-shadow(0 6px 18px #0f2f4a33); }
+.saascity-badge :deep(img) { width: auto; }
 .ph-badge img { width: 204px; }
 .makermap-badge img { width: 244px; border-radius: 9px; }
 .makermap-script { display: none; }
@@ -248,6 +254,7 @@ h1 {
 
 @media (max-width: 767px) {
   .hero-badges { gap: 8px; }
+  .saascity-badge :deep(img) { height: 40px; }
   .ph-badge img { width: 185px; height: 40px; }
   .makermap-badge img { width: 222px; height: 40px; border-radius: 8px; }
   .discovery-hero { padding-top: 100px; }
