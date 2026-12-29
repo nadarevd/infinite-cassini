@@ -4,7 +4,7 @@ useMeadowSeo({ title: 'Get Meadow — Meadow', description: 'Meadow is free on t
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">Free on the App Store</p><h1>Get Meadow</h1><p class="page-description">Meadow is on the App Store for iPhone with iOS 26.2 or later. Accounts are made in the app, so there is nothing to sign up for here.</p></header>
+    <header class="page-intro"><p class="eyebrow">Free on the App Store</p><h1 class="shout">Get Meadow</h1><p class="page-description">Meadow is on the App Store for iPhone with iOS 26.2 or later. Accounts are made in the app, so there is nothing to sign up for here.</p></header>
     <ol class="get-steps body-copy">
       <li>Download Meadow from the App Store on your iPhone.</li>
       <li>Open it and create your account, with Apple or with your email. If a friend gave you an invite code, enter it there.</li>
