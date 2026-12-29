@@ -5,7 +5,7 @@ useMeadowSeo({ title: 'A few ways to wander — Meadow', description: 'Three exa
 
 <template>
   <main id="main" class="content-page">
-    <header class="page-intro"><p class="eyebrow">A few possibilities</p><h1>Where people plant songs</h1><p class="page-description">Three places a seed could go, and what happens when someone walks past it.</p></header>
+    <header class="page-intro"><p class="eyebrow">A few possibilities</p><h1 class="shout">Where people plant songs</h1><p class="page-description">Three places a seed could go, and what happens when someone walks past it.</p></header>
     <section class="editorial-grid" aria-label="Example experiences">
       <article><Coffee :size="28" /><h2>Your favorite corner</h2><p>Leave a mellow track outside your regular cafe. Add a note about slow mornings. Someone on their way to work might find exactly what they needed.</p></article>
       <article><Sunrise :size="28" /><h2>The long way home</h2><p>Take a walk through the park and discover a seed nearby. Stop for a preview. Collect a song you might never have searched for.</p></article>

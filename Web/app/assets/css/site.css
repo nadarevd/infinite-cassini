@@ -1,0 +1,41 @@
+/*
+ * The green design system, shared by every page but the demo.
+ * Colours and type come from the App Store art (Figma 1223:16643).
+ * Everything hangs off `.site`, which app.vue puts on the page.
+ */
+.site {
+  --deep: #00421d;      /* headlines on light, the darkest ink */
+  --ink: #0b2a17;       /* body text on light */
+  --soft: #40594a;      /* quieter text on light */
+  --leaf: #0a9c41;      /* green type on light */
+  --mint: #4ddb80;      /* green type on dark, top of the gradient */
+  --gold: #ffc94d;      /* one accent, used sparingly */
+  --walk: #007aff;      /* the walker's blue: routes and the you-dot only */
+  --paper: #fff;
+  --mist: #f1fbf4;      /* the palest green ground */
+  /* The hero's gradient, light at the top. */
+  --field: linear-gradient(#4ddb80 0%, #0f9e45 52%, #087533 74%, #054d21 90%, #03331a 100%);
+  /* The same field, kept light enough for deep green text most of the way down. */
+  --dawn: linear-gradient(#4ddb80 0%, #2fbf63 42%, #0f9e45 72%, #087533 100%);
+  /* Heading sizes for every page after the home hero. A line should be read in one look. */
+  --t-page: clamp(2rem, 3.9vw, 3.5rem);
+  --t-section: clamp(1.6rem, 2.8vw, 2.5rem);
+  --t-item: clamp(1.15rem, 1.5vw, 1.35rem);
+  overflow-x: clip;
+  background: #fff;
+  color: var(--ink);
+  font-family: -apple-system, "SF Pro Text", Inter, "Inter Fallback", sans-serif;
+}
+.site .wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
+.site .shout {
+  margin: 0; font-family: "Archivo Variable", "Arial Black", sans-serif; font-weight: 900; font-stretch: 125%;
+  text-transform: uppercase; letter-spacing: -0.035em; line-height: 0.92; text-wrap: balance;
+}
+/* Handwriting, for one or two words at a time, like "planted" in the hero. */
+.site .hand { font-family: Caveat, cursive; font-weight: 700; line-height: 1; }
+.site .mint { color: var(--mint); }
+.site .green { color: var(--leaf); }
+.site .ink { color: var(--deep); }
+
+/* The plain pages (signup, login, examples) wear the same headline. */
+.site .content-page h1 { font-size: var(--t-page); color: var(--deep); }

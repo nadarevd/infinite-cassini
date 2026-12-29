@@ -1,0 +1,465 @@
+/*
+ * Styles every page can lean on: the app's colours, the reset, buttons, and the
+ * plain content pages (signup, login, examples). The green design is site.css.
+ */
+/*
+ * The app's own colours, by their names in Meadow/Design/DesignSystem.swift
+ * and the Figma "Meadow Colors" variables, so the site and the app read as
+ * one product.
+ *
+ * Green has two jobs, as in the app: `--accent` (accent/brand, #34C759) fills
+ * buttons, and `--primary` (label/link, #1E8E4E) is green type. Meadow green
+ * as text on paper is 2.2:1; the link green passes at body size. Type on a
+ * green fill is `--on-accent` (label/on-brand), never white, for the same
+ * reason the app made that switch.
+ *
+ * SF Pro first, as in the app. It is a local face on every Apple device, so
+ * it never swaps in late; everyone else still gets the self-hosted Inter.
+ */
+:root {
+  --primary: #1e8e4e;
+  --primary-foreground: #06210f;
+  --accent: #34c759;
+  --accent-hover: #2fb552;
+  --on-accent: #06210f;
+  --background: #ffffff;
+  --foreground: #0e130f;
+  --muted-foreground: #5d655f;
+  --border: #e0e2dd;
+  --surface: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Inter Fallback', sans-serif;
+  color: var(--foreground);
+  background: var(--background);
+  font-synthesis: none;
+  letter-spacing: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+/*
+ * Nothing on this site scrolls sideways.
+ *
+ * Several sections deliberately break out of the content column: the album
+ * carousel is `100vw` wide and the app tour paints a glow `-10vw` past each
+ * edge. On desktop `100vw` also counts the scrollbar, so the page ends up a
+ * scrollbar's width too wide; on a phone the glow does the same. Either way
+ * the visitor can drag the whole layout off-centre into empty space.
+ *
+ * `clip` rather than `hidden` on purpose: `overflow: hidden` on the root turns
+ * <html> into a scroll container, which silently kills `position: sticky` and
+ * smooth anchor scrolling. `clip` simply refuses the overflow.
+ */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* The hero's down arrow is an in-page anchor, and a jump cut from a full-bleed
+   hero to the next section reads as a page change rather than a scroll. The
+   offset keeps the target clear of the floating header. Anyone who has asked
+   for less motion gets the jump back. */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:target {
+  scroll-margin-top: 88px;
+}
+
+button,
+input,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #6aace2;
+  outline-offset: 5px;
+}
+
+.button {
+  min-height: 34px;
+  padding: 7px 17px;
+  font-size: 12px;
+}
+
+/*
+ * No home-page exception for the nav ink.
+ *
+ * This used to force white over the hero, from when the pill was a dense white
+ * pane on a darker wash. With today's 40%-white glass the photo comes through
+ * lightened — the sky under the links composites to around rgb(124,191,244),
+ * where white text measures 1.6–2.0:1 and the standard dark ink measures
+ * 7.3–13.5:1. So the hero gets the same ink as every other page.
+ */
+
+/* On a phone the demo runs edge to edge with no bezel, so the header floats
+   over the map the way it does over the hero — in the flow it left a band of
+   page above the map and cost the demo that much height. */
+@media (max-width: 760px) {
+  .immersive-demo .header-shell {
+    position: fixed;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    margin: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .header-shell {
+    top: 10px;
+    width: calc(100% - 24px);
+  }
+
+  .immersive-home .header-shell {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .navigation {
+    min-height: 50px;
+    padding-inline: 18px;
+  }
+}
+
+.navigation {
+  max-width: 1248px;
+  min-height: 58px;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.brand img {
+  display: block;
+  width: 154px;
+  height: auto;
+  filter: brightness(0);
+  opacity: .86;
+}
+
+.desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.nav-link {
+  padding: 12px 0;
+  height: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 150ms;
+}
+
+.nav-link:hover{
+  color: var(--primary);
+}
+
+.nav-link.router-link-exact-active {
+  background: var(--primary);
+  padding: 10px 15px;
+  border-radius: 100px;
+  color: white;
+  font-weight: 600;
+  height: 100%;
+}
+
+/* The glass package wraps the pill's content in an element with `text-white`,
+   so anything that does not set its own colour inherits white and vanishes on
+   the white pill. Set the normal ink here; the over-sky rules below win. */
+.site-header .nav-link:not(.router-link-exact-active),
+.site-header .mobile-toggle {
+  color: var(--foreground);
+}
+.site-header .nav-link:not(.router-link-exact-active):hover {
+  color: var(--primary);
+}
+
+/* Over the hero sky: white content on a deep frost (see overSky in the script). */
+.header-shell .nav-link,
+.header-shell .brand img,
+.header-shell .discord-icon,
+.header-shell .mobile-toggle {
+  transition: color 200ms, filter 200ms, background 200ms, border-color 200ms;
+}
+.over-sky .site-header .nav-link:not(.router-link-exact-active) {
+  color: #fff;
+  text-shadow: 0 1px 10px rgb(0 18 56 / 0.35) !important;
+}
+.over-sky .site-header .nav-link:not(.router-link-exact-active):hover {
+  color: #c9f7d6;
+}
+.over-sky .site-header .brand img {
+  filter: brightness(0) invert(1);
+  opacity: 1;
+}
+.over-sky .discord-icon {
+  background: #ffffff24;
+  border-color: #ffffff59;
+  color: #fff;
+}
+.over-sky .mobile-toggle {
+  color: #fff;
+}
+
+/* The drawer is a white sheet wherever the header sits, so its content keeps
+   the normal ink even while the pill above it is in its over-sky white. */
+.header-shell .mobile-navigation .nav-link:not(.router-link-exact-active) {
+  color: var(--foreground);
+  text-shadow: none !important;
+}
+.header-shell .mobile-navigation .nav-link:not(.router-link-exact-active):hover {
+  color: var(--primary);
+}
+.header-shell .mobile-navigation .discord-icon {
+  background: #fff;
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+/* Reduce Transparency: a plain white pill, no glass. */
+.solid-header .navigation {
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--border), 0 6px 20px #0e130f14;
+}
+
+.desktop-actions,
+.mobile-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Sized to the CTA beside it rather than to the glyph, so the two read as one
+   pair of controls rather than a button with something stuck to it. */
+.discord-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: #5a6b5e;
+  transition: color 150ms, border-color 150ms, background 150ms;
+}
+
+.discord-icon:hover {
+  color: var(--primary);
+  border-color: #1e8e4e55;
+  background: #f3f9f1;
+}
+
+.immersive-home .discord-icon {
+  border-color: #ffffff80;
+  background: #ffffff5c;
+  color: #36503d;
+}
+
+.immersive-home .discord-icon:hover {
+  background: #ffffff9e;
+  color: var(--primary);
+}
+
+.mobile-actions .discord-icon {
+  width: 44px;
+  height: 44px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 10px 21px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 150ms;
+}
+
+.button-ghost {
+  background: transparent;
+  border-color: #dfe3df;
+}
+
+.button-ghost:hover {
+  background: #f1f5ef;
+}
+
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.button-primary:hover {
+  background: var(--accent-hover);
+}
+
+.content-page {
+  width: 100%;
+  max-width: 1104px;
+  margin: 0 auto;
+  /* The top bar floats over the page, so its height is in here. */
+  padding: 148px 40px 96px;
+  flex: 1;
+}
+
+.page-intro {
+  max-width: 720px;
+  margin-bottom: 48px;
+}
+
+.eyebrow {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 18px;
+}
+
+
+
+.page-description {
+  color: var(--muted-foreground);
+  font-size: 18px;
+  line-height: 1.8;
+  max-width: 640px;
+  margin: 24px 0 0;
+}
+
+h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  border-top: 1px solid var(--border);
+  padding-top: 32px;
+}
+
+.editorial-grid article {
+  min-width: 0;
+}
+
+.editorial-grid svg {
+  color: var(--primary);
+  margin-bottom: 24px;
+}
+
+.editorial-grid h2 {
+  font-size: 22px;
+}
+
+.editorial-grid p,
+.body-copy {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.page-cta {
+  margin-top: 36px;
+}
+
+.text-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.form-note {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+}
+
+.hero-video {
+  width: 100%;
+  max-width: 1024px;
+  margin: 48px auto 0;
+}
+
+.hero-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+@media (max-width: 767px) {
+  .content-page {
+    padding: 116px 24px 72px;
+  }
+
+  .page-description {
+    font-size: 16px;
+  }
+
+  .editorial-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .editorial-grid article+article {
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+  }
+}

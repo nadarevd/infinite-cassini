@@ -18,11 +18,12 @@ import { logBetaEvent, readBetaAttribution, type BetaAttribution } from '~/utils
  * without JavaScript it still opens the App Store; only the counts are lost. The tags are read in the browser, not at render time,
  * because the page is prerendered and the query is not part of it.
  */
+definePageMeta({ bar: 'white' })
 useMeadowSeo({
   title: 'Get Meadow — Meadow',
   description: 'Meadow is free on the App Store for iPhone. Plant a song where you stand, and walk to the songs people left near you.',
 })
-// Same sky as the home page, picked before first paint (see app/data/heroSkies.ts).
+// The sky is picked before first paint (see app/data/heroSkies.ts).
 useHead({ script: [{ key: 'hero-sky', innerHTML: HERO_SKY_PICK_SCRIPT, tagPosition: 'head', tagPriority: 'critical' }] })
 
 const api = useRuntimeConfig().public.meadowApi
@@ -77,8 +78,7 @@ function joined() {
 
 <template>
   <main id="main" class="download-page">
-    <!-- data-sky-hero: the header switches to white while this is under it. -->
-    <section class="download-hero" data-sky-hero aria-labelledby="download-title">
+    <section class="download-hero" aria-labelledby="download-title">
       <div class="hero-scene" aria-hidden="true">
         <HeroSky />
         <div class="scene-wash" />
@@ -89,7 +89,7 @@ function joined() {
         <AppStoreBadge class="hero-cta" @click="joined" />
         <p class="hero-note">Free · iPhone with iOS 26.2 or later</p>
       </div>
-      <!-- The real app rising out of the bottom edge, cropped, as on the home page. -->
+      <!-- The real app rising out of the bottom edge, cropped, so there is more below. -->
       <div class="hero-phone">
         <HomePhone screen="map" sizes="(max-width: 767px) 62vw, 340px" eager
           alt="Meadow's map in Toronto: seed markers wearing album covers around your position." />

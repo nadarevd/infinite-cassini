@@ -23,7 +23,7 @@ export default defineNuxtConfig({
   // resolution off for every package in the tree.
   modules: ['@pinia/nuxt', '@vercel/analytics'],
 
-  css: ['~/assets/css/tailwind.css'],
+  css: ['~/assets/css/tailwind.css', '~/assets/css/base.css', '~/assets/css/site.css'],
 
   runtimeConfig: {
     public: {
@@ -55,6 +55,8 @@ export default defineNuxtConfig({
   // page (docs/marketing/meadow-plus-beta-terms.md), send it to the section of
   // the live terms that carries the promise.
   routeRules: {
+    // The team page is gone. Old links land on the home page.
+    '/team': { redirect: { to: '/', statusCode: 301 } },
     '/product': { redirect: { to: '/demo', statusCode: 301 } },
     // The old TestFlight page, now the download page. Old posts and invite
     // links still carry /beta?utm_...&ref=..., so the query must survive.

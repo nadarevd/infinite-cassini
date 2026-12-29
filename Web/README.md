@@ -3,31 +3,24 @@
 The marketing site for **Meadow**, the iOS app in [`../Meadow`](../Meadow).
 Nuxt 4, static output, deployed to Cloudflare Pages.
 
-The homepage is implemented in `app/pages/index.vue`. `DiscoveryHero.vue` sets
-the app's welcome line ("Every song has a place.") and its white and black
-buttons over the illustrated meadow video, then stands three real app screens
-in the meadow with seed markers (`home/HomeSeedPin.vue`), a Liquid Glass toast
-and the auto-collect Lock Screen card (`home/HomeLiveActivity.vue`, drawn to
-the Figma frame "A · Collecting dark" on Meadow/External). The video loops
-muted without native controls; an accessible pause/play button is provided,
-and reduced motion keeps the still. The compact homepage navigation is fixed;
-other routes use a sticky header. Product, Features, Resources, Examples,
-Pricing, Login, and Sign Up each have their own Nuxt page. `app/app.vue` wraps
-routes in the shared `MeadowSite` header and footer. Type is SF Pro on Apple
-devices and self-hosted Inter elsewhere; icons use Lucide's Vue package.
-`public/meadow-logo.svg` is copied unchanged from the Swift app's
-`MeadowLogo.imageset` and displayed in dark ink using CSS.
+The home page is `app/pages/index.vue`: a cover carousel round a 3D iPhone, the
+story and its playable records, a scrolled walk, quests, marker skins, and a map
+walk in the footer. `app/app.vue` puts the shared top bar and footer
+(`components/site/SiteNav.vue`, `SiteFooter.vue`) round every page except the
+full-screen `/demo`. Type is Archivo Expanded for headlines, SF Pro on Apple
+devices and self-hosted Inter elsewhere. `public/meadow-logo.svg` is copied
+unchanged from the Swift app's `MeadowLogo.imageset`.
+
+The green design's colours and type sizes are in `app/assets/css/site.css`; the
+reset, buttons and plain content pages are in `base.css`. The phones are drawn
+with three.js (`app/site/phone3d.ts`), and the app on their screens is a canvas
+loop per screen (`app/site/screens.ts`). Covers are listed in
+`app/site/albums.ts`. The previous site is in `archive/`.
 
 Colours and buttons come from the app (`Meadow/Design/DesignSystem.swift`, the
 Figma "Meadow Colors" variables): `--accent` #34C759 fills, `--primary`
 #1E8E4E for green type, `--on-accent` #06210F on green, and `.button-app` for
 the app's 52pt, 20pt-corner actions.
-
-The homepage continues into `HomeSections.vue`: how it works
-(`home/HomeHowItWorks.vue`, the 500 m and 50 m rules from `GameRules`), the
-perspective song carousel, the "Music with an address" bento
-(`home/HomeWhyMeadow.vue`, with the app's own photographs, quest rank badges
-and marker skins), the Discord band and FAQs.
 
 App screens live in `public/images/app/phone-*.webp`: simulator captures of the
 demo world (`MEADOW_AUTOPILOT` scenes, dark appearance, 9:41 status bar)
@@ -35,12 +28,6 @@ composited under the iPhone 16 Pro frame from the Figma iOS page, whose
 opening is exactly 1206×2622 at (72, 69) in the 1350×2760 frame. Recapture
 them when the app's look changes. `home/HomePhone.vue` serves the 480 and 960
 widths.
-
-`SongCarousel.vue` uses bundled album artwork and fictional Toronto seed
-activity. Likes only change local example state. Arrow controls, keyboard
-arrows, and horizontal swipes navigate the cards. Automatic rotation pauses
-offscreen, on hover/focus, and in hidden tabs; reduced motion starts paused and
-disables transitions.
 
 Navigation no longer exposes login/signup buttons. Acquisition CTAs use
 `AppStoreLink.vue` (text and button links) and `AppStoreBadge.vue` (Apple's
