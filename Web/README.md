@@ -22,19 +22,13 @@ Figma "Meadow Colors" variables): `--accent` #34C759 fills, `--primary`
 #1E8E4E for green type, `--on-accent` #06210F on green, and `.button-app` for
 the app's 52pt, 20pt-corner actions.
 
-App screens live in `public/images/app/phone-*.webp`: simulator captures of the
-demo world (`MEADOW_AUTOPILOT` scenes, dark appearance, 9:41 status bar)
-composited under the iPhone 16 Pro frame from the Figma iOS page, whose
-opening is exactly 1206×2622 at (72, 69) in the 1350×2760 frame. Recapture
-them when the app's look changes. `home/HomePhone.vue` serves the 480 and 960
-widths.
-
 Navigation no longer exposes login/signup buttons. Acquisition CTAs use
 `AppStoreLink.vue` (text and button links) and `AppStoreBadge.vue` (Apple's
 official badge, unmodified), which open the App Store listing set in
 `app/utils/appStore.ts`. Meadow has been on the App Store since 15 December
 2026. The same app id feeds the Smart App Banner meta tag in `nuxt.config.ts`.
-`/download` is the public download page. `/beta` is a permanent redirect to it
+`/download` is the public download page, where ad and invite links land; its
+headline and song follow the ad (`AD_PITCHES` in `pages/download.vue`). `/beta` is a permanent redirect to it
 (`routeRules` in `nuxt.config.ts`), so old links and scheduled posts keep working.
 
 Product copy follows `Meadow/docs/FEATURES.md`, `PRICING.md`, and `SHIPPING.md`,

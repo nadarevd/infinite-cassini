@@ -11,7 +11,7 @@ import type { Album } from '~/site/albums'
 
 export const SCREEN_W = 446
 export const SCREEN_H = 969
-export type ScreenName = 'map' | 'playing' | 'garden' | 'feed' | 'quests'
+export type ScreenName = 'map' | 'playing' | 'garden' | 'feed' | 'quests' | 'store' | 'welcome'
 
 export interface ScreenState {
   song: Album
@@ -551,7 +551,177 @@ const quests: LiveScreen = {
   },
 }
 
-export const SCREENS: Record<ScreenName, LiveScreen> = { map, playing, garden, feed, quests }
+/* ---- App Store: Meadow's page, one tap on Get ---- */
+const BLUE = '#007aff'
+/** The light status bar and the Dynamic Island, for screens with no capture under them. */
+function statusBar(c: Ctx) {
+  text(c, '9:41', 62, 41, 18.5, 600, '#000', 'center')
+  c.fillStyle = '#000'
+  rounded(c, 154, 13, 138, 40, 20)
+  c.fill()
+  for (let i = 0; i < 4; i++) { rounded(c, 330 + i * 5.6, 37 - i * 2.8, 3.8, 4 + i * 2.8, 1); c.fill() }
+  c.strokeStyle = '#000'
+  c.lineCap = 'butt'
+  c.lineWidth = 3
+  for (const r of [5.5, 10.5]) { c.beginPath(); c.arc(367, 41, r + 1.5, -Math.PI * 0.75, -Math.PI * 0.25); c.stroke() }
+  c.beginPath(); c.moveTo(367, 42); c.arc(367, 42, 3.6, -Math.PI * 0.75, -Math.PI * 0.25); c.fill()
+  rounded(c, 384.5, 28.5, 27, 13, 4)
+  c.lineWidth = 1.2
+  c.strokeStyle = 'rgb(0 0 0 / 0.4)'
+  c.stroke()
+  rounded(c, 386.5, 30.5, 23, 9, 2.4)
+  c.fill()
+  rounded(c, 413, 33, 1.8, 4.5, 0.9)
+  c.fill()
+}
+const store: LiveScreen = {
+  length: 9,
+  still: 0,
+  draw(c, t) {
+    c.fillStyle = '#fff'
+    c.fillRect(0, 0, SCREEN_W, SCREEN_H)
+    statusBar(c)
+    c.strokeStyle = BLUE
+    c.lineWidth = 3.2
+    c.lineCap = c.lineJoin = 'round'
+    c.beginPath()
+    c.moveTo(32, 88); c.lineTo(23, 98); c.lineTo(32, 108)
+    c.stroke()
+    text(c, 'Search', 42, 104, 19, 400, BLUE)
+
+    const icon = image('/images/site/screens/icon.png')
+    c.save()
+    rounded(c, 22, 138, 132, 132, 30)
+    c.fillStyle = '#eef3ef'
+    c.fill()
+    if (icon) { c.clip(); c.drawImage(icon, 22, 138, 132, 132) }
+    c.restore()
+    text(c, 'Meadow', 174, 170, 27, 700, '#000')
+    text(c, 'Free on iPhone', 174, 196, 17, 400, '#8a8a8e')
+
+    // Get, a ring that fills, then Open.
+    const wait = seg(t, 2, 2.25), done = seg(t, 5, 5.25)
+    const ring = wait * (1 - done)
+    const w = mix(mix(86, 34, wait), 98, done)
+    if (ring > 0.5) {
+      c.beginPath()
+      c.arc(191, 249, 15, 0, 7)
+      c.strokeStyle = '#dfe3e0'
+      c.lineWidth = 3.5
+      c.stroke()
+      c.beginPath()
+      c.arc(191, 249, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * seg(t, 2.4, 4.9))
+      c.strokeStyle = BLUE
+      c.stroke()
+    }
+    else {
+      const p = Math.max(pulse(t, 1.7, 0.3), pulse(t, 6.5, 0.3))
+      rounded(c, 174, 232, w, 34, 17)
+      c.fillStyle = BLUE
+      c.globalAlpha = 1 - 0.35 * p
+      c.fill()
+      c.globalAlpha = 1
+      text(c, done > 0 ? 'Open' : 'Get', 174 + w / 2, 255, 17, 700, '#fff', 'center')
+    }
+
+    c.fillStyle = '#e5e5ea'
+    c.fillRect(22, 298, 402, 1)
+    text(c, 'Preview', 22, 342, 23, 700, '#000')
+    const slide = 150 * seg(t, 3, 4.2) * (1 - seg(t, 7.8, 8.8))
+    ;([['Plant songs', 'in real places', 'map'], ['Hear what', 'locals left', 'feed'], ['Keep what', 'you find', 'garden']] as const).forEach(([a, b, name], i) => {
+      const x = 22 + i * 262 - slide
+      c.save()
+      rounded(c, x, 366, 248, 538, 26)
+      c.clip()
+      const g = c.createLinearGradient(0, 366, 0, 904)
+      g.addColorStop(0, '#4ddb80')
+      g.addColorStop(0.55, '#0f9e45')
+      g.addColorStop(1, '#054d21')
+      c.fillStyle = g
+      c.fillRect(x, 366, 248, 538)
+      text(c, a, x + 124, 412, 25, 800, '#00421d', 'center')
+      text(c, b, x + 124, 442, 25, 800, '#fff', 'center')
+      rounded(c, x + 25, 470, 198, 460, 28)
+      c.fillStyle = '#111'
+      c.fill()
+      rounded(c, x + 30, 475, 188, 460, 24)
+      c.clip()
+      const im = image(shot(name))
+      if (im) c.drawImage(im, x + 30, 475, 188, 188 * SCREEN_H / SCREEN_W)
+      c.restore()
+    })
+    finger(c, t, 0.7, 2.3, [[0.7, 330, 560], [1.8, 217, 249]])
+    finger(c, t, 5.4, 7.1, [[5.4, 330, 520], [6.6, 223, 249]])
+  },
+}
+
+/* ---- Welcome: the app's own first screen (OnboardingHeroView.swift) ----
+ * Shown at "Make your account" on /download. It must match the released app, so
+ * when the app's welcome screen changes, redraw this loop and replace
+ * public/images/site/screens/welcome.jpg. Nothing else depends on either. */
+const welcome: LiveScreen = {
+  length: 7,
+  still: 0,
+  draw(c, t) {
+    const back = image('/images/site/screens/welcome.jpg')
+    c.fillStyle = '#0b8a2c'
+    c.fillRect(0, 0, SCREEN_W, SCREEN_H)
+    if (back) c.drawImage(back, 0, 0, SCREEN_W, SCREEN_H)
+    statusBar(c)
+    c.save()
+    c.shadowColor = 'rgb(0 0 0 / 0.28)'
+    c.shadowBlur = 30
+    text(c, 'Every song', 223, 392, 61, 700, '#fff', 'center')
+    text(c, 'has a place.', 223, 460, 61, 700, '#fff', 'center')
+    text(c, 'Real people plant songs across the', 223, 502, 19, 400, '#fff', 'center')
+    text(c, 'city. You have to walk to them.', 223, 527, 19, 400, '#fff', 'center')
+    text(c, 'That\'s it.', 223, 552, 19, 400, '#fff', 'center')
+    c.restore()
+
+    const row = (y: number, label: string, dark: boolean, press: number) => {
+      c.save()
+      c.translate(223, y + 31)
+      c.scale(1 - 0.03 * press, 1 - 0.03 * press)
+      rounded(c, -192, -31, 384, 62, 22)
+      c.fillStyle = dark ? '#000' : '#fff'
+      c.fill()
+      text(c, label, dark ? 0 : 13, 6.5, 19, 600, dark ? '#fff' : '#000', 'center')
+      if (!dark) {
+        c.beginPath()
+        c.moveTo(-92, -8); c.lineTo(-78, 0); c.lineTo(-92, 8)
+        c.fillStyle = '#000'
+        c.fill()
+      }
+      c.restore()
+    }
+    row(706, 'Take a quick tour', false, 0)
+    row(781, 'Continue with Apple', true, pulse(t, 1.9, 0.35))
+    text(c, 'By continuing, you agree to the Terms', 223, 868, 13, 400, 'rgb(255 255 255 / 0.8)', 'center')
+    text(c, 'Already have an account?', 189, 917, 18, 400, 'rgb(255 255 255 / 0.92)', 'center')
+    text(c, 'Log in', 333, 917, 18, 700, '#fff', 'center')
+
+    // Signed in: a tick over the field, then round again.
+    const up = seg(t, 2.6, 3.1, out) * (1 - seg(t, 5.9, 6.5))
+    if (up > 0) {
+      c.save()
+      c.globalAlpha = up
+      if (back) c.drawImage(back, 0, 0, SCREEN_W, SCREEN_H)
+      else c.fillRect(0, 0, SCREEN_W, SCREEN_H)
+      const pop = out((t - 2.8) / 0.5)
+      c.beginPath()
+      c.arc(223, 430, 58 * pop, 0, 7)
+      c.fillStyle = '#fff'
+      c.fill()
+      tick(c, 223, 430, 50 * pop, '#0a9c41')
+      text(c, 'You\'re in', 223, 548, 44, 700, '#fff', 'center')
+      c.restore()
+      statusBar(c)
+    }
+    finger(c, t, 0.7, 2.5, [[0.7, 330, 620], [2, 250, 812]])
+  },
+}
+
+export const SCREENS: Record<ScreenName, LiveScreen> = { map, playing, garden, feed, quests, store, welcome }
 
 /** Everything a screen needs before its first frame. Covers may arrive later. */
 export async function prepare(name: ScreenName, state: ScreenState) {
@@ -561,6 +731,8 @@ export async function prepare(name: ScreenName, state: ScreenState) {
     garden: [shot('garden')],
     feed: [shot('feed'), shot('map')],
     quests: [shot('quests'), '/images/app/badges/bloom.svg'],
+    store: ['/images/site/screens/icon.png', shot('map'), shot('feed'), shot('garden')],
+    welcome: ['/images/site/screens/welcome.jpg'],
   }
   if (name === 'garden' || name === 'feed') for (const a of state.library) image(cover(a, 300))
   await load(...need[name])

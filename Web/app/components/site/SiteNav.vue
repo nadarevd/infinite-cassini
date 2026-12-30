@@ -8,8 +8,6 @@
  */
 import GetMeadow from '~/components/site/GetMeadow.vue'
 
-defineProps<{ tone: 'green' | 'light' }>()
-
 const LINKS = [
   { label: 'Home', to: '/' },
   { label: 'Try the demo', to: '/demo' },
@@ -68,7 +66,7 @@ onBeforeUnmount(() => {
 
 <template>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top" :class="[tone, { solid: solid || open, away: away && !open }]">
+  <header class="top" :class="{ solid: solid || open, away: away && !open }">
     <div class="wrap bar">
       <NuxtLink to="/" class="logo" aria-label="Meadow home" />
       <nav ref="row" class="links" aria-label="Main navigation" @mouseleave="goHome" @focusout="goHome">
@@ -91,9 +89,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .skip { position: fixed; left: 12px; top: -80px; z-index: 60; padding: 12px 18px; border-radius: 10px; background: #fff; color: #00421d; font-weight: 600; }
 .skip:focus { top: 12px; }
-.top { position: fixed; inset: 0 0 auto; z-index: 50; color: #fff; transition: transform 320ms cubic-bezier(0.3, 0.9, 0.3, 1), background 240ms; }
-.top.light:not(.solid) { color: var(--deep); }
-.top.solid { background: var(--deep); --cta: #4ddb80; --cta-ink: #00290f; }
+.top { position: fixed; inset: 0 0 auto; z-index: 50; color: var(--deep); transition: transform 320ms cubic-bezier(0.3, 0.9, 0.3, 1), background 240ms; }
+.top.solid { color: #fff; background: var(--deep); --cta: #4ddb80; --cta-ink: #00290f; }
 .top.away:not(:focus-within) { transform: translateY(-110%); }
 .bar { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; height: 76px; }
 /* A mask, so the one file takes the bar's own colour. */
