@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
 .cta { justify-self: end; }
 .logo { width: 146px; height: 34px; background: currentColor; -webkit-mask: url(/meadow-logo.svg) 0 50% / contain no-repeat; mask: url(/meadow-logo.svg) 0 50% / contain no-repeat; }
 .links { position: relative; display: flex; gap: 6px; }
-.links a { display: grid; justify-items: center; padding: 14px 13px; color: inherit; font: 560 13.5px/1.2 "Archivo Variable", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: -0.01em; text-transform: uppercase; white-space: nowrap; text-decoration: none; }
+.links a { display: grid; justify-items: center; padding: 14px 13px; color: inherit; font-family: "Archivo Variable", "Arial Black", sans-serif; font-weight: 560; font-size: 13.5px; line-height: 1.2; font-stretch: 125%; letter-spacing: -0.01em; text-transform: uppercase; white-space: nowrap; text-decoration: none; }
 .links a > span, .links a::after { grid-area: 1 / 1; }
 .links a > span { transition: font-weight 260ms ease-out; }
 /* Holds the width of the thick lettering, so nothing shifts when a link thickens. */

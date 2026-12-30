@@ -41,24 +41,33 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k
 /** Up then back down: for presses, pops and pulses. */
 const pulse = (t: number, at: number, length: number) => t < at || t > at + length ? 0 : Math.sin(((t - at) / length) * Math.PI)
 
-const images = new Map<string, HTMLImageElement>()
-/** Starts the download on first use; draws nothing until it has arrived. */
-function image(src: string): HTMLImageElement | null {
-  let el = images.get(src)
-  if (!el) {
-    el = new Image()
-    el.crossOrigin = 'anonymous'
-    el.decoding = 'async'
-    el.src = src
-    images.set(src, el)
+type Picture = HTMLImageElement | ImageBitmap
+interface Fetched { picture: Picture | null; done: Promise<void> }
+const images = new Map<string, Fetched>()
+/** Fetched and unpacked off the page's own thread. An <img> is the way in for SVG, or if that fails. */
+async function unpack(src: string): Promise<Picture> {
+  if (!src.endsWith('.svg')) {
+    try { return await createImageBitmap(await (await fetch(src)).blob()) }
+    catch { /* fall through */ }
   }
-  return el.complete && el.naturalWidth ? el : null
+  const el = new Image()
+  el.crossOrigin = 'anonymous'
+  el.src = src
+  await el.decode()
+  return el
+}
+/** Starts the download on first use; draws nothing until it has arrived. */
+function image(src: string): Picture | null {
+  let got = images.get(src)
+  if (!got) {
+    const item: Fetched = { picture: null, done: Promise.resolve() }
+    item.done = unpack(src).then((p) => { item.picture = p }, () => {})
+    images.set(src, got = item)
+  }
+  return got.picture
 }
 async function load(...sources: string[]) {
-  await Promise.all(sources.map((src) => {
-    image(src)
-    return images.get(src)!.decode().catch(() => {})
-  }))
+  await Promise.all(sources.map((src) => { image(src); return images.get(src)!.done }))
 }
 const shot = (name: string) => `/images/site/screens/${name}.webp`
 export const cover = (a: Album, size = 600) => a.art.replaceAll('{s}', String(size))
@@ -68,7 +77,7 @@ function full(c: Ctx, name: string) { const im = image(shot(name)); if (im) c.dr
 function part(c: Ctx, name: string, x: number, y: number, w: number, h: number, dx = x, dy = y) {
   const im = image(shot(name))
   if (!im) return
-  const k = im.naturalWidth / SCREEN_W
+  const k = im.width / SCREEN_W
   c.drawImage(im, x * k, y * k, w * k, h * k, dx, dy, w, h)
 }
 function rounded(c: Ctx, x: number, y: number, w: number, h: number, r: number) { c.beginPath(); c.roundRect(x, y, w, h, r) }

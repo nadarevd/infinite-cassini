@@ -29,7 +29,7 @@ watch(running, (on) => {
     <ul class="row" :class="{ waiting, planting }" tabindex="0" aria-label="Seed skins">
       <li v-for="(s, i) in SKINS" :key="s.id" :style="{ '--i': i }">
         <div class="spot" :style="{ '--foot': `${s.foot}%`, '--under': s.under }">
-          <img :src="`/images/app/markers/marker-${s.id}-lg.webp`" alt="" :style="{ '--h': s.h }">
+          <img loading="lazy" :src="`/images/app/markers/marker-${s.id}-lg.webp`" alt="" :style="{ '--h': s.h }">
         </div>
         <strong>{{ s.name }}</strong>
         <span>{{ s.how }}</span>

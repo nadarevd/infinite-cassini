@@ -99,8 +99,12 @@ onNuxtReady(() => {
 
 const BACK = Math.PI
 const hero: StagePhone[] = [
-  { screen: 'playing', from: { ry: BACK, z: -4 }, pose: { ry: 0, rx: 0 }, delay: 0.5 },
+  { screen: 'playing', from: {}, pose: {} },
 ]
+/** Until then the phone is a picture (hero-phone.webp) of this pose and the first album. */
+const HERO_STILL = '/images/site/hero-phone.webp'
+const heroLive = ref(false)
+useHead({ link: [{ rel: 'preload', as: 'image', href: HERO_STILL, fetchpriority: 'high', tagPriority: 'critical' }] })
 
 const pick = (title: string) => ALBUMS.find(a => a.title === title) ?? ALBUMS[0]!
 const mapSong = pick('Graduation')
@@ -122,7 +126,7 @@ const trio: StagePhone[] = [
 ]
 
 const quests: StagePhone[] = [
-  { screen: 'quests', from: { ry: BACK, rx: 0 }, pose: { ry: -0.3, rx: 0.05, rz: 0.045 }, delay: 0.3 },
+  { screen: 'quests', from: {}, pose: { ry: -0.3, rx: 0.05, rz: 0.045 }, delay: 0.3 },
 ]
 
 // MakerMap finds its script tag in the page to verify the badge, so that ships
@@ -149,9 +153,9 @@ onMounted(() => { if (makerMap.value?.complete && makerMap.value.naturalWidth) m
         </a>
         <span class="makermap-script" aria-hidden="true" v-html="makerMapScript" />
       </div>
-      <CoverFlow v-slot="{ song }" class="hero-flow">
+      <CoverFlow v-slot="{ song }" class="hero-flow" :hold="!heroLive">
         <PhoneStage class="hero-phone" :phones="hero" :song="song" float :fit-width="8.6" :fit-height="16.8" :threshold="0.2"
-          label="An iPhone turning round to show a song playing in Meadow" />
+          :still="HERO_STILL" label="An iPhone showing a song playing in Meadow" @ready="heroLive = true" />
       </CoverFlow>
       <a class="hero-down" href="#story" aria-label="Scroll down to see more" @click.prevent="toStory"><ArrowDown :size="24" :stroke-width="2.5" aria-hidden="true" /></a>
     </section>

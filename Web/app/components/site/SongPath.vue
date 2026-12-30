@@ -20,34 +20,54 @@ const { songs, stops: STEPS = [
 
 const active = ref(0)
 const phones = computed<StagePhone[]>(() => [
-  { screen: STEPS[active.value]!.screen, from: { ry: -Math.PI }, pose: { ry: 0.3, rx: 0.05, rz: -0.045 }, delay: 0.35 },
+  { screen: STEPS[active.value]!.screen, from: {}, pose: { ry: 0.3, rx: 0.05, rz: -0.045 }, delay: 0.35 },
 ])
 
 const list = ref<HTMLOListElement>()
-const route = ref<SVGPathElement>()
 const size = ref({ w: 0, h: 0 })
 const seeds = ref<{ x: number; y: number }[]>([])
 const dot = ref({ x: 0, y: 0 })
 const walked = ref(0)
 const total = ref(1)
 
+type Point = { x: number; y: number }
+/** The route as points with the distance walked to each: asking the SVG for them on every scroll is slow. */
+let trail: (Point & { far: number })[] = []
+
 /** Bends out to the left between stops and comes back beside each one. */
-const d = computed(() => {
+const d = ref('')
+function plot() {
   const at = seeds.value
-  if (!at.length) return ''
+  if (!at.length) return
   const { w, h } = size.value
   let out = `M${w * 0.5} 0`
-  let from = { x: w * 0.5, y: 0 }
+  let from: Point = { x: w * 0.5, y: 0 }
+  let far = 0
+  trail = [{ ...from, far }]
+  const curve = (a: Point, b: Point, c: Point, e: Point) => {
+    for (let i = 1; i <= 48; i++) {
+      const t = i / 48
+      const u = 1 - t
+      const at = (k: 'x' | 'y') => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * e[k]
+      const p = { x: at('x'), y: at('y') }
+      const last = trail.at(-1)!
+      far += Math.hypot(p.x - last.x, p.y - last.y)
+      trail.push({ ...p, far })
+    }
+  }
   const leg = (to: { x: number; y: number }, bend: number) => {
     const mid = { x: w * bend, y: (from.y + to.y) / 2 }
     const q = (to.y - from.y) / 4
     out += ` C${from.x} ${from.y + q} ${mid.x} ${mid.y - q} ${mid.x} ${mid.y} S${to.x} ${to.y - q} ${to.x} ${to.y}`
+    curve(from, { x: from.x, y: from.y + q }, { x: mid.x, y: mid.y - q }, mid)
+    curve(mid, { x: mid.x, y: mid.y + q }, { x: to.x, y: to.y - q }, to)
     from = to
   }
   at.forEach((p, i) => leg(p, i % 2 ? 0.3 : 0.14))
   leg({ x: w * 0.5, y: h }, 0.3)
-  return out
-})
+  d.value = out
+  total.value = far
+}
 
 function measure() {
   const el = list.value
@@ -55,29 +75,36 @@ function measure() {
   const w = parseFloat(getComputedStyle(el).paddingLeft)
   size.value = { w, h: el.offsetHeight }
   seeds.value = [...el.querySelectorAll<HTMLElement>('h3')].map(t => ({ x: w * (w < 150 ? 0.46 : 0.66), y: t.offsetTop + Math.min(t.offsetHeight / 2, 40) + 26 }))
-  nextTick(() => { total.value = route.value?.getTotalLength() || 1; follow() })
+  plot()
+  wasAt = -1
+  follow()
 }
 
 let raf = 0
+let wasAt = -1
 function follow() {
   raf = 0
   const el = list.value
-  const path = route.value
-  if (!el || !path || !seeds.value.length) return
+  if (!el || !trail.length) return
   // The walker keeps to the middle of whatever the phone leaves free.
   const line = window.innerHeight * (window.innerWidth <= 860 ? 0.77 : 0.54)
   const y = Math.min(size.value.h, Math.max(0, line - el.getBoundingClientRect().top))
-  // The route only ever goes down, so its length can be searched by height.
+  // Waiting at either end, which is most of the page.
+  if (y === wasAt) return
+  wasAt = y
+  // The route only ever goes down, so the place on it can be searched by height.
   let lo = 0
-  let hi = total.value
-  for (let i = 0; i < 16; i++) {
-    const mid = (lo + hi) / 2
-    if (path.getPointAtLength(mid).y < y) lo = mid
+  let hi = trail.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (trail[mid]!.y < y) lo = mid
     else hi = mid
   }
-  const p = path.getPointAtLength(lo)
-  dot.value = { x: p.x, y: p.y }
-  walked.value = lo
+  const a = trail[lo]!
+  const b = trail[hi]!
+  const k = Math.min(1, Math.max(0, (y - a.y) / (b.y - a.y || 1)))
+  dot.value = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }
+  walked.value = a.far + (b.far - a.far) * k
   let now = 0
   seeds.value.forEach((s, i) => { if (y >= s.y - window.innerHeight * 0.16) now = i })
   active.value = now
@@ -103,7 +130,7 @@ onBeforeUnmount(() => {
       :label="`Meadow on an iPhone: ${STEPS[active]!.title}`" />
     <ol ref="list" class="steps">
       <svg v-if="d" class="route" :width="size.w" :height="size.h" aria-hidden="true">
-        <path ref="route" :d="d" class="ahead" />
+        <path :d="d" class="ahead" />
         <path :d="d" class="behind" :stroke-dasharray="`${walked} ${total + 10}`" />
         <circle :cx="dot.x" :cy="dot.y" r="34" class="reach" />
         <image v-for="(s, i) in seeds" :key="i" :href="`/images/app/markers/marker-${STEPS[i]!.skin}-lg.webp`"

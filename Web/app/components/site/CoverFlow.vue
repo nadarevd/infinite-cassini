@@ -7,18 +7,24 @@
  */
 import { ALBUMS } from '~/site/albums'
 
+/** `hold`: stay on the first song, while the phone in the middle is still a picture of it. */
+const props = defineProps<{ hold?: boolean }>()
+
 const REACH = 6
+/** The outer covers wait for the page to wake up, so the phone's picture isn't queueing behind them. */
+const awake = ref(false)
+onMounted(() => { awake.value = true })
 const { root, running, reduced } = useSceneLoop(0.2)
 const at = ref(ALBUMS.length)
 const START = ALBUMS.length
 let timer: ReturnType<typeof setInterval> | undefined
 function run() {
   clearInterval(timer)
-  if (running.value && !held.value && !hovering.value) timer = setInterval(() => { at.value++ }, 3400)
+  if (running.value && !held.value && !hovering.value && !props.hold) timer = setInterval(() => { at.value++ }, 3400)
 }
 const held = ref(false)
 const hovering = ref(false)
-watch([running, held, hovering], run)
+watch([running, held, hovering, () => props.hold], run)
 function bring(slot: number) { if (!dragged) { at.value = slot; run() } }
 
 /** How far the row has been pulled, in covers. Under half a cover either way. */
@@ -86,8 +92,8 @@ function style(d: number, far: number) {
     <div class="flow-scene" aria-hidden="true" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up"
       @pointerover="hovering = $event.pointerType === 'mouse'" @pointerleave="hovering = false">
       <div v-for="c in cards" :key="c.slot" class="flow-card" :class="{ mid: c.now }" :style="style(c.d, c.far)" @click="bring(c.slot)">
-        <img class="flow-cover" :src="c.src" alt="" draggable="false" width="600" height="600" decoding="async" crossorigin="anonymous">
-        <img class="flow-reflection" :src="c.src" alt="" draggable="false" width="600" height="600" decoding="async" crossorigin="anonymous">
+        <img class="flow-cover" :src="awake || c.far < 3 ? c.src : undefined" alt="" draggable="false" width="600" height="600" decoding="async" :fetchpriority="c.far > 1 ? 'low' : undefined" crossorigin="anonymous">
+        <img class="flow-reflection" :src="awake || c.far < 3 ? c.src : undefined" alt="" draggable="false" width="600" height="600" decoding="async" :fetchpriority="c.far > 1 ? 'low' : undefined" crossorigin="anonymous">
       </div>
     </div>
     <div class="flow-centre"><slot :song="song" /></div>
