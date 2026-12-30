@@ -98,7 +98,18 @@ export interface Phone {
   setScreen: (texture: THREE.Texture) => void
 }
 
+let model: THREE.Group | undefined
+
+/** Every phone shares one model; only the picture on its screen is its own. */
 export function createPhone(): Phone {
+  model ??= buildPhone()
+  const group = model.clone()
+  const screen = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })
+  ;(group.getObjectByName('screen') as THREE.Mesh).material = screen
+  return { group, setScreen(texture) { screen.map = texture; screen.needsUpdate = true } }
+}
+
+function buildPhone(): THREE.Group {
   const m = materials()
   const group = new THREE.Group()
   const add = (g: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = group) => {
@@ -118,8 +129,9 @@ export function createPhone(): Phone {
   const uv = screenGeometry.attributes.uv!
   const pos = screenGeometry.attributes.position!
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / SCREEN_W + 0.5, pos.getY(i) / SCREEN_H + 0.5)
-  const screen = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false })
-  add(screenGeometry, screen).position.z = half + GAP
+  const screen = add(screenGeometry, m.bezel)
+  screen.name = 'screen'
+  screen.position.z = half + GAP
   const glare = new THREE.MeshPhysicalMaterial({
     color: 0x000000, roughness: 0.08, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 0.4,
   })
@@ -180,14 +192,7 @@ export function createPhone(): Phone {
     button.rotation.y = side * (Math.PI / 2)
   }
 
-  return {
-    group,
-    setScreen(texture) {
-      screen.map = texture
-      screen.color.set(0xffffff)
-      screen.needsUpdate = true
-    },
-  }
+  return group
 }
 
 /**

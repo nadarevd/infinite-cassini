@@ -54,8 +54,11 @@ const pitch = computed(() => AD_PITCHES[attribution.value?.content ?? ''] ?? DEF
 const song = computed(() => ALBUMS.find(a => a.title === pitch.value.album) ?? ALBUMS[0]!)
 
 const hero: StagePhone[] = [
-  { screen: 'playing', from: { ry: -Math.PI, z: -4 }, pose: { ry: -0.3, rx: 0.04, rz: 0.05 }, delay: 0.3 },
+  { screen: 'playing', from: {}, pose: { ry: -0.3, rx: 0.04, rz: 0.05 } },
 ]
+/** The phone's first pose as a picture, one per pitch, for the wait until it is live. */
+const still = computed(() => `/images/site/phone-${pitch.value.album.toLowerCase()}.webp`)
+useHead({ link: [{ rel: 'preload', as: 'image', href: '/images/site/phone-folklore.webp', fetchpriority: 'high', tagPriority: 'critical' }] })
 const STOPS: WalkStop[] = [
   { screen: 'store', skin: 'glossy', title: 'Download Meadow', text: 'It’s free on the App Store, for iPhone with iOS 26.2 or later.' },
   { screen: 'welcome', skin: 'sparkle', title: 'Make your account', text: 'Continue with Apple or your email. Got an invite code? There’s a spot for it.' },
@@ -82,8 +85,8 @@ function joined() {
           <div class="record" :style="{ '--tint': song.tint }" aria-hidden="true">
             <img :src="song.art.replaceAll('{s}', '400')" alt="" width="400" height="400">
           </div>
-          <PhoneStage class="hero-phone" :phones="hero" :song="song" float :fit-width="9.4" :fit-height="17.4" :threshold="0.15"
-            label="An iPhone turning round to show a song playing in Meadow" />
+          <PhoneStage class="hero-phone" :phones="hero" :song="song" :still="still" float :fit-width="9.4" :fit-height="17.4" :threshold="0.15"
+            label="An iPhone showing a song playing in Meadow" />
         </div>
       </div>
     </section>

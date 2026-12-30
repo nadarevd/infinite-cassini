@@ -27,6 +27,8 @@
   font-family: -apple-system, "SF Pro Text", Inter, "Inter Fallback", sans-serif;
 }
 .site .wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
+/* Set Archivo with separate font-* lines, never the `font` shorthand: the build
+   folds font-stretch into it as a percentage, which browsers throw away. */
 .site .shout {
   margin: 0; font-family: "Archivo Variable", "Arial Black", sans-serif; font-weight: 900; font-stretch: 125%;
   text-transform: uppercase; letter-spacing: -0.035em; line-height: 0.92; text-wrap: balance;

@@ -40,7 +40,7 @@ const album = computed(() => PICKS[at.value]!)
   background: var(--cta, #00421d); color: var(--cta-ink, #fff); text-decoration: none; white-space: nowrap;
   transition: padding 420ms cubic-bezier(0.3, 1.3, 0.5, 1), background 240ms, color 240ms;
 }
-.word { font: 900 14px/1 "Archivo Variable", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: -0.02em; text-transform: uppercase; }
+.word { font-family: "Archivo Variable", "Arial Black", sans-serif; font-weight: 900; font-size: 14px; line-height: 1; font-stretch: 125%; letter-spacing: -0.02em; text-transform: uppercase; }
 /* Taller than the button, so it stands out of it. */
 .record { position: absolute; left: 12px; bottom: 5px; width: 50px; height: 50px; transform: rotate(-7deg); transform-origin: 50% 100%; transition: transform 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
 .sleeve { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; background: #0a5a2b; box-shadow: 0 4px 12px rgb(0 25 10 / 0.4); }

@@ -31,7 +31,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style scoped>
 .write { --seed: clamp(92px, 8.4vw, 120px); display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; }
-.address { grid-area: 1 / 1; align-self: end; color: var(--deep); font: 800 clamp(1.15rem, 2.2vw, 1.9rem)/1.2 "Archivo Variable", "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: -0.035em; text-decoration: none; overflow-wrap: anywhere; }
+.address { grid-area: 1 / 1; align-self: end; color: var(--deep); font-family: "Archivo Variable", "Arial Black", sans-serif; font-weight: 800; font-size: clamp(1.15rem, 2.2vw, 1.9rem); line-height: 1.2; font-stretch: 125%; letter-spacing: -0.035em; text-decoration: none; overflow-wrap: anywhere; }
 @media (hover: hover) { .address:hover { text-decoration: underline dotted 0.07em; text-underline-offset: 0.16em; } }
 .copy { grid-area: 2 / 1; min-width: 132px; min-height: 44px; margin: 14px 0 26px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--deep); color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .copy:hover { background: #00290f; }

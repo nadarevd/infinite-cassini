@@ -13,6 +13,22 @@ const saasCityBadge = `<a href="https://saascity.io" target="_blank" rel="noopen
 
 withDefaults(defineProps<{ walk?: boolean }>(), { walk: true })
 
+/** The map is the heaviest picture on the site and the last thing on the page, so it waits. */
+const map = ref<HTMLElement>()
+const near = ref(false)
+let watcher: IntersectionObserver | undefined
+watch(map, (el) => {
+  watcher?.disconnect()
+  if (!el || near.value) return
+  watcher = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return
+    near.value = true
+    watcher?.disconnect()
+  }, { rootMargin: '2000px 0px' })
+  watcher.observe(el)
+}, { flush: 'post' })
+onBeforeUnmount(() => watcher?.disconnect())
+
 const streets: [number, number][] = [
   [884, 271], [1045, 227], [1070, 307], [1096, 392],
   [992, 422], [934, 437], [909, 356],
@@ -34,9 +50,9 @@ const nearby = [
         <AppStoreBadge :height="56" />
         <p>Free on iPhone. Collect as many songs as you like.</p>
       </div>
-      <div class="map">
+      <div ref="map" class="map">
         <svg viewBox="-310 -30 2600 760" class="scene" focusable="false" aria-hidden="true">
-          <image href="/images/site/toronto-walk.webp" x="-310" y="-30" width="2600" height="760" />
+          <image :href="near ? '/images/site/toronto-walk.webp' : undefined" x="-310" y="-30" width="2600" height="760" />
           <image v-for="pin in nearby" :key="pin.x" :href="`/images/app/markers/marker-${pin.skin}-sm.webp`"
             :x="pin.x - 23" :y="pin.y - 58" width="46" height="58" />
           <SeedWalk :route="streets" :stops="[1, 3, 5]" />

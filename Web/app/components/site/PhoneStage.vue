@@ -9,9 +9,12 @@
  *
  * Each display runs one of the loops in ~/site/screens. While the phones move
  * everything is drawn every frame; once they settle, only the displays change
- * and 30 frames a second is plenty. Nothing at all is drawn off screen. three.js is only
- * fetched when the stage comes near the viewport. Reduced motion skips
- * straight to the final pose; without WebGL the `fallback` image stays.
+ * and 30 frames a second is plenty. Nothing at all is drawn off screen. All stages
+ * share one renderer (~/site/studio), and three.js is only fetched when the
+ * first of them comes near the viewport. Reduced motion skips
+ * straight to the final pose; without WebGL the `still` stays: a
+ * picture of the first pose, in the page from the start, which the live phone
+ * replaces in one frame. It must be fitWidth by fitHeight in shape to line up.
  */
 import type * as THREE from 'three'
 import { ALBUMS, type Album } from '~/site/albums'
@@ -29,11 +32,11 @@ const props = withDefaults(defineProps<{
   /** Centimetres of scene that must fit in the stage. A phone is 7 by 15. */
   fitWidth?: number
   fitHeight?: number
-  fallback?: string
+  still?: string
   threshold?: number
   /** Hangs in the air while nobody is holding it, and swings when the song changes. */
   float?: boolean
-}>(), { fitWidth: 10, fitHeight: 17, song: () => ALBUMS[0]!, fallback: undefined, threshold: 0.35, float: false })
+}>(), { fitWidth: 10, fitHeight: 17, song: () => ALBUMS[0]!, still: undefined, threshold: 0.35, float: false })
 
 const AXES = ['x', 'y', 'z', 'rx', 'ry', 'rz'] as const
 type Axis = typeof AXES[number]
@@ -51,6 +54,7 @@ interface Actor {
   texture: THREE.CanvasTexture
 }
 
+const emit = defineEmits<{ ready: [] }>()
 const root = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
 const ready = ref(false)
@@ -59,17 +63,14 @@ let dispose = () => {}
 const pose = (p: Pose) => Object.fromEntries(AXES.map(a => [a, p[a] ?? 0])) as Record<Axis, number>
 
 async function start(el: HTMLElement, surface: HTMLCanvasElement, reduced: boolean) {
-  const [T, { createPhone, createStudio }] = await Promise.all([import('three'), import('~/site/phone3d')])
+  const [T, { createPhone }, { openStudio, quiet }] = await Promise.all([import('three'), import('~/site/phone3d'), import('~/site/studio')])
   let gone = false
-  let renderer: THREE.WebGLRenderer
-  try {
-    renderer = new T.WebGLRenderer({ canvas: surface, alpha: true, antialias: true, powerPreference: 'high-performance' })
-  }
-  catch { return () => {} }
-  renderer.toneMapping = T.ACESFilmicToneMapping
+  await quiet()
+  const studio = openStudio()
+  const ink = surface.getContext('2d')
+  if (!studio || !ink) return () => {}
   const scene = new T.Scene()
-  const studio = createStudio(renderer)
-  scene.environment = studio
+  scene.environment = studio.light
   const key = new T.DirectionalLight(0xffffff, 1.6)
   key.position.set(-9, 14, 16)
   scene.add(key)
@@ -87,25 +88,35 @@ async function start(el: HTMLElement, surface: HTMLCanvasElement, reduced: boole
   }
 
   const small = window.innerWidth < 860
-  const actors: Actor[] = await Promise.all(props.phones.map(async (p) => {
+  const actors: Actor[] = []
+  // One at a time, with a breath between, so no frame carries all of it.
+  for (const p of props.phones) {
+    await prepare(p.screen, state)
+    await quiet()
     const phone = createPhone()
     const surface = document.createElement('canvas')
     surface.width = small ? 600 : 720
     surface.height = Math.round(surface.width * SCREEN_H / SCREEN_W)
     const texture = new T.CanvasTexture(surface)
     texture.colorSpace = T.SRGBColorSpace
-    texture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+    texture.anisotropy = studio.anisotropy
     phone.setScreen(texture)
-    await prepare(p.screen, state)
     const actor: Actor = {
       phone, at: pose(reduced ? p.pose : p.from), speed: pose({}), to: pose(p.pose), wait: reduced ? 0 : p.delay ?? 0, flip: null,
       screen: p.screen, clock: 0, ink: surface.getContext('2d', { alpha: false })!, texture,
     }
     paint(actor)
-    return actor
-  }))
-  if (gone) return () => {}
-  for (const a of actors) scene.add(a.phone.group)
+    studio.load(texture)
+    actors.push(actor)
+    scene.add(phone.group)
+  }
+
+  // The page may have moved on to another screen or song during set-up.
+  state.song = props.song
+  for (const [i, a] of actors.entries()) {
+    const now = props.phones[i]!.screen
+    if (now !== a.screen) { await prepare(now, state); a.screen = now }
+  }
 
   const lean = { x: 0, y: 0, tx: 0, ty: 0 }
   let grabbed: { actor: Actor; x: number } | null = null
@@ -126,7 +137,7 @@ async function start(el: HTMLElement, surface: HTMLCanvasElement, reduced: boole
         at.ry + lean.x + Math.sin(air.t * 0.8) * 0.2 * f,
         at.rz + Math.sin(air.t * 0.95 + 1) * 0.028 * f)
     }
-    renderer.render(scene, camera)
+    studio!.shoot(scene, camera, ink!)
   }
 
   function step(dt: number) {
@@ -191,8 +202,10 @@ async function start(el: HTMLElement, surface: HTMLCanvasElement, reduced: boole
   function resize() {
     const { clientWidth: w, clientHeight: h } = el
     if (!w || !h) return
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(w, h, false)
+    // Sharp up to three million pixels; past that nobody sees the difference.
+    const ratio = Math.min(window.devicePixelRatio, 2, Math.sqrt(3e6 / (w * h)))
+    surface.width = Math.round(w * ratio)
+    surface.height = Math.round(h * ratio)
     camera.aspect = w / h
     const tall = Math.max(props.fitHeight, props.fitWidth / camera.aspect)
     camera.position.z = tall / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
@@ -277,8 +290,10 @@ async function start(el: HTMLElement, surface: HTMLCanvasElement, reduced: boole
   const refresh = () => { for (const ms of [0, 800, 2500, 6000]) setTimeout(() => { if (!gone) { actors.forEach(paint); draw() } }, ms) }
   if (reduced) refresh()
   const stopFit = watch(() => [props.fitWidth, props.fitHeight], resize)
+  await studio.warm(scene, camera)
   resize()
   ready.value = true
+  emit('ready')
 
   return () => {
     gone = true
@@ -288,15 +303,7 @@ async function start(el: HTMLElement, surface: HTMLCanvasElement, reduced: boole
     cancelAnimationFrame(raf)
     sizer.disconnect()
     watcher.disconnect()
-    scene.traverse((o) => {
-      const mesh = o as THREE.Mesh
-      if (!mesh.isMesh) return
-      mesh.geometry.dispose()
-      ;(mesh.material as THREE.Material).dispose()
-    })
     for (const a of actors) a.texture.dispose()
-    studio.dispose()
-    renderer.dispose()
   }
 }
 
@@ -312,7 +319,7 @@ onMounted(() => {
     const end = await start(el, surface, reduced)
     if (unmounted) end()
     else dispose = end
-  }, { rootMargin: '600px 0px' })
+  }, { rootMargin: '1400px 0px' })
   near.observe(el)
   dispose = () => near.disconnect()
 })
@@ -321,8 +328,8 @@ onBeforeUnmount(() => { unmounted = true; dispose() })
 
 <template>
   <div ref="root" class="stage" role="img" :aria-label="label">
-    <img v-if="fallback" class="stage-fallback" :class="{ gone: ready }" :src="fallback" alt="" decoding="async">
-    <canvas ref="canvas" class="stage-canvas" :class="{ ready }" aria-hidden="true" />
+    <img v-if="still" class="stage-still" :class="{ gone: ready }" :src="still" alt="" fetchpriority="high" decoding="sync">
+    <canvas ref="canvas" class="stage-canvas" :class="{ ready, swap: still }" aria-hidden="true" />
   </div>
 </template>
 
@@ -330,7 +337,9 @@ onBeforeUnmount(() => { unmounted = true; dispose() })
 .stage { position: relative; }
 .stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: grab; touch-action: pan-y; transition: opacity 200ms ease; }
 .stage-canvas.ready { opacity: 1; }
+/* Taking over from the still: a fade would let the green through. */
+.stage-canvas.swap { transition: none; }
 .stage-canvas:active { cursor: grabbing; }
-.stage-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.stage-fallback.gone { visibility: hidden; }
+.stage-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage-still.gone { visibility: hidden; }
 </style>

@@ -139,7 +139,7 @@ ol { list-style: none; margin: 0; padding: 0; }
 .prose { min-width: 0; line-height: 1.65; }
 .prose section { scroll-margin-top: 100px; }
 .prose section + section { margin-top: 68px; }
-h2 { margin: 0 0 20px; font: 800 clamp(1.5rem, 2.3vw, 1.95rem)/1.15 "Archivo Variable", "Arial Black", sans-serif; font-stretch: 112%; letter-spacing: -0.02em; color: var(--deep); text-wrap: balance; }
+h2 { margin: 0 0 20px; font-family: "Archivo Variable", "Arial Black", sans-serif; font-weight: 800; font-size: clamp(1.5rem, 2.3vw, 1.95rem); line-height: 1.15; font-stretch: 112%; letter-spacing: -0.02em; color: var(--deep); text-wrap: balance; }
 h2 span { margin-right: 0.3em; color: var(--read); }
 .prose :deep(h3) { margin: 34px 0 10px; font-size: 19px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; color: var(--deep); }
 .prose :deep(p) { margin: 0 0 17px; text-wrap: pretty; }
