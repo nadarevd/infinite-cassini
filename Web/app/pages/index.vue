@@ -3,8 +3,9 @@
  * The home page: the App Store art's green, type and album carousel, real 3D
  * phones running the app, playable records, then the walk in the footer.
  */
-import { ArrowDown, Check, Copy } from '@lucide/vue'
+import { ArrowDown } from '@lucide/vue'
 import SongRing from '~/components/SongRing.vue'
+import InviteLine from '~/components/site/InviteLine.vue'
 import CoverFlow from '~/components/site/CoverFlow.vue'
 import QuestLadder from '~/components/site/QuestLadder.vue'
 import SongPath from '~/components/site/SongPath.vue'
@@ -94,18 +95,6 @@ onNuxtReady(() => {
     logBetaEvent(api, 'visit', a)
   }
 })
-const copyStatus = ref('')
-async function copyCode() {
-  const code = attribution.value?.ref
-  if (!code) return
-  try {
-    await navigator.clipboard.writeText(code)
-    copyStatus.value = 'Copied'
-  } catch {
-    copyStatus.value = 'Select the code to copy it'
-  }
-  setTimeout(() => { copyStatus.value = '' }, 2500)
-}
 
 
 const BACK = Math.PI
@@ -168,14 +157,7 @@ onMounted(() => { if (makerMap.value?.complete && makerMap.value.naturalWidth) m
     </section>
 
     <section id="story" class="story">
-      <p v-if="attribution?.ref" class="wrap invite">
-        A friend sent you. When you sign up, enter their invite code <strong>{{ attribution.ref }}</strong>
-        <button type="button" :aria-label="`Copy invite code ${attribution.ref}`" @click="copyCode">
-          <Check v-if="copyStatus === 'Copied'" :size="15" aria-hidden="true" /><Copy v-else :size="15" aria-hidden="true" />
-          {{ copyStatus === 'Copied' ? 'Copied' : 'Copy code' }}
-        </button>
-        <span class="sr" role="status" aria-live="polite">{{ copyStatus }}</span>
-      </p>
+      <InviteLine v-if="attribution?.ref" class="invite" :code="attribution.ref" />
       <div class="wrap">
         <h2 class="shout">Remember when music was <span class="green">something someone gave you?</span></h2>
         <p>A friend made you a mixtape. Your older sister handed you a CD and said, “Skip to track four.” For the next month, that song went everywhere with you.</p>
@@ -247,10 +229,7 @@ onMounted(() => { if (makerMap.value?.complete && makerMap.value.naturalWidth) m
 
 .story { background: linear-gradient(#e9f8ee, #f6fcf8); color: #0b2a17; padding: clamp(72px, 9vw, 130px) 0 clamp(24px, 4vw, 56px); text-align: center; }
 .makermap-script { display: none; }
-.story .invite { margin: 0 auto clamp(48px, 6vw, 80px); font-size: 17px; line-height: 2; text-align: center; text-wrap: balance; }
-.invite strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; }
-.invite button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-left: 8px; padding: 0 8px; border: 0; background: none; color: #087533; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 5px; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.story .invite { margin-bottom: clamp(48px, 6vw, 80px); }
 .story .shout { max-width: 16em; margin-inline: auto; font-size: var(--t-section); color: var(--deep); }
 .story p { max-width: 60ch; margin: 24px auto 0; font-size: 18px; line-height: 1.6; text-wrap: pretty; }
 .story .shout + p { margin-top: 34px; }
